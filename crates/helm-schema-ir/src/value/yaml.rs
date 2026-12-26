@@ -4928,7 +4928,13 @@ fn process_block_scalar_boundary(
     let (selections, doc_bound_ranges, memo) = context;
     let (consumed, state) = progress;
     let guard = token_query(lexical, owned, terms, node.span.start, |lexical| {
-        block_scalar_boundary(owned, node, terms, memo, &mut lexical.remaining)
+        block_scalar_boundary(
+            owned,
+            node,
+            terms,
+            (selections, memo),
+            &mut lexical.remaining,
+        )
     });
     let active = selection_guard(selections, node.span);
     close_quoted_boundary(
@@ -4989,13 +4995,16 @@ fn token_preservation(
     Predicate::Or(preserved)
 }
 
+/// When every value printed inside the block scalar stays inside it. A value in an optional line
+/// matters only where that line is printed.
 fn block_scalar_boundary(
     owned: &YamlOwnership,
     node: &helm_schema_syntax::YamlNode,
     terms: &[NodeRef],
-    memo: &PredicateMemo,
+    context: (&[SelectedSpan], &PredicateMemo),
     remaining: &mut usize,
 ) -> Predicate {
+    let (selections, memo) = context;
     let Some(text) = owned.skeleton.text.get(node.span.start..node.span.end) else {
         return Predicate::False;
     };
@@ -5021,12 +5030,24 @@ fn block_scalar_boundary(
         let Some(output_node) = reference.node() else {
             return Predicate::False;
         };
-        guards.push(indented_node(
+        let indented = indented_node(
             output_node,
             indentation - reference.indentation,
             memo,
             remaining,
-        ));
+        );
+        let printed = Predicate::all(
+            selections
+                .iter()
+                .filter(|selection| {
+                    selection.local
+                        && node.span.start <= selection.range.start
+                        && selection.covers(segment.range)
+                })
+                .map(|selection| selection.condition.clone())
+                .collect(),
+        );
+        guards.push(Predicate::Or(vec![printed.negated(), indented]));
     }
     memo.normalize(Predicate::all(guards))
 }

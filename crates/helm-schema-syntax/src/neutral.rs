@@ -598,6 +598,131 @@ fn neutral_multi_chunk_manifest(
     true
 }
 
+/// A span that a rendered text holds once, not at all, or, when `repeatable`, any number of times.
+#[derive(Clone, Copy, Debug)]
+pub struct OptionalSpan {
+    /// The bytes in the text that holds every span once.
+    pub span: Span,
+    /// Whether copies of the span can follow each other.
+    pub repeatable: bool,
+}
+
+/// Which of `optional` are pieces of the text of a block scalar whose absence, together with that
+/// of any others, moves no node of the document: the reader finds the block scalar in the same
+/// place, or refuses the text.
+///
+/// `optional` holds every optional span of the text; two of them are disjoint or one encloses the
+/// other. A line is content of the block scalar as long as its indentation is printed. So a piece
+/// can be missing if it is made of whole lines, or if it begins behind the indentation of its
+/// line and ends inside a line, and whatever prints that indentation, when it is optional too,
+/// begins behind one itself.
+#[must_use]
+pub fn neutral_block_text(owned: &YamlOwnership, optional: &[OptionalSpan]) -> Vec<bool> {
+    let text = &owned.skeleton.text;
+    let mut accepted = vec![false; optional.len()];
+    if !text_is_safe_for_neutral(text) {
+        return accepted;
+    }
+    for block in &owned.blocks {
+        let Some(node) = owned.nodes.get(block.node).filter(|node| !node.key) else {
+            continue;
+        };
+        let Some(content) = BlockContent::of(text, node.span) else {
+            continue;
+        };
+        let mut inside: Vec<usize> = (0..optional.len())
+            .filter(|&index| {
+                optional
+                    .get(index)
+                    .is_some_and(|piece| content.holds(text, piece.span))
+            })
+            .collect();
+        inside.sort_by_key(|&index| optional.get(index).map(|piece| piece.span.start));
+        let mut anchored = vec![false; optional.len()];
+        for &index in &inside {
+            let Some(&OptionalSpan { span, repeatable }) = optional.get(index) else {
+                continue;
+            };
+            let behind_indentation =
+                content
+                    .indentation_before(text, span.start)
+                    .is_some_and(|indentation| {
+                        optional.iter().zip(&anchored).all(|(other, &anchored)| {
+                            let encloses =
+                                other.span.start <= span.start && span.end <= other.span.end;
+                            let apart = other.span.end <= indentation.start
+                                || indentation.end <= other.span.start;
+                            encloses || apart || anchored
+                        })
+                    })
+                    && (!repeatable || content.indented_after(text, span));
+            if let Some(slot) = anchored.get_mut(index) {
+                *slot = behind_indentation;
+            }
+            if let Some(slot) = accepted.get_mut(index) {
+                *slot = has_whole_line_bounds(text, span, repeatable)
+                    || behind_indentation && text.as_bytes().get(span.end - 1) != Some(&b'\n');
+            }
+        }
+    }
+    accepted
+}
+
+/// The lines of a block scalar behind its header.
+struct BlockContent {
+    /// From the line break that ends the header line to the end of the last line.
+    span: Span,
+    /// The indentation the reader detects on the first line that is not blank.
+    indentation: usize,
+}
+
+impl BlockContent {
+    fn of(text: &str, block: Span) -> Option<Self> {
+        let blank = |line: &&str| line.trim_end_matches('\n').bytes().all(|byte| byte == b' ');
+        let header = text.get(block.start..block.end)?.find('\n')?;
+        let start = block.start + header;
+        let indentation = text
+            .get(start + 1..block.end)?
+            .lines()
+            .find(|line| !blank(line))
+            .map(|line| line.len() - line.trim_start_matches(' ').len())?;
+        (indentation > 0).then_some(Self {
+            span: Span::new(start, block.end),
+            indentation,
+        })
+    }
+
+    fn holds(&self, text: &str, piece: Span) -> bool {
+        let last_break = text.as_bytes().get(self.span.end) == Some(&b'\n');
+        piece.start < piece.end
+            && self.span.start <= piece.start
+            && piece.end <= self.span.end + usize::from(last_break)
+    }
+
+    /// The line break and the spaces that make the line of `at` content, if `at` stands behind them.
+    fn indentation_before(&self, text: &str, at: usize) -> Option<Span> {
+        let line_break = text.get(..at)?.rfind('\n')?;
+        let end = line_break + 1 + self.indentation;
+        (self.span.start <= line_break
+            && end <= at
+            && text
+                .get(line_break + 1..end)?
+                .bytes()
+                .all(|byte| byte == b' '))
+        .then_some(Span::new(line_break, end))
+    }
+
+    /// Whether a copy of `piece` behind another one begins behind an indentation again.
+    fn indented_after(&self, text: &str, piece: Span) -> bool {
+        text.get(piece.start..piece.end).is_some_and(|copy| {
+            copy.rsplit_once('\n').is_none_or(|(_, tail)| {
+                tail.len() >= self.indentation
+                    && tail.bytes().take(self.indentation).all(|byte| byte == b' ')
+            })
+        })
+    }
+}
+
 /// Rejects chunks where go-yaml closed the first document before EOF (for example a root
 /// collection at column > 0 followed by a line at a smaller column), because unparsed trailing
 /// content can interact with removal or duplication (caught by Law R fuzzing).
@@ -738,14 +863,19 @@ fn ends_with_block_trailing_blanks(
         })
 }
 
+/// Whether `span` is made of whole lines, with the line break behind each or the one before each.
+///
+/// A span that ends behind a line break has to begin a line. Otherwise it takes the break of the
+/// line it begins in along, and the line behind it continues that one as soon as the next line
+/// break is missing with another span.
 fn has_whole_line_bounds(text: &str, span: Span, repeatable: bool) -> bool {
     let bytes = text.as_bytes();
-    let after_lf = (span.start == 0 || bytes.get(span.start - 1) == Some(&b'\n'))
-        && (bytes.get(span.end.saturating_sub(1)) == Some(&b'\n')
-            || (!repeatable && span.end == text.len()));
-    let at_lf = bytes.get(span.start) == Some(&b'\n')
-        && (span.end == text.len() || bytes.get(span.end) == Some(&b'\n'));
-    after_lf || at_lf
+    let begins_line = span.start == 0 || bytes.get(span.start - 1) == Some(&b'\n');
+    let ends_line = bytes.get(span.end.saturating_sub(1)) == Some(&b'\n');
+    let ends_text = span.end == text.len();
+    let between_breaks = bytes.get(span.start) == Some(&b'\n')
+        && (ends_text || bytes.get(span.end) == Some(&b'\n') && !ends_line);
+    begins_line && (ends_line || ends_text && !repeatable) || between_breaks
 }
 
 fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: bool) -> bool {

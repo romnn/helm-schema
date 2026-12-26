@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+data:
+  app.conf: |
+    port = 1{{ if .Values.a }} # c
+{{ end }}{{ if .Values.b }}
+  other: "1"
+{{ end }}immutable: {{ .Values.immutable }}

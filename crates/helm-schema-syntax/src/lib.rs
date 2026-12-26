@@ -65,8 +65,9 @@ pub use helm_yaml::{
     transport_documents,
 };
 pub use neutral::{
-    ManifestChunk, neutral, neutral_group_parent, neutral_in_safe_text, neutral_manifest,
-    neutral_manifest_in_safe_text, split_manifest_ranges, text_is_safe_for_neutral,
+    ManifestChunk, OptionalSpan, neutral, neutral_block_text, neutral_group_parent,
+    neutral_in_safe_text, neutral_manifest, neutral_manifest_in_safe_text, split_manifest_ranges,
+    text_is_safe_for_neutral,
 };
 pub use rendered::{
     BodyLayout, BranchChoice, HoleShape, HoleShapes, LayoutUncertainty, MAX_LAYOUT_STATES,

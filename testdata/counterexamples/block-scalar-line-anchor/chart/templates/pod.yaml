@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: c
+      image: nginx
+      args:
+        - |
+          first
+          {{ if .Values.a }}arm1
+          arm1b{{ else }}arm2
+{{ end }}  hostNetwork: {{ .Values.hostNetwork }}

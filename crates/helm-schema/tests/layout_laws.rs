@@ -2856,7 +2856,7 @@ fn astra_f4_eof_double_quoted_scalar_inactive_branch_not_falsely_rejected() -> e
     Ok(())
 }
 
-/// Astra S1 v2 Finding 5b: `region_inside_block_scalar` must not accept deleting a block
+/// Astra S1 v2 Finding 5b: the rule for block scalars must not accept deleting a block
 /// scalar's sole first content line when doing so exposes an indented `# end` comment that
 /// lowers inferred indentation and turns `# end` into the block scalar's decoded content.
 #[test]
@@ -4136,6 +4136,126 @@ fn check_law(
     let (have, want) = verdicts(template, &defaults, &cases)?;
     sim_assert_eq!(have: have, want: want, "{label}");
     Ok(())
+}
+
+/// The lines a block scalar opens with can depend on the values: the text differs, but every path
+/// of the file stays where it is.
+#[test]
+fn optional_lines_of_block_scalars_leave_the_file_typed() -> eyre::Result<()> {
+    const SCRIPTS: usize = 6;
+    let containers = (0..SCRIPTS)
+        .map(|index| {
+            format!(
+                concat!(
+                    "    - name: c{index}\n",
+                    "      image: nginx\n",
+                    "      command:\n",
+                    "        - sh\n",
+                    "        - |\n",
+                    "          {{{{- if .Values.tls{index} }}}}\n",
+                    "          exec server --tls\n",
+                    "          {{{{- else }}}}\n",
+                    "          exec server\n",
+                    "          {{{{- end }}}}\n",
+                    "          {{{{- if .Values.probe{index} }}}}\n",
+                    "            - indented: {{{{ .Values.probe{index} }}}}\n",
+                    "          {{{{- end }}}}\n",
+                ),
+                index = index,
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let mut defaults = json!({});
+    if let Some(entries) = defaults.as_object_mut() {
+        entries.extend((0..SCRIPTS).flat_map(|index| {
+            [
+                (format!("tls{index}"), json!(false)),
+                (format!("probe{index}"), json!("")),
+            ]
+        }));
+    }
+    let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+    cases.extend(wrong_types("", &json!({})));
+    for index in [0, SCRIPTS - 1] {
+        let probe = json!({ format!("probe{index}"): "a: b" });
+        cases.push((format!("probe {index}"), probe, true));
+        let tls = json!({ format!("tls{index}"): true });
+        cases.push((format!("tls {index}"), tls.clone(), true));
+        cases.extend(wrong_types(&format!("tls {index}, "), &tls));
+    }
+    check_law(
+        "block scalars",
+        &pod_with(&containers, ""),
+        &defaults,
+        &cases,
+    )
+}
+
+/// Choices inside a block scalar are text of one value, wherever they begin or end in its lines,
+/// behind blank lines too. However many stand beside each other, the fields around the block
+/// scalar keep their types.
+#[test]
+fn choices_inside_a_block_scalar_leave_the_file_typed() -> eyre::Result<()> {
+    const ROUTES: usize = 6;
+    let routes = (0..ROUTES)
+        .map(|index| {
+            format!(
+                concat!(
+                    "            {{{{- if .Values.route{index} }}}}\n",
+                    "              route{index}{{{{ if .Values.weight{index} }}}} = 5{{{{ end }}}},\n",
+                    "            {{{{- end }}}}\n",
+                ),
+                index = index,
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let containers = format!(
+        concat!(
+            "      command:\n",
+            "        - sh\n",
+            "        - |\n",
+            "            # routes\n",
+            "\n",
+            "            routes = [\n",
+            "{routes}",
+            "            ]\n",
+            "\n",
+            "            {{{{- if .Values.cluster }}}}\n",
+            "            cluster {{\n",
+            "\n",
+            "              {{{{- if .Values.tls }}}}\n",
+            "              tls: {{ key: x }}\n",
+            "              {{{{- end }}}}\n",
+            "            }}\n",
+            "            {{{{- end }}}}\n",
+            "            port: 1\n",
+        ),
+        routes = routes,
+    );
+    let names = (0..ROUTES)
+        .flat_map(|index| [format!("route{index}"), format!("weight{index}")])
+        .chain(["cluster".to_owned(), "tls".to_owned()]);
+    let every = |value: bool| -> Value {
+        names
+            .clone()
+            .map(|name| (name, json!(value)))
+            .collect::<serde_json::Map<_, _>>()
+            .into()
+    };
+    let some = json!({"route1": true, "weight1": true, "route4": true, "cluster": true});
+    let mut cases = Vec::new();
+    for (label, values) in [("none", json!({})), ("some", some), ("all", every(true))] {
+        cases.push((label.to_owned(), values.clone(), true));
+        cases.extend(wrong_types(&format!("{label}, "), &values));
+    }
+    check_law(
+        "choices inside a block scalar",
+        &pod_with(&containers, ""),
+        &every(false),
+        &cases,
+    )
 }
 
 /// Helm deletes `<no value>` from a rendered file. A missing value costs no other claim of its

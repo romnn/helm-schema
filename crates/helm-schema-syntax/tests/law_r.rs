@@ -10,9 +10,9 @@ use base64::Engine as _;
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_goyaml::stages::{SplitEvent, Splitter};
 use helm_schema_syntax::{
-    LayoutUncertainty, ManifestChunk, Skeleton, SkeletonSegment, Span, YamlOwnership,
+    LayoutUncertainty, ManifestChunk, OptionalSpan, Skeleton, SkeletonSegment, Span, YamlOwnership,
     first_document_ownership, first_document_ownership_with_error_line, neutral,
-    neutral_group_parent, neutral_manifest,
+    neutral_block_text, neutral_group_parent, neutral_manifest,
 };
 use indoc::indoc;
 use serde_json::{Value, json};
@@ -347,30 +347,77 @@ fn parse_manifest_chunks(text: &str) -> eyre::Result<Vec<(Span, usize, YamlOwner
     Ok(parsed)
 }
 
-/// Renders a marked document by repeating each group `counts[i]` times (`0`, `1`, or `2`).
+/// Renders a marked document by repeating each group `counts[i]` times. `groups` holds a group
+/// before the ones inside it.
 fn render_with_counts(text: &str, groups: &[Span], counts: &[usize]) -> String {
+    fn render(text: &str, within: Span, groups: &[(Span, usize)], out: &mut String) {
+        let mut at = within.start;
+        let mut rest = groups;
+        while let Some((&(span, count), behind)) = rest.split_first() {
+            let inside = behind.partition_point(|(other, _)| other.start < span.end);
+            let (inside, behind) = behind.split_at(inside);
+            out.push_str(text.get(at..span.start).unwrap_or_default());
+            for _ in 0..count {
+                render(text, span, inside, out);
+            }
+            at = span.end;
+            rest = behind;
+        }
+        out.push_str(text.get(at..within.end).unwrap_or_default());
+    }
+    let groups: Vec<(Span, usize)> = groups.iter().copied().zip(counts.iter().copied()).collect();
     let mut out = String::new();
-    let mut cursor = 0_usize;
-    for (span, &count) in groups.iter().zip(counts) {
-        if let Some(prefix) = text.get(cursor..span.start) {
-            out.push_str(prefix);
-        }
-        let body = text.get(span.start..span.end).unwrap_or_default();
-        for _ in 0..count {
-            out.push_str(body);
-        }
-        cursor = span.end;
-    }
-    if let Some(tail) = text.get(cursor..) {
-        out.push_str(tail);
-    }
+    render(text, Span::new(0, text.len()), &groups, &mut out);
     out
+}
+
+/// How the lines of a block scalar are compared.
+#[derive(Clone, Copy)]
+enum BlockLines {
+    Exactly,
+    /// The region is a piece of a block scalar's text.
+    NotAtAll,
+}
+
+impl BlockLines {
+    fn compared(self, placement: &ScalarPlacement) -> ScalarPlacement {
+        let mut placement = placement.clone();
+        if matches!(self, Self::NotAtAll)
+            && matches!(placement.style.as_str(), "literal" | "folded")
+        {
+            placement.value.clear();
+        }
+        placement
+    }
+}
+
+/// Which regions a certificate accepts, and what it promises about block scalars.
+struct Certificate<'a> {
+    accepts: &'a dyn Fn(Span, bool) -> bool,
+    /// Whether one loop may print both regions, in any order.
+    one_loop: &'a dyn Fn(Span, Span) -> bool,
+    block_lines: BlockLines,
+}
+
+/// How often each region is printed: a region inside others as often as all of them together.
+fn printed_counts(groups: &[Span], counts: &[usize]) -> Vec<usize> {
+    groups
+        .iter()
+        .map(|group| {
+            groups
+                .iter()
+                .zip(counts)
+                .filter(|(outer, _)| outer.start <= group.start && group.end <= outer.end)
+                .map(|(_, count)| count)
+                .product()
+        })
+        .collect()
 }
 
 /// Checks Law R for one single-document variant against the baseline full-parse Go placements.
 ///
 /// Every placement from `base_outside` (nodes outside every group) and `base_by_group[g]`
-/// (multiplied by `counts[g]`) must match the multiset of Go's placements on `variant`.
+/// (multiplied by how often `g` is printed) must match the multiset of Go's placements on `variant`.
 fn check_variant_against_base(
     label: &str,
     variant: &str,
@@ -378,6 +425,7 @@ fn check_variant_against_base(
     base_outside: &[ScalarPlacement],
     base_by_group: &[Vec<ScalarPlacement>],
     counts: &[usize],
+    block_lines: BlockLines,
 ) -> eyre::Result<()> {
     let Some(actual) = go_scalar_placements(reply)? else {
         // Go rejected this variant; Law R requires every accepted parse to preserve paths.
@@ -385,18 +433,18 @@ fn check_variant_against_base(
     };
     let mut expected: BTreeMap<ScalarPlacement, usize> = BTreeMap::new();
     for item in base_outside {
-        *expected.entry(item.clone()).or_default() += 1;
+        *expected.entry(block_lines.compared(item)).or_default() += 1;
     }
     for (group_items, &count) in base_by_group.iter().zip(counts) {
         if count > 0 {
             for item in group_items {
-                *expected.entry(item.clone()).or_default() += count;
+                *expected.entry(block_lines.compared(item)).or_default() += count;
             }
         }
     }
     let mut got: BTreeMap<ScalarPlacement, usize> = BTreeMap::new();
-    for item in actual {
-        *got.entry(item).or_default() += 1;
+    for item in &actual {
+        *got.entry(block_lines.compared(item)).or_default() += 1;
     }
     if got != expected {
         eyre::bail!(
@@ -425,7 +473,8 @@ fn partition_base_placements(
         if let Some((g_idx, _)) = char_groups
             .iter()
             .enumerate()
-            .find(|&(_, &(ga, gb))| ga <= start_idx && start_idx < gb)
+            .filter(|&(_, &(ga, gb))| ga <= start_idx && start_idx < gb)
+            .min_by_key(|&(_, &(ga, gb))| gb - ga)
         {
             if let Some(slot) = by_group.get_mut(g_idx) {
                 slot.push(placement);
@@ -439,21 +488,31 @@ fn partition_base_placements(
 
 fn extract_marked_groups(marked: &str) -> eyre::Result<(String, Vec<Span>)> {
     let mut text = String::new();
-    let mut groups = Vec::new();
-    let mut rest = marked;
-    while let Some(open) = rest.find("[[") {
-        let (before, after_open) = rest.split_at(open);
-        text.push_str(before);
-        let group_start = text.len();
-        let after_marker = after_open.get(2..).ok_or_eyre("bad [[")?;
-        let close = after_marker.find("]]").ok_or_eyre("missing ]]")?;
-        let (body, after_close) = after_marker.split_at(close);
-        text.push_str(body);
-        let group_end = text.len();
-        groups.push(Span::new(group_start, group_end));
-        rest = after_close.get(2..).ok_or_eyre("bad ]]")?;
+    let mut groups: Vec<Span> = Vec::new();
+    let mut open = Vec::new();
+    let mut remaining = marked;
+    while let Some(at) = remaining
+        .find("[[")
+        .into_iter()
+        .chain(remaining.find("]]"))
+        .min()
+    {
+        let (piece, bracket) = remaining.split_at(at);
+        text.push_str(piece);
+        if bracket.starts_with("[[") {
+            open.push(groups.len());
+            groups.push(Span::new(text.len(), text.len()));
+        } else {
+            let group = open
+                .pop()
+                .and_then(|index: usize| groups.get_mut(index))
+                .ok_or_eyre("]] without [[")?;
+            group.end = text.len();
+        }
+        remaining = bracket.get(2..).unwrap_or_default();
     }
-    text.push_str(rest);
+    eyre::ensure!(open.is_empty(), "missing ]]");
+    text.push_str(remaining);
     Ok((text, groups))
 }
 
@@ -473,17 +532,44 @@ fn verify_doc_groups_against_go(
     base_reply: &Value,
     check_interleavings: bool,
 ) -> eyre::Result<GroupVerificationCounts> {
+    verify_certified_groups_against_go(
+        oracle,
+        label,
+        text,
+        groups,
+        base_reply,
+        check_interleavings,
+        &Certificate {
+            accepts: &|span, repeatable| neutral(owned, span, repeatable),
+            one_loop: &|one, other| {
+                let parent = neutral_group_parent(owned, one);
+                parent.is_some() && parent == neutral_group_parent(owned, other)
+            },
+            block_lines: BlockLines::Exactly,
+        },
+    )
+}
+
+fn verify_certified_groups_against_go(
+    oracle: &mut Oracle,
+    label: &str,
+    text: &str,
+    groups: &[Span],
+    base_reply: &Value,
+    check_interleavings: bool,
+    certificate: &Certificate<'_>,
+) -> eyre::Result<GroupVerificationCounts> {
     let (base_outside, base_by_group) = partition_base_placements(text, groups, base_reply);
     let mut accepted_once = Vec::new();
     let mut accepted_repeat = Vec::new();
     let mut refused = 0_usize;
     for (idx, &span) in groups.iter().enumerate() {
-        if neutral(owned, span, false) {
+        if (certificate.accepts)(span, false) {
             accepted_once.push(idx);
         } else {
             refused += 1;
         }
-        if neutral(owned, span, true) {
+        if (certificate.accepts)(span, true) {
             accepted_repeat.push(idx);
         }
     }
@@ -520,17 +606,25 @@ fn verify_doc_groups_against_go(
     let refs: Vec<&str> = batch_texts.iter().map(String::as_str).collect();
     let replies = oracle.v2_batch(&refs)?;
     for ((variant, counts), reply) in batch_texts.iter().zip(&batch_counts).zip(&replies) {
-        check_variant_against_base(label, variant, reply, &base_outside, &base_by_group, counts)?;
+        check_variant_against_base(
+            label,
+            variant,
+            reply,
+            &base_outside,
+            &base_by_group,
+            &printed_counts(groups, counts),
+            certificate.block_lines,
+        )?;
     }
     let interleavings = if check_interleavings {
         verify_adjacent_interleavings(
             oracle,
             label,
             text,
-            owned,
             groups,
             &base_outside,
             &base_by_group,
+            certificate,
         )?
     } else {
         0
@@ -543,34 +637,37 @@ fn verify_doc_groups_against_go(
     })
 }
 
+/// Prints two bodies of one loop, which stand one behind the other, in both orders.
 fn verify_adjacent_interleavings(
     oracle: &mut Oracle,
     label: &str,
     text: &str,
-    owned: &YamlOwnership,
     groups: &[Span],
     base_outside: &[ScalarPlacement],
     base_by_group: &[Vec<ScalarPlacement>],
+    certificate: &Certificate<'_>,
 ) -> eyre::Result<usize> {
     let mut checked = 0_usize;
-    for (idx, pair) in groups.windows(2).enumerate() {
-        let (Some(&s1), Some(&s2)) = (pair.first(), pair.get(1)) else {
-            continue;
-        };
-        if s1.end == s2.start
-            && neutral(owned, s1, true)
-            && neutral(owned, s2, true)
-            && neutral_group_parent(owned, s1).is_some()
-            && neutral_group_parent(owned, s1) == neutral_group_parent(owned, s2)
-        {
-            let mut interleaved = String::new();
-            interleaved.push_str(text.get(..s1.start).unwrap_or_default());
-            interleaved.push_str(text.get(s2.start..s2.end).unwrap_or_default());
-            interleaved.push_str(text.get(s1.start..s1.end).unwrap_or_default());
-            interleaved.push_str(text.get(s2.start..s2.end).unwrap_or_default());
-            interleaved.push_str(text.get(s2.end..).unwrap_or_default());
+    for &one in groups {
+        for (index, &other) in groups.iter().enumerate() {
+            if one.end != other.start
+                || !(certificate.accepts)(one, true)
+                || !(certificate.accepts)(other, true)
+                || !(certificate.one_loop)(one, other)
+            {
+                continue;
+            }
+            let piece = |span: Span| text.get(span.start..span.end).unwrap_or_default();
+            let interleaved = [
+                piece(Span::new(0, one.start)),
+                piece(other),
+                piece(one),
+                piece(other),
+                piece(Span::new(other.end, text.len())),
+            ]
+            .concat();
             let mut counts = vec![1_usize; groups.len()];
-            if let Some(slot) = counts.get_mut(idx + 1) {
+            if let Some(slot) = counts.get_mut(index) {
                 *slot = 2;
             }
             let reply = oracle
@@ -584,7 +681,8 @@ fn verify_adjacent_interleavings(
                 &reply,
                 base_outside,
                 base_by_group,
-                &counts,
+                &printed_counts(groups, &counts),
+                certificate.block_lines,
             )?;
             checked += 1;
         }
@@ -839,8 +937,11 @@ const ADVERSARIAL_SINGLE_DOC_CASES: &[(&str, &str, bool, bool)] = &[
         true,
         true,
     ),
+    // --- Negative cases (MUST refuse) ---
+    // Alone the region could be missing, but not together with one that begins at the line break
+    // behind it: `c` would continue the line of `a`.
     (
-        "helm-trim-lf-to-lf-keep-block-scalar-repeat-blank-hazard",
+        "helm-trim-lf-to-lf-ends-behind-a-line-break",
         indoc! {"
             a: v1[[
             b: |+
@@ -848,10 +949,9 @@ const ADVERSARIAL_SINGLE_DOC_CASES: &[(&str, &str, bool, bool)] = &[
             ]]
             c: v2
         "},
-        true,
+        false,
         false,
     ),
-    // --- Negative cases (MUST refuse) ---
     (
         "open-slot-pair-captures-deeper-child",
         indoc! {"
@@ -1140,7 +1240,15 @@ fn law_r_adversarial_single_document() -> eyre::Result<()> {
         let (outside, by_group) = partitioned
             .get(name)
             .ok_or_eyre("missing partitioned baseline")?;
-        check_variant_against_base(name, variant, reply, outside, by_group, &[count])?;
+        check_variant_against_base(
+            name,
+            variant,
+            reply,
+            outside,
+            by_group,
+            &[count],
+            BlockLines::Exactly,
+        )?;
     }
 
     oracle.finish()?;
@@ -1849,4 +1957,334 @@ fn law_r_fuzzed_block_yaml_against_go_oracle() -> eyre::Result<()> {
     );
     oracle.finish()?;
     Ok(())
+}
+
+/// Pieces of block scalars and which of them can be missing. Where one cannot, the Go reader finds
+/// another key once it is left out.
+/// `[[…]]` marks a span, `true` that one of the certificates allows it to be missing.
+const UNION_CASES: &[(&str, &str, &[bool])] = &[
+    (
+        "pieces-that-end-inside-a-line",
+        indoc! {"
+            data:
+              nats.conf: |
+                routes = [[[
+                  a,]][[
+                  b]][[,c]]
+                ]
+              next: 1
+        "},
+        &[true, true, true],
+    ),
+    (
+        "piece-behind-a-blank-line",
+        "a: |\n  x\n[[\n  y]]z: 1\nb: 1\n",
+        &[false],
+    ),
+    (
+        "piece-behind-an-optional-line-after-a-blank-one",
+        "a: |\n  x\n[[\n  y]][[\n  z]]w: 1\nb: 1\n",
+        &[true, false],
+    ),
+    (
+        "piece-behind-the-header",
+        "a: |[[\n  y]]z: 1\nb: 1\n",
+        &[false],
+    ),
+    (
+        "piece-that-holds-an-indentation",
+        "a: |\n  x\n[[  ]]y\nb: 1\n",
+        &[false],
+    ),
+    (
+        "choice-of-the-first-line",
+        "a: |[[\n  one\n    two]][[\n  three]]\n  four\nb: 1\n",
+        &[true, true],
+    ),
+    (
+        "piece-that-ends-behind-a-line-break",
+        "a: |\n  x[[y\n]]  z\nb: 1\n",
+        &[false],
+    ),
+    (
+        "piece-with-the-line-break-behind-the-scalar",
+        "a: |\n  x[[\n  y\n]]b: 1\n",
+        &[false],
+    ),
+    (
+        "last-line-behind-an-optional-line-break",
+        "a: |\n  x[[ # c\n]][[  y\n]]b: 1\n",
+        &[false, true],
+    ),
+    (
+        "optional-last-lines",
+        "a: |\n  x\n[[  y\n]][[  z\n]]b: 1\n",
+        &[true, true],
+    ),
+    (
+        "optional-last-line-inside-optional-lines",
+        "a: |\n  x\n[[  y\n[[  z\n]]]]b: 1\n",
+        &[true, true],
+    ),
+    (
+        "optional-line-inside-a-piece-that-ends-the-scalar",
+        "a: |\n  x[[ # c\n[[  z\n]]]]b: 1\n",
+        &[false, true],
+    ),
+    (
+        "piece-that-ends-behind-a-line-break-before-a-key",
+        "a:\n  k: |\n    x[[ # c\n]][[\n  l: 1\n]]b: 1\n",
+        &[false, true],
+    ),
+    (
+        "lines-between-two-line-breaks-before-a-key",
+        "a:\n  k: |\n    x[[\n    y\n]][[\n  l: 1\n]]b: 1\n",
+        &[false, true],
+    ),
+    (
+        "keys-between-two-line-breaks-behind-a-comment",
+        "a:\n  k: v # c[[\n  l: 1\n]][[\n  m: 1\n]]b: 1\n",
+        &[false, true],
+    ),
+    (
+        "keys-behind-a-line-that-stays",
+        "a:\n  k: v # c[[\n  l: 1]][[\n  m: 1]]\nb: 1\n",
+        &[true, true],
+    ),
+    (
+        "line-that-ends-with-another-line-break",
+        "a: |\n  x\r[[\n  y\n]]b: 1\n",
+        &[false],
+    ),
+];
+
+/// The layout takes a span for optional if either certificate allows it, so both together have to
+/// keep the document in every combination.
+#[test]
+fn spans_of_either_certificate_can_be_missing_in_any_combination() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    let mut rng = FuzzRng(0x5eed_b10c_7e27_0001);
+    let mut texts = Vec::new();
+    for (label, marked, want) in UNION_CASES {
+        let (text, groups) = extract_marked_groups(marked)?;
+        texts.push(((*label).to_owned(), text, groups, Some(*want)));
+    }
+    for index in 0..12_000_usize {
+        let marked = random_document_with_a_block_scalar(&mut rng);
+        let (text, groups) = extract_marked_groups(&marked)?;
+        texts.push((format!("text {index}"), text, groups, None));
+    }
+    let (mut accepted, mut variants, mut interleavings) = (0_usize, 0_usize, 0_usize);
+    let mut both_certificates = 0_usize;
+    for (label, text, groups, want) in &texts {
+        let owned = parse_owned(text);
+        let reply = oracle.v2_batch(&[text.as_str()])?;
+        let base = reply.first().ok_or_eyre("missing base reply")?;
+        let read = go_scalar_placements(base)?.is_some();
+        let Some(owned) = owned.ok().filter(|_| read) else {
+            eyre::ensure!(want.is_none(), "{label} is not read: {text:?}");
+            continue;
+        };
+        let chunks = [ManifestChunk {
+            scope: Span::new(0, text.len()),
+            offset: 0,
+            ownership: &owned,
+        }];
+        let block_text = |repeatable: bool| {
+            let optional: Vec<OptionalSpan> = groups
+                .iter()
+                .map(|&span| OptionalSpan { span, repeatable })
+                .collect();
+            neutral_block_text(&owned, &optional)
+        };
+        let (once, repeated) = (block_text(false), block_text(true));
+        let in_block = |span: Span, repeatable: bool| {
+            groups
+                .iter()
+                .position(|group| *group == span)
+                .and_then(|index| if repeatable { &repeated } else { &once }.get(index))
+                == Some(&true)
+        };
+        let beside = |span: Span| neutral_manifest(text, &chunks, span, false);
+        let accepts = |span: Span, repeatable: bool| {
+            in_block(span, repeatable) || neutral_manifest(text, &chunks, span, repeatable)
+        };
+        if let Some(want) = want {
+            let have: Vec<bool> = groups.iter().map(|&span| accepts(span, false)).collect();
+            sim_assert_eq!(have: have.as_slice(), want: *want, "{label}");
+        }
+        both_certificates += usize::from(
+            once.contains(&true)
+                && groups
+                    .iter()
+                    .any(|&span| !in_block(span, false) && beside(span)),
+        );
+        let counts = verify_certified_groups_against_go(
+            &mut oracle,
+            label,
+            text,
+            groups,
+            base,
+            true,
+            &Certificate {
+                accepts: &accepts,
+                one_loop: &|one, other| {
+                    let parent = |span| neutral_group_parent(&owned, span);
+                    match (in_block(one, true), in_block(other, true)) {
+                        (true, true) => true,
+                        (false, false) => {
+                            parent(one).is_none()
+                                || parent(other).is_none()
+                                || parent(one) == parent(other)
+                        }
+                        (true, false) => parent(other).is_none(),
+                        (false, true) => parent(one).is_none(),
+                    }
+                },
+                block_lines: BlockLines::NotAtAll,
+            },
+        )?;
+        accepted += counts.accepted;
+        variants += counts.variants;
+        interleavings += counts.interleavings;
+    }
+    assert!(accepted >= 3000, "accepted spans: {accepted}");
+    assert!(variants >= 10_000, "checked variants: {variants}");
+    assert!(
+        interleavings >= 100,
+        "loop bodies in both orders: {interleavings}"
+    );
+    assert!(
+        both_certificates >= 300,
+        "texts that need both: {both_certificates}"
+    );
+    oracle.finish()
+}
+
+/// A block scalar at some place of a document, with optional spans anywhere, beside and inside each
+/// other.
+fn random_document_with_a_block_scalar(rng: &mut FuzzRng) -> String {
+    /// What stands before the block scalar, its column, a neighbour of it, and the end.
+    const PLACES: &[(&str, usize, &str, &str)] = &[
+        ("before: 1 # c\nkey: ", 0, "key: 1", "after: 2\n"),
+        ("before: 1\nkey:\n  - ", 2, "  - x", "after: 2\n"),
+        (
+            "before: 1\nkey:\n  m: x # c\n  n: ",
+            2,
+            "  key: 1",
+            "after: 2\n",
+        ),
+        (
+            "before: 1\nkey:\n  m:\n    n: ",
+            4,
+            "    key: x",
+            "after: 2\n",
+        ),
+    ];
+    const HEADERS: &[&str] = &[
+        "|", "|", "|-", "|+", ">", ">-", ">+", "|1", "|2", "|2-", "|4", ">2+", "| # c",
+    ];
+    const WORDS: &[&str] = &[
+        "a", "b: c", "- d", "# e", "\"f", "{g", "key: |", "x # y", "? z", "*i", "&j k", ": n", "}",
+        ",", "", "\t", "o\tp",
+    ];
+    const LINE_BREAKS: &[&str] = &["\r", "\r\n", "\u{85}", "\u{2028}", "\u{2029}"];
+    const COMMENTS: &[&str] = &["", "# end\n", "  # end\n"];
+    let pick = |rng: &mut FuzzRng, items: &[&'static str]| {
+        items
+            .get(rng.pick(items.len()))
+            .copied()
+            .unwrap_or_default()
+    };
+    let (before, column, neighbour, after) = PLACES
+        .get(rng.pick(PLACES.len()))
+        .copied()
+        .unwrap_or_default();
+    let mut text = format!("{before}{}\n", pick(rng, HEADERS));
+    let mut words = vec![text.len() - 1];
+    let indent = column + 1 + rng.pick(4);
+    for line in 0..=rng.pick(4) {
+        if line > 0 && rng.pick(3) == 0 {
+            text.push_str(&" ".repeat(rng.pick(indent + 3)));
+        } else {
+            let deeper = if line == 0 { 0 } else { rng.pick(5) };
+            text.push_str(&" ".repeat(indent + deeper));
+            text.push_str(pick(rng, WORDS));
+            words.push(text.len());
+            text.push_str(pick(rng, WORDS));
+        }
+        let other_break = rng.pick(20) == 0;
+        text.push_str(if other_break {
+            pick(rng, LINE_BREAKS)
+        } else {
+            "\n"
+        });
+    }
+    text.push_str(pick(rng, COMMENTS));
+    for index in 0..rng.pick(3) {
+        if rng.pick(2) == 0 {
+            text.push('\n');
+        }
+        text.push_str(&neighbour.replace("key", &format!("key{index}")));
+        words.push(text.len());
+        text.push_str(if rng.pick(3) == 0 { " # c\n" } else { "\n" });
+    }
+    if rng.pick(3) == 0 {
+        text.push('\n');
+    }
+    text.push_str(after);
+
+    // Choices of a template mostly begin and end at a line break or between two words, and
+    // sometimes inside the indentation of the line behind them.
+    let breaks: Vec<usize> = text
+        .match_indices('\n')
+        .flat_map(|(at, _)| [at, at + 1])
+        .collect();
+    let indentations: Vec<usize> = text.match_indices(' ').map(|(at, _)| at).collect();
+    let anywhere: Vec<usize> = text
+        .char_indices()
+        .map(|(at, _)| at)
+        .chain([text.len()])
+        .collect();
+    let mut spans: Vec<Span> = Vec::new();
+    for _ in 0..=rng.pick(6) {
+        let mut cut = |from: usize| {
+            let places = match rng.pick(8) {
+                0 => &anywhere,
+                1 | 2 => &words,
+                3 => &indentations,
+                _ => &breaks,
+            };
+            // Mostly a near place: a span over half the document is seldom allowed.
+            let near = places.partition_point(|&at| at < from);
+            let reach = if from == 0 { places.len() } else { 5 };
+            places.get(near + rng.pick(reach)).copied()
+        };
+        let start = match spans.last() {
+            // Where one choice ends, the next one often begins.
+            Some(last) if last.end % 2 == 0 => last.end,
+            _ => cut(0).unwrap_or_default(),
+        };
+        let span = Span::new(start, cut(start + 1).unwrap_or(text.len()));
+        let nests = |other: &Span| {
+            span.end <= other.start
+                || other.end <= span.start
+                || span.start <= other.start && other.end <= span.end
+                || other.start <= span.start && span.end <= other.end
+        };
+        if span.start < span.end && !spans.contains(&span) && spans.iter().all(nests) {
+            spans.push(span);
+        }
+    }
+    let mut marked = String::new();
+    for at in anywhere {
+        for _ in spans.iter().filter(|span| span.end == at) {
+            marked.push_str("]]");
+        }
+        for _ in spans.iter().filter(|span| span.start == at) {
+            marked.push_str("[[");
+        }
+        marked.extend(text.get(at..).and_then(|rest| rest.chars().next()));
+    }
+    marked
 }

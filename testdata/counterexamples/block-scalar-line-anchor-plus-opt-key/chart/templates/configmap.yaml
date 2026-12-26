@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+data:
+  app.conf: |
+    first
+    {{ if .Values.a }}arm1
+    arm1b{{ else }}arm2
+{{ end }}{{ if .Values.b }}
+  other: "1"
+{{ end }}immutable: {{ .Values.immutable }}

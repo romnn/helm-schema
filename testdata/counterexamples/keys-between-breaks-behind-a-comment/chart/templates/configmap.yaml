@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+data:
+  k: v # c{{ if .Values.a }}
+  l: v
+{{ end }}{{ if .Values.b }}
+  other: "1"
+{{ end }}immutable: {{ .Values.immutable }}

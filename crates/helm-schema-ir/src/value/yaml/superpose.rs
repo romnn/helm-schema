@@ -6,9 +6,9 @@ use std::rc::Rc;
 use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{Predicate, PredicateMemo};
 use helm_schema_syntax::{
-    ManifestChunk, ScalarStyle, SkeletonSegment, Span, YamlNode, YamlNodeKind, YamlOwnership,
-    neutral_group_parent, neutral_in_safe_text, neutral_manifest_in_safe_text,
-    text_is_safe_for_neutral,
+    ManifestChunk, OptionalSpan, ScalarStyle, SkeletonSegment, Span, YamlNode, YamlNodeKind,
+    YamlOwnership, neutral_block_text, neutral_group_parent, neutral_in_safe_text,
+    neutral_manifest_in_safe_text, text_is_safe_for_neutral,
 };
 
 use super::super::quoted::{self, LexicalState};
@@ -647,9 +647,14 @@ impl LayoutBuilder<'_> {
             })
             .collect();
         let text_is_safe = text_is_safe_for_neutral(text);
-        let mut repeat_parents: AHashMap<usize, (usize, usize)> = AHashMap::new();
+        let block_text = if is_manifest {
+            regions_of_block_text(sup, owned_docs)
+        } else {
+            vec![false; sup.local_regions.len()]
+        };
+        let mut repeat_parents = AHashMap::new();
         let mut first_widen: Option<StructuralOutcome> = None;
-        for region in &sup.local_regions {
+        for (region, in_block) in sup.local_regions.iter().zip(block_text) {
             let Some(selection) = sup.context.selections.get(region.selection_idx) else {
                 continue;
             };
@@ -661,21 +666,15 @@ impl LayoutBuilder<'_> {
             let line_anchor_ok = region.line_anchor.is_none_or(|(_, select_end_seg)| {
                 line_anchor_satisfied(&sup.context.skeleton, &chunks, span, select_end_seg)
             });
-            let in_block =
-                is_manifest && line_anchor_ok && region_inside_block_scalar(&chunks, span);
-            let is_neutral = line_anchor_ok
-                && (in_block
-                    || text_is_safe
-                        && region_is_neutral(
-                            text,
-                            owned_docs,
-                            &chunks,
-                            is_manifest,
-                            span,
-                            repeatable,
-                        ));
+            let is_neutral = in_block
+                || line_anchor_ok
+                    && text_is_safe
+                    && region_is_neutral(text, owned_docs, &chunks, is_manifest, span, repeatable);
             let group_ok = match region.kind {
-                LocalRegionKind::Repeat(group) if is_neutral && !in_block => {
+                LocalRegionKind::Repeat(group) if in_block => {
+                    repeat_parents.entry(group).or_insert(None).is_none()
+                }
+                LocalRegionKind::Repeat(group) if is_neutral => {
                     check_repeat_group_parent(&chunks, span, group, &mut repeat_parents)
                 }
                 _ => true,
@@ -1594,102 +1593,45 @@ fn check_parse_errors(sup: &Superposed, parsed: &ParsedDocuments) -> Option<Stru
     None
 }
 
-fn region_inside_block_scalar(chunks: &[ManifestChunk<'_>], span: Span) -> bool {
-    let Some(chunk) = chunks
-        .iter()
-        .find(|c| c.offset <= span.start && span.end <= c.scope.end)
-    else {
-        return false;
-    };
-    let owned = chunk.ownership;
-    let text = &owned.skeleton.text;
-    let local = Span::new(span.start - chunk.offset, span.end - chunk.offset);
-    if local.start >= local.end || local.end > text.len() {
-        return false;
-    }
-    let bytes = text.as_bytes();
-    let whole_lines = ((local.start == 0 || bytes.get(local.start - 1) == Some(&b'\n'))
-        && (bytes.get(local.end - 1) == Some(&b'\n') || local.end == text.len()))
-        || (bytes.get(local.start) == Some(&b'\n')
-            && (local.end == text.len() || bytes.get(local.end) == Some(&b'\n')));
-    if !whole_lines {
-        return false;
-    }
-    let Some(slice) = text.get(local.start..local.end) else {
-        return false;
-    };
-    if slice
-        .chars()
-        .any(|c| matches!(c, '\r' | '\u{85}' | '\u{2028}' | '\u{2029}'))
-    {
-        return false;
-    }
-    owned.blocks.iter().any(|block| {
-        let Some(node) = owned.nodes.get(block.node) else {
-            return false;
+/// Which regions are pieces of the text of a block scalar that can be missing.
+fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<bool> {
+    let mut inside = vec![false; sup.local_regions.len()];
+    for document in documents {
+        if document.ownership.blocks.is_empty() {
+            continue;
+        }
+        let local = |at: usize| {
+            at.saturating_sub(document.offset)
+                .min(document.ownership.skeleton.text.len())
         };
-        if node.kind != YamlNodeKind::BlockScalar
-            || node.key
-            || node.span.start >= local.start
-            || (local.end > node.span.end
-                && !(local.end == node.span.end + 1 && bytes.get(node.span.end) == Some(&b'\n')))
-        {
-            return false;
-        }
-        let Some(header_rel_nl) = text
-            .get(node.span.start..node.span.end)
-            .and_then(|block_text| block_text.find('\n'))
-        else {
-            return false;
-        };
-        let header_nl = node.span.start + header_rel_nl;
-        if local.start < header_nl {
-            return false;
-        }
-        let Some((after_first, first_indent)) = block_scalar_first_line(text, node.span) else {
-            return false;
-        };
-        if first_indent == 0 {
-            return false;
-        }
-        let content_indented = slice.lines().all(|line| {
-            line.trim().is_empty()
-                || line.bytes().take_while(|&b| b == b' ').count() >= first_indent
-        });
-        if !content_indented {
-            return false;
-        }
-        if local.start >= after_first {
-            return true;
-        }
-        // A span covering the first content line is neutral only when a surviving content line
-        // inside this block scalar preserves the exact inferred indentation `first_indent` and
-        // no leading blank line exposed before it has more than `first_indent` spaces (or tabs).
-        let tail_start = local.end.min(node.span.end);
-        let Some(rest) = text.get(tail_start..node.span.end) else {
-            return false;
-        };
-        let mut surviving_indent = None;
-        for line in rest.lines() {
-            if line.trim().is_empty() {
-                if line.contains('\t') || line.len() > first_indent {
-                    return false;
-                }
-                continue;
-            }
-            surviving_indent = Some(line.bytes().take_while(|&b| b == b' ').count());
-            break;
-        }
-        if surviving_indent != Some(first_indent) {
-            return false;
-        }
-        local.start <= header_nl + 1
-            || text.get(header_nl + 1..local.start).is_some_and(|before| {
-                before
-                    .lines()
-                    .all(|line| !line.contains('\t') && line.len() <= first_indent)
+        let ranges = || {
+            sup.local_regions.iter().map(|region| {
+                // An anchored arm also claims the start of its line, which is printed without it.
+                let lead_back = region.line_anchor.map_or(0, |(lead_back, _)| lead_back);
+                sup.context
+                    .selections
+                    .get(region.selection_idx)
+                    .map_or(Span::new(0, 0), |selection| {
+                        Span::new(selection.range.start + lead_back, selection.range.end)
+                    })
             })
-    })
+        };
+        let pieces: Vec<OptionalSpan> = sup
+            .local_regions
+            .iter()
+            .zip(ranges())
+            .map(|(region, range)| OptionalSpan {
+                span: Span::new(local(range.start), local(range.end)),
+                repeatable: matches!(region.kind, LocalRegionKind::Repeat(_)),
+            })
+            .collect();
+        let accepted = neutral_block_text(&document.ownership, &pieces);
+        for ((inside, range), accepted) in inside.iter_mut().zip(ranges()).zip(accepted) {
+            *inside |=
+                accepted && document.offset <= range.start && range.end <= document.scope.end;
+        }
+    }
+    inside
 }
 
 fn block_scalar_first_line(text: &str, span: Span) -> Option<(usize, usize)> {
@@ -1705,11 +1647,13 @@ fn block_scalar_first_line(text: &str, span: Span) -> Option<(usize, usize)> {
     None
 }
 
+/// Whether every body of a loop prints entries of the same collection. The text of a block scalar
+/// has no parent (`None`): a line of it behind an entry would continue that entry's value.
 fn check_repeat_group_parent(
     chunks: &[ManifestChunk<'_>],
     span: Span,
     group: usize,
-    parents: &mut AHashMap<usize, (usize, usize)>,
+    parents: &mut AHashMap<usize, Option<(usize, usize)>>,
 ) -> bool {
     let Some((chunk_idx, chunk)) = chunks
         .iter()
@@ -1725,7 +1669,8 @@ fn check_repeat_group_parent(
     let Some(parent_node) = neutral_group_parent(chunk.ownership, local) else {
         return true;
     };
-    *parents.entry(group).or_insert((chunk_idx, parent_node)) == (chunk_idx, parent_node)
+    let parent = Some((chunk_idx, parent_node));
+    *parents.entry(group).or_insert(parent) == parent
 }
 
 fn span_overlaps_root_header(chunks: &[ManifestChunk<'_>], span: Span) -> bool {

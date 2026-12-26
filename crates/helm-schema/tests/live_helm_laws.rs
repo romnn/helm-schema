@@ -1,6 +1,9 @@
 //! Laws whose judge is pinned Helm itself: every expectation is computed, none is written down.
 
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
 use std::fs;
+use std::ops::Range;
 use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
@@ -383,6 +386,208 @@ fn constraints_hold_only_where_their_guards_do() -> eyre::Result<()> {
         judge(&chart, kubernetes, &mut disagreements).wrap_err_with(|| chart.name.clone())?;
     }
     eyre::ensure!(disagreements.is_empty(), "{}", disagreements.join("\n"));
+    Ok(())
+}
+
+/// A linear congruential generator, so that every run tests the same charts.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, bound: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        usize::try_from(self.0 >> 33).unwrap_or_default() % bound
+    }
+
+    fn pick<T: Copy + Default>(&mut self, items: &[T]) -> T {
+        items
+            .get(self.below(items.len()))
+            .copied()
+            .unwrap_or_default()
+    }
+}
+
+/// A manifest with choices that begin and end around the last line breaks before a typed field, and
+/// how many they are. A line that loses its break makes that field a part of a block scalar, of a
+/// comment or of another value.
+fn choices_around_line_breaks(random: &mut Random) -> (String, usize) {
+    /// What stands before the entries, their column, how one begins, and what stands behind them.
+    const PLACES: &[(&str, &str, &str, &str)] = &[
+        (
+            "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\ndata:\n",
+            "  ",
+            "key: ",
+            "immutable: {{ .Values.typed }}\n",
+        ),
+        (
+            "apiVersion: v1\nkind: Pod\nmetadata:\n  name: x\n  annotations:\n",
+            "    ",
+            "key: ",
+            "spec:\n  hostNetwork: {{ .Values.typed }}\n  containers: [{name: c, image: i}]\n",
+        ),
+        (
+            "apiVersion: v1\nkind: Pod\nmetadata: {name: x}\nspec:\n  containers:\n    - name: c\n      image: i\n      args:\n",
+            "        ",
+            "- ",
+            "      tty: {{ .Values.typed }}\n",
+        ),
+    ];
+    let (before, column, entry, after) = random.pick(PLACES);
+    let mut text = before.to_owned();
+    for index in 0..=random.below(3) {
+        text.push_str(column);
+        text.push_str(&entry.replace("key", &format!("key{index}")));
+        if random.below(5) < 3 {
+            text.push_str(random.pick(&["|", "|-", "|+", ">"]));
+            text.push('\n');
+            for _ in 0..=random.below(3) {
+                text.push_str(column);
+                text.push_str("  ");
+                text.push_str(random.pick(&["x", "y: 1", "# z", "- w", "a b"]));
+                text.push_str(random.pick(&["\n", " # c\n"]));
+            }
+        } else {
+            text.push_str(random.pick(&["v\n", "\"1\"\n", "v # c\n"]));
+        }
+        if random.below(3) == 0 {
+            text.push('\n');
+        }
+    }
+    let entries = text.get(before.len()..).unwrap_or_default();
+    let mut places = BTreeSet::new();
+    for (at, _) in entries.rmatch_indices('\n').take(6) {
+        let at = before.len() + at;
+        // Before and behind the line break, and behind the indentation of the next line.
+        places.extend([at, at + 1, at + 3 + column.len()]);
+    }
+    for (at, _) in entries.match_indices(" #") {
+        places.insert(before.len() + at);
+    }
+    let places: Vec<usize> = places.into_iter().filter(|&at| at <= text.len()).collect();
+    text.push_str(after);
+
+    let mut choices: Vec<Range<usize>> = Vec::new();
+    for _ in 0..random.below(3) + 2 {
+        let start = match choices.last() {
+            // Where one choice ends, the next one often begins.
+            Some(last) if random.below(5) < 3 => last.end,
+            _ => random.pick(&places),
+        };
+        let behind = places.partition_point(|&at| at <= start);
+        let Some(&end) = places.get(behind + random.below(6)) else {
+            continue;
+        };
+        let nests = |other: &Range<usize>| {
+            end <= other.start
+                || other.end <= start
+                || start <= other.start && other.end <= end
+                || other.start <= start && end <= other.end
+        };
+        if !choices.contains(&(start..end)) && choices.iter().all(nests) {
+            choices.push(start..end);
+        }
+    }
+    choices.sort_by_key(|choice| (choice.start, Reverse(choice.end)));
+    let endings: Vec<String> = choices
+        .iter()
+        .map(|_| match random.below(15) {
+            0 => "{{ else }}other{{ end }}".to_owned(),
+            1 => "{{ else }}other\n{{ end }}".to_owned(),
+            2 => format!("{{{{ else }}}}\n{column}  other{{{{ end }}}}"),
+            _ => "{{ end }}".to_owned(),
+        })
+        .collect();
+    let mut template = String::new();
+    for at in 0..=text.len() {
+        for (_, ending) in choices
+            .iter()
+            .zip(&endings)
+            .rev()
+            .filter(|(choice, _)| choice.end == at)
+        {
+            template.push_str(ending);
+        }
+        for (index, _) in choices
+            .iter()
+            .enumerate()
+            .filter(|(_, choice)| choice.start == at)
+        {
+            template.push_str(&format!("{{{{ if .Values.choice{index} }}}}"));
+        }
+        template.push_str(text.get(at..at + 1).unwrap_or_default());
+    }
+    (template, choices.len())
+}
+
+/// Generates the schema of a chart and shows Helm every document it refuses. Returns the documents
+/// that Helm takes nevertheless, over `-f` or `--set`, and counts the refused ones.
+fn refused_though_helm_accepts(
+    template: &str,
+    defaults: &Value,
+    documents: impl IntoIterator<Item = Value>,
+    refused: &mut usize,
+) -> eyre::Result<Vec<String>> {
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    let runner = HelmRunner::shared()?;
+    let directory = test_util::scratch::ScratchDir::new("random-chart")?;
+    write_chart(
+        directory.path(),
+        &[
+            ("Chart.yaml", PARENT),
+            ("values.yaml", &defaults.to_string()),
+            ("templates/manifest.yaml", template),
+        ],
+    )?;
+    let schema = kubernetes.generated_schema(directory.path(), recovered_only(), true)?;
+    let chart = PinnedHelmChart::prepare(runner, directory.path())?;
+    let mut disagreements = Vec::new();
+    for document in documents {
+        if schema.is_valid(&with(defaults, &document)) {
+            continue;
+        }
+        *refused += 1;
+        if kubernetes
+            .judge_overlay(runner, &chart, &document, &schema)?
+            .helm
+        {
+            disagreements.push(format!("refuses {document} of\n{template}"));
+        }
+    }
+    Ok(disagreements)
+}
+
+/// Every combination of the choices keeps the document of the file apart from the others, whichever
+/// certificate of the layout allows which choice to be missing.
+#[test]
+fn choices_around_line_breaks_refuse_nothing_helm_accepts() -> eyre::Result<()> {
+    const CHARTS: usize = 150;
+    let mut random = Random(0x5eed_11fe_b4ea_0001);
+    let mut refused = 0_usize;
+    let mut disagreements = Vec::new();
+    for _ in 0..CHARTS {
+        let (template, choices) = choices_around_line_breaks(&mut random);
+        let document = |chosen: usize, typed: Value| {
+            (0..choices)
+                .map(|index| (format!("choice{index}"), json!(chosen & (1 << index) != 0)))
+                .chain([("typed".to_owned(), typed)])
+                .collect::<Value>()
+        };
+        let documents = (0..1 << choices)
+            .flat_map(|chosen| [json!("text"), json!(true)].map(|typed| document(chosen, typed)));
+        disagreements.extend(refused_though_helm_accepts(
+            &template,
+            &document(usize::MAX, json!(false)),
+            documents,
+            &mut refused,
+        )?);
+    }
+    eyre::ensure!(disagreements.is_empty(), "{}", disagreements.join("\n"));
+    eyre::ensure!(
+        refused >= 300,
+        "the schemas refuse only {refused} documents"
+    );
     Ok(())
 }
 
