@@ -28,7 +28,7 @@ pub use helm_schema_core::{
     YamlPath,
 };
 pub use symbolic::{
-    GraphContracts, SymbolicChart, SymbolicIrContext, SymbolicPolicy, SymbolicTemplate,
+    ApiVersions, GraphContracts, SymbolicChart, SymbolicIrContext, SymbolicPolicy, SymbolicTemplate,
 };
 #[doc(hidden)]
 pub use value::output::OUTPUT_EVENT_LIMIT;

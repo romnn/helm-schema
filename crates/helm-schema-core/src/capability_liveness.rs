@@ -7,6 +7,44 @@ pub trait CapabilityOracle: Send + Sync {
     fn capability_has_query(&self, query: &ApiPresenceQuery) -> Option<bool>;
 }
 
+/// The stable API versions that Helm finds without a cluster: those of its own client, and never a
+/// kind (`DefaultVersionSet`, `pkg/chart/common/capabilities.go`).
+pub const HELM_STABLE_API_VERSIONS: &[&str] = &[
+    "admissionregistration.k8s.io/v1",
+    "apiextensions.k8s.io/v1",
+    "apps/v1",
+    "authentication.k8s.io/v1",
+    "authorization.k8s.io/v1",
+    "autoscaling/v1",
+    "autoscaling/v2",
+    "batch/v1",
+    "certificates.k8s.io/v1",
+    "coordination.k8s.io/v1",
+    "discovery.k8s.io/v1",
+    "events.k8s.io/v1",
+    "flowcontrol.apiserver.k8s.io/v1",
+    "networking.k8s.io/v1",
+    "node.k8s.io/v1",
+    "policy/v1",
+    "rbac.authorization.k8s.io/v1",
+    "resource.k8s.io/v1",
+    "scheduling.k8s.io/v1",
+    "storage.k8s.io/v1",
+    "storagemigration.k8s.io/v1",
+    "v1",
+];
+
+/// Whether `.Capabilities.APIVersions.Has api` is true wherever the chart is rendered for the
+/// oracle's release: in a cluster of it and without one. It is never certain that a version is
+/// missing, because `--api-versions`, another release or a CRD adds it.
+#[must_use]
+pub fn is_certainly_served(api: &str, oracle: &dyn CapabilityOracle) -> bool {
+    HELM_STABLE_API_VERSIONS.contains(&api)
+        && ApiPresenceQuery::parse_helm_literal(api)
+            .and_then(|query| oracle.capability_has_query(&query))
+            == Some(true)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum GuardLiveness {
     Live,

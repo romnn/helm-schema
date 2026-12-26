@@ -771,6 +771,9 @@ fn initial_state(db: &IrAnalysisDb, render_graph: bool) -> State {
     if let Some(programs) = super::read_only_defaults::DefaultPrograms::new(db) {
         let _ = state.heap.arena.default_programs.set(programs);
     }
+    if let Some(api_versions) = db.api_versions() {
+        let _ = state.heap.arena.api_versions.set(api_versions.clone());
+    }
     let root = state.heap.map(Remainder::Closed);
     let root = super::hosts::typed_map(root, MapType::Values, &state.heap.arena);
     let Some(id) = state.map_target(&root) else {

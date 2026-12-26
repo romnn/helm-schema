@@ -40,6 +40,16 @@ found 46 removed-API false positives. Even all core resources and closed local
 references cannot certify completeness: a core-only subset omits entire groups.
 Retain the table until an exact, complete served-resource inventory is available.
 
+`Has` itself is answered in the interpreter for one class: a stable version (no
+alpha, no beta) that the target release serves and that Helm finds without a
+cluster, too (`HELM_STABLE_API_VERSIONS`, checked against the pinned Helm). The
+answer is yes, because the schema is for a cluster of that release. It is never a
+certain no: `--api-versions`, another release or a CRD adds a version, and the
+branch without it may ask for a value. Every other answer stays an unknown
+boolean, and both branches stay open. Two renders differ from the yes, and the
+schema does not follow them: a cluster whose operator switched a stable built-in
+API off, and one older than the target release, also as `--kube-version`.
+
 Adopted uncertainty policy, pending implementation: undecided capabilities
 abstain with `UnresolvedCapability`; `Uncertain` propagates as provider/chain
 `Unavailable` with `SchemaUnavailable` and stops release/mirror substitution.

@@ -525,6 +525,8 @@ struct Arena {
     chart_defaults: std::cell::OnceCell<std::sync::Arc<serde_json::Value>>,
     /// The chart defaults that are programs, once the render's templates are known.
     default_programs: std::cell::OnceCell<read_only_defaults::DefaultPrograms>,
+    /// What the render finds in `.Capabilities.APIVersions`, where the policy says.
+    api_versions: std::cell::OnceCell<crate::symbolic::ApiVersions>,
     /// Whether any object has a layered remainder; reads skip derivation until one does.
     layered: Cell<bool>,
     /// Whether any input-backed object has been widened or given an unknown remainder.

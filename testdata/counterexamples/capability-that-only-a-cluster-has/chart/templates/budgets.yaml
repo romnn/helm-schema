@@ -1,0 +1,17 @@
+{{- if .Capabilities.APIVersions.Has "policy/v1/PodDisruptionBudget" }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: min
+spec:
+  minAvailable: {{ .Values.minAvailable }}
+{{- end }}
+---
+{{- if not (.Capabilities.APIVersions.Has "policy/v1beta1") }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: max
+spec:
+  maxUnavailable: {{ .Values.maxUnavailable }}
+{{- end }}

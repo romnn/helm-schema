@@ -489,6 +489,7 @@ fn initializer_policy_preserves_pinned_kubernetes_and_release_scalar_fields() {
     let db = IrAnalysisDb::with_policy(
         &DefineIndex::new(),
         crate::symbolic::SymbolicPolicy {
+            api_versions: None,
             kubernetes_version: Some("v1.34.2".to_string()),
             static_root_strings,
             chart_default_strings: BTreeMap::default(),

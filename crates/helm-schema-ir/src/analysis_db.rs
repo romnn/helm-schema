@@ -480,6 +480,7 @@ pub(crate) struct IrAnalysisDb {
     parsed_defines: ParsedDefines,
     chart_default_strings: BTreeMap<String, String>,
     chart_defaults: Option<std::sync::Arc<serde_json::Value>>,
+    api_versions: Option<crate::symbolic::ApiVersions>,
     predicate_memo: Rc<helm_schema_core::PredicateMemo>,
     guard_conditions:
         RefCell<ahash::AHashMap<helm_schema_core::Predicate, helm_schema_core::GuardDnf>>,
@@ -534,6 +535,7 @@ impl IrAnalysisDb {
             chart_default_strings,
             chart_defaults,
             kubernetes_version,
+            api_versions,
             mut static_root_strings,
         } = policy;
         if let Some(version) = kubernetes_version.as_deref() {
@@ -544,6 +546,7 @@ impl IrAnalysisDb {
             parsed_defines: parsed_defines.clone(),
             chart_default_strings,
             chart_defaults,
+            api_versions,
             predicate_memo: Rc::new(helm_schema_core::PredicateMemo::new()),
             guard_conditions: RefCell::default(),
             static_root_strings,
@@ -580,6 +583,10 @@ impl IrAnalysisDb {
 
     pub(crate) fn chart_defaults(&self) -> Option<&std::sync::Arc<serde_json::Value>> {
         self.chart_defaults.as_ref()
+    }
+
+    pub(crate) fn api_versions(&self) -> Option<&crate::symbolic::ApiVersions> {
+        self.api_versions.as_ref()
     }
 
     pub(crate) fn static_root_strings(&self) -> &BTreeMap<Vec<String>, String> {

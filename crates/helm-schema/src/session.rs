@@ -8,11 +8,11 @@ use helm_schema_core::{
 use helm_schema_gen::{
     PreparedValuesDocuments, ValuesSchemaInput, generate_values_schema_with_report,
 };
-use helm_schema_ir::{ContractDocument, ContractIr, FinalizedContract};
+use helm_schema_ir::{ApiVersions, ContractDocument, ContractIr, FinalizedContract};
 use helm_schema_k8s::{Diagnostic, DiagnosticSink, LocalSchemaUniverse};
 use serde_json::Value;
 
-use crate::analysis::analyze_charts;
+use crate::analysis::{KubernetesRelease, analyze_charts};
 use crate::chart;
 use crate::error::{CliError, EngineResult};
 use crate::explain::{ExplainFormat, PathGenerationDecision};
@@ -114,13 +114,14 @@ impl PreparedSession {
             opts.include_subchart_values,
             &values_files,
         )?;
-        let kubernetes_version = primary_kubernetes_version(opts);
-        let chart_analysis = analyze_charts(
-            charts,
-            &defines,
-            &values_roots,
-            kubernetes_version.as_deref(),
-        )?;
+        let release = primary_kubernetes_version(opts).map(|version| {
+            let served = provider_builder::build_provider(&opts.provider, None);
+            KubernetesRelease {
+                version,
+                api_versions: ApiVersions::new(Arc::new(served)),
+            }
+        });
+        let chart_analysis = analyze_charts(charts, &defines, &values_roots, release)?;
         let shadowed_input_paths = chart_analysis.shadowed_input_paths;
 
         let mut values_documents =

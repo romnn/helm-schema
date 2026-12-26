@@ -1,0 +1,10 @@
+apiVersion: {{ .Capabilities.APIVersions.Has "networking.k8s.io/v1" | ternary "networking.k8s.io/v1" "extensions/v1beta1" }}
+kind: Ingress
+metadata:
+  name: x
+spec:
+  defaultBackend:
+    service:
+      name: x
+      port:
+        number: {{ .Values.port }}

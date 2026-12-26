@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::Predicate;
 use helm_schema_ir::{
-    ContractIr, DependencyValuesRoot, ParsedDefines, SymbolicIrContext, SymbolicPolicy,
+    ApiVersions, ContractIr, DependencyValuesRoot, ParsedDefines, SymbolicIrContext, SymbolicPolicy,
 };
 use helm_schema_k8s::LocalSchemaUniverse;
 
@@ -24,14 +24,23 @@ pub(crate) struct ChartAnalysis {
     pub(crate) shadowed_input_paths: BTreeSet<String>,
 }
 
+/// The Kubernetes release a chart is analyzed for.
+pub(crate) struct KubernetesRelease {
+    pub(crate) version: String,
+    pub(crate) api_versions: ApiVersions,
+}
+
 #[tracing::instrument(skip_all)]
 pub(crate) fn analyze_charts(
     charts: &[chart::ChartContext],
     defines: &DefineIndex,
     values_roots: &ValuesRoots,
-    kubernetes_version: Option<&str>,
+    release: Option<KubernetesRelease>,
 ) -> EngineResult<ChartAnalysis> {
     let parsed_defines = ParsedDefines::new(defines);
+    let (kubernetes_version, api_versions) = release
+        .map(|release| (release.version, release.api_versions))
+        .unzip();
     let mut local_schema_universe = collect_static_crd_universe(charts)?;
     let dependency_global_ownership = chart::build_dependency_global_ownership(charts)?;
     // One Helm render over every chart instance: chart-authored strings and `.Chart` metadata
@@ -41,7 +50,8 @@ pub(crate) fn analyze_charts(
         SymbolicPolicy {
             chart_default_strings: values_roots.string_defaults.clone(),
             chart_defaults: values_roots.defaults_document.clone(),
-            kubernetes_version: kubernetes_version.map(str::to_string),
+            kubernetes_version,
+            api_versions,
             static_root_strings: std::collections::BTreeMap::new(),
         },
     );

@@ -649,6 +649,90 @@ fn a_default_version_without_a_schema_claims_nothing() -> eyre::Result<()> {
     Ok(())
 }
 
+/// Without a cluster Helm answers `.Capabilities.APIVersions.Has` from its own client. The table
+/// holds the stable versions of it.
+#[test]
+fn known_api_versions_are_the_pinned_helms() -> eyre::Result<()> {
+    let chart = test_util::scratch::ScratchDir::new("api-versions")?;
+    write_chart(
+        chart.path(),
+        &[
+            ("Chart.yaml", PARENT),
+            ("values.yaml", "{}\n"),
+            (
+                "templates/x.yaml",
+                "# {{ .Capabilities.APIVersions | toJson }}\n",
+            ),
+        ],
+    )?;
+    let probe =
+        PinnedHelmChart::prepare(HelmRunner::shared()?, chart.path())?.adjudicate(&json!({}))?;
+    let rendered = String::from_utf8(probe.rendered.stdout)?;
+    let mut helm: Vec<String> = serde_json::from_str(
+        rendered
+            .lines()
+            .filter_map(|line| line.strip_prefix("# "))
+            .find(|line| line.starts_with('['))
+            .ok_or_eyre("no API versions")?,
+    )?;
+    helm.retain(|api| !api.contains("alpha") && !api.contains("beta"));
+    helm.sort_unstable();
+    sim_assert_eq!(have: helm_schema_core::HELM_STABLE_API_VERSIONS.to_vec(), want: helm);
+    Ok(())
+}
+
+/// A stable version that the release serves is always there, so its branch is checked and the
+/// other one never runs. No version is certainly missing (`--api-versions` adds it) and no other
+/// one is certainly there, so neither branch claims anything.
+#[test]
+fn only_a_stable_served_version_decides_a_branch() -> eyre::Result<()> {
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    for (api, is_certain) in [
+        ("v1", true),
+        ("policy/v1", true),
+        // Served and known to Helm, but a beta.
+        ("flowcontrol.apiserver.k8s.io/v1beta3", false),
+        // Known to Helm alone: removed from the release, or not yet in it.
+        ("policy/v1beta1", false),
+        ("resource.k8s.io/v1", false),
+        // Known to neither.
+        ("autoscaling/v2beta2", false),
+        // Known to the cluster alone.
+        ("policy/v1/PodDisruptionBudget", false),
+        ("monitoring.coreos.com/v1", false),
+    ] {
+        let chart = test_util::scratch::ScratchDir::new("api-version-branches")?;
+        let template = formatdoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+            data:
+              {{{{- if .Capabilities.APIVersions.Has "{api}" }}}}
+              served: {{{{ required "served" .Values.served | quote }}}}
+              {{{{- else }}}}
+              missing: {{{{ required "missing" .Values.missing | quote }}}}
+              {{{{- end }}}}
+        "#};
+        write_chart(
+            chart.path(),
+            &[
+                ("Chart.yaml", PARENT),
+                ("values.yaml", "{served: a, missing: a}\n"),
+                ("templates/x.yaml", &template),
+            ],
+        )?;
+        let schema = kubernetes.generated_schema(chart.path(), recovered_only(), true)?;
+        for (values, is_allowed) in [
+            (json!({"served": "a", "missing": ""}), true),
+            (json!({"served": "", "missing": "a"}), !is_certain),
+        ] {
+            sim_assert_eq!(have: schema.is_valid(&values), want: is_allowed, "{api}: {values}");
+        }
+    }
+    Ok(())
+}
+
 /// Pieces of text the YAML scanner treats specially, and ordinary ones around them.
 const TEXTS: [&str; 40] = [
     "a",

@@ -29,7 +29,9 @@ mod value_path;
 mod value_pattern;
 
 pub use capability::{ApiPresenceQuery, CapabilityGuard, HelperBranch, HelperBranchBody};
-pub use capability_liveness::{CapabilityOracle, live_literals};
+pub use capability_liveness::{
+    CapabilityOracle, HELM_STABLE_API_VERSIONS, is_certainly_served, live_literals,
+};
 pub use contract_signals::{
     AllUses, ConditionalGuard, ConditionalOverlayEvidence, ConditionalOverlayFlavor,
     ConditionalPathOverlay, ContractPathSchemaEvidence, ContractRequirednessEvidence,

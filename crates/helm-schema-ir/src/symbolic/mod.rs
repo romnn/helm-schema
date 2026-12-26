@@ -21,8 +21,35 @@ pub struct SymbolicPolicy {
     pub chart_defaults: Option<std::sync::Arc<serde_json::Value>>,
     /// Normalized Kubernetes version used by `.Capabilities.KubeVersion`.
     pub kubernetes_version: Option<String>,
+    /// Answers `.Capabilities.APIVersions.Has`. Without it every answer stays open.
+    pub api_versions: Option<ApiVersions>,
     /// Exact initial scalar strings beneath roots such as `.Chart`.
     pub static_root_strings: BTreeMap<Vec<String>, String>,
+}
+
+/// The API versions that a render finds in the target Kubernetes release.
+#[derive(Clone)]
+pub struct ApiVersions(std::sync::Arc<dyn helm_schema_core::CapabilityOracle>);
+
+impl ApiVersions {
+    /// Answers from what `release` serves.
+    #[must_use]
+    pub fn new(release: std::sync::Arc<dyn helm_schema_core::CapabilityOracle>) -> Self {
+        Self(release)
+    }
+
+    /// Whether every render for the release finds `api`.
+    pub(crate) fn certainly_has(&self, api: &str) -> bool {
+        helm_schema_core::is_certainly_served(api, self.0.as_ref())
+    }
+}
+
+impl std::fmt::Debug for ApiVersions {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ApiVersions")
+            .finish_non_exhaustive()
+    }
 }
 
 /// One executable template in a shared chart render session.

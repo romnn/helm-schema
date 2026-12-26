@@ -160,6 +160,10 @@ pub(super) fn transfer(invocation: &Invocation, state: &mut State) -> Value {
             else {
                 return value;
             };
+            let known = state.heap.arena.api_versions.get();
+            if known.is_some_and(|known| known.certainly_has(api)) {
+                return Value::literal(GuardValue::Bool(true));
+            }
             value.derived(
                 state.heap.freeze(receiver),
                 super::relationship::ValueOperation::Capability {
