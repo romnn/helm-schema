@@ -846,10 +846,21 @@ impl LayoutBuilder<'_> {
         };
         let mut repeat_parents = AHashMap::new();
         let mut first_widen: Option<StructuralOutcome> = None;
-        for (region, in_block) in sup.local_regions.iter().zip(block_text) {
-            let Some(selection) = sup.context.selections.get(region.selection_idx) else {
-                continue;
-            };
+        // The outermost region first: where its text is not printed, the choices inside it need no
+        // layout at all. Asked last, it would double every layout they made.
+        let mut regions = sup
+            .local_regions
+            .iter()
+            .zip(block_text)
+            .filter_map(|(region, in_block)| {
+                let selection = sup.context.selections.get(region.selection_idx)?;
+                Some((region, in_block, selection))
+            })
+            .collect::<Vec<_>>();
+        regions.sort_by_key(|(_, _, selection)| {
+            std::cmp::Reverse(selection.range.end.saturating_sub(selection.range.start))
+        });
+        for (region, in_block, selection) in regions {
             let span = selection.range;
             if span.start >= span.end || parsed.refused(span) {
                 continue;
