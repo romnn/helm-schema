@@ -719,6 +719,7 @@ fn input_descriptor(
             typed("array"),
             if kind_only { "slice" } else { "[]interface {}" },
         ),
+        (input_type_domain(path, GoType::Float64)?.certain, "float64"),
     ];
     let mut result = number;
     for (predicate, name) in arms.into_iter().rev() {

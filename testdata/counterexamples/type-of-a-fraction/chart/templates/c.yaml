@@ -1,0 +1,9 @@
+{{- if eq "float64" (typeOf .Values.size) }}
+{{- if not .Values.owner }}{{ fail "owner is needed" }}{{ end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo
+data:
+  size: {{ .Values.size | quote }}

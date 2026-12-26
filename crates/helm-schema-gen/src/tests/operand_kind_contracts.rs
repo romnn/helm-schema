@@ -2593,6 +2593,34 @@ fn numeric_type_is_spelling_does_not_claim_transport_provenance() {
     );
 }
 
+/// `typeOf` names a whole number `float64` from a values file and `int64` from `--set`, so a test
+/// for either name decides nothing about it. A fraction is a `float64`. Helm 4.3.3: `size: 2`
+/// in a file fails, `--set size=2` renders, `size: 1.5` fails.
+#[test]
+fn type_of_a_whole_number_stays_open_and_of_a_fraction_does_not() {
+    let src = indoc! {r#"
+        {{- if eq "float64" (typeOf .Values.size) }}
+        {{- fail "a size is a text" }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+    "#};
+    let schema = schema_for_values_yaml(parse_ir(src), Some("size: small\n"));
+    for (instance, want) in [
+        (serde_json::json!({ "size": 2 }), true),
+        (serde_json::json!({ "size": 1.5 }), false),
+        (serde_json::json!({ "size": "1.5" }), true),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "instance={instance}; schema={schema}"
+        );
+    }
+}
+
 /// A `semverCompare` outer guard on a direct values path lowers to an exact
 /// version-range pattern arm, so a `tpl` string contract inside the guarded
 /// branch binds exactly when the comparison holds instead of abstaining
