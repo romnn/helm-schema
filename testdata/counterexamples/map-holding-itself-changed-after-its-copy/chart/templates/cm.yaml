@@ -1,0 +1,12 @@
+{{- $map := dict "a" "plain" }}
+{{- $_ := set $map .Values.name "plain" }}
+{{- $_ := set $map .Values.self $map }}
+{{- $copy := omit $map }}
+{{- $_ := set $map "program" .Values.program }}
+{{- $_ := tpl (printf "%s" (get (get $copy .Values.first) .Values.second)) . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+data:
+  account: {{ .Values.account | toJson }}

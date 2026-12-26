@@ -1,0 +1,12 @@
+{{- $version := semver "1.0.0" }}
+{{- $_ := set .Values "version" $version }}
+{{- $_ := tpl (toYaml .Values.settings) . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x
+data:
+  {{- if eq $version.Original "1.0.0" }}
+  account: {{ .Values.account | toJson }}
+  {{- end }}
+  text: a

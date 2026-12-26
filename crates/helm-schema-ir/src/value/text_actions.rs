@@ -459,8 +459,9 @@ type ContentValueMemo = ahash::AHashMap<
 /// The content walks in progress.
 #[derive(Default)]
 struct Walks {
-    /// The heap each one reads as the live one, outermost first.
-    live_heaps: Vec<Rc<super::HeapVersion>>,
+    /// The heaps they read maps from, outermost first: the live one of each, and the older one a
+    /// shallow copy was made from.
+    heaps: Vec<Rc<super::HeapVersion>>,
     /// How many of them leave out keys of a map, as `omit` or a copy that overwrites them does.
     partial: usize,
 }
@@ -469,7 +470,7 @@ impl Walks {
     /// Whether every map a walk is reading is read as `heap` holds it, with all its keys: only
     /// then does meeting it again add nothing.
     fn read_whole_maps_of(&self, heap: &Rc<super::HeapVersion>) -> bool {
-        self.partial == 0 && self.live_heaps.iter().all(|live| Rc::ptr_eq(live, heap))
+        self.partial == 0 && self.heaps.iter().all(|read| Rc::ptr_eq(read, heap))
     }
 }
 
@@ -1654,14 +1655,37 @@ impl<'a> Query<'a> {
         mode: ContentsMode,
         walk: impl FnOnce(&mut ContentsFact<'_, 'a, '_>) -> TruthCondition,
     ) -> TruthCondition {
-        self.walks.live_heaps.push(Rc::clone(heap));
+        self.walks.heaps.push(Rc::clone(heap));
         let contents = walk(&mut ContentsFact {
             query: self,
             live_heap: heap,
             mode,
         });
-        self.walks.live_heaps.pop();
+        self.walks.heaps.pop();
         contents
+    }
+
+    /// What `read` finds in `object` as `heap` holds it, or `None` where a walk in progress
+    /// already reads that version of the map, so that meeting it again adds nothing. Where one
+    /// reads another version or not all its keys, `read` starts among no walks.
+    fn unless_being_read<T>(
+        &mut self,
+        object: &super::ObjectId,
+        heap: &Rc<super::HeapVersion>,
+        active: &mut BTreeSet<super::ObjectId>,
+        read: impl FnOnce(&mut Self, &mut BTreeSet<super::ObjectId>) -> T,
+    ) -> Option<T> {
+        if !active.contains(object) {
+            return Some(read(self, active));
+        }
+        self.cycle_hits += 1;
+        if self.walks.read_whole_maps_of(heap) {
+            return None;
+        }
+        let walks = std::mem::take(&mut self.walks);
+        let found = read(self, &mut BTreeSet::new());
+        self.walks = walks;
+        Some(found)
     }
 
     fn selected_member_contents(
@@ -2009,17 +2033,6 @@ impl<'a> Query<'a> {
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<Predicate> {
-        if active.contains(object) {
-            self.cycle_hits += 1;
-            if self.walks.read_whole_maps_of(heap) {
-                return Some(Predicate::True);
-            }
-            // No walk in progress reads this version of the map, or not all its keys.
-            let walks = std::mem::take(&mut self.walks);
-            let guard = self.map_guard(object, heap, mode, depth + 1, &mut BTreeSet::new());
-            self.walks = walks;
-            return guard;
-        }
         let live = match &heap.object(object)?.data {
             super::ObjectData::Map {
                 fields: _,
@@ -2036,9 +2049,12 @@ impl<'a> Query<'a> {
             super::ObjectData::Opaque { reachable: _ } => return None,
         };
         let frozen = FrozenValue::at(Rc::clone(heap), live);
-        let clean = self
-            .contents_with_mode(&frozen, mode, depth + 1, active)
-            .when_false_with_memo(self.memo);
+        let Some(contents) = self.unless_being_read(object, heap, active, |query, active| {
+            query.contents_with_mode(&frozen, mode, depth + 1, active)
+        }) else {
+            return Some(Predicate::True);
+        };
+        let clean = contents.when_false_with_memo(self.memo);
         (clean != Predicate::False).then_some(clean)
     }
 
@@ -4338,11 +4354,14 @@ impl<'a> Query<'a> {
                     {
                         continue;
                     }
-                    if active.contains(owner) {
-                        self.cycle_hits += 1;
-                        continue;
-                    }
-                    results.push(self.object_contents(owner, live_heap, mode, depth + 1, active));
+                    results.extend(self.unless_being_read(
+                        owner,
+                        live_heap,
+                        active,
+                        |query, active| {
+                            query.object_contents(owner, live_heap, mode, depth + 1, active)
+                        },
+                    ));
                 }
             }
         }
@@ -4539,11 +4558,14 @@ impl<'a> Query<'a> {
                         fields: _,
                         remainder: _,
                     } => {
-                        if active.contains(owner) {
-                            self.cycle_hits += 1;
-                            continue;
-                        }
-                        results.push(self.object_contents(owner, heap, mode, depth + 1, active));
+                        results.extend(self.unless_being_read(
+                            owner,
+                            heap,
+                            active,
+                            |query, active| {
+                                query.object_contents(owner, heap, mode, depth + 1, active)
+                            },
+                        ));
                     }
                     super::ObjectData::Opaque { reachable: _ }
                     | super::ObjectData::Widened {
@@ -4636,14 +4658,17 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
         let start_cycles = self.query.cycle_hits;
         self.query.walks.partial += usize::from(!excluded.is_empty());
         let contents = if shallow {
-            super::json_query::value_excluding(
+            self.query.walks.heaps.push(Rc::clone(&source.heap));
+            let contents = super::json_query::value_excluding(
                 &source.value,
                 &super::json_query::HeapRef::Shared(&source.heap),
                 depth + 1,
                 active,
                 excluded,
                 self,
-            )
+            );
+            self.query.walks.heaps.pop();
+            contents
         } else {
             self.query.walking(&source.heap, self.mode, |fact| {
                 super::json_query::value_excluding(
@@ -5477,18 +5502,15 @@ impl ContentsFact<'_, '_, '_> {
                 return TruthCondition::Unknown;
             };
             for owner in &reach.objects {
-                if active.contains(owner) {
-                    self.query.cycle_hits += 1;
-                } else {
-                    results.push(super::json_query::object(
-                        owner,
-                        &super::json_query::HeapRef::Shared(&live_heap),
-                        depth + 1,
-                        active,
-                        &empty,
-                        self,
-                    ));
-                }
+                let mode = self.mode;
+                results.extend(self.query.unless_being_read(
+                    owner,
+                    &live_heap,
+                    active,
+                    |query, active| {
+                        query.object_contents(owner, &live_heap, mode, depth + 1, active)
+                    },
+                ));
             }
         }
         let joined = self.query.any(results);

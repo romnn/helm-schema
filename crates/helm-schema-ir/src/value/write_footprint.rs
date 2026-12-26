@@ -4,6 +4,13 @@ use helm_schema_ast::{Literal, TemplateExpr};
 
 use super::{eval::local_name, namespace::Namespace};
 
+/// Whether `expression` hands a value to a method, as `"2.0.0" | $version.Scan` does: behind a `|`
+/// every stage is called, and one that is no function is a method, which may write.
+fn pipes_into_a_method(expression: &TemplateExpr) -> bool {
+    matches!(expression, TemplateExpr::Pipeline(stages)
+        if stages.iter().skip(1).any(|stage| !matches!(stage, TemplateExpr::Call { .. })))
+}
+
 /// Certifies heap effects only; returned values still come from execution.
 /// Every writer must target a uniquely bound fresh dictionary. Recursive calls
 /// may use the same proof because they cannot write their arguments either.
@@ -46,6 +53,7 @@ pub(super) fn local_targets(
     for action in expressions {
         for expression in action.expressions.iter() {
             expression.walk(|expression| {
+                complete &= !pipes_into_a_method(expression);
                 let TemplateExpr::Call { function, args } = expression else {
                     return;
                 };
@@ -177,11 +185,11 @@ fn program_is_read_only_inner(
                         }
                     },
                     TemplateExpr::Unknown(_) => read_only = false,
+                    TemplateExpr::Pipeline(_) => read_only &= !pipes_into_a_method(expression),
                     TemplateExpr::Literal(_)
                     | TemplateExpr::Field(_)
                     | TemplateExpr::Selector { .. }
                     | TemplateExpr::Variable(_)
-                    | TemplateExpr::Pipeline(_)
                     | TemplateExpr::Parenthesized(_)
                     | TemplateExpr::VariableDefinition { .. }
                     | TemplateExpr::Assignment { .. } => {}
