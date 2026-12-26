@@ -3594,7 +3594,9 @@ impl State {
     ) -> Value {
         let layered = self.layered_member(value, key);
         let stored = if let Some(field) = layered {
-            Some(self.consumed_field(&field))
+            let present = self.layered_presence(&field);
+            let field = self.consumed_field(&field);
+            Some(Field::select(self.test(&present), field, Field::Absent))
         } else {
             matches!(value.node.as_ref(), ValueNode::Leaf(_))
                 .then(|| self.lookup_consumed_field(value, key))

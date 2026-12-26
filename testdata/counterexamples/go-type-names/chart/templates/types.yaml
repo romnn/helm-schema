@@ -3,6 +3,7 @@
 {{- if and (eq .Values.probe "annotations") (eq (typeOf .Chart.Annotations) "map[string]string") }}{{ fail "annotations" }}{{ end }}
 {{- if and (eq .Values.probe "set") (eq (typeOf (set (deepCopy .Values) .Values.key 1)) "map[string]interface {}") }}{{ fail "set" }}{{ end }}
 {{- if and (eq .Values.probe "byte") (eq (typeOf (index "abc" 0)) "uint8") }}{{ fail "byte" }}{{ end }}
+{{- if and (eq .Values.probe "missing-key") (eq "string" (typeOf (get (deepCopy .Values.m) "none"))) }}{{ fail "missing-key" }}{{ end }}
 {{- $v := . }}{{ if or (ne (typeOf $v) "common.Values") (ne (kindOf $v) "map") (ne (printf "%T" $v) "common.Values") }}{{ fail "." }}{{ end }}
 {{- $v := $ }}{{ if or (ne (typeOf $v) "common.Values") (ne (kindOf $v) "map") (ne (printf "%T" $v) "common.Values") }}{{ fail "$" }}{{ end }}
 {{- $v := .Values }}{{ if or (ne (typeOf $v) "common.Values") (ne (kindOf $v) "map") (ne (printf "%T" $v) "common.Values") }}{{ fail ".Values" }}{{ end }}
@@ -328,6 +329,8 @@
 {{- $v := (index (splitList "b" .Values.t) 0) }}{{ if or (ne (typeOf $v) "string") (ne (kindOf $v) "string") (ne (printf "%T" $v) "string") }}{{ fail "(index (splitList \"b\" .Values.t) 0)" }}{{ end }}
 {{- $v := index .Values.lm 0 }}{{ if or (ne (typeOf $v) "map[string]interface {}") (ne (kindOf $v) "map") (ne (printf "%T" $v) "map[string]interface {}") }}{{ fail "index .Values.lm 0" }}{{ end }}
 {{- $v := index .Values.li 0 }}{{ if or (ne (typeOf $v) "float64") (ne (kindOf $v) "float64") (ne (printf "%T" $v) "float64") }}{{ fail "index .Values.li 0" }}{{ end }}
+{{- $v := (get (deepCopy .Values) "k") }}{{ if or (ne (typeOf $v) "string") (ne (kindOf $v) "string") (ne (printf "%T" $v) "string") }}{{ fail "(get (deepCopy .Values) \"k\")" }}{{ end }}
+{{- $v := (get (deepCopy .Values.m) "none") }}{{ if or (ne (typeOf $v) "string") (ne (kindOf $v) "string") (ne (printf "%T" $v) "string") }}{{ fail "(get (deepCopy .Values.m) \"none\")" }}{{ end }}
 {{- $v := (unset (deepCopy .Values) .Values.key) }}{{ if or (ne (typeOf $v) "map[string]interface {}") (ne (kindOf $v) "map") (ne (printf "%T" $v) "map[string]interface {}") }}{{ fail "(unset (deepCopy .Values) .Values.key)" }}{{ end }}
 {{- $v := (set (deepCopy .Values) .Values.key true) }}{{ if or (ne (typeOf $v) "map[string]interface {}") (ne (kindOf $v) "map") (ne (printf "%T" $v) "map[string]interface {}") }}{{ fail "(set (deepCopy .Values) .Values.key true)" }}{{ end }}
 {{- $v := index "abc" 0 }}{{ if or (ne (typeOf $v) "uint8") (ne (kindOf $v) "uint8") (ne (printf "%T" $v) "uint8") }}{{ fail "index \"abc\" 0" }}{{ end }}
