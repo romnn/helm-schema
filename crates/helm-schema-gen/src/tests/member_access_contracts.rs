@@ -303,94 +303,6 @@ fn synthetic_member_parent_does_not_seed_unreferenced_values_siblings() {
     );
 }
 
-/// A member-local predicate cannot be represented at the document root, but
-/// the shared ranged-member identity lets the conditional live inside each
-/// item/value slot. `template` therefore binds for the members the chart's
-/// `if $item.enabled` routes to `tpl` and stays open for the rest.
-#[test]
-fn member_local_guard_does_not_leak_its_string_contract() {
-    let schema = member_local_guard_schema();
-    // The guarded target is represented without typing it in the broad
-    // default lane. The `enabled` lookup still proves the structural member
-    // host in every array/map lane, while the conditional below owns the
-    // actual `template` contract.
-    let open_member = serde_json::json!({
-        "additionalProperties": {},
-        "properties": { "enabled": {}, "template": {} },
-    });
-    let object_member = serde_json::json!({
-        "additionalProperties": {},
-        "properties": { "enabled": {}, "template": {} },
-        "type": "object",
-    });
-    let mut properties = serde_json::Map::new();
-    properties.insert(
-        "items".to_string(),
-        serde_json::json!({
-            "anyOf": [
-                { "items": open_member, "type": "array" },
-                { "items": object_member.clone(), "type": "array" },
-                { "type": "integer" },
-                { "type": "null" },
-                { "additionalProperties": object_member.clone(), "type": "object" },
-            ]
-        }),
-    );
-    // Every range implication reaches its members through the same four
-    // lanes: array items, map values, the zero-iteration integer bound, and
-    // null.
-    let member_lanes = |member: &Value| {
-        serde_json::json!({
-            "additionalProperties": {},
-            "properties": {
-                "items": {
-                    "anyOf": [
-                        { "items": member, "type": "array" },
-                        { "additionalProperties": member, "type": "object" },
-                        { "maximum": 0, "type": "integer" },
-                        { "type": "null" },
-                    ]
-                }
-            },
-        })
-    };
-    // The unconditional arm's carrier stays untyped: it must hold vacuously
-    // for falsy ancestors a `with` chain would skip. Grafting the untyped
-    // `enabled` carrier into the arm keeps the member's OBJECT kind — the
-    // typeless carrier conjoins into the typed member slot instead of
-    // widening it into a union alternative.
-    //
-    // Two gated arms beside it, one per fact the gate scopes: `tpl`'s operand
-    // must be a string, and — because `tpl` aborts on nil — it must be there
-    // at all. A non-object member cannot satisfy the selector, so it passes
-    // both arms unconstrained.
-    let gate = serde_json::json!({
-        "properties": { "enabled": { "$ref": "#/definitions/t" } },
-        "required": ["enabled"],
-        "type": "object",
-    });
-    let gated_type = serde_json::json!({
-        "if": gate,
-        "then": {
-            "properties": { "template": { "type": "string" } },
-            "type": "object",
-        },
-    });
-    let gated_presence = serde_json::json!({
-        "if": gate,
-        "then": { "required": ["template"], "type": "object" },
-    });
-    let all_of = vec![
-        member_lanes(&object_member),
-        member_lanes(&gated_type),
-        member_lanes(&gated_presence),
-    ];
-    sim_assert_eq!(
-        have: &schema,
-        want: &expected_values_schema(properties, all_of, true)
-    );
-}
-
 /// The schema of the member-local guard shape above, shared with the
 /// acceptance cases below.
 fn member_local_guard_schema() -> Value {
@@ -410,12 +322,8 @@ fn member_local_guard_schema() -> Value {
     schema_for_values_yaml(parse_ir(src), Some("items: []\n"))
 }
 
-/// The gate's own semantics: `tpl` binds the members `if $item.enabled`
-/// routes to it and nothing else.
-#[test]
-fn member_local_guard_binds_only_the_members_it_selects() {
-    let schema = member_local_guard_schema();
-    for (instance, want, label) in [
+fn member_local_guard_member_cases() -> Vec<(Value, bool, &'static str)> {
+    vec![
         (
             serde_json::json!({ "items": [{ "enabled": false, "template": 7 }] }),
             true,
@@ -427,10 +335,7 @@ fn member_local_guard_binds_only_the_members_it_selects() {
             "a live string renders",
         ),
         (
-            serde_json::json!({ "items": [
-                { "enabled": false, "template": 7 },
-                { "enabled": true, "template": "body" }
-            ] }),
+            serde_json::json!({ "items": [{ "enabled": false, "template": 7 }, { "enabled": true, "template": "body" }] }),
             true,
             "a live member does not require the disabled member's operand",
         ),
@@ -449,7 +354,96 @@ fn member_local_guard_binds_only_the_members_it_selects() {
             false,
             "one live member among dead ones still aborts",
         ),
-    ] {
+        // Map lane mirrors the array lane: enabled members need string template, disabled stay open.
+        (
+            serde_json::json!({ "items": { "a": { "enabled": true, "template": "body" } } }),
+            true,
+            "map lane live string renders",
+        ),
+        (
+            serde_json::json!({ "items": { "a": { "enabled": false, "template": 7 } } }),
+            true,
+            "map lane dead member stays open",
+        ),
+        (
+            serde_json::json!({ "items": { "a": { "enabled": true, "template": 7 } } }),
+            false,
+            "map lane live non-string aborts",
+        ),
+        (
+            serde_json::json!({ "items": { "a": { "enabled": true } } }),
+            false,
+            "map lane live missing template aborts",
+        ),
+    ]
+}
+
+fn member_local_guard_collection_cases() -> Vec<(Value, bool, &'static str)> {
+    vec![
+        // Non-object members abort on `.enabled` member access.
+        (
+            serde_json::json!({ "items": [7] }),
+            false,
+            "array non-object member aborts",
+        ),
+        (
+            serde_json::json!({ "items": { "a": 7 } }),
+            false,
+            "map non-object member aborts",
+        ),
+        // Collection domain of `range .Values.items` across `-f` and `--set` (ADR 0044).
+        (
+            serde_json::json!({ "items": [] }),
+            true,
+            "empty array renders",
+        ),
+        (
+            serde_json::json!({ "items": {} }),
+            true,
+            "empty map renders",
+        ),
+        (
+            serde_json::json!({ "items": null }),
+            true,
+            "null skips range",
+        ),
+        (
+            serde_json::json!({ "items": 0 }),
+            true,
+            "zero integer skips range on --set",
+        ),
+        (
+            serde_json::json!({ "items": 2 }),
+            false,
+            "positive integer yields integer members that abort on .enabled",
+        ),
+        (
+            serde_json::json!({ "items": "a" }),
+            false,
+            "non-iterable string aborts",
+        ),
+        (
+            serde_json::json!({ "items": true }),
+            false,
+            "non-iterable bool aborts",
+        ),
+        (
+            serde_json::json!({ "items": [], "extra": 1 }),
+            false,
+            "closed root rejects unknown key",
+        ),
+    ]
+}
+
+/// The gate's own semantics: `tpl` binds the members `if $item.enabled`
+/// routes to it and nothing else.
+#[test]
+fn member_local_guard_binds_only_the_members_it_selects() {
+    let schema = member_local_guard_schema();
+    for (instance, want, label) in member_local_guard_member_cases()
+        .into_iter()
+        .chain(member_local_guard_collection_cases())
+    {
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &instance),
             want: want,

@@ -266,20 +266,6 @@ pub(crate) struct SpliceMeta {
     pub site: Option<Rc<SiteFacts>>,
 }
 
-impl SpliceMeta {
-    pub(crate) fn is_input_identity(&self) -> bool {
-        let Self {
-            input_identity,
-            stringified,
-            strip_marker: _,
-            omitted_members: _,
-            plain_scalar_placement: _,
-            site: _,
-        } = self;
-        *input_identity && !stringified
-    }
-}
-
 /// Stamp `site` onto every row-producing node below `guarded` that has no
 /// site yet (nested-file content arrives already stamped by its own
 /// interpreter and keeps its facts).

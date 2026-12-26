@@ -223,7 +223,6 @@ fn unconditional_strict_call_rejects_falsy_wrong_kinds() {
 /// structural evaluation proves every result lane nonempty. The strict call
 /// remains scoped by the surrounding chart guards.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): strict call in nonempty derived range keeps outer guards; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn strict_call_in_nonempty_derived_range_keeps_outer_guards() {
     let src = indoc! {r#"
         {{- if and (eq .Values.rbac.create true) (not .Values.rbac.useExistingRole) -}}
@@ -1869,7 +1868,6 @@ fn helper_json_array_range_scopes_body_rows_by_payload_liveness() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): range key prefix scopes member contract to matching keys; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn range_key_prefix_scopes_member_contract_to_matching_keys() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -2269,8 +2267,10 @@ fn default_boolean_type_test_matches_its_explicit_selection() {
 /// include sits inside a foreign `range` selected by `eq $key
 /// "prometheus.yml"` — the key-equality lowers to a has-key condition
 /// instead of abstaining with the foreign iteration.
+/// Red (condition): R3b drops the `eq $key "prometheus.yml"` key-equality guard when
+/// `prometheus.yml` is not statically present during IR extraction (or in `values.yaml`),
+/// accepting non-string and missing `server.remoteWrite[*].url` values.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): ranged member field contract survives foreign key selected range; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ranged_member_field_contract_survives_foreign_key_selected_range() {
     let helpers = indoc! {r#"
         {{- define "prometheus.server.remoteWrite" -}}
@@ -2309,10 +2309,14 @@ fn ranged_member_field_contract_survives_foreign_key_selected_range() {
     for instance in [
         serde_json::json!({ "server": { "remoteWrite": [{ "url": "http://x" }] } }),
         serde_json::json!({ "server": { "remoteWrite": [] } }),
+        serde_json::json!({
+            "serverFiles": { "other.yml": {} },
+            "server": { "remoteWrite": [{ "url": 7 }] },
+        }),
     ] {
         assert!(
             schema_accepts_instance(&schema, &instance),
-            "string urls render through tpl: instance={instance}; schema={schema}"
+            "string urls or absent prometheus.yml render: instance={instance}; schema={schema}"
         );
     }
     for instance in [

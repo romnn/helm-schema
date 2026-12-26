@@ -960,7 +960,6 @@ fn serialized_fragment_does_not_bypass_independent_range_contract() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): yaml serialization does not erase unconditional range domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn yaml_serialization_does_not_erase_unconditional_range_domain() {
     let src = indoc! {r"
         apiVersion: example.com/v1

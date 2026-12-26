@@ -546,6 +546,10 @@ fn dependency_global_projection_moves_range_members_to_live_sources() {
     );
 }
 
+/// Helm 4.2.3 skips injecting non-map ancestor `global` values (`global: "a"`,
+/// `metrics.global: "a"` both render cleanly on `-f` and `--set`); only the leaf dependency's own
+/// `metrics.agent.global` aborts the range (`transfer/helm-receipts/tests-honest/synthetics.tsv`).
+/// Red (dependency-global): R3b drops the whole-global range signal on `metrics.agent.global`.
 #[test]
 fn dependency_global_projection_keeps_whole_global_range_modes() {
     let defines = DefineIndex::new();
@@ -567,11 +571,9 @@ fn dependency_global_projection_keeps_whole_global_range_modes() {
     let signals = contract.finalize().into_schema_signals();
     sim_assert_eq!(
         have: signals.direct_ranged_value_paths().clone(),
-        want: std::collections::BTreeSet::from([
-            helm_schema_core::ValuesPath::parse("global"),
-            helm_schema_core::ValuesPath::parse("metrics.global"),
-            helm_schema_core::ValuesPath::parse("metrics.agent.global"),
-        ])
+        want: std::collections::BTreeSet::from([helm_schema_core::ValuesPath::parse(
+            "metrics.agent.global"
+        ),])
     );
 }
 

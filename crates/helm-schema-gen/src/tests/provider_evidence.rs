@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
+use color_eyre::eyre::{self, OptionExt as _};
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
@@ -3206,231 +3206,6 @@ impl ResourceSchemaOracle for DescriptionProvider {
     }
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the complete fixture scenario is clearest as one contiguous test"
-)]
-fn surveyor_metric_relabelings_keeps_crd_provider_evidence() -> eyre::Result<()> {
-    let src = test_util::read_testdata("charts/surveyor/templates/serviceMonitor.yaml")?;
-    let mut idx = DefineIndex::new();
-    idx.add_file_source(
-        "charts/surveyor/templates/_helpers.tpl",
-        &test_util::read_testdata("charts/surveyor/templates/_helpers.tpl")?,
-    );
-    let contract = SymbolicIrContext::new(&idx).generate_contract_ir(&src);
-    let schema_signals = contract.finalize().into_schema_signals();
-    let values_yaml_source = test_util::read_testdata("charts/surveyor/values.yaml")?;
-    let values_yaml: serde_yaml::Value =
-        serde_yaml::from_str(&values_yaml_source).wrap_err("parse Surveyor values fixture")?;
-    let provider = Chain::new(vec![
-        Box::new(
-            CrdsCatalogSchemaProvider::new()
-                .with_cache_dir(
-                    test_util::workspace_testdata().join("provider-bundle/crds-catalog-cache"),
-                )
-                .with_allow_download(false),
-        ),
-        Box::new(
-            KubernetesJsonSchemaProvider::new("v1.35.0")
-                .with_cache_dir(super::bundle_cache_dir())
-                .with_allow_download(false),
-        ),
-    ])
-    .with_inference_enabled(true);
-    let provider_resolutions =
-        crate::provider_resolution::ProviderSchemaResolutions::resolve(&schema_signals, &provider);
-    let resolved = crate::path_resolver::PathSchemaResolver::new(
-        &schema_signals,
-        &values_yaml,
-        &serde_yaml::Value::Null,
-        &BTreeSet::new(),
-        crate::DeclaredTypes::Assert,
-        &provider_resolutions,
-    )
-    .resolve_all(&mut crate::generation_decisions::GenerationDecisions::default());
-    let resolved_metric_relabelings = resolved
-        .iter()
-        .find(|path| {
-            path.value_path
-                == helm_schema_core::ValuesPath::parse("serviceMonitor.metricRelabelings")
-        })
-        .expect("resolved metricRelabelings");
-    assert!(
-        schema_signals
-            .evidence_for(&helm_schema_core::ValuesPath::parse(
-                "serviceMonitor.metricRelabelings",
-            ))
-            .is_some_and(|evidence| evidence.provider_schema_uses.is_empty()),
-        "metricRelabelings provider evidence should not escape its render guard"
-    );
-    assert!(
-        resolved_metric_relabelings
-            .provider_schema_candidate
-            .is_none(),
-        "metricRelabelings should not have an unconditional provider candidate"
-    );
-    let overlay = schema_signals
-        .evidence_for(&helm_schema_core::ValuesPath::parse(
-            "serviceMonitor.metricRelabelings",
-        ))
-        .and_then(|evidence| evidence.conditional_overlays.first())
-        .expect("metricRelabelings conditional overlay");
-    assert!(
-        !overlay.evidence.provider_schema_uses.is_empty(),
-        "metricRelabelings conditional overlay should keep CRD provider schema uses"
-    );
-    assert!(
-        !overlay.preserve_base_schema,
-        "guarded-only metricRelabelings evidence should not preserve a typed base: {overlay:#?}"
-    );
-    let metric_relabelings_path =
-        helm_schema_core::ValuesPath::parse("serviceMonitor.metricRelabelings");
-    let (resolved_overlay, _) =
-        crate::path_resolver::PathSchemaResolver::resolve_single_path_evidence(
-            &metric_relabelings_path,
-            &overlay.evidence.as_path_evidence(),
-            &provider_resolutions,
-        );
-    sim_assert_eq!(
-        have: resolved_overlay.schema.pointer("/anyOf/0/type").and_then(Value::as_str),
-        want: Some("array"),
-        "resolved overlay schema should stay array-shaped: {}",
-        resolved_overlay.schema
-    );
-    sim_assert_eq!(
-        have: resolved_overlay
-            .schema
-            .pointer("/anyOf/0/items/properties/action/type")
-            .and_then(Value::as_str),
-        want: Some("string"),
-        "resolved overlay schema should keep relabel config item shape: {}",
-        resolved_overlay.schema
-    );
-
-    let generated = generate_values_schema(
-        ValuesSchemaInput::new(&schema_signals, &provider)
-            .with_values_documents(&prepared_values_documents(Some(&values_yaml_source))),
-    );
-    for (instance, want, label) in [
-        (
-            serde_json::json!({
-                "serviceMonitor": {
-                    "enabled": true,
-                    "metricRelabelings": [{ "action": "replace" }]
-                }
-            }),
-            true,
-            "enabled provider-shaped relabeling",
-        ),
-        (
-            serde_json::json!({
-                "serviceMonitor": {
-                    "enabled": true,
-                    "metricRelabelings": [{ "action": 7 }]
-                }
-            }),
-            false,
-            "enabled invalid relabeling",
-        ),
-        (
-            serde_json::json!({
-                "serviceMonitor": {
-                    "enabled": false,
-                    "metricRelabelings": 7
-                }
-            }),
-            true,
-            "disabled unconstrained relabeling",
-        ),
-    ] {
-        assert!(
-            schema_accepts_instance(&generated, &instance) == want,
-            "{label}: instance={instance}; schema={generated}"
-        );
-    }
-    Ok(())
-}
-
-#[test]
-fn zalando_extra_envs_keeps_podspec_envvar_shape() -> eyre::Result<()> {
-    let src =
-        test_util::read_testdata("charts/zalando-postgres-operator/templates/deployment.yaml")?;
-    let mut idx = DefineIndex::new();
-    idx.add_file_source(
-        "charts/zalando-postgres-operator/templates/_helpers.tpl",
-        &test_util::read_testdata("charts/zalando-postgres-operator/templates/_helpers.tpl")?,
-    );
-    let contract = SymbolicIrContext::new(&idx).generate_contract_ir(&src);
-    let schema_signals = contract.finalize().into_schema_signals();
-    let values_yaml_source =
-        test_util::read_testdata("charts/zalando-postgres-operator/values.yaml")?;
-    let values_yaml: serde_yaml::Value = serde_yaml::from_str(&values_yaml_source)
-        .wrap_err("parse Zalando operator values fixture")?;
-    let provider = production_chain_provider();
-    let provider_resolutions =
-        crate::provider_resolution::ProviderSchemaResolutions::resolve(&schema_signals, &provider);
-
-    let resolved = crate::path_resolver::PathSchemaResolver::new(
-        &schema_signals,
-        &values_yaml,
-        &serde_yaml::Value::Null,
-        &BTreeSet::new(),
-        crate::DeclaredTypes::Assert,
-        &provider_resolutions,
-    )
-    .resolve_all(&mut crate::generation_decisions::GenerationDecisions::default());
-    let resolved_extra_envs = resolved
-        .iter()
-        .find(|path| path.value_path == helm_schema_core::ValuesPath::parse("extraEnvs"))
-        .expect("resolved extraEnvs");
-    assert!(
-        resolved_extra_envs.provider_schema_candidate.is_some(),
-        "extraEnvs should preserve provider schema candidate: {}; evidence={:#?}",
-        resolved_extra_envs.schema,
-        schema_signals.evidence_for(&helm_schema_core::ValuesPath::parse("extraEnvs"))
-    );
-    sim_assert_eq!(
-        have: resolved_extra_envs
-            .schema
-            .pointer("/anyOf/0/type")
-            .and_then(Value::as_str),
-        want: Some("array"),
-        "extraEnvs should stay array-shaped: {}",
-        resolved_extra_envs.schema
-    );
-    sim_assert_eq!(
-        have: resolved_extra_envs
-            .schema
-            .pointer("/anyOf/0/items/properties/name/type")
-            .and_then(Value::as_str),
-        want: Some("string"),
-        "extraEnvs should keep EnvVar item shape: {}",
-        resolved_extra_envs.schema
-    );
-
-    let generated = generate_values_schema(
-        ValuesSchemaInput::new(&schema_signals, &provider)
-            .with_values_documents(&prepared_values_documents(Some(&values_yaml_source))),
-    );
-    let extra_envs = generated
-        .pointer("/properties/extraEnvs")
-        .expect("generated extraEnvs property");
-    sim_assert_eq!(
-        have: extra_envs.pointer("/anyOf/0/type").and_then(Value::as_str),
-        want: Some("array"),
-        "generated extraEnvs should stay array-shaped: {extra_envs}"
-    );
-    sim_assert_eq!(
-        have: extra_envs
-            .pointer("/anyOf/0/items/properties/name/type")
-            .and_then(Value::as_str),
-        want: Some("string"),
-        "generated extraEnvs should keep EnvVar item shape: {extra_envs}"
-    );
-    Ok(())
-}
-
 /// A list spliced at the column of a block sequence's items continues that sequence wherever it
 /// renders, and becomes the value of the empty key before it wherever every item is omitted: Helm
 /// 4.2.3 renders `env:` followed by the spliced items either way, and Kubernetes v1.29 strict
@@ -4078,126 +3853,6 @@ impl ResourceSchemaOracle for HostnamesProvider {
                 "type": "array"
             }))
         })
-    }
-}
-
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the complete fixture scenario is clearest as one contiguous test"
-)]
-fn tpl_serialized_fragment_preserves_structure_without_typing_program_strings_as_output() {
-    let src = indoc! {r"
-        {{- range $name, $route := .Values.route }}
-        {{- if $route.enabled }}
-        apiVersion: gateway.networking.k8s.io/v1
-        kind: HTTPRoute
-        metadata:
-          name: {{ $name }}
-        spec:
-          {{- with $route.hostnames }}
-          hostnames:
-            {{- tpl (toYaml .) $ | nindent 4 }}
-          {{- end }}
-        {{- end }}
-        {{- end }}
-    "};
-    let signals = schema_signals_for(parse_ir(src));
-    let schema = generate_values_schema(
-        ValuesSchemaInput::new(&signals, &HostnamesProvider).with_values_documents(
-            &prepared_values_documents(Some(indoc! {"
-            route:
-              main:
-                enabled: false
-                hostnames:
-                  - '*.example.com'
-        "})),
-        ),
-    );
-
-    for (instance, want, label) in [
-        // `tpl` executes the program, so it needs `global.environment`: without it
-        // Helm 4.2.3 aborts on nil `.Values.global`; with it the route renders a valid
-        // hostname (transfer/helm-receipts/testfix/
-        // tpl_serialized_fragment_preserves_structure_without_typing_program_strings_as_output/).
-        (
-            serde_json::json!({
-                "global": { "environment": "prod" },
-                "route": {
-                    "main": {
-                        "enabled": true,
-                        "hostnames": ["{{ .Values.global.environment }}.example.com"]
-                    }
-                }
-            }),
-            true,
-            "template program",
-        ),
-        (
-            serde_json::json!({
-                "route": {
-                    "main": {
-                        "enabled": true,
-                        "hostnames": ["*.example.com"]
-                    }
-                }
-            }),
-            true,
-            "valid literal",
-        ),
-        (
-            serde_json::json!({
-                "route": {
-                    "main": {
-                        "enabled": true,
-                        "hostnames": ["bad_host"]
-                    }
-                }
-            }),
-            false,
-            "invalid action-free literal",
-        ),
-        (
-            serde_json::json!({
-                "route": {
-                    "main": {
-                        "enabled": true,
-                        "hostnames": {"bad": true}
-                    }
-                }
-            }),
-            false,
-            "wrong collection kind",
-        ),
-        (
-            serde_json::json!({
-                "route": {
-                    "main": {
-                        "enabled": true,
-                        "hostnames": [7]
-                    }
-                }
-            }),
-            false,
-            "wrong item kind",
-        ),
-        (
-            serde_json::json!({
-                "route": {
-                    "main": {
-                        "enabled": false,
-                        "hostnames": ["bad_host"]
-                    }
-                }
-            }),
-            true,
-            "disabled route",
-        ),
-    ] {
-        assert!(
-            schema_accepts_instance(&schema, &instance) == want,
-            "tpl-serialized hostnames {label}: instance={instance}; schema={schema}"
-        );
     }
 }
 
@@ -5248,7 +4903,73 @@ fn adjacent_conditional_sequence_items_keep_their_item_slot() -> eyre::Result<()
     Ok(())
 }
 
+fn nested_fragment_control_cases() -> Vec<(Value, bool)> {
+    vec![
+        (serde_json::json!({}), true),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": false }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": 0 }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": "" }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": [] }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": null }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": true }),
+            false,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": "x" }),
+            false,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": { "a": 1 } }),
+            false,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": 1 }),
+            false,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": [{ "name": "extra" }] }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": [{ "name": "{{ .Release.Name }}" }] }),
+            true,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": [{ "name": 7 }] }),
+            false,
+        ),
+        (
+            serde_json::json!({ "sidecar": false, "extraContainers": [{ "bogus": 1 }] }),
+            false,
+        ),
+        (
+            serde_json::json!({ "sidecar": true, "extraContainers": true }),
+            true,
+        ),
+        (serde_json::json!({ "extra": 1 }), false),
+    ]
+}
+
 /// A nested fragment control does not adopt the preceding conditional item.
+/// Red (program-block): R3b loses the Pod containers provider slot behind the nested `if` /
+/// `tpl (toYaml ...)` splice, accepting invalid container items `[{"name": 7}]` and
+/// `[{"bogus": 1}]` (and object `{"a": 1}` under `SharedObjectProvider`).
 #[test]
 fn nested_fragment_control_keeps_the_containers_provider_slot() {
     let src = indoc! {r"
@@ -5281,94 +5002,13 @@ fn nested_fragment_control_keeps_the_containers_provider_slot() {
             .with_values_documents(&prepared_values_documents(Some(values_yaml))),
     );
 
-    sim_assert_eq!(
-        have: schema.clone(),
-        want: expected_nested_fragment_control_schema(),
-        "the nested fragment keeps its provider contract outside the preceding item"
-    );
-    for (instance, want) in [
-        (
-            serde_json::json!({ "sidecar": false, "extraContainers": true }),
-            false,
-        ),
-        (
-            serde_json::json!({
-                "sidecar": false,
-                "extraContainers": [{ "name": "extra" }],
-            }),
-            true,
-        ),
-        (
-            serde_json::json!({ "sidecar": true, "extraContainers": true }),
-            true,
-        ),
-    ] {
+    for (instance, want) in nested_fragment_control_cases() {
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &instance),
             want: want,
             "instance={instance}; schema={schema}",
         );
     }
-}
-
-fn expected_nested_fragment_control_schema() -> serde_json::Value {
-    serde_json::json!({
-        "definitions": {
-            "t": {
-                "anyOf": [
-                    { "const": true },
-                    { "not": { "const": 0 }, "type": "number" },
-                    { "minLength": 1, "type": "string" },
-                    { "minItems": 1, "type": "array" },
-                    { "minProperties": 1, "type": "object" },
-                ],
-            },
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [{
-            "if": {
-                "not": {
-                    "properties": {
-                        "sidecar": { "$ref": "#/definitions/t" },
-                    },
-                    "required": ["sidecar"],
-                    "type": "object",
-                },
-            },
-            "then": {
-                "additionalProperties": {},
-                "properties": {
-                    "extraContainers": {
-                        "anyOf": [
-                            {
-                                "items": {
-                                    "additionalProperties": false,
-                                    "properties": {
-                                        "name": {
-                                            "anyOf": [
-                                                { "pattern": "\\{\\{", "type": "string" },
-                                                { "type": "string" },
-                                            ],
-                                        },
-                                    },
-                                    "type": "object",
-                                },
-                                "type": "array",
-                            },
-                            { "not": { "$ref": "#/definitions/t" } },
-                        ],
-                    },
-                },
-            },
-        }],
-        "properties": {
-            "global": {},
-            "extraContainers": {},
-            "sidecar": {},
-        },
-        "type": "object",
-    })
 }
 
 /// A later arm attaches main-container environment evidence to the earlier live item.

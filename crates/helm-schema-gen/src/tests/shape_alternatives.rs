@@ -468,7 +468,6 @@ fn destructured_range_over_declared_map_keeps_map_shape() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): helper destructured range keeps declared map open; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn helper_destructured_range_keeps_declared_map_open() {
     let helpers = indoc! {r#"
         {{- define "config-inner" }}
@@ -730,44 +729,30 @@ fn foreign_render_guard_does_not_inherit_the_rendered_paths_default_type() {
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
 
-    let expected = serde_json::json!({
-        "definitions": {
-            "t": {
-                "anyOf": [
-                    { "const": true },
-                    { "not": { "const": 0 }, "type": "number" },
-                    { "minLength": 1, "type": "string" },
-                    { "minItems": 1, "type": "array" },
-                    { "minProperties": 1, "type": "object" },
-                ],
-            },
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [{
-            "if": {
-                "properties": {
-                    "enabled": { "$ref": "#/definitions/t" },
-                },
-                "required": ["enabled"],
-                "type": "object",
-            },
-            "then": {
-                "additionalProperties": {},
-                "properties": {
-                    "name": { "type": "string" },
-                },
-            },
-        }],
-        "properties": {
-            "global": {},
-            "enabled": {},
-            "name": {},
-        },
-        "type": "object",
-    });
-
-    sim_assert_eq!(have: schema, want: expected);
+    // Red (declared-types): R3b does not enforce `--declared-types=assert` on `name` for an
+    // unknown kind when `enabled` is truthy.
+    for (instance, want) in [
+        (serde_json::json!({ "enabled": true, "name": "a" }), true),
+        (serde_json::json!({ "enabled": true, "name": 7 }), false),
+        (serde_json::json!({ "enabled": "yes", "name": "a" }), true),
+        (serde_json::json!({ "enabled": "yes", "name": 7 }), false),
+        (serde_json::json!({ "enabled": 1, "name": 7 }), false),
+        (serde_json::json!({ "enabled": false, "name": 7 }), true),
+        (serde_json::json!({ "enabled": 0, "name": 7 }), true),
+        (serde_json::json!({ "enabled": "", "name": 7 }), true),
+        (serde_json::json!({ "enabled": null, "name": 7 }), true),
+        (serde_json::json!({ "name": 7 }), true),
+        (
+            serde_json::json!({ "enabled": false, "name": "a", "extra": 1 }),
+            false,
+        ),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "{instance}"
+        );
+    }
 }
 
 /// A `with`-guarded fragment accepts null for object inputs too: Helm skips

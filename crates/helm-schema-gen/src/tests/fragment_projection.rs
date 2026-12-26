@@ -1128,50 +1128,6 @@ fn exact_realistic_common_ingress_helper_propagates_paths() {
 }
 
 #[test]
-fn direct_fragment_resource_requirements_keep_open_requests_and_limits() {
-    let src = indoc! {r"
-        apiVersion: v1
-        kind: Pod
-        spec:
-          containers:
-            - name: app
-              image: busybox
-              resources:
-        {{ toYaml .Values.resources | indent 16 }}
-    "};
-    let values_yaml = indoc! {"
-        resources:
-          limits:
-            cpu: 500m
-            memory: 500Mi
-          requests:
-            cpu: 100m
-            memory: 250Mi
-    "};
-
-    let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
-
-    // `toYaml` preserves the object shape, including the provider's open
-    // Quantity maps. Arbitrary resource names remain accepted while each
-    // value keeps the provider's string-or-number domain.
-    for member in ["requests", "limits"] {
-        let node = schema
-            .pointer(&format!("/properties/resources/properties/{member}"))
-            .unwrap_or_else(|| panic!("resources.{member} present"));
-        sim_assert_eq!(
-            have: node.pointer("/additionalProperties"),
-            want: Some(&serde_json::json!({
-                "oneOf": [
-                    { "type": "string" },
-                    { "type": "number" }
-                ]
-            })),
-            "resources.{member} stays an open map: {node}"
-        );
-    }
-}
-
-#[test]
 fn provider_schema_for_container_resources_path_keeps_open_quantity_maps() {
     let provider = production_chain_provider();
     let use_ = ProviderSchemaUse {

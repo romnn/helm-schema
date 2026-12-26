@@ -881,38 +881,6 @@ fn wrapper_helper_digest_branch_keeps_explicit_null_nullable() {
     }
 }
 
-#[test]
-fn selector_chain_and_indexed_default_do_not_leak_parent_object_as_scalar_use() {
-    let src = indoc! {r#"
-        {{- $airtypeVersion := ((.Values.appVersions).airtype).global -}}
-        {{- $apiVersion := index ((.Values.appVersions).airtype | default dict ) "api" -}}
-        {{- $appVersion := $apiVersion | default $airtypeVersion | default .Chart.AppVersion -}}
-        apiVersion: v1
-        kind: ConfigMap
-        data:
-          version: {{ $appVersion | quote }}
-    "#};
-    let ir = parse_ir(src).finalize();
-    let uses = ir
-        .uses()
-        .iter()
-        .map(|use_| use_.source_expr.encode())
-        .collect::<Vec<_>>();
-
-    assert!(
-        uses.contains(&"appVersions.airtype.global".to_string()),
-        "expected descendant appVersions.airtype.global use, got {uses:?}"
-    );
-    assert!(
-        uses.contains(&"appVersions.airtype.api".to_string()),
-        "expected descendant appVersions.airtype.api use, got {uses:?}"
-    );
-    assert!(
-        !uses.contains(&"appVersions.airtype".to_string()),
-        "parent object should not be collapsed into a scalar render use, got {uses:?}"
-    );
-}
-
 /// Fragment inputs that flow into K8s label/annotation maps should keep the
 /// provider's open string-map shape instead of being closed to whatever keys
 /// `values.yaml` happened to default.

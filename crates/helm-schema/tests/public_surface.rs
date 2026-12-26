@@ -392,6 +392,8 @@ fn analysis_session_exposes_contract_and_generated_schema() -> eyre::Result<()> 
             .is_some(),
         "session schema-signal query should expose path-local evidence"
     );
+    // Red (declared-types): R3b does not enforce declared-default integer typing under
+    // `--declared-types=assert` when Kubernetes schemas are unavailable.
     let generated = session.generated_schema()?;
     sim_assert_eq!(
         have: generated

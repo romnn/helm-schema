@@ -452,7 +452,6 @@ fn approximate_fail_guards_abstain() {
 /// document-level requirement under the ambient guards, and a ranged
 /// member subject requires the member on every entry.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): required subjects bind nonempty requirements; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn required_subjects_bind_nonempty_requirements() {
     let src = indoc! {r#"
         apiVersion: example.com/v1
@@ -1235,7 +1234,6 @@ fn existential_range_sentinel_lowers_to_contains() {
 /// to be a TRUTHY string: sealed-secrets aborts on empty-string
 /// `privateKeyAnnotations` members, not only on non-strings.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): ranged member truthy string test requires truthy members; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ranged_member_truthy_string_test_requires_truthy_members() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -1291,7 +1289,6 @@ fn ranged_member_truthy_string_test_requires_truthy_members() {
 /// `extraEnv` entries colliding with its backoff variables only while the
 /// backoff feature is enabled.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): ranged member name equality fail forbids the literal names; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ranged_member_name_equality_fail_forbids_the_literal_names() {
     let src = indoc! {r#"
         {{- if .Values.k8sClientExponentialBackoff.enabled }}
@@ -1568,7 +1565,6 @@ fn variable_bound_coercion_fail_guards_lower_through_sound_subsets() {
 /// PREIMAGE, so raw Booleans render exactly like their string spellings
 /// while any other truthy scalar aborts.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): stringified equality binds the tostring preimage; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn stringified_equality_binds_the_tostring_preimage() {
     let src = indoc! {r#"
         {{- $default := "false" -}}
@@ -2057,7 +2053,6 @@ fn int_cast_string_preimages_cover_radix_and_complement_lanes() {
 /// `FieldEquals` alternative carries presence, so a member missing the
 /// field rejects too.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): ranged not equals chains negate to the field enum; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ranged_not_equals_chains_negate_to_the_field_enum() {
     let src = indoc! {r#"
         {{- range $patch := .Values.service.patch }}
@@ -2304,7 +2299,6 @@ fn overlay_wildcard_conjunct_keeps_the_root_switch_rejection() {
 /// (traefik's HTTPS-listener certificateRefs and http3-without-tls
 /// terminals).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): compound ranged terminals negate to member alternatives; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn compound_ranged_terminals_negate_to_member_alternatives() {
     let src = indoc! {r#"
         {{- range $name, $config := .Values.gateway.listeners }}
@@ -2994,7 +2988,6 @@ fn dig_subjects_and_present_nil_intermediates_reject_null() {
 /// missing its companion key aborts (the nats jsonpatch engine's
 /// `copy`/`move`-without-`from` shape).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): per op requirement binds in a direct range; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn per_op_requirement_binds_in_a_direct_range() {
     let src = indoc! {r#"
         {{- range $patch := .Values.service.patch }}

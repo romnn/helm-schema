@@ -1,133 +1,59 @@
-//! End-to-end regression for Kubernetes `kind: List` envelopes.
+//! `kind: List` envelopes, as in the per-replica templates of the vendored alertmanager.
 //!
-//! Vendored alertmanager templates (`ingressperreplica.yaml`,
-//! `serviceperreplica.yaml`) wrap real resources in a `kind: List`
-//! envelope. The envelope itself is transparent structural plumbing:
-//! `.Values.*` uses inside `items[*]` must be attributed to the inner
-//! resource and rebased from `items[*].spec...` to the inner
-//! resource's `spec...` path.
+//! No Kubernetes release publishes a schema for `List`, and none is missed: the envelope only
+//! holds other resources. That their fields keep their types is judged by Helm in
+//! `resources_in_a_list_keep_their_types` of helm-schema's `template_behavior.rs`.
 
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
 use helm_schema_ast::DefineIndex;
-use helm_schema_ir::{ResourceRef, SymbolicIrContext, YamlPath};
-use helm_schema_k8s::{
-    Chain, Diagnostic, DiagnosticSink, K8sSchemaProvider, ProviderLookupResult, ProviderOrigin,
-    ProviderSchemaFragment,
-};
-use serde_json::{Value, json};
-
-const KIND_LIST_TEMPLATE: &str = indoc! {"
-    apiVersion: v1
-    kind: List
-    items:
-    {{- range $index, $replica := until (.Values.replicas | int) }}
-      - apiVersion: networking.k8s.io/v1
-        kind: Ingress
-        metadata:
-          name: {{ $.Release.Name }}-{{ $index }}
-        spec:
-          rules:
-            - host: {{ $.Values.host }}
-    {{- end }}
-"};
-
-const KIND_LIST_VALUES: &str = indoc! {"
-    replicas: 2
-    host: example.com
-"};
+use helm_schema_ir::SymbolicIrContext;
+use helm_schema_k8s::{Chain, Diagnostic, DiagnosticSink, KubernetesJsonSchemaProvider};
 
 #[test]
-fn kind_list_envelope_descends_into_inner_resource() {
-    let idx = DefineIndex::new();
-    let ir = SymbolicIrContext::new(&idx).generate_contract_ir(KIND_LIST_TEMPLATE);
-    let projection = ir.clone().finalize();
-    assert!(
-        projection.uses().iter().any(|use_| {
-            use_.source_expr == helm_schema_core::ValuesPath::parse("host")
-                && use_.path.0
-                    == [
-                        "spec".to_string(),
-                        "rules[*]".to_string(),
-                        "host".to_string(),
-                    ]
-                && use_.resource.as_ref().is_some_and(|resource| {
-                    resource.kind == "Ingress" && resource.api_version == "networking.k8s.io/v1"
-                })
-        }),
-        "host use must be attributed to the inner Ingress with a rebased path: {projection:#?}"
-    );
-
+fn a_list_envelope_is_no_missing_schema() {
+    let template = indoc! {"
+        apiVersion: v1
+        kind: List
+        items:
+          - apiVersion: networking.k8s.io/v1
+            kind: Ingress
+            metadata:
+              name: ingress
+            spec:
+              ingressClassName: {{ .Values.class }}
+          - apiVersion: example.com/v1
+            kind: Widget
+            metadata:
+              name: widget
+            spec:
+              size: {{ .Values.size }}
+    "};
+    let index = DefineIndex::new();
+    let ir = SymbolicIrContext::new(&index).generate_contract_ir(template);
     let diagnostics = DiagnosticSink::new();
-    let chain =
-        Chain::new(vec![Box::new(FakeIngressProvider)]).with_diagnostic_sink(diagnostics.clone());
-
-    let schema =
-        helm_schema_test_support::generate::values_schema(ir, &chain, Some(KIND_LIST_VALUES));
-    let host_schema = schema
-        .pointer("/properties/host")
-        .expect("generated host schema");
-    sim_assert_eq!(
-        have: host_schema.get("type").and_then(Value::as_str),
-        want: Some("string"),
-        "the declared host default keeps its scalar type; got {schema}"
-    );
-    sim_assert_eq!(
-        have: host_schema.get("description"),
-        want: None,
-        "the provider use sits under a foreign range and must abstain instead of binding globally; got {schema}"
+    let kubernetes = KubernetesJsonSchemaProvider::new("v1.29.0-standalone-strict")
+        .with_cache_dir(
+            test_util::workspace_testdata().join("provider-bundle/kubernetes-json-schema-cache"),
+        )
+        .with_allow_download(false);
+    let chain = Chain::new(vec![Box::new(kubernetes)]).with_diagnostic_sink(diagnostics.clone());
+    let _ = helm_schema_test_support::generate::values_schema(
+        ir,
+        &chain,
+        Some("{class: a, size: 1}\n"),
     );
 
     let snapshot = diagnostics.snapshot();
-    let list_missing = snapshot
+    let mut missing = snapshot
         .iter()
-        .filter(|d| {
-            matches!(
-                d,
-                Diagnostic::MissingSchema { kind, .. } if kind == "List"
-            )
+        .filter_map(|diagnostic| match diagnostic {
+            Diagnostic::MissingSchema { kind, .. } => Some(kind.as_str()),
+            _ => None,
         })
-        .count();
-    sim_assert_eq!(
-        have: list_missing,
-        want: 0,
-        "Chain must not emit MissingSchema(kind=List, ...) for the K8s List envelope; got diagnostics: {snapshot:?}"
-    );
-}
-
-#[derive(Debug)]
-struct FakeIngressProvider;
-
-impl K8sSchemaProvider for FakeIngressProvider {
-    fn lookup(&self, resource: &ResourceRef, path: &YamlPath) -> ProviderLookupResult {
-        if is_ingress_host(resource, path) {
-            ProviderLookupResult::Found {
-                schema: ProviderSchemaFragment::new(json!({
-                    "description": "inner ingress host",
-                    "type": "string"
-                })),
-                resolved_k8s_version: None,
-            }
-        } else if resource.kind == "Ingress" && resource.api_version == "networking.k8s.io/v1" {
-            ProviderLookupResult::PathUnresolved
-        } else {
-            ProviderLookupResult::NotOwned
-        }
-    }
-
-    fn origin(&self) -> ProviderOrigin {
-        ProviderOrigin::KubernetesOpenApi
-    }
-}
-
-fn is_ingress_host(resource: &ResourceRef, path: &YamlPath) -> bool {
-    resource.kind == "Ingress"
-        && resource.api_version == "networking.k8s.io/v1"
-        && path.0
-            == [
-                "spec".to_string(),
-                "rules[*]".to_string(),
-                "host".to_string(),
-            ]
+        .collect::<Vec<_>>();
+    missing.dedup();
+    // The unknown kind beside it shows that a missing schema is reported.
+    sim_assert_eq!(have: missing, want: vec!["Widget"], "{snapshot:?}");
 }

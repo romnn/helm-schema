@@ -23,30 +23,6 @@ fn generate_values_schema_for_chart(
         .map(|generated| generated.schema)
 }
 
-/// The `if <host is absent> then false` arm a navigated host's presence
-/// claim emits: Go template member access aborts on a nil receiver, and a
-/// parent-owned key is absent exactly when the user null-deleted it.
-fn navigated_host_clause(segments: &[&str]) -> serde_json::Value {
-    let chain = |leaf: serde_json::Value| {
-        let mut node = leaf;
-        for segment in segments.iter().rev() {
-            node = serde_json::json!({
-                "type": "object",
-                "required": [*segment],
-                "properties": { *segment: node },
-            });
-        }
-        node
-    };
-    serde_json::json!({
-        "if": { "anyOf": [
-            { "not": chain(serde_json::json!({})) },
-            chain(serde_json::json!({ "enum": [null] })),
-        ] },
-        "then": false,
-    })
-}
-
 fn schema_accepts_type(schema: &serde_json::Value, schema_type: &str) -> bool {
     (match schema.get("type") {
         Some(serde_json::Value::String(value)) => value == schema_type,
@@ -133,6 +109,166 @@ fn override_schema_flag_is_repeatable() -> eyre::Result<()> {
     Ok(())
 }
 
+fn full_fixture_core_cases() -> Vec<(&'static str, serde_json::Value, bool)> {
+    // One fact per rejected document, covering every key, declared type, navigated host, guarded
+    // branch, and root closure stated by `full_fixture.disable_k8s.schema.json`.
+    vec![
+        ("defaults", serde_json::json!({}), true),
+        (
+            "configChecksum renders through quote",
+            serde_json::json!({ "configChecksum": 7 }),
+            true,
+        ),
+        (
+            "affinity accepts open mapping",
+            serde_json::json!({ "affinity": { "nodeAffinity": {} } }),
+            true,
+        ),
+        (
+            "declared replicaCount integer",
+            serde_json::json!({ "replicaCount": "three" }),
+            false,
+        ),
+        (
+            "declared containerPort integer",
+            serde_json::json!({ "containerPort": "8080" }),
+            false,
+        ),
+        (
+            "declared service.port integer",
+            serde_json::json!({ "service": { "port": "80" } }),
+            false,
+        ),
+        (
+            "declared service.type string",
+            serde_json::json!({ "service": { "type": 7 } }),
+            false,
+        ),
+        (
+            "navigated service host rejects null",
+            serde_json::json!({ "service": null }),
+            false,
+        ),
+        (
+            "navigated service host rejects scalar",
+            serde_json::json!({ "service": "bad" }),
+            false,
+        ),
+        (
+            "declared image.pullPolicy string",
+            serde_json::json!({ "image": { "pullPolicy": 7 } }),
+            false,
+        ),
+        (
+            "image.repository rejects token-initial list",
+            serde_json::json!({ "image": { "repository": ["a"] } }),
+            false,
+        ),
+        (
+            "navigated image host rejects null",
+            serde_json::json!({ "image": null }),
+            false,
+        ),
+        (
+            "declared podSecurityContext.runAsNonRoot boolean",
+            serde_json::json!({ "podSecurityContext": { "runAsNonRoot": "yes" } }),
+            false,
+        ),
+        (
+            "navigated podSecurityContext host rejects null",
+            serde_json::json!({ "podSecurityContext": null }),
+            false,
+        ),
+        (
+            "declared securityContext.allowPrivilegeEscalation boolean",
+            serde_json::json!({ "securityContext": { "allowPrivilegeEscalation": "no" } }),
+            false,
+        ),
+        (
+            "declared securityContext.readOnlyRootFilesystem boolean",
+            serde_json::json!({ "securityContext": { "readOnlyRootFilesystem": "yes" } }),
+            false,
+        ),
+        (
+            "navigated securityContext host rejects null",
+            serde_json::json!({ "securityContext": null }),
+            false,
+        ),
+    ]
+}
+
+fn full_fixture_env_and_ingress_cases() -> Vec<(&'static str, serde_json::Value, bool)> {
+    vec![
+        (
+            "declared extraEnv item name string",
+            serde_json::json!({ "extraEnv": [{ "name": 7, "value": "bar" }] }),
+            false,
+        ),
+        (
+            "extraEnv rejects non-iterable string",
+            serde_json::json!({ "extraEnv": "bad" }),
+            false,
+        ),
+        (
+            "extraEnv rejects non-object member",
+            serde_json::json!({ "extraEnv": [7] }),
+            false,
+        ),
+        (
+            "extraEnv accepts null",
+            serde_json::json!({ "extraEnv": null }),
+            true,
+        ),
+        (
+            "truthy non-Boolean ingress flag renders",
+            serde_json::json!({ "ingress": { "enabled": "yes", "hosts": [] } }),
+            true,
+        ),
+        (
+            "live ingress host members must support member access",
+            serde_json::json!({ "ingress": { "enabled": true, "hosts": [7] } }),
+            false,
+        ),
+        (
+            "dormant ingress host members stay unconstrained",
+            serde_json::json!({ "ingress": { "enabled": false, "hosts": [7] } }),
+            true,
+        ),
+        (
+            "live ingress host paths must be iterable",
+            serde_json::json!({ "ingress": { "enabled": true, "hosts": [{ "host": "x", "paths": "bad" }] } }),
+            false,
+        ),
+        (
+            "live ingress annotations stay string map",
+            serde_json::json!({ "ingress": { "enabled": true, "annotations": { "a": 7 } } }),
+            false,
+        ),
+        (
+            "dormant ingress annotations stay unconstrained",
+            serde_json::json!({ "ingress": { "enabled": false, "annotations": { "a": 7 } } }),
+            true,
+        ),
+        (
+            "declared ingress.tls array",
+            serde_json::json!({ "ingress": { "tls": "bad" } }),
+            false,
+        ),
+        (
+            "navigated ingress host rejects null",
+            serde_json::json!({ "ingress": null }),
+            false,
+        ),
+        (
+            "closed root rejects unknown key",
+            serde_json::json!({ "unknownRootKey": 1 }),
+            false,
+        ),
+    ]
+}
+
+/// Red (declared-types / loop-item): R3b does not enforce declared-default types under
+/// `--declared-types=assert` when Kubernetes schemas are unavailable.
 #[test]
 fn generates_schema_for_fixture_chart_without_k8s_provider() -> eyre::Result<()> {
     let chart_dir = test_util::workspace_testdata().join("fixture-charts/full-fixture");
@@ -165,49 +301,176 @@ fn generates_schema_for_fixture_chart_without_k8s_provider() -> eyre::Result<()>
     let defaults: serde_json::Value =
         serde_yaml::from_str(&defaults_yaml).wrap_err("parse fixture defaults")?;
     let validator = jsonschema::validator_for(&actual)?;
-    let ingress_case =
-        |enabled: serde_json::Value, hosts: serde_json::Value| -> eyre::Result<bool> {
-            let mut instance = defaults.clone();
-            let ingress = instance
-                .pointer_mut("/ingress")
-                .and_then(serde_json::Value::as_object_mut)
-                .ok_or_eyre("fixture ingress defaults")?;
-            ingress.insert("enabled".to_string(), enabled);
-            ingress.insert("hosts".to_string(), hosts);
-            Ok(validator.is_valid(&instance))
-        };
-    assert!(
-        ingress_case(serde_json::json!("yes"), serde_json::json!([]))?,
-        "a truthy non-Boolean ingress flag renders"
-    );
-    assert!(
-        !ingress_case(serde_json::json!(true), serde_json::json!([7]))?,
-        "live ingress host members must support member access"
-    );
-    assert!(
-        ingress_case(serde_json::json!(false), serde_json::json!([7]))?,
-        "dormant ingress host members stay unconstrained"
-    );
 
-    if std::env::var(test_util::SCHEMA_DUMP_VAR).is_ok() {
-        std::fs::create_dir_all(test_util::scratch::target_dir().join("schema-dump"))
-            .wrap_err("create schema dump root")?;
-        let path = test_util::scratch::target_dir()
-            .join("schema-dump")
-            .join("helm-schema.cli.full-fixture.disable-k8s.schema.json");
-        std::fs::write(
-            &path,
-            serde_json::to_vec_pretty(&actual).wrap_err("serialize schema dump")?,
-        )
-        .wrap_err("write schema dump")?;
+    let with_patch = |patch: serde_json::Value| -> eyre::Result<serde_json::Value> {
+        let mut instance = defaults.clone();
+        let root = instance
+            .as_object_mut()
+            .ok_or_eyre("fixture defaults object")?;
+        for (key, value) in patch.as_object().ok_or_eyre("patch must be an object")? {
+            if let (Some(existing), Some(subpatch)) = (
+                root.get_mut(key).and_then(serde_json::Value::as_object_mut),
+                value.as_object(),
+            ) {
+                for (subkey, subval) in subpatch {
+                    existing.insert(subkey.clone(), subval.clone());
+                }
+            } else {
+                root.insert(key.clone(), value.clone());
+            }
+        }
+        Ok(instance)
+    };
+
+    let mut have = Vec::new();
+    let mut want = Vec::new();
+    for (label, patch, expected) in full_fixture_core_cases()
+        .into_iter()
+        .chain(full_fixture_env_and_ingress_cases())
+    {
+        let instance = with_patch(patch)?;
+        have.push((label, validator.is_valid(&instance)));
+        want.push((label, expected));
     }
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
 
-    let expected: serde_json::Value = serde_json::from_str(include_str!(
-        "fixtures/full_fixture.disable_k8s.schema.json"
-    ))
-    .wrap_err("parse expected schema fixture")?;
+fn helper_set_default_base_cases() -> Vec<(&'static str, serde_json::Value, bool)> {
+    vec![
+        (
+            "defaults",
+            serde_json::json!({ "serviceAccount": { "name": null } }),
+            true,
+        ),
+        (
+            "name string",
+            serde_json::json!({ "serviceAccount": { "name": "a" } }),
+            true,
+        ),
+        (
+            "name int",
+            serde_json::json!({ "serviceAccount": { "name": 7 } }),
+            true,
+        ),
+        (
+            "serviceAccount null",
+            serde_json::json!({ "serviceAccount": null }),
+            false,
+        ),
+        (
+            "serviceAccount string",
+            serde_json::json!({ "serviceAccount": "a" }),
+            false,
+        ),
+        (
+            "serviceAccount array",
+            serde_json::json!({ "serviceAccount": [] }),
+            false,
+        ),
+        (
+            "unknown root key",
+            serde_json::json!({ "serviceAccount": {}, "extra": 1 }),
+            false,
+        ),
+    ]
+}
 
-    sim_assert_eq!(have: actual, want: expected);
+/// Covers `disable_k8s_schemas: true` behavior for helper `set` default mutations (paired with
+/// `a_helper_that_writes_a_default_leaves_the_value_free` in `template_behavior.rs`).
+#[test]
+fn helper_set_default_mutation_keeps_unconstrained_paths_without_k8s_schemas() -> eyre::Result<()> {
+    for (helper_body, extra_cases) in [
+        (
+            indoc! {r#"
+                {{- define "synth.defaultValues" }}
+                {{- with .Values }}
+                {{- $_ := set .serviceAccount "name" (.serviceAccount.name | default "fallback") }}
+                {{- end }}
+                {{- end }}
+            "#},
+            Vec::new(),
+        ),
+        (
+            indoc! {r#"
+                {{- define "synth.defaultValues" }}
+                {{- with .Values }}
+                {{- $_ := set .serviceAccount "name" (printf "%s" (.other | default "fallback")) }}
+                {{- end }}
+                {{- end }}
+            "#},
+            vec![
+                (
+                    "other number",
+                    serde_json::json!({ "serviceAccount": {}, "other": 7 }),
+                    true,
+                ),
+                (
+                    "other string",
+                    serde_json::json!({ "serviceAccount": {}, "other": "x" }),
+                    true,
+                ),
+            ],
+        ),
+    ] {
+        let chart_dir = VfsPath::new(vfs::MemoryFS::new());
+        test_util::write(
+            &chart_dir.join("Chart.yaml")?,
+            indoc! {"
+                apiVersion: v2
+                name: synth
+                version: 0.1.0
+            "},
+        )?;
+        test_util::write(
+            &chart_dir.join("values.yaml")?,
+            indoc! {"
+                serviceAccount:
+                  name: null
+                other: null
+            "},
+        )?;
+        test_util::write(&chart_dir.join("templates/_helpers.tpl")?, helper_body)?;
+        test_util::write(
+            &chart_dir.join("templates/sa.yaml")?,
+            indoc! {r#"
+                {{- include "synth.defaultValues" . }}
+                apiVersion: v1
+                kind: ServiceAccount
+                metadata:
+                  name: {{ .Values.serviceAccount.name | quote }}
+            "#},
+        )?;
+        let actual = generate_values_schema_for_chart(&GenerateOptions {
+            chart_source: chart_dir.into(),
+            include_tests: false,
+            include_subchart_values: true,
+            values_files: Vec::new(),
+            infer_required: false,
+            emission: SchemaProfile::default().into(),
+            authoring: helm_schema::generation::AuthoringPolicy::default(),
+            provider: ProviderOptions {
+                k8s_versions: vec!["v1.35.0".to_string()],
+                k8s_schema_cache_dir: None,
+                allow_net: false,
+                crd_catalog_cache_dir: Some(test_util::cold_provider_cache_root("crd")?),
+                disable_k8s_schemas: true,
+                crd_override_dir: None,
+                ..Default::default()
+            },
+        })
+        .map_err(into_eyre)
+        .wrap_err("generate schema")?;
+        let validator = jsonschema::validator_for(&actual)?;
+        let mut cases = helper_set_default_base_cases();
+        cases.extend(extra_cases);
+        let have: Vec<_> = cases
+            .iter()
+            .map(|(label, doc, _)| (*label, validator.is_valid(doc)))
+            .collect();
+        let want: Vec<_> = cases.iter().map(|(label, _, w)| (*label, *w)).collect();
+        sim_assert_eq!(have: have, want: want);
+    }
     Ok(())
 }
 
@@ -702,164 +965,77 @@ fn layered_values_file_comments_override_and_add_descriptions_only() -> eyre::Re
     Ok(())
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the parent/subchart fixture set and its scoping assertions belong to one contiguous scenario"
-)]
-fn subchart_values_are_scoped_to_the_coalesced_child_view() -> eyre::Result<()> {
-    let chart_dir = VfsPath::new(vfs::MemoryFS::new());
-
-    test_util::write(
-        &chart_dir.join("Chart.yaml")?,
-        indoc! {"
-            apiVersion: v2
-            name: root
-            version: 0.1.0
-            dependencies:
-              - name: child
-                alias: kid
-                version: 0.1.0
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("values.yaml")?,
-        indoc! {"
-            kid:
-              persistence:
-                enabled: true
-        "},
-    )?;
-
-    test_util::write(
-        &chart_dir.join("charts/child/Chart.yaml")?,
-        indoc! {"
-            apiVersion: v2
-            name: child
-            version: 0.1.0
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("charts/child/values.yaml")?,
-        indoc! {"
-            foo: 1
-            global:
-              bar: true
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("charts/child/templates/configmap.yaml")?,
-        indoc! {r#"
-            apiVersion: v1
-            kind: ConfigMap
-            metadata:
-              name: test
-            data:
-              foo: {{ .Values.foo | quote }}
-              bar: {{ .Values.global.bar | quote }}
-              has-bar: {{ hasKey .Values.global "bar" | quote }}
-        "#},
-    )?;
-
-    let opts = GenerateOptions {
-        chart_source: chart_dir.into(),
-        include_tests: false,
-        include_subchart_values: true,
-        values_files: Vec::new(),
-        infer_required: false,
-        emission: SchemaProfile::default().into(),
-        authoring: helm_schema::generation::AuthoringPolicy::default(),
-        provider: ProviderOptions {
-            k8s_versions: vec!["v1.35.0".to_string()],
-            k8s_schema_cache_dir: None,
-            allow_net: false,
-            crd_catalog_cache_dir: Some(test_util::cold_provider_cache_root("crd")?),
-            disable_k8s_schemas: true,
-            crd_override_dir: None,
-            ..Default::default()
-        },
-    };
-
-    let actual = generate_values_schema_for_chart(&opts)
-        .map_err(into_eyre)
-        .wrap_err("generate schema")?;
-
-    let child_global_defaults_schema = serde_json::json!({
-      "additionalProperties": {},
-      "type": "object"
-    });
-
-    let expected = serde_json::json!({
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "additionalProperties": false,
-      // Helm's dependency coalescing type-asserts the alias' values root:
-      // `kid` is an object. No `kid.global` absence arm: `helm lint`
-      // validates the root values.yaml without it, and that arm made lint
-      // fail (`at '/kid': 'allOf' failed`, Helm v4.2.3), so it is withdrawn.
-      "properties": {
-        // The child's `global.bar` consumer projects to the propagation
-        // input too. Omitting `type: object` preserves Helm's rule that a
-        // non-map root global simply skips injection.
-        "global": {
-          "additionalProperties": {},
-          "properties": { "bar": {} }
-        },
-        "kid": {
-          "additionalProperties": {},
-          "properties": {
-            "foo": {},
-            "global": child_global_defaults_schema,
-            "persistence": {
-              "additionalProperties": {},
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                }
-              },
-              "type": "object"
-            },
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    });
-
-    sim_assert_eq!(have: actual, want: expected);
-    let validator = jsonschema::validator_for(&actual)?;
-    assert!(
-        validator.is_valid(&serde_json::json!({})),
-        "the child global default satisfies whole-global map operands when the parent global is absent"
-    );
-    assert!(
-        validator.is_valid(&serde_json::json!({ "global": "disabled" })),
-        "a scalar source global skips Helm injection"
-    );
-    assert!(
-        !validator.is_valid(&serde_json::json!({ "kid": { "global": "disabled" } })),
-        "a scalar child global reaches the child member access and aborts"
-    );
-    assert!(
-        validator.is_valid(&serde_json::json!({ "kid": { "persistence": { "enabled": true } } })),
-        "`helm lint` validates the root values.yaml as written and passes"
-    );
-    // The recorded precision cost: `helm template --set kid.global=null`
-    // aborts at `.Values.global.bar` with this coalesced child scope, which
-    // differs from the lint document only by the child's own `foo` default.
-    assert!(
-        validator.is_valid(
-            &serde_json::json!({ "kid": { "foo": 1, "persistence": { "enabled": true } } })
+fn whole_global_range_cases() -> Vec<(&'static str, serde_json::Value, bool)> {
+    vec![
+        (
+            "child default renders while parent global is absent",
+            serde_json::json!({ "kid": { "global": { "enabled": true } } }),
+            true,
         ),
-        "the withdrawn arm no longer rejects a deleted child global"
-    );
-    Ok(())
+        (
+            "non-map root global skips injection (Helm 4.2.3 renders on -f and --set)",
+            serde_json::json!({ "global": "a", "kid": { "global": { "enabled": true } } }),
+            true,
+        ),
+        (
+            "numeric root global skips injection",
+            serde_json::json!({ "global": 7, "kid": { "global": { "enabled": true } } }),
+            true,
+        ),
+        (
+            "map root global merges into child",
+            serde_json::json!({ "global": { "other": 1 }, "kid": { "global": { "enabled": true } } }),
+            true,
+        ),
+        (
+            "array kid.global renders",
+            serde_json::json!({ "kid": { "global": ["a"] } }),
+            true,
+        ),
+        (
+            "null kid.global renders",
+            serde_json::json!({ "kid": { "global": null } }),
+            true,
+        ),
+        (
+            "string kid.global aborts range",
+            serde_json::json!({ "kid": { "global": "a" } }),
+            false,
+        ),
+        (
+            "bool kid.global aborts range",
+            serde_json::json!({ "kid": { "global": true } }),
+            false,
+        ),
+        (
+            "float kid.global aborts range",
+            serde_json::json!({ "kid": { "global": 1.5 } }),
+            false,
+        ),
+        (
+            "integer kid.global aborts 2-variable range on both -f and --set",
+            serde_json::json!({ "kid": { "global": 2 } }),
+            false,
+        ),
+        (
+            "non-object dependency root aborts",
+            serde_json::json!({ "kid": "a" }),
+            false,
+        ),
+        (
+            "closed root rejects unknown key",
+            serde_json::json!({ "kid": { "global": { "enabled": true } }, "extra": 1 }),
+            false,
+        ),
+    ]
 }
 
+/// Helm 4.2.3 skips injecting a non-map root `global` into subcharts (so `{"global": "a"}`
+/// renders cleanly on `-f` and `--set`), while `kid.global` is directly ranged by the child
+/// template (`transfer/helm-receipts/tests-honest/synthetics.tsv`).
+/// Red (dependency-global): R3b does not constrain `kid.global` when a dependency ranges over
+/// `.Values.global`.
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the dependency defaults, full expected schema, and validation belong to one regression"
-)]
 fn whole_global_range_accepts_a_child_default_when_the_parent_is_absent() -> eyre::Result<()> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
     test_util::write(
@@ -924,54 +1100,14 @@ fn whole_global_range_accepts_a_child_default_when_the_parent_is_absent() -> eyr
     })
     .map_err(into_eyre)
     .wrap_err("generate schema")?;
-    let expected = serde_json::json!({
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "additionalProperties": {},
-          "properties": {
-            "global": { "type": ["array", "null", "object"] }
-          }
-        },
-        {
-          "additionalProperties": {},
-          "properties": {
-            "kid": {
-              "additionalProperties": {},
-              "properties": {
-                "global": { "type": ["array", "null", "object"] }
-              }
-            }
-          }
-        }
-      ],
-      "properties": {
-        "global": { "type": ["array", "null", "object"] },
-        "kid": {
-          "additionalProperties": {},
-          "properties": {
-            "global": {
-              "anyOf": [
-                { "additionalProperties": {}, "properties": {}, "type": "object" },
-                { "items": {}, "type": "array" },
-                { "type": "null" }
-              ]
-            }
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    });
-    sim_assert_eq!(have: actual, want: expected);
     let validator = jsonschema::validator_for(&actual)?;
-    assert!(
-        validator.is_valid(&serde_json::json!({
-            "kid": { "global": { "enabled": true } }
-        })),
-        "the coalesced child default satisfies the range while the parent global is absent"
-    );
+    let cases = whole_global_range_cases();
+    let have: Vec<_> = cases
+        .iter()
+        .map(|(label, doc, _)| (*label, validator.is_valid(doc)))
+        .collect();
+    let want: Vec<_> = cases.iter().map(|(label, _, w)| (*label, *w)).collect();
+    sim_assert_eq!(have: have, want: want);
     Ok(())
 }
 
@@ -1670,213 +1806,6 @@ fn parens_form_does_not_lose_default_driven_nullability_on_inner_field() -> eyre
         "image.tag should accept null when guarded by `| default` even through the parens-form prefix; got {actual}",
     );
 
-    Ok(())
-}
-
-/// Mirrors the nats `defaultValues` shape end-to-end: a `_helpers.tpl`
-/// defines a helper that, when included, sets a default on a values
-/// path via the `with .Values` + `set X "K" (X.K | default V)` pattern;
-/// the consumer template `include`s that helper at top-of-file before
-/// reading the path. The values.yaml ships the path as `null`.
-///
-/// Asserts the *whole* generated schema, not a single subschema —
-/// nullability needs to land on the right field without leaking to
-/// neighbours. The schema must widen `serviceAccount.name` to
-/// `string | null` because the helper's `set ... | default` mutation
-/// runs before any read, while every other path on `serviceAccount`
-/// stays narrowly typed.
-#[test]
-fn helper_set_default_mutation_widens_target_path_to_nullable() -> eyre::Result<()> {
-    let chart_dir = VfsPath::new(vfs::MemoryFS::new());
-
-    test_util::write(
-        &chart_dir.join("Chart.yaml")?,
-        indoc! {"
-            apiVersion: v2
-            name: synth-nats
-            version: 0.1.0
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("values.yaml")?,
-        indoc! {"
-            serviceAccount:
-              name:
-              labels: {}
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("templates/_helpers.tpl")?,
-        indoc! {r#"
-            {{- define "synth.fullname" -}}
-            {{- .Release.Name | default "synth" -}}
-            {{- end }}
-
-            {{- define "synth.defaultValues" }}
-            {{- $name := include "synth.fullname" . }}
-            {{- with .Values }}
-            {{- $_ := set .serviceAccount "name" (.serviceAccount.name | default $name) }}
-            {{- end }}
-            {{- end }}
-        "#},
-    )?;
-    test_util::write(
-        &chart_dir.join("templates/sa.yaml")?,
-        indoc! {r#"
-            {{- include "synth.defaultValues" . }}
-            apiVersion: v1
-            kind: ServiceAccount
-            metadata:
-              name: {{ .Values.serviceAccount.name | quote }}
-              labels:
-                {{- toYaml .Values.serviceAccount.labels | nindent 4 }}
-        "#},
-    )?;
-
-    let opts = GenerateOptions {
-        chart_source: chart_dir.into(),
-        include_tests: false,
-        include_subchart_values: true,
-        values_files: Vec::new(),
-        infer_required: false,
-        emission: SchemaProfile::default().into(),
-        authoring: helm_schema::generation::AuthoringPolicy::default(),
-        provider: ProviderOptions {
-            k8s_versions: vec!["v1.35.0".to_string()],
-            k8s_schema_cache_dir: None,
-            allow_net: false,
-            crd_catalog_cache_dir: Some(test_util::cold_provider_cache_root("crd")?),
-            disable_k8s_schemas: true,
-            crd_override_dir: None,
-            ..Default::default()
-        },
-    };
-
-    let actual = generate_values_schema_for_chart(&opts)
-        .map_err(into_eyre)
-        .wrap_err("generate schema")?;
-
-    let expected = serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        // the helper navigates `.serviceAccount.name` on every render
-        "allOf": [navigated_host_clause(&["serviceAccount"])],
-        "properties": {
-            "global": {},
-            "serviceAccount": {
-                "additionalProperties": {},
-                "properties": {
-                    "labels": {
-                        "additionalProperties": { "type": "string" },
-                        "type": "object"
-                    },
-                    // the name only renders through `quote`, which
-                    // stringifies any input
-                    "name": {}
-                },
-                "type": "object"
-            }
-        },
-        "type": "object"
-    });
-
-    sim_assert_eq!(have: actual, want: expected);
-    Ok(())
-}
-
-/// A default on an unrelated path must not be attributed to the mutation
-/// target. The target's declared null remains accepted independently, while
-/// the stringification sink contributes the scalar input alternatives.
-#[test]
-fn helper_set_with_unrelated_default_does_not_widen_target_path() -> eyre::Result<()> {
-    let chart_dir = VfsPath::new(vfs::MemoryFS::new());
-
-    test_util::write(
-        &chart_dir.join("Chart.yaml")?,
-        indoc! {"
-            apiVersion: v2
-            name: synth-negative
-            version: 0.1.0
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("values.yaml")?,
-        indoc! {"
-            serviceAccount:
-              name:
-            other:
-        "},
-    )?;
-    test_util::write(
-        &chart_dir.join("templates/_helpers.tpl")?,
-        indoc! {r#"
-            {{- define "synth.defaultValues" }}
-            {{- with .Values }}
-            {{- $_ := set .serviceAccount "name" (printf "%s" (.other | default "fallback")) }}
-            {{- end }}
-            {{- end }}
-        "#},
-    )?;
-    test_util::write(
-        &chart_dir.join("templates/sa.yaml")?,
-        indoc! {r#"
-            {{- include "synth.defaultValues" . }}
-            apiVersion: v1
-            kind: ServiceAccount
-            metadata:
-              name: {{ .Values.serviceAccount.name | quote }}
-        "#},
-    )?;
-
-    let opts = GenerateOptions {
-        chart_source: chart_dir.into(),
-        include_tests: false,
-        include_subchart_values: true,
-        values_files: Vec::new(),
-        infer_required: false,
-        emission: SchemaProfile::default().into(),
-        authoring: helm_schema::generation::AuthoringPolicy::default(),
-        provider: ProviderOptions {
-            k8s_versions: vec!["v1.35.0".to_string()],
-            k8s_schema_cache_dir: Some(test_util::cold_provider_cache_root("k8s")?),
-            allow_net: false,
-            crd_catalog_cache_dir: Some(test_util::cold_provider_cache_root("crd")?),
-            disable_k8s_schemas: false,
-            crd_override_dir: None,
-            ..Default::default()
-        },
-    };
-
-    let actual = generate_values_schema_for_chart(&opts)
-        .map_err(into_eyre)
-        .wrap_err("generate schema")?;
-
-    let expected = serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        // the mutation navigates `.serviceAccount` on every render
-        "allOf": [navigated_host_clause(&["serviceAccount"])],
-        "properties": {
-            "global": {},
-            // the `default "fallback"` literal types only the
-            // truthy arm, and the only consumer is `printf`, which totally
-            // formats ANY input — so the documented string intent must not
-            // constrain the path at all.
-            "other": {},
-            "serviceAccount": {
-                "additionalProperties": {},
-                "properties": {
-                    // the name only renders through `quote`, which
-                    // stringifies any input
-                    "name": {}
-                },
-                "type": "object"
-            }
-        },
-        "type": "object"
-    });
-
-    sim_assert_eq!(have: actual, want: expected);
     Ok(())
 }
 

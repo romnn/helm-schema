@@ -68,6 +68,8 @@ const REQUEST: EmitRequest = EmitRequest {
     },
 };
 
+/// Red (declared-types): R3b does not enforce `--declared-types=assert` on `replicas` for an
+/// unknown kind through either session emit path.
 #[test]
 fn both_emit_paths_record_the_policy_generation_used() -> eyre::Result<()> {
     let mut observed = Vec::new();

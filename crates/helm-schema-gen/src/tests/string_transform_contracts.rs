@@ -1,14 +1,75 @@
 use super::*;
-use color_eyre::eyre;
 use indoc::{formatdoc, indoc};
 use test_util::prelude::sim_assert_eq;
 
+fn dependency_global_fallback_cases() -> Vec<(&'static str, Value, bool)> {
+    vec![
+        (
+            "parent string wins over invalid child",
+            serde_json::json!({ "global": { "imageRegistry": "registry.example" }, "metrics": { "global": { "imageRegistry": 7 } } }),
+            true,
+        ),
+        (
+            "falsy 0 parent selects default and renders",
+            serde_json::json!({ "global": { "imageRegistry": 0 }, "metrics": { "global": { "imageRegistry": "registry.child" } } }),
+            true,
+        ),
+        (
+            "falsy 0 child fallback selects default and renders",
+            serde_json::json!({ "global": {}, "metrics": { "global": { "imageRegistry": 0 } } }),
+            true,
+        ),
+        (
+            "absent parent falls through to invalid child",
+            serde_json::json!({ "global": {}, "metrics": { "global": { "imageRegistry": 7 } } }),
+            false,
+        ),
+        (
+            "null-deleted parent falls through to invalid child",
+            serde_json::json!({ "global": { "imageRegistry": null }, "metrics": { "global": { "imageRegistry": 7 } } }),
+            false,
+        ),
+        (
+            "invalid parent overrides valid child",
+            serde_json::json!({ "global": { "imageRegistry": 7 }, "metrics": { "global": { "imageRegistry": "registry.child" } } }),
+            false,
+        ),
+        (
+            "non-map root global skips injection while valid child renders",
+            serde_json::json!({ "global": "a", "metrics": { "global": { "imageRegistry": "registry.child" } } }),
+            true,
+        ),
+        (
+            "non-map root global falls through to invalid child",
+            serde_json::json!({ "global": "a", "metrics": { "global": { "imageRegistry": 7 } } }),
+            false,
+        ),
+        (
+            "non-object metrics.global aborts",
+            serde_json::json!({ "metrics": { "global": "a" } }),
+            false,
+        ),
+        (
+            "missing metrics.global aborts",
+            serde_json::json!({ "metrics": {} }),
+            false,
+        ),
+        (
+            "null metrics.global aborts",
+            serde_json::json!({ "metrics": { "global": null } }),
+            false,
+        ),
+        ("missing metrics aborts", serde_json::json!({}), false),
+        (
+            "closed root rejects unknown key",
+            serde_json::json!({ "metrics": { "global": { "imageRegistry": "registry.child" } }, "extra": 1 }),
+            false,
+        ),
+    ]
+}
+
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the full expected schema keeps this precedence regression in one auditable scenario"
-)]
-fn dependency_global_render_uses_follow_the_parent_key_with_a_child_fallback() -> eyre::Result<()> {
+fn dependency_global_render_uses_follow_the_parent_key_with_a_child_fallback() {
     let mut contract = parse_ir(indoc! {r#"
         apiVersion: v1
         kind: ConfigMap
@@ -25,291 +86,14 @@ fn dependency_global_render_uses_follow_the_parent_key_with_a_child_fallback() -
     });
     contract.project_dependency_global_contracts(&["metrics".to_string()]);
     let schema = schema_for_values_yaml(contract, None);
-    let expected: serde_json::Value = serde_json::from_str(indoc! {r##"
-        {
-          "definitions": {
-            "t": {
-              "anyOf": [
-                { "const": true },
-                { "not": { "const": 0 }, "type": "number" },
-                { "minLength": 1, "type": "string" },
-                { "minItems": 1, "type": "array" },
-                { "minProperties": 1, "type": "object" }
-              ]
-            }
-          },
-          "$schema": "http://json-schema.org/draft-07/schema#",
-          "additionalProperties": false,
-          "allOf": [
-            {
-              "if": {
-                "allOf": [
-                  {
-                    "properties": {
-                      "global": {
-                        "properties": {
-                          "imageRegistry": { "$ref": "#/definitions/t" }
-                        },
-                        "required": ["imageRegistry"],
-                        "type": "object"
-                      }
-                    },
-                    "required": ["global"],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "global": {
-                        "properties": {
-                          "imageRegistry": {
-                            "not": { "enum": [null] }
-                          }
-                        },
-                        "required": ["imageRegistry"],
-                        "type": "object"
-                      }
-                    },
-                    "required": ["global"],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "global": {
-                        "required": ["imageRegistry"],
-                        "type": "object"
-                      }
-                    },
-                    "required": ["global"],
-                    "type": "object"
-                  }
-                ]
-              },
-              "then": {
-                "additionalProperties": {},
-                "properties": {
-                  "global": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "imageRegistry": {
-                        "type": ["null", "string"]
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "if": {
-                "allOf": [
-                  {
-                    "properties": {
-                      "metrics": {
-                        "properties": {
-                          "global": {
-                            "properties": {
-                              "imageRegistry": { "$ref": "#/definitions/t" }
-                            },
-                            "required": ["imageRegistry"],
-                            "type": "object"
-                          }
-                        },
-                        "required": ["global"],
-                        "type": "object"
-                      }
-                    },
-                    "required": ["metrics"],
-                    "type": "object"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "global": {
-                                  "properties": { "imageRegistry": {} },
-                                  "required": ["imageRegistry"],
-                                  "type": "object"
-                                }
-                              },
-                              "required": ["global"],
-                              "type": "object"
-                            }
-                          },
-                          {
-                            "properties": {
-                              "global": {
-                                "properties": {
-                                  "imageRegistry": { "enum": [null] }
-                                },
-                                "required": ["imageRegistry"],
-                                "type": "object"
-                              }
-                            },
-                            "required": ["global"],
-                            "type": "object"
-                          }
-                        ]
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "global": {
-                              "required": ["imageRegistry"],
-                              "type": "object"
-                            }
-                          },
-                          "required": ["global"],
-                          "type": "object"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              "then": {
-                "additionalProperties": {},
-                "properties": {
-                  "metrics": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "global": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "imageRegistry": {
-                            "type": ["null", "string"]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "if": {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": {
-                            "metrics": {
-                              "properties": { "global": {} },
-                              "required": ["global"],
-                              "type": "object"
-                            }
-                          },
-                          "required": ["metrics"],
-                          "type": "object"
-                        }
-                      },
-                      {
-                        "properties": {
-                          "metrics": {
-                            "properties": {
-                              "global": { "enum": [null] }
-                            },
-                            "required": ["global"],
-                            "type": "object"
-                          }
-                        },
-                        "required": ["metrics"],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": { "metrics": {} },
-                          "required": ["metrics"],
-                          "type": "object"
-                        }
-                      },
-                      {
-                        "properties": {
-                          "metrics": { "enum": [null] }
-                        },
-                        "required": ["metrics"],
-                        "type": "object"
-                      }
-                    ]
-                  }
-                ]
-              },
-              "then": false
-            }
-          ],
-          "properties": {
-            "global": {
-              "additionalProperties": {},
-              "properties": { "imageRegistry": {} }
-            },
-            "metrics": {
-              "additionalProperties": {},
-              "allOf": [
-                {
-                  "if": {
-                    "anyOf": [
-                      {
-                        "not": {
-                          "properties": { "global": {} },
-                          "required": ["global"],
-                          "type": "object"
-                        }
-                      },
-                      {
-                        "properties": {
-                          "global": { "enum": [null] }
-                        },
-                        "required": ["global"],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  "then": false
-                }
-              ],
-              "properties": {
-                "global": {
-                  "additionalProperties": {},
-                  "properties": { "imageRegistry": {} },
-                  "type": "object"
-                }
-              },
-              "type": "object"
-            }
-          },
-          "type": "object"
-        }
-    "##})?;
 
-    assert!(schema_accepts_instance(
-        &schema,
-        &serde_json::json!({
-            "global": { "imageRegistry": "registry.example" },
-            "metrics": { "global": { "imageRegistry": 7 } }
-        })
-    ));
-    assert!(!schema_accepts_instance(
-        &schema,
-        &serde_json::json!({
-            "global": {},
-            "metrics": { "global": { "imageRegistry": 7 } }
-        })
-    ));
-    assert!(!schema_accepts_instance(
-        &schema,
-        &serde_json::json!({
-            "global": { "imageRegistry": 7 },
-            "metrics": { "global": { "imageRegistry": "registry.child" } }
-        })
-    ));
-    sim_assert_eq!(have: schema, want: expected);
-    Ok(())
+    let cases = dependency_global_fallback_cases();
+    let have: Vec<_> = cases
+        .iter()
+        .map(|(label, doc, _)| (*label, schema_accepts_instance(&schema, doc)))
+        .collect();
+    let want: Vec<_> = cases.iter().map(|(label, _, w)| (*label, *w)).collect();
+    sim_assert_eq!(have: have, want: want);
 }
 
 #[test]

@@ -101,6 +101,10 @@ fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()>
     };
     let defaults = chart_instances::with_override(chart, json!({}))?;
     let baseline_errors = validation_errors(&defaults);
+    // An error at the root quotes the whole document, so it is a new one for every override.
+    let root_is_clean = baseline_errors
+        .iter()
+        .all(|error| !error.instance_path.is_empty());
     let mut failures = Vec::new();
 
     for case in cases {
@@ -121,7 +125,7 @@ fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()>
                     return error.instance_path.is_empty();
                 }
                 if error.instance_path.is_empty() {
-                    return false;
+                    return root_is_clean;
                 }
                 let error_prefix = format!("{}/", error.instance_path);
                 error.instance_path == rejected_path
@@ -146,7 +150,6 @@ fn assert_chart_cases(chart: &str, cases: Vec<SemanticCase>) -> eyre::Result<()>
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): fluent bit extra containers rejects scalar complement; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn fluent_bit_extra_containers_rejects_scalar_complement() -> eyre::Result<()> {
     assert_chart_cases(
         "fluent-bit",
@@ -433,7 +436,6 @@ fn vault_fullname_override_requires_a_string_when_truthy() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): promtail string consumers and range keys keep their domains; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn promtail_string_consumers_and_range_keys_keep_their_domains() -> eyre::Result<()> {
     assert_chart_cases(
         "promtail",
@@ -523,7 +525,6 @@ fn nfs_tolerations_rejects_a_scalar_on_the_configured_kubernetes_version() -> ey
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): postgres operator extra envs requires a sequence; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn postgres_operator_extra_envs_requires_a_sequence() -> eyre::Result<()> {
     assert_chart_cases(
         "zalando-postgres-operator",
@@ -1908,7 +1909,6 @@ fn sealed_secrets_private_key_metadata_members_must_be_truthy_strings() -> eyre:
 /// `k8sClientExponentialBackoff` (default-enabled) is live; disabling the
 /// feature reopens the names.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium backoff env name collisions are rejected while live; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_backoff_env_name_collisions_are_rejected_while_live() -> eyre::Result<()> {
     assert_chart_cases(
         "cilium",
@@ -2434,7 +2434,6 @@ fn kube_state_metrics_probe_headers_require_name_and_value() -> eyre::Result<()>
 /// string `"0"` escapes through the helper's own `kindIs "string"`
 /// dispatch (all polarities helm-verified).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): kyverno zero replicas abort through the template helper; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn kyverno_zero_replicas_abort_through_the_template_helper() -> eyre::Result<()> {
     assert_chart_cases(
         "kyverno",
@@ -2772,7 +2771,6 @@ fn coredns_prometheus_address_requires_a_host_port_split() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): falco removed config accumulator forbids present legacy keys; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn falco_removed_config_accumulator_forbids_present_legacy_keys() -> eyre::Result<()> {
     assert_chart_cases(
         "falco",
@@ -3132,7 +3130,6 @@ fn datadog_otel_gateway_empty_tag_selects_the_agent_version_fallback() -> eyre::
 /// grpc-enabled gates (helm-verified each way). The port-suffixed unix
 /// spelling isolates the prefix terminal — the port test alone admits it.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): datadog otlp grpc endpoints reject the unix protocol; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn datadog_otlp_grpc_endpoints_reject_the_unix_protocol() -> eyre::Result<()> {
     assert_chart_cases(
         "datadog",
@@ -3507,7 +3504,6 @@ fn external_secrets_omitted_security_context_keys_scope_their_typing() -> eyre::
 /// digest-suffixed tags render (helm-verified with
 /// `hubble.relay.enabled=true hubble.ui.enabled=true`).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): cilium hubble ui tag binds the transformed semver bound; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn cilium_hubble_ui_tag_binds_the_transformed_semver_bound() -> eyre::Result<()> {
     let with_tag = |tag: &str| {
         json!({
@@ -3988,7 +3984,6 @@ fn airflow_minimum_version_terminal_rejects_older_semver() -> eyre::Result<()> {
 /// provenance rides the binding, so both disjuncts reach the terminal
 /// clause through the raw-integer subsets.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): jenkins controller replicas domain is bounded; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn jenkins_controller_replicas_domain_is_bounded() -> eyre::Result<()> {
     assert_chart_cases(
         "jenkins",
@@ -5426,5 +5421,276 @@ fn corpus_c06b_f4_airflow_affinity_keeps_the_selected_pod_provider_contract() ->
                 json!({"affinity": true}),
             ),
         ],
+    )
+}
+
+/// `tpl`, `contains` and `trunc` abort on anything but a text, and run only where the value is set.
+/// Helm 4.2.3 and Kubernetes v1.29 strict: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn optional_texts_are_checked_only_where_they_are_set() -> eyre::Result<()> {
+    assert_chart_cases(
+        "bitnami-redis",
+        vec![
+            SemanticCase::accepted(
+                "a secret name",
+                json!({ "auth": { "existingSecret": "a" } }),
+            ),
+            SemanticCase::accepted("a zero secret", json!({ "auth": { "existingSecret": 0 } })),
+            SemanticCase::accepted(
+                "an empty secret",
+                json!({ "auth": { "existingSecret": {} } }),
+            ),
+            SemanticCase::rejected(
+                "a numeric secret",
+                "/auth/existingSecret",
+                json!({ "auth": { "existingSecret": 7 } }),
+            ),
+            SemanticCase::rejected(
+                "a mapped secret",
+                "/auth/existingSecret",
+                json!({ "auth": { "existingSecret": { "a": "b" } } }),
+            ),
+            SemanticCase::accepted("a name", json!({ "nameOverride": "a" })),
+            SemanticCase::accepted("a zero name", json!({ "nameOverride": 0 })),
+            // Unlike aws-load-balancer-controller's unquoted label, bitnami-redis quotes the label.
+            SemanticCase::accepted("a name of digits", json!({ "nameOverride": "7" })),
+            SemanticCase::rejected(
+                "a numeric name",
+                "/nameOverride",
+                json!({ "nameOverride": 7 }),
+            ),
+        ],
+    )?;
+    let cluster = |name: Value| json!({ "clusterName": "c", "nameOverride": name });
+    assert_chart_cases(
+        "aws-load-balancer-controller",
+        vec![
+            SemanticCase::accepted("a name", cluster(json!("a"))),
+            SemanticCase::accepted("a zero name", cluster(json!(0))),
+            SemanticCase::rejected("a numeric name", "/nameOverride", cluster(json!(7))),
+            // The label is not quoted, so YAML reads the text again.
+            SemanticCase::rejected("a name of digits", "/nameOverride", cluster(json!("7"))),
+            SemanticCase::rejected("a name with a key", "/nameOverride", cluster(json!("a: b"))),
+        ],
+    )?;
+    assert_chart_cases(
+        "promtail",
+        vec![
+            SemanticCase::accepted("a version", json!({ "image": { "tag": "1.2.3" } })),
+            SemanticCase::accepted("no tag", json!({ "image": { "tag": "" } })),
+            SemanticCase::rejected(
+                "a numeric tag",
+                "/image/tag",
+                json!({ "image": { "tag": 7 } }),
+            ),
+            SemanticCase::rejected(
+                "a list of tags",
+                "/image/tag",
+                json!({ "image": { "tag": ["a"] } }),
+            ),
+        ],
+    )?;
+    let zookeeper =
+        |name: Value| json!({ "clickhouse": { "zookeeper": { "nameOverride": name } } });
+    assert_chart_cases(
+        "signoz-signoz",
+        vec![
+            SemanticCase::accepted("a name", zookeeper(json!("zk"))),
+            SemanticCase::accepted("a zero name", zookeeper(json!(0))),
+            SemanticCase::rejected(
+                "a numeric name",
+                "/clickhouse/zookeeper/nameOverride",
+                zookeeper(json!(7)),
+            ),
+            SemanticCase::rejected(
+                "a list of names",
+                "/clickhouse/zookeeper/nameOverride",
+                zookeeper(json!(["a"])),
+            ),
+        ],
+    )
+}
+
+/// The context lands in a custom resource that takes any field, so only the map itself is checked.
+/// Receipts: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn signoz_clickhouse_security_context_must_be_a_map() -> eyre::Result<()> {
+    let context = |context: Value| json!({ "clickhouse": { "securityContext": context } });
+    assert_chart_cases(
+        "signoz-signoz",
+        vec![
+            SemanticCase::accepted("a numeric user", context(json!({ "runAsUser": 1000 }))),
+            SemanticCase::accepted("a named user", context(json!({ "runAsUser": "a" }))),
+            SemanticCase::rejected("a text", "/clickhouse/securityContext", context(json!("a"))),
+            SemanticCase::rejected("a deleted context", "/clickhouse", context(json!(null))),
+        ],
+    )
+}
+
+/// The helper takes the first security context that is set, for both `scheduler` and `workers`.
+/// Red (tpl-lineage): R3b loses provider typing on airflow's deprecated security context fields
+/// after the chart runs `tpl` on its values.
+/// Receipts: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn airflow_deprecated_scheduler_context_is_checked_until_the_new_one_wins() -> eyre::Result<()> {
+    assert_chart_cases(
+        "airflow",
+        vec![
+            SemanticCase::accepted(
+                "a numeric scheduler user",
+                json!({ "scheduler": { "securityContext": { "runAsUser": 7 } } }),
+            ),
+            SemanticCase::accepted(
+                "a named scheduler user behind the new context",
+                json!({ "scheduler": {
+                    "securityContexts": { "pod": { "runAsUser": 7 } },
+                    "securityContext": { "runAsUser": "a" },
+                } }),
+            ),
+            SemanticCase::rejected(
+                "a named scheduler user",
+                "/scheduler/securityContext/runAsUser",
+                json!({ "scheduler": { "securityContext": { "runAsUser": "a" } } }),
+            ),
+            SemanticCase::accepted(
+                "a numeric worker user",
+                json!({ "workers": { "securityContext": { "runAsUser": 7 } } }),
+            ),
+            SemanticCase::accepted(
+                "a named worker user behind the new context",
+                json!({ "workers": {
+                    "securityContexts": { "pod": { "runAsUser": 50000 } },
+                    "securityContext": { "runAsUser": "a" },
+                } }),
+            ),
+            SemanticCase::rejected(
+                "a named worker user",
+                "/workers/securityContext/runAsUser",
+                json!({ "workers": { "securityContext": { "runAsUser": "a" } } }),
+            ),
+        ],
+    )
+}
+
+/// Receipts for this chart: transfer/helm-receipts/tests-honest/charts.tsv.
+fn zalando_ingress(mut fields: Value) -> Value {
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("enabled".to_string(), json!(true));
+    }
+    json!({ "ingress": fields })
+}
+
+#[test]
+fn zalando_ui_ingress_fields_are_checked_while_it_renders() -> eyre::Result<()> {
+    assert_chart_cases(
+        "zalando-postgres-operator-ui",
+        vec![
+            SemanticCase::accepted("defaults", zalando_ingress(json!({}))),
+            SemanticCase::accepted(
+                "a quoted numeric host",
+                zalando_ingress(json!({ "hosts": [{ "host": 7, "paths": ["/"] }] })),
+            ),
+            SemanticCase::accepted(
+                "a numeric path without an ingress",
+                json!({ "ingress": { "hosts": [{ "host": "a", "paths": [7] }] } }),
+            ),
+            SemanticCase::rejected(
+                "a numeric class",
+                "/ingress/ingressClassName",
+                zalando_ingress(json!({ "ingressClassName": 7 })),
+            ),
+            SemanticCase::rejected(
+                "a numeric annotation",
+                "/ingress/annotations",
+                zalando_ingress(json!({ "annotations": { "a": 7 } })),
+            ),
+        ],
+    )
+}
+
+/// Receipts: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn zalando_operator_extra_envs_are_environment_variables() -> eyre::Result<()> {
+    let extra_envs = |items: Value| json!({ "extraEnvs": items });
+    assert_chart_cases(
+        "zalando-postgres-operator",
+        vec![
+            SemanticCase::accepted("no item", extra_envs(json!([]))),
+            SemanticCase::accepted(
+                "a variable",
+                extra_envs(json!([{ "name": "A", "value": "b" }])),
+            ),
+            SemanticCase::rejected(
+                "a numeric name",
+                "/extraEnvs",
+                extra_envs(json!([{ "name": 7, "value": "b" }])),
+            ),
+            SemanticCase::rejected(
+                "a numeric value",
+                "/extraEnvs",
+                extra_envs(json!([{ "name": "A", "value": 7 }])),
+            ),
+            SemanticCase::rejected("a text item", "/extraEnvs", extra_envs(json!(["A"]))),
+            SemanticCase::rejected("a text", "/extraEnvs", extra_envs(json!("A"))),
+        ],
+    )
+}
+
+/// The `ServiceMonitor` type of the CRD catalog holds while the monitor renders.
+/// Receipts: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn surveyor_metric_relabelings_are_checked_while_the_monitor_renders() -> eyre::Result<()> {
+    let monitor = |enabled: bool, relabelings: Value| json!({ "serviceMonitor": { "enabled": enabled, "metricRelabelings": relabelings } });
+    assert_chart_cases(
+        "surveyor",
+        vec![
+            SemanticCase::accepted("an action", monitor(true, json!([{ "action": "replace" }]))),
+            SemanticCase::accepted("a number without a monitor", monitor(false, json!(7))),
+            SemanticCase::rejected(
+                "a numeric action",
+                "/serviceMonitor/metricRelabelings",
+                monitor(true, json!([{ "action": 7 }])),
+            ),
+        ],
+    )
+}
+
+/// Receipts: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn zalando_operator_priority_class_is_checked_while_it_is_created() -> eyre::Result<()> {
+    let class = |fields: Value| json!({ "podPriorityClassName": fields });
+    assert_chart_cases(
+        "zalando-postgres-operator",
+        vec![
+            SemanticCase::accepted("a name", class(json!({ "create": true, "name": "a" }))),
+            SemanticCase::rejected(
+                "a numeric name",
+                "/podPriorityClassName/name",
+                class(json!({ "create": true, "name": 7 })),
+            ),
+            SemanticCase::rejected(
+                "a named priority",
+                "/podPriorityClassName/priority",
+                class(json!({ "create": true, "priority": "high" })),
+            ),
+            SemanticCase::accepted(
+                "a named priority without a class",
+                class(json!({ "create": false, "priority": "high" })),
+            ),
+        ],
+    )
+}
+
+/// The operator configuration prints the name too, behind a block that `tpl` prints.
+/// Receipts: transfer/helm-receipts/tests-honest/charts.tsv.
+#[test]
+fn zalando_operator_priority_class_name_is_a_text_without_a_class() -> eyre::Result<()> {
+    assert_chart_cases(
+        "zalando-postgres-operator",
+        vec![SemanticCase::rejected(
+            "a numeric name",
+            "/podPriorityClassName/name",
+            json!({ "podPriorityClassName": { "create": false, "name": 7 } }),
+        )],
     )
 }

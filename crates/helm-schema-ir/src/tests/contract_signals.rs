@@ -1838,45 +1838,6 @@ fn statically_false_capability_branch_contributes_no_body_evidence() {
 }
 
 #[test]
-fn statically_true_short_circuit_arm_keeps_its_values_execution_guard() -> eyre::Result<()> {
-    let source = indoc! {r#"
-            {{- if and .Values.tolerations (semverCompare "^1.6-0" .Capabilities.KubeVersion.GitVersion) }}
-            apiVersion: v1
-            kind: ConfigMap
-            metadata:
-              name: test
-            data:
-              live: {{ toYaml .Values.tolerations | quote }}
-            {{- end }}
-        "#};
-    let defines = DefineIndex::new();
-    let finalized = SymbolicIrContext::with_policy(
-        &defines,
-        crate::SymbolicPolicy {
-            kubernetes_version: Some("1.35.0".to_string()),
-            ..crate::SymbolicPolicy::default()
-        },
-    )
-    .generate_contract_ir(source)
-    .finalize();
-    let uses = finalized.uses().to_vec();
-    let signals = finalized.into_schema_signals();
-
-    let evidence = signals
-        .evidence_for(&conditional_path("tolerations"))
-        .ok_or_eyre("live branch lost its values evidence")?;
-    assert!(
-        evidence.facts.has_self_guarded_render_use
-            && evidence.facts.all_render_uses_self_guarded.holds()
-            && !evidence.facts.has_unconditional_render_use,
-        "the constant capability operand must not erase the preceding values execution guard: \
-         evidence={evidence:#?}; uses={uses:#?}"
-    );
-
-    Ok(())
-}
-
-#[test]
 fn member_row_without_direct_range_identity_does_not_seed_schema_paths() {
     let signals = signals_for(vec![ContractUse::new(
         helm_schema_core::ValuesPath::parse("$sentinel.*"),

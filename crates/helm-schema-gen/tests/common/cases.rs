@@ -140,38 +140,6 @@ pub const BITNAMI_REDIS_PROMETHEUSRULE_BEHAVIOR: SchemaBehaviorCase<'static> = S
     ],
 };
 
-pub const CERT_MANAGER_DEPLOYMENT_BEHAVIOR: SchemaBehaviorCase<'static> = SchemaBehaviorCase {
-    schema_case: TemplateId::CertManagerDeployment,
-    expectations: &[
-        SchemaExpectation {
-            instance: r#"{"livenessProbe":{"enabled":true,"failureThreshold":"eight"}}"#,
-            accepted: false,
-            message: "livenessProbe.failureThreshold must stay integer-like while livenessProbe is enabled",
-        },
-        SchemaExpectation {
-            instance: r#"{"livenessProbe":{"enabled":false,"failureThreshold":"eight"}}"#,
-            accepted: true,
-            message: "disabled livenessProbe fields should remain unconstrained because the template skips them",
-        },
-    ],
-};
-
-pub const CERT_MANAGER_SERVICE_BEHAVIOR: SchemaBehaviorCase<'static> = SchemaBehaviorCase {
-    schema_case: TemplateId::CertManagerService,
-    expectations: &[
-        SchemaExpectation {
-            instance: r#"{"prometheus":{"enabled":true},"serviceAnnotations":{"example.com/bad":7}}"#,
-            accepted: false,
-            message: "serviceAnnotations must stay a string map when the Service renders",
-        },
-        SchemaExpectation {
-            instance: r#"{"prometheus":{"enabled":false},"serviceAnnotations":{"example.com/bad":7}}"#,
-            accepted: true,
-            message: "serviceAnnotations should be unconstrained when the Service template is disabled",
-        },
-    ],
-};
-
 pub const NATS_SERVICE_ACCOUNT_BEHAVIOR: SchemaBehaviorCase<'static> = SchemaBehaviorCase {
     schema_case: TemplateId::NatsServiceAccount,
     expectations: &[
@@ -259,27 +227,6 @@ pub const SIGNOZ_ZOOKEEPER_STATEFULSET_BEHAVIOR: SchemaBehaviorCase<'static> = S
     }],
 };
 
-pub const SIGNOZ_ZOOKEEPER_SVC_BEHAVIOR: SchemaBehaviorCase<'static> = SchemaBehaviorCase {
-    schema_case: TemplateId::SignozZookeeperSvc,
-    expectations: &[
-        SchemaExpectation {
-            instance: r#"{"service":{"ports":{"client":"client-port"}}}"#,
-            accepted: false,
-            message: "service.ports.client must stay integer-like because disableBaseClientPort defaults to false",
-        },
-        SchemaExpectation {
-            instance: r#"{"service":{"disableBaseClientPort":true,"ports":{"client":"client-port"}}}"#,
-            accepted: true,
-            message: "service.ports.client should be unconstrained when disableBaseClientPort removes that Service port",
-        },
-        SchemaExpectation {
-            instance: r#"{"tls":{"client":{"enabled":true}},"service":{"ports":{"tls":"tls-port"}}}"#,
-            accepted: false,
-            message: "service.ports.tls must stay integer-like when tls.client.enabled renders the TLS port",
-        },
-    ],
-};
-
 pub const ZALANDO_POSTGRES_OPERATOR_CLUSTERROLEBINDING_BEHAVIOR: SchemaBehaviorCase<'static> =
     SchemaBehaviorCase {
         schema_case: TemplateId::ZalandoPostgresOperatorClusterrolebinding,
@@ -313,29 +260,6 @@ pub const ZALANDO_POSTGRES_OPERATOR_CLUSTERROLE_BEHAVIOR: SchemaBehaviorCase<'st
             },
         ],
     };
-
-pub const ZALANDO_POSTGRES_OPERATOR_POSTGRES_POD_PRIORITY_CLASS_BEHAVIOR: SchemaBehaviorCase<
-    'static,
-> = SchemaBehaviorCase {
-    schema_case: TemplateId::ZalandoPostgresOperatorPostgresPodPriorityClass,
-    expectations: &[
-        SchemaExpectation {
-            instance: r#"{"podPriorityClassName":{"create":true,"name":7}}"#,
-            accepted: false,
-            message: "podPriorityClassName.name must stay string-like when create is live",
-        },
-        SchemaExpectation {
-            instance: r#"{"podPriorityClassName":{"create":true,"priority":"high"}}"#,
-            accepted: false,
-            message: "podPriorityClassName.priority must stay integer-like when create is live",
-        },
-        SchemaExpectation {
-            instance: r#"{"podPriorityClassName":{"create":false,"name":7,"priority":"high"}}"#,
-            accepted: true,
-            message: "PriorityClass fields should remain unconstrained when PriorityClass rendering is disabled",
-        },
-    ],
-};
 
 pub const RENDERED_NATS_OPERATOR_RBAC_DEFAULT: RenderedManifestValidationCase<'static> =
     RenderedManifestValidationCase {

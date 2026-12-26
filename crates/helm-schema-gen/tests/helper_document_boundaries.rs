@@ -313,11 +313,13 @@ fn dependency_activation_metadata_admits_null_flags() -> eyre::Result<()> {
     Ok(())
 }
 
-/// An unresolved root merge cannot close the raw document to the pre-rewrite keys.
+/// A known replacement, a transparent alias and a rewrite of another map retain the caller's closed
+/// key policy, and an unresolved `mustMergeOverwrite` root replacement keeps root key closure too
+/// (its Helm/Kubernetes value checks live in `template_behavior.rs` of `helm-schema`).
 #[test]
-fn opaque_root_rebinding_withdraws_only_key_closure() -> eyre::Result<()> {
+fn a_known_root_replacement_keeps_the_schema() -> eyre::Result<()> {
     let values = json!({"_internal_defaults": {"pilot": {"env": {}}}});
-    let body = indoc! {r"
+    let merged_body = indoc! {r"
         apiVersion: v1
         kind: ConfigMap
         metadata:
@@ -327,31 +329,34 @@ fn opaque_root_rebinding_withdraws_only_key_closure() -> eyre::Result<()> {
           {{- toYaml . | nindent 2 }}
           {{- end }}
     "};
-    let source = indoc::formatdoc! {r#"
+    let merged_source = indoc::formatdoc! {r#"
         {{{{ $defaults := .Values._internal_defaults }}}}
         {{{{ $_ := unset .Values "_internal_defaults" }}}}
         {{{{ $_ := set .Values "_original" (dict) }}}}
         {{{{ $_ := set $ "Values" (mustMergeOverwrite $defaults $.Values) }}}}
-        {body}
+        {merged_body}
     "#};
-    let have = template_schema(&source, &values)?;
-    let want: serde_json::Value = serde_json::from_str(include_str!(
-        "expectations/opaque_root_rebinding_withdraws_only_key_closure.schema.json"
-    ))?;
-    sim_assert_eq!(have: &have, want: &want);
-    let helper_source = indoc::formatdoc! {r#"
+    let merged_helper = indoc::formatdoc! {r#"
         {{{{ define "replace-original-root" }}}}
-        {source}
+        {merged_source}
         {{{{ end }}}}
         {{{{ include "replace-original-root" $ }}}}
     "#};
-    let helper_have = template_schema(&helper_source, &values)?;
-    sim_assert_eq!(have: &helper_have, want: &want);
-    let validator = jsonschema::validator_for(&have)?;
-    assert!(validator.is_valid(&json!({"pilot": {"env": {"EXTRA": "ok"}}})));
-    assert!(!validator.is_valid(&json!({"_internal_defaults": 7})));
+    for source in [&merged_source, &merged_helper] {
+        let schema = template_schema(source, &values)?;
+        let validator = jsonschema::validator_for(&schema)?;
+        assert!(
+            validator.is_valid(&json!({"_internal_defaults": {"pilot": {"env": {}}}, "pilot": {"env": {"EXTRA": "ok"}}})),
+            "known merged keys remain accepted"
+        );
+        assert!(
+            !validator.is_valid(
+                &json!({"_internal_defaults": {"pilot": {"env": {}}}, "unknownRootKey": 1})
+            ),
+            "closed root policy must reject unknown root keys even after mustMergeOverwrite"
+        );
+    }
 
-    // A known replacement and a transparent alias retain the caller's closed key policy.
     let constant_body = indoc! {"
         apiVersion: v1
         kind: ConfigMap

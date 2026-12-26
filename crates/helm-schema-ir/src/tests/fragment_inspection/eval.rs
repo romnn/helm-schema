@@ -31,10 +31,6 @@ pub(crate) struct EvaluatedDocument {
     /// right-hand sides, helper-internal guard reads, and range headers.
     pub reads: Vec<ValueRead>,
     pub(crate) observed_facts: ObservedFacts,
-    /// Strictly string-consumed paths whose consumers execute BEFORE the
-    /// values-root wrapper rewrite: their nodes must not gain the wrapper
-    /// alternative (see the interpreter field of the same name).
-    pub(crate) pre_rewrite_strict_paths: BTreeSet<helm_schema_core::ValuesPath>,
 }
 
 use crate::fragment_eval::ValueRead;
@@ -104,7 +100,6 @@ fn inspect_execution(
         root,
         reads: execution.projection_reads(),
         observed_facts,
-        pre_rewrite_strict_paths: BTreeSet::new(),
     }
 }
 

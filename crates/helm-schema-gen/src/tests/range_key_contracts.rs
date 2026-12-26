@@ -836,7 +836,6 @@ fn guard_scoped_omit_scopes_removed_member_typing() {
 /// legacy extraPaths gate). The analysis policy supplies the capability
 /// fallback when the chart override is unset.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): capability dispatch scoped member field fail lowers; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn capability_dispatch_scoped_member_field_fail_lowers() {
     let helpers = indoc! {r#"
         {{- define "capabilities.ingress.apiVersion" -}}

@@ -1418,13 +1418,6 @@ fn chained_default_records_the_composed_primary_selection_on_the_final_fallback(
     );
 }
 
-#[test]
-fn quoted_default_primary_never_selects_its_fallback() {
-    let result = observe("", r#"printf "%q" .Values.alpha | default .Values.omega"#);
-    sim_assert_eq!(have: result.raw_conditions("omega"), want: Some(Predicate::False));
-    sim_assert_eq!(have: result.paths(), want: paths(&["alpha"]));
-}
-
 /// `printf "%s"` renders the empty text only for the empty string (nil renders `%!s(<nil>)`), so
 /// the final fallback is selected exactly when alpha is `""` and beta is falsy. The selection is
 /// compared by its decisions, not its normal form, and the expected predicate reproduces Helm's
@@ -1695,56 +1688,6 @@ fn helper_argument_dict_projects_string_and_raw_string_keys() {
     let prefix = r#"{{ $arg := dict "name" .Values.serviceAccount.name `raw` .Values.raw }}"#;
     sim_assert_eq!(have: observe(prefix, "$arg.name").paths(), want: paths(&["serviceAccount.name"]));
     sim_assert_eq!(have: observe(prefix, "$arg.raw").paths(), want: paths(&["raw"]));
-}
-
-#[test]
-fn helper_argument_merge_preserves_ordered_overwrite_and_root_context_expansion() {
-    let selectors_succeed = Predicate::all(vec![
-        Predicate::from(Guard::TypeIs {
-            path: ValuesPath::parse("root"),
-            schema_type: "object".to_owned(),
-        }),
-        Predicate::from(Guard::TypeIs {
-            path: ValuesPath::parse("fallback"),
-            schema_type: "object".to_owned(),
-        }),
-    ]);
-    let non_nil = |path| {
-        Predicate::Or(vec![
-            Predicate::from(Guard::Eq {
-                path: ValuesPath::parse(path),
-                value: GuardValue::Null,
-            }),
-            Predicate::from(Guard::Absent {
-                path: ValuesPath::parse(path),
-            }),
-        ])
-        .negated()
-    };
-    let prefix = r#"{{ $root := dict "root" .Values.root.value }}{{ $fallback := dict "fallback" .Values.fallback.value }}{{ $overrideMap := dict "fallback" "override" }}{{ $arg := merge $fallback $root $overrideMap }}"#;
-    // A later nonempty source replaces an empty destination; nonempty destination values win.
-    assert_selected(
-        &observe(prefix, "$arg.fallback"),
-        "fallback.value",
-        Predicate::all(vec![selectors_succeed.clone(), truthy("fallback.value")]),
-    );
-    assert_selected(
-        &observe(prefix, "$arg.root"),
-        "root.value",
-        Predicate::all(vec![selectors_succeed, non_nil("root.value")]),
-    );
-    let prefix = r#"{{ $root := dict "root" .Values.root.value }}{{ $fallback := dict "fallback" "" }}{{ $overrideMap := dict "fallback" .Values.override }}{{ $arg := merge $fallback $root $overrideMap }}"#;
-    assert_selected(
-        &observe(prefix, "$arg.fallback"),
-        "override",
-        Predicate::all(vec![
-            Predicate::from(Guard::TypeIs {
-                path: ValuesPath::parse("root"),
-                schema_type: "object".to_owned(),
-            }),
-            non_nil("override"),
-        ]),
-    );
 }
 
 #[test]

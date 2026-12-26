@@ -532,7 +532,6 @@ fn law6_later_plain_scalar_line_break_does_not_repair_an_earlier_field() -> eyre
 /// The defaults merge an empty layer into a one-member map beside a literal sibling, which Helm
 /// renders; an abort needs the merged payload's exact members.
 #[test]
-#[ignore = "red on line 539e8364 (inherited false rejection): the judge takes the empty layer `b` as the whole merged payload; owner the merge-facts lane"]
 fn law7_merged_payload_with_an_empty_layer_is_no_abort() -> eyre::Result<()> {
     let template = indoc! {r#"
         apiVersion: apps/v1

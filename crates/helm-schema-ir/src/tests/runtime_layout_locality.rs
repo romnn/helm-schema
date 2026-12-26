@@ -667,7 +667,6 @@ fn run_chart_template(chart: &str, template_file: &str) -> eyre::Result<crate::F
 }
 
 #[test]
-#[ignore = "The 32-context YAML layout cap drops the cert-manager Deployment tolerations placement"]
 fn cert_manager_deployment_template_places_tolerations() -> eyre::Result<()> {
     let ir = run_chart_template("cert-manager", "deployment.yaml")?;
     let tol = deployment_rows(

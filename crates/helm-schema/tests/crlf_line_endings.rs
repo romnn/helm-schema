@@ -99,6 +99,9 @@ fn schema_for(chart_dir: VfsPath) -> eyre::Result<serde_json::Value> {
         .map_err(eyre::Report::from)
 }
 
+/// CRLF charts must generate the same schema as LF charts; the Helm verdicts on this chart are
+/// also judged in `template_behavior.rs`.
+/// Red (line-endings): R3b emits different schemas for CRLF vs LF inputs on the same chart.
 #[test]
 fn crlf_chart_generates_identical_schema_to_lf_chart() -> eyre::Result<()> {
     let lf = schema_for(build_chart("\n")?)?;

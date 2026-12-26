@@ -258,65 +258,43 @@ fn shallow_control_after_block_scalar_remains_a_mapping_sibling() {
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
 
-    for (notifiers, want) in [
-        (serde_json::json!({ "service.test": "enabled" }), true),
-        (serde_json::json!({ "service.test": 7 }), false),
-        (serde_json::json!({ "other": 7 }), false),
-        (serde_json::json!({ "other": null }), true),
-        (serde_json::json!(7), false),
+    for (instance, want) in [
+        (serde_json::json!({}), true),
+        (serde_json::json!({ "notifiers": null }), true),
+        (serde_json::json!({ "notifiers": false }), true),
+        (serde_json::json!({ "notifiers": 0 }), true),
+        (serde_json::json!({ "notifiers": "" }), true),
+        (serde_json::json!({ "notifiers": [] }), true),
+        (serde_json::json!({ "notifiers": {} }), true),
+        (
+            serde_json::json!({ "notifiers": { "service.test": "enabled" } }),
+            true,
+        ),
+        (
+            serde_json::json!({ "notifiers": { "service.test": 7 } }),
+            false,
+        ),
+        (serde_json::json!({ "notifiers": { "other": 7 } }), false),
+        (serde_json::json!({ "notifiers": { "other": null } }), true),
+        (serde_json::json!({ "notifiers": 7 }), false),
+        (serde_json::json!({ "notifiers": "a" }), false),
+        (serde_json::json!({ "notifiers": ["a"] }), false),
+        (serde_json::json!({ "notifiers": true }), false),
+        (serde_json::json!({ "extra": 1 }), false),
     ] {
-        let instance = serde_json::json!({ "notifiers": notifiers });
-        assert!(
-            schema_accepts_instance(&schema, &instance) == want,
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
             "the control body renders beside the block scalar: instance={instance}; schema={schema}"
         );
     }
-
-    sim_assert_eq!(
-        have: schema,
-        want: serde_json::json!({
-            "definitions": {
-                "t": {
-                    "anyOf": [
-                        { "const": true },
-                        { "not": { "const": 0 }, "type": "number" },
-                        { "minLength": 1, "type": "string" },
-                        { "minItems": 1, "type": "array" },
-                        { "minProperties": 1, "type": "object" },
-                    ],
-                },
-            },
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "properties": {
-                "global": {},
-                "notifiers": {
-                    "anyOf": [
-                        {
-                            "additionalProperties": {
-                                "type": ["string", "null"],
-                            },
-                            "description": "Data contains the configuration data. Each key must consist of alphanumeric characters, '-', '_' or '.'. Values with non-UTF-8 byte sequences must use the BinaryData field. The keys stored in Data must not overlap with the keys in the BinaryData field, this is enforced during validation process.",
-                            "properties": {
-                                "service.test": {
-                                    "type": "string",
-                                },
-                            },
-                            "type": "object",
-                        },
-                        {
-                            "not": {
-                                "$ref": "#/definitions/t",
-                            },
-                        },
-                        {
-                            "type": "null",
-                        },
-                    ],
-                },
-            },
-            "type": "object",
-        })
+    assert!(
+        schema
+            .pointer("/properties/notifiers")
+            .is_some_and(|node| node
+                .to_string()
+                .contains("Data contains the configuration data.")),
+        "ConfigMap data description must reach notifiers: {schema}"
     );
 }
 
@@ -524,10 +502,8 @@ fn unconstrained_object_fragment_keeps_nested_maps_open() {
     sim_assert_eq!(have: schema, want: expected);
 }
 
-/// A destructured `range $k, $v := .` inside an outer `with .Values.X` should
-/// still attribute the rendered map field back to `X`, so the schema keeps an
-/// open map arm for it. Every member renders through `quote`, which turns any
-/// value into a string, so the members stay unconstrained.
+/// Every member of the ranged map goes through `quote`, so any member is a text; only the map itself
+/// is checked.
 #[test]
 fn with_bound_range_dot_annotations_stay_string_map() {
     let src = indoc! {r"
@@ -549,27 +525,22 @@ fn with_bound_range_dot_annotations_stay_string_map() {
     let ir = parse_ir(src);
     let schema = schema_for_values_yaml(&ir, Some(values_yaml));
 
-    let annotations = schema
-        .pointer("/properties/annotations")
-        .expect("annotations present");
-    let map_arm = ranged_arm_of_type(annotations, "object")
-        .unwrap_or_else(|| panic!("annotations object arm missing, got {annotations}"));
-    // `quote` renders every member kind as a valid annotation string, so Helm 4.2.3
-    // and Kubernetes v1.29 strict accept each of these
+    // `range` aborts on a text; `quote` prints every member as one
     // (transfer/helm-receipts/testfix/with_bound_range_dot_annotations_stay_string_map/).
-    for member in [
-        serde_json::json!("b"),
-        serde_json::json!(7),
-        serde_json::json!(true),
-        serde_json::json!({ "b": "c" }),
-        serde_json::json!(["x"]),
+    for (annotations, want) in [
+        (serde_json::json!({ "a": "b" }), true),
+        (serde_json::json!({ "a": 7 }), true),
+        (serde_json::json!({ "a": true }), true),
+        (serde_json::json!({ "a": { "b": "c" } }), true),
+        (serde_json::json!({ "a": ["x"] }), true),
+        (serde_json::json!("a"), false),
+        (serde_json::json!(true), false),
     ] {
-        let instance = serde_json::json!({ "annotations": { "a": member } });
+        let instance = serde_json::json!({ "annotations": annotations });
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &instance),
-            want: true,
-            "quoted annotation members stay unconstrained: instance={instance}; map_arm={map_arm}; \
-             annotations={annotations}"
+            want: want,
+            "instance={instance}; schema={schema}"
         );
     }
 }

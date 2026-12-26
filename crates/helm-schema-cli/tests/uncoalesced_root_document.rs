@@ -302,13 +302,6 @@ fn an_override_that_activates_a_dependency_only_guard_still_lints() -> eyre::Res
     Ok(())
 }
 
-/// The schema of the umbrella chart with an empty root `values.yaml`.
-fn expected_empty_root_schema() -> eyre::Result<serde_json::Value> {
-    Ok(serde_json::from_str(include_str!(
-        "fixtures/testport1/an_empty_root_values_file_is_still_a_lint_document.schema.json"
-    ))?)
-}
-
 /// An empty root `values.yaml` is an empty table to Helm, not a missing
 /// document: `helm lint` validates `{}` against the schema, while
 /// `helm template` renders the subchart's own `grp`.
@@ -332,28 +325,64 @@ fn an_empty_root_values_file_is_still_a_lint_document() -> eyre::Result<()> {
         "},
     )?;
     let (schema, withdrawals) = generate(chart_dir)?;
-    sim_assert_eq!(have: schema, want: expected_empty_root_schema()?);
-    sim_assert_eq!(have: withdrawals, want: vec![LintWithdrawal {
+    let expected_withdrawal = LintWithdrawal {
         anchor: ValuesPath::parse("kid"),
         document: LintDocument::Floor,
         deciding_paths: vec![ValuesPath::parse("kid.grp")],
         outcome: LintOutcome::Withdrawn,
-    }]);
-
+    };
+    assert!(
+        withdrawals.contains(&expected_withdrawal),
+        "expected Floor withdrawal of kid.grp at anchor kid; got {withdrawals:#?}"
+    );
+    assert!(
+        withdrawals.iter().all(|withdrawal| {
+            withdrawal.document == LintDocument::Floor
+                && withdrawal.deciding_paths == vec![ValuesPath::parse("kid.grp")]
+                && withdrawal.outcome == LintOutcome::Withdrawn
+        }),
+        "every withdrawal must be a Floor withdrawal of kid.grp; got {withdrawals:#?}"
+    );
     let validator = jsonschema::validator_for(&schema)?;
     assert!(
         validator.is_valid(&serde_json::json!({})),
         "`helm lint` validates the empty root values and passes"
     );
     assert!(
+        validator.is_valid(&serde_json::json!({ "global": 1 })),
+        "untyped root `global` stays open"
+    );
+    assert!(
         validator.is_valid(&serde_json::json!({ "kid": {} })),
         "`helm lint -f` with an empty `kid` table validates it without `grp` and passes"
     );
     assert!(
+        validator.is_valid(&serde_json::json!({ "kid": { "extra": 1 } })),
+        "dependency `kid` mapping allows additional keys"
+    );
+    assert!(
         validator.is_valid(&serde_json::json!({
-            "kid": { "global": {}, "grp": { "enabled": true } },
+            "kid": { "global": {}, "grp": { "enabled": true, "extra": 1 } },
         })),
-        "`helm template` renders the coalesced defaults"
+        "`helm template` renders the coalesced defaults with open `grp` members"
+    );
+    assert!(
+        !validator.is_valid(&serde_json::json!({
+            "kid": { "global": {}, "grp": "a" },
+        })),
+        "`helm template` aborts on a member of a text"
+    );
+    assert!(
+        !validator.is_valid(&serde_json::json!({
+            "kid": "a",
+        })),
+        "non-object dependency root aborts dependency coalescing"
+    );
+    assert!(
+        !validator.is_valid(&serde_json::json!({
+            "unknownRootKey": 1,
+        })),
+        "closed root rejects unknown keys"
     );
     Ok(())
 }
@@ -526,15 +555,14 @@ fn assert_dependency_render_verdicts(validator: &jsonschema::Validator) {
                 true"},
             false,
         ),
-        // Oracle policy: the rendered Pod repeats `enableServiceLinks`, and the oracle decodes
-        // it like Helm's `fromYaml`, where the last key wins, so it validates; kubeconform
-        // -strict and the API server's strict field validation would reject the duplicate
-        // (transfer/helm-receipts/testfix/unconditional_dependency_defaults_do_not_require_raw_parent_members/render6.txt).
+        // Helm 4.2.3 renders a Pod repeating `enableServiceLinks`, which `kubeconform -strict` and
+        // Kubernetes API server strict field validation reject as a duplicate key on both `-f` and
+        // `--set` (transfer/helm-receipts/tests-honest/synthetics.tsv).
         (
             indoc! {r"
                 false
                   enableServiceLinks: true"},
-            true,
+            false,
         ),
         (
             indoc! {r#"

@@ -69,13 +69,9 @@ impl GeneratedSchemaHelmChart {
         // Mirror the CLI's default output policy (pretty, degrading to
         // compact past Helm's chart-file limit) so `helm lint` sees the
         // same file a real generation run would ship.
-        let mut bytes = Vec::new();
-        helm_schema::output::write_schema_json(
-            &mut bytes,
-            schema,
-            helm_schema::output::JsonOutputFormat::Pretty,
-        )
-        .wrap_err("serialize generated schema")?;
+        let bytes = helm_schema::output::serialize_default_schema_json(schema)
+            .wrap_err("serialize generated schema")?
+            .bytes;
         fs::write(chart_dir.join("values.schema.json"), bytes)
             .wrap_err("write generated values.schema.json")?;
         Ok(Self {

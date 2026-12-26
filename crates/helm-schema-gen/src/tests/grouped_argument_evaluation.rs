@@ -3056,7 +3056,6 @@ fn escaped_batch_after_an_unconditional_break_does_not_execute() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): exact range continue guards a post control escaped batch; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn exact_range_continue_guards_a_post_control_escaped_batch() {
     let src = indoc! {r#"
         apiVersion: v1

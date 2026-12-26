@@ -523,7 +523,6 @@ fn required_nil_subject_is_a_guarded_terminal_clause() {
 /// survives the conversion pipeline and binds per member (argo-cd
 /// `configs.clusterCredentials.*.config` shape).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): required ranged member field binds per member; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn required_ranged_member_field_binds_per_member() {
     let src = indoc! {r#"
         apiVersion: v1
@@ -559,7 +558,6 @@ fn required_ranged_member_field_binds_per_member() {
 /// validator even though the rendered value is suppressed into the scalar
 /// instead of occupying its own YAML node.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): required in suppressed block scalar binds ranged member; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn required_in_suppressed_block_scalar_binds_ranged_member() {
     let src = indoc! {r#"
         {{- range $name, $cred := .Values.creds }}

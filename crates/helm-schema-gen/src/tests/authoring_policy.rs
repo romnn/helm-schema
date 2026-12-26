@@ -141,14 +141,146 @@ fn verdicts(schema: &Value, instances: &[Value]) -> Vec<bool> {
         .collect()
 }
 
+fn widget_base() -> Value {
+    serde_json::json!({
+        "replicas": 1,
+        "settings": { "mode": "fast" },
+        "hosts": ["a"],
+        "feature": { "enabled": false, "size": 5 },
+    })
+}
+
+fn widget_with(key: &str, value: Value) -> Value {
+    let mut doc = widget_base();
+    if let Some(obj) = doc.as_object_mut() {
+        obj.insert(key.to_owned(), value);
+    }
+    doc
+}
+
+fn widget_without(key: &str) -> Value {
+    let mut doc = widget_base();
+    if let Some(obj) = doc.as_object_mut() {
+        obj.remove(key);
+    }
+    doc
+}
+
+fn annotate_declared_type_cases() -> Vec<(&'static str, Value, bool, bool, bool)> {
+    // One fact per rejected document: (label, doc, strict_ok, annotate_ok, open_assert_ok).
+    vec![
+        ("defaults", widget_base(), true, true, true),
+        (
+            "disabled feature leaves feature.size unconstrained",
+            widget_with(
+                "feature",
+                serde_json::json!({ "enabled": false, "size": "large" }),
+            ),
+            true,
+            true,
+            true,
+        ),
+        (
+            "declared replicas integer",
+            widget_with("replicas", serde_json::json!("three")),
+            false,
+            true,
+            false,
+        ),
+        (
+            "declared settings.mode string",
+            widget_with("settings", serde_json::json!({ "mode": 1 })),
+            false,
+            true,
+            false,
+        ),
+        (
+            "declared hosts array",
+            widget_with("hosts", serde_json::json!("a")),
+            false,
+            true,
+            false,
+        ),
+        (
+            "declared hosts item string",
+            widget_with("hosts", serde_json::json!([1])),
+            false,
+            true,
+            false,
+        ),
+        (
+            "declared guarded feature.size integer",
+            widget_with(
+                "feature",
+                serde_json::json!({ "enabled": true, "size": "large" }),
+            ),
+            false,
+            true,
+            false,
+        ),
+    ]
+}
+
+fn annotate_structural_cases() -> Vec<(&'static str, Value, bool, bool, bool)> {
+    vec![
+        (
+            "navigated settings host rejects scalar",
+            widget_with("settings", serde_json::json!("fast")),
+            false,
+            false,
+            false,
+        ),
+        (
+            "navigated settings host rejects null",
+            widget_with("settings", serde_json::json!(null)),
+            false,
+            false,
+            false,
+        ),
+        (
+            "navigated settings host rejects absence",
+            widget_without("settings"),
+            false,
+            false,
+            false,
+        ),
+        (
+            "navigated feature host rejects scalar",
+            widget_with("feature", serde_json::json!("on")),
+            false,
+            false,
+            false,
+        ),
+        (
+            "navigated feature host rejects null",
+            widget_with("feature", serde_json::json!(null)),
+            false,
+            false,
+            false,
+        ),
+        (
+            "navigated feature host rejects absence",
+            widget_without("feature"),
+            false,
+            false,
+            false,
+        ),
+        (
+            "unknown root key",
+            widget_with("unknown", serde_json::json!(1)),
+            false,
+            false,
+            true,
+        ),
+    ]
+}
+
 /// Declared defaults are the only typing of a custom kind's values: `assert`
 /// keeps them, `annotate` drops the scalar type, the item type, and the
 /// guarded branch typing they alone supplied. Member-access structure stays.
+/// Red (declared-types): R3b does not enforce `--declared-types=assert` on
+/// `replicas`, `settings.mode`, `hosts`, or guarded `feature.size`.
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the complete fixture scenario is clearest as one contiguous test"
-)]
 fn annotate_drops_assertions_only_declared_defaults_supply() {
     let strict = schema_with_policy(parse_ir(WIDGET), WIDGET_VALUES, STRICT, SchemaProfile::Full);
     let annotated = schema_with_policy(
@@ -157,264 +289,30 @@ fn annotate_drops_assertions_only_declared_defaults_supply() {
         ANNOTATE,
         SchemaProfile::Full,
     );
-    sim_assert_eq!(have: &strict, want: &serde_json::json!({
-        "definitions": {
-            "t": {
-                "anyOf": [
-                    {
-                        "const": true
-                    },
-                    {
-                        "not": {
-                            "const": 0
-                        },
-                        "type": "number"
-                    },
-                    {
-                        "minLength": 1,
-                        "type": "string"
-                    },
-                    {
-                        "minItems": 1,
-                        "type": "array"
-                    },
-                    {
-                        "minProperties": 1,
-                        "type": "object"
-                    }
-                ]
-            }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [
-            {
-                "if": {
-                    "anyOf": [
-                        {
-                            "not": {
-                                "properties": {
-                                    "feature": {}
-                                },
-                                "required": [
-                                    "feature"
-                                ],
-                                "type": "object"
-                            }
-                        },
-                        {
-                            "properties": {
-                                "feature": {
-                                    "enum": [
-                                        null
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "feature"
-                            ],
-                            "type": "object"
-                        }
-                    ]
-                },
-                "then": false
-            },
-            {
-                "if": {
-                    "anyOf": [
-                        {
-                            "not": {
-                                "properties": {
-                                    "settings": {}
-                                },
-                                "required": [
-                                    "settings"
-                                ],
-                                "type": "object"
-                            }
-                        },
-                        {
-                            "properties": {
-                                "settings": {
-                                    "enum": [
-                                        null
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "settings"
-                            ],
-                            "type": "object"
-                        }
-                    ]
-                },
-                "then": false
-            }
-        ],
-        "properties": {
-            "feature": {
-                "additionalProperties": {},
-                "allOf": [
-                    {
-                        "if": {
-                            "properties": {
-                                "enabled": {
-                                    "$ref": "#/definitions/t"
-                                }
-                            },
-                            "required": [
-                                "enabled"
-                            ],
-                            "type": "object"
-                        },
-                        "then": {
-                            "additionalProperties": {},
-                            "properties": {
-                                "size": {
-                                    "type": "integer"
-                                }
-                            }
-                        }
-                    }
-                ],
-                "properties": {
-                    "enabled": {},
-                    "size": {}
-                },
-                "type": "object"
-            },
-            "global": {},
-            "hosts": {
-                "items": {
-                    "type": "string"
-                },
-                "type": "array"
-            },
-            "replicas": {
-                "type": "integer"
-            },
-            "settings": {
-                "additionalProperties": {},
-                "properties": {
-                    "mode": {
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            }
-        },
-        "type": "object"
-    }));
-    sim_assert_eq!(have: &annotated, want: &serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [
-            {
-                "if": {
-                    "anyOf": [
-                        {
-                            "not": {
-                                "properties": {
-                                    "feature": {}
-                                },
-                                "required": [
-                                    "feature"
-                                ],
-                                "type": "object"
-                            }
-                        },
-                        {
-                            "properties": {
-                                "feature": {
-                                    "enum": [
-                                        null
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "feature"
-                            ],
-                            "type": "object"
-                        }
-                    ]
-                },
-                "then": false
-            },
-            {
-                "if": {
-                    "anyOf": [
-                        {
-                            "not": {
-                                "properties": {
-                                    "settings": {}
-                                },
-                                "required": [
-                                    "settings"
-                                ],
-                                "type": "object"
-                            }
-                        },
-                        {
-                            "properties": {
-                                "settings": {
-                                    "enum": [
-                                        null
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "settings"
-                            ],
-                            "type": "object"
-                        }
-                    ]
-                },
-                "then": false
-            }
-        ],
-        "properties": {
-            "feature": {
-                "additionalProperties": {},
-                "properties": {
-                    "enabled": {},
-                    "size": {}
-                },
-                "type": "object"
-            },
-            "global": {},
-            "hosts": {},
-            "replicas": {},
-            "settings": {
-                "additionalProperties": {},
-                "properties": {
-                    "mode": {}
-                },
-                "type": "object"
-            }
-        },
-        "type": "object"
-    }));
-    let instances = [
-        serde_json::json!({
-            "replicas": 1, "settings": { "mode": "fast" }, "hosts": ["a"],
-            "feature": { "enabled": false, "size": 5 }
-        }),
-        serde_json::json!({
-            "replicas": "three", "settings": { "mode": 1 }, "hosts": "a",
-            "feature": { "enabled": true, "size": "large" }
-        }),
-    ];
-    sim_assert_eq!(
-        have: (verdicts(&strict, &instances), verdicts(&annotated, &instances)),
-        want: (vec![true, false], vec![true, true])
-    );
     let open_only = schema_with_policy(
         parse_ir(WIDGET),
         WIDGET_VALUES,
         OPEN_ROOT,
         SchemaProfile::Full,
     );
-    sim_assert_eq!(have: verdicts(&open_only, &instances), want: vec![true, false]);
+    let mut cases = annotate_declared_type_cases();
+    cases.extend(annotate_structural_cases());
+    let instances: Vec<Value> = cases.iter().map(|(_, doc, _, _, _)| doc.clone()).collect();
+    let labels: Vec<&str> = cases.iter().map(|(label, _, _, _, _)| *label).collect();
+    let zip_labels =
+        |results: Vec<bool>| -> Vec<(&str, bool)> { labels.iter().copied().zip(results).collect() };
+    sim_assert_eq!(
+        have: (
+            zip_labels(verdicts(&strict, &instances)),
+            zip_labels(verdicts(&annotated, &instances)),
+            zip_labels(verdicts(&open_only, &instances)),
+        ),
+        want: (
+            cases.iter().map(|(l, _, s, _, _)| (*l, *s)).collect(),
+            cases.iter().map(|(l, _, _, a, _)| (*l, *a)).collect(),
+            cases.iter().map(|(l, _, _, _, o)| (*l, *o)).collect(),
+        )
+    );
 }
 
 /// Template, resource, guard, and terminal constraints are not declared

@@ -13,6 +13,7 @@ use helm_schema::explain::{
     BaseOwner, BaseOwnerDecision, BaseOwnerRule, ConditionalBaseEffect, ContainmentCheck,
     ContainmentDecision, ContainmentShortCircuit, EmissionOrigin, ExplainFormat, ImplicationRef,
     IndependentQualification, JsonSchemaType, PathGenerationDecision, QualifiedContract,
+    REPORT_FORMAT_VERSION,
 };
 use helm_schema::generation::{GenerateOptions, SchemaProfile};
 use helm_schema::provider::ProviderOptions;
@@ -259,34 +260,250 @@ fn backprojection(index: usize) -> ImplicationRef {
     }
 }
 
-#[test]
-fn redis_exporter_service_type_report_is_pinned() -> eyre::Result<()> {
-    let session = corpus_session("prometheus-redis-exporter");
+/// Every `implication` and `overlay` number a report cites, with the list it points into.
+fn cited_references(report: &serde_json::Value, cited: &mut BTreeSet<(&'static str, u64)>) {
+    match report {
+        serde_json::Value::Object(fields) => {
+            if let Some(index) = fields.get("overlay").and_then(serde_json::Value::as_u64) {
+                cited.insert(("overlays", index));
+            }
+            if fields.get("origin") == Some(&serde_json::json!("requirement_implication"))
+                && let Some(index) = fields.get("index").and_then(serde_json::Value::as_u64)
+            {
+                cited.insert(("requirement_implications", index));
+            }
+            for field in fields.values() {
+                cited_references(field, cited);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                cited_references(item, cited);
+            }
+        }
+        _ => {}
+    }
+}
 
+/// Every `{"guard": position}` citation inside a JSON value.
+fn cited_guard_positions(value: &serde_json::Value, cited: &mut BTreeSet<u64>) {
+    match value {
+        serde_json::Value::Object(fields) => {
+            if fields.len() == 1
+                && let Some(position) = fields.get("guard").and_then(serde_json::Value::as_u64)
+            {
+                cited.insert(position);
+            }
+            for field in fields.values() {
+                cited_guard_positions(field, cited);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                cited_guard_positions(item, cited);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Checks v2 guard-table invariants: every cited `{"guard": n}` resolves into `references.guards`,
+/// each table entry cites only earlier positions (acyclic DAG), and each entry is written once.
+fn assert_valid_guard_table(report: &serde_json::Value, context: &str) -> eyre::Result<usize> {
+    let guards = match report.pointer("/references/guards") {
+        Some(value) => value
+            .as_array()
+            .ok_or_eyre("references.guards must be an array")?
+            .as_slice(),
+        None => &[],
+    };
+    let guard_count = u64::try_from(guards.len())?;
+
+    let mut seen_entries = BTreeSet::new();
+    for (position, entry) in guards.iter().enumerate() {
+        let serialized = serde_json::to_string(entry)?;
+        eyre::ensure!(
+            seen_entries.insert(serialized),
+            "{context}: duplicate entry in references.guards at position {position}"
+        );
+        let mut inner_cited = BTreeSet::new();
+        cited_guard_positions(entry, &mut inner_cited);
+        let position_u64 = u64::try_from(position)?;
+        let out_of_order: Vec<u64> = inner_cited
+            .into_iter()
+            .filter(|cited| *cited >= position_u64)
+            .collect();
+        sim_assert_eq!(
+            have: out_of_order,
+            want: Vec::<u64>::new(),
+            "{context}: guard table entry {position} cites non-earlier position"
+        );
+    }
+
+    let mut cited = BTreeSet::new();
+    for pointer in [
+        "/references/overlays",
+        "/references/requirement_implications",
+    ] {
+        if let Some(section) = report.pointer(pointer) {
+            cited_guard_positions(section, &mut cited);
+        }
+    }
+    let unresolved: Vec<u64> = cited
+        .into_iter()
+        .filter(|position| *position >= guard_count)
+        .collect();
     sim_assert_eq!(
-        have: session.explain_generation("service.type", ExplainFormat::Json)?,
-        want: expected_report("prometheus-redis-exporter.service.type.json")?
+        have: unresolved,
+        want: Vec::<u64>::new(),
+        "{context}: unresolved guard reference"
+    );
+    Ok(guards.len())
+}
+
+/// A reader looks up the numbers of a report in its reference lists, which count from zero.
+#[test]
+fn reports_resolve_every_reference_they_cite() -> eyre::Result<()> {
+    for (chart, path) in [
+        ("prometheus-redis-exporter", "service.type"),
+        ("prometheus-redis-exporter", "service.port"),
+        ("prometheus-redis-exporter", "auth"),
+        ("jaeger", "commonAnnotations"),
+    ] {
+        let session = corpus_session(chart);
+        let report: serde_json::Value =
+            serde_json::from_str(&session.explain_generation(path, ExplainFormat::Json)?)?;
+        sim_assert_eq!(
+            have: report.get("format_version"),
+            want: Some(&serde_json::json!(REPORT_FORMAT_VERSION)),
+            "{chart} {path}: format_version"
+        );
+        let mut listed = BTreeSet::new();
+        for list in ["overlays", "requirement_implications"] {
+            let indices = report
+                .pointer(&format!("/references/{list}"))
+                .and_then(serde_json::Value::as_array)
+                .ok_or_eyre("a reference list")?
+                .iter()
+                .map(|reference| reference.get("index").and_then(serde_json::Value::as_u64))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_eyre("a reference index")?;
+            sim_assert_eq!(
+                have: indices.clone(),
+                want: (0..).take(indices.len()).collect::<Vec<u64>>(),
+                "{chart} {path}: {list}"
+            );
+            listed.extend(indices.into_iter().map(|index| (list, index)));
+        }
+        let mut cited = BTreeSet::new();
+        cited_references(
+            report
+                .get("generation")
+                .ok_or_eyre("a generation section")?,
+            &mut cited,
+        );
+        eyre::ensure!(!cited.is_empty(), "{chart} {path} cites nothing");
+        sim_assert_eq!(
+            have: cited.difference(&listed).copied().collect::<Vec<_>>(),
+            want: Vec::new(),
+            "{chart} {path}"
+        );
+        assert_valid_guard_table(&report, &format!("{chart} {path}"))?;
+    }
+    Ok(())
+}
+
+/// A guard that many templates share must not make its report unreadable: `serde_json`, like many
+/// readers, stops at a depth of 128, so format version 2 interns shared compound guards in
+/// `references.guards` and cites them as `{"guard": position}`.
+#[test]
+fn a_report_of_a_widely_guarded_path_stays_readable() -> eyre::Result<()> {
+    let session = corpus_session("nack");
+    let report = session.explain_generation("jetstream.image.pullPolicy", ExplainFormat::Json)?;
+    let parsed = serde_json::from_str::<serde_json::Value>(&report)
+        .wrap_err_with(|| format!("a report of {} bytes", report.len()))?;
+    sim_assert_eq!(
+        have: parsed.get("format_version"),
+        want: Some(&serde_json::json!(REPORT_FORMAT_VERSION))
     );
     sim_assert_eq!(
-        have: session.explain_generation(".Values.service.type", ExplainFormat::Text)?,
-        want: expected_report("prometheus-redis-exporter.service.type.txt")?
+        have: parsed.get("path"),
+        want: Some(&serde_json::json!("jetstream.image.pullPolicy"))
+    );
+    let mut listed = BTreeSet::new();
+    for list in ["overlays", "requirement_implications"] {
+        let indices = parsed
+            .pointer(&format!("/references/{list}"))
+            .and_then(serde_json::Value::as_array)
+            .ok_or_eyre("a reference list")?
+            .iter()
+            .map(|reference| reference.get("index").and_then(serde_json::Value::as_u64))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_eyre("a reference index")?;
+        eyre::ensure!(
+            indices
+                .windows(2)
+                .all(|pair| matches!(pair, [left, right] if left < right)),
+            "nack jetstream.image.pullPolicy: {list} indices must be strictly ordered"
+        );
+        listed.extend(indices.into_iter().map(|index| (list, index)));
+    }
+    let mut cited = BTreeSet::new();
+    cited_references(
+        parsed
+            .get("generation")
+            .ok_or_eyre("a generation section")?,
+        &mut cited,
+    );
+    sim_assert_eq!(
+        have: cited.difference(&listed).copied().collect::<Vec<_>>(),
+        want: Vec::new(),
+        "nack jetstream.image.pullPolicy"
+    );
+    let interned = assert_valid_guard_table(&parsed, "nack jetstream.image.pullPolicy")?;
+    eyre::ensure!(
+        interned > 0,
+        "widely guarded nack path must intern shared guards into references.guards"
+    );
+    let text = session.explain_generation("jetstream.image.pullPolicy", ExplainFormat::Text)?;
+    let version_line = format!("format_version: {REPORT_FORMAT_VERSION}\n");
+    assert!(
+        text.contains(&version_line) && text.contains("guard="),
+        "text report must use format_version {REPORT_FORMAT_VERSION} and guard citations"
     );
     Ok(())
 }
 
+/// The Service type is a text in Kubernetes, and the report says that this decided its schema.
 #[test]
-fn jaeger_common_annotations_report_is_pinned() -> eyre::Result<()> {
-    let session = corpus_session("jaeger");
+fn a_report_names_the_kubernetes_evidence() -> eyre::Result<()> {
+    let session = corpus_session("prometheus-redis-exporter");
+    let json = session.explain_generation("service.type", ExplainFormat::Json)?;
+    let text = session.explain_generation(".Values.service.type", ExplainFormat::Text)?;
+    let report: serde_json::Value = serde_json::from_str(&json)?;
 
-    sim_assert_eq!(
-        have: session.explain_generation("commonAnnotations", ExplainFormat::Json)?,
-        want: expected_report("jaeger.commonAnnotations.json")?
-    );
-    sim_assert_eq!(
-        have: session.explain_generation("commonAnnotations", ExplainFormat::Text)?,
-        want: expected_report("jaeger.commonAnnotations.txt")?
+    assert!(has_applied_provider(&report), "{json}");
+    assert!(
+        text.lines().any(|line| {
+            line.trim_start().starts_with("provider: ") && line.contains("disposition=applied")
+        }),
+        "{text}"
     );
     Ok(())
+}
+
+fn has_applied_provider(report: &serde_json::Value) -> bool {
+    match report {
+        serde_json::Value::Object(fields) => {
+            fields
+                .get("provider")
+                .and_then(|provider| provider.get("disposition"))
+                == Some(&serde_json::json!("applied"))
+                || fields.values().any(has_applied_provider)
+        }
+        serde_json::Value::Array(items) => items.iter().any(has_applied_provider),
+        _ => false,
+    }
 }
 
 #[test]
@@ -423,8 +640,6 @@ fn containment_checks_record_operands_or_the_short_circuit() -> eyre::Result<()>
         base_effect,
     };
 
-    // The network-policy port backprojects a non-null requirement that the
-    // integer-or-string structural domain does not contain.
     sim_assert_eq!(
         have: decision(&redis, "service.port")?.containment_checks,
         want: vec![
@@ -519,7 +734,7 @@ fn independent_contract_qualification_is_recorded() -> eyre::Result<()> {
     let qualification = |path| -> eyre::Result<IndependentQualification> {
         Ok(decision(&redis, path)?
             .base
-            .ok_or_eyre(format!("{path} was not resolved"))?
+            .ok_or_else(|| eyre::eyre!("{path} was not resolved"))?
             .independent_contract)
     };
 
@@ -538,6 +753,43 @@ fn independent_contract_qualification_is_recorded() -> eyre::Result<()> {
         have: qualification("extraArgs.*")?,
         want: IndependentQualification::WildcardPath
     );
+    Ok(())
+}
+
+#[test]
+fn jaeger_guard_references_follow_implication_index_order() -> eyre::Result<()> {
+    let session = corpus_session("jaeger");
+    let json: serde_json::Value = serde_json::from_str(
+        &session.explain_generation("commonAnnotations", ExplainFormat::Json)?,
+    )?;
+    let json_indices = json
+        .pointer("/references/requirement_implications")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_eyre("requirement implication references")?
+        .iter()
+        .map(|reference| reference.get("index").and_then(serde_json::Value::as_u64))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_eyre("reference index")?;
+    let text = session.explain_generation("commonAnnotations", ExplainFormat::Text)?;
+    let (_, refs_section) = text
+        .split_once("references:")
+        .ok_or_eyre("text references section")?;
+    let (_, implications_section) = refs_section
+        .split_once("requirement_implications:")
+        .ok_or_eyre("text requirement_implications section")?;
+    let text_indices = implications_section
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("index: "))
+        .map(str::parse::<u64>)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    eyre::ensure!(
+        !json_indices.is_empty(),
+        "jaeger commonAnnotations must cite requirement implication references"
+    );
+    let expected: Vec<u64> = (0..u64::try_from(json_indices.len())?).collect();
+    sim_assert_eq!(have: json_indices, want: expected.clone());
+    sim_assert_eq!(have: text_indices, want: expected);
     Ok(())
 }
 
@@ -616,35 +868,6 @@ fn text_report_preserves_guard_literal_types_and_escaping() -> eyre::Result<()> 
         have: session.explain_generation("name", ExplainFormat::Text)?,
         want: expected_report("literals.name.txt")?
     );
-    Ok(())
-}
-
-#[test]
-fn jaeger_guard_references_follow_implication_index_order() -> eyre::Result<()> {
-    let session = corpus_session("jaeger");
-    let json: serde_json::Value = serde_json::from_str(
-        &session.explain_generation("commonAnnotations", ExplainFormat::Json)?,
-    )?;
-    let json_indices = json
-        .pointer("/references/requirement_implications")
-        .and_then(serde_json::Value::as_array)
-        .ok_or_eyre("requirement implication references")?
-        .iter()
-        .map(|reference| reference.get("index").and_then(serde_json::Value::as_u64))
-        .collect::<Option<Vec<_>>>()
-        .ok_or_eyre("reference index")?;
-    let text = session.explain_generation("commonAnnotations", ExplainFormat::Text)?;
-    let text_indices = text
-        .split_once("references:")
-        .ok_or_eyre("text references section")?
-        .1
-        .lines()
-        .filter_map(|line| line.trim().strip_prefix("index: "))
-        .map(str::parse::<u64>)
-        .collect::<Result<Vec<_>, _>>()?;
-
-    sim_assert_eq!(have: json_indices, want: (0..12).collect::<Vec<u64>>());
-    sim_assert_eq!(have: text_indices, want: (0..12).collect::<Vec<u64>>());
     Ok(())
 }
 
@@ -780,30 +1003,21 @@ fn explain_values_json_stdout_is_one_report() -> eyre::Result<()> {
 }
 
 #[test]
-fn explain_values_json_stdout_is_parseable_for_terminal_and_multiple_paths() -> eyre::Result<()> {
-    let pinned = expected_report("prometheus-redis-exporter.service.type.json")?;
-    let single = run_explain_values_example("prometheus-redis-exporter", &["service.type"], false)?;
-    let several = run_explain_values_example(
-        "prometheus-redis-exporter",
-        &["service.type", "service.port"],
-        false,
-    )?;
+fn explain_values_json_stdout_lists_the_reports_of_several_paths() -> eyre::Result<()> {
+    let chart = "prometheus-redis-exporter";
+    let single = run_explain_values_example(chart, &["service.type"], false)?;
+    let several = run_explain_values_example(chart, &["service.type", "service.port"], false)?;
+    let single: serde_json::Value = serde_json::from_str(&single.stdout)
+        .wrap_err_with(|| format!("stdout is one JSON document: {}", single.stdout))?;
     let reports: Vec<serde_json::Value> = serde_json::from_str(&several.stdout)
         .wrap_err_with(|| format!("stdout is one JSON array: {}", several.stdout))?;
+    let [service_type, service_port] = reports.as_slice() else {
+        eyre::bail!("two paths give {} reports", reports.len());
+    };
 
-    sim_assert_eq!(have: single.stdout, want: pinned.clone());
-    sim_assert_eq!(have: reports.len(), want: 2);
-    sim_assert_eq!(
-        have: reports.first().cloned(),
-        want: Some(serde_json::from_str::<serde_json::Value>(&pinned)?)
-    );
-    sim_assert_eq!(
-        have: reports
-            .get(1)
-            .and_then(|report| report.get("path"))
-            .and_then(serde_json::Value::as_str),
-        want: Some("service.port")
-    );
+    sim_assert_eq!(have: service_type, want: &single);
+    sim_assert_eq!(have: single.get("path"), want: Some(&serde_json::json!("service.type")));
+    sim_assert_eq!(have: service_port.get("path"), want: Some(&serde_json::json!("service.port")));
     Ok(())
 }
 

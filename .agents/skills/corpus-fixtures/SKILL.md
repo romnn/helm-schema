@@ -239,13 +239,11 @@ A new workspace crate linked into generation must be added to `GENERATION_CRATES
 Checked against the code; ledgers still use the removed forms.
 
 - `SCHEMA_DUMP`: removed from `chart_corpus`, the gen corpus and the IR corpus; the producer
-  replaced it. It survives in two tests. `lean_profile_schemas_match_their_separate_fixture_lane`
+  replaced it. It survives in one test. `lean_profile_schemas_match_their_separate_fixture_lane`
   (`crates/helm-schema/tests/schema_emission_profiles.rs`, optional `SCHEMA_DUMP_CHART=<chart>`)
   writes `<target>/schema-dump/helm-schema.emission-profile.lean.<chart>.schema.json` and **skips the
   assertion**, so a pass under it proves nothing; prefer the producer's lean artifacts.
-  `generates_schema_for_fixture_chart_without_k8s_provider` (`crates/helm-schema-cli/tests/cli.rs`)
-  writes `<target>/schema-dump/helm-schema.cli.full-fixture.disable-k8s.schema.json` and still asserts.
-- `IR_DUMP`: only `eprintln!`s the IR in four `extractor_inline_fixtures.rs` tests. `RANGE_VAR_DUMP`
+- `IR_DUMP`: only `eprintln!`s the IR in two `extractor_inline_fixtures.rs` tests. `RANGE_VAR_DUMP`
   does the same in a helm-schema-ast unit test. Neither writes a fixture.
 - `SYMBOLIC_DUMP`, the `IrCorpusCase` `dump_env` field, and `schema_roundtrip.rs` no longer exist.
 - The other `SCHEMA_ACCEPTANCE_*`, `ADJUDICATE_WITH_HELM`, and `SCHEMA_HELM_*` variables belong to

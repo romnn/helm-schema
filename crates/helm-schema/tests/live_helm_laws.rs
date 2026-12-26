@@ -4,17 +4,17 @@ use std::fs;
 use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
-use helm_schema::AnalysisSession;
-use helm_schema::generation::{AuthoringPolicy, DeclaredTypes, GenerateOptions, SchemaProfile};
-use helm_schema::provider::ProviderOptions;
-use helm_schema_test_support::helm::adjudication::{
-    KUBERNETES_RELEASE, KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart,
-};
+use helm_schema::generation::{AuthoringPolicy, DeclaredTypes};
+use helm_schema_test_support::helm::adjudication::{KUBERNETES_RELEASE, PinnedHelmChart};
 use helm_schema_test_support::helm::invocation::HelmRunner;
 use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
-use vfs::{PhysicalFS, VfsPath};
+
+use judged_chart::{Kubernetes, Verdicts};
+
+#[path = "common/judged_chart.rs"]
+mod judged_chart;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Guard {
@@ -373,20 +373,14 @@ fn dependency_charts() -> Vec<Chart> {
 /// condition can state the guard exactly.
 #[test]
 fn constraints_hold_only_where_their_guards_do() -> eyre::Result<()> {
-    let bundle = test_util::workspace_testdata().join("provider-bundle");
-    let kubernetes = OfflineKubernetesValidator::with_crd_catalog(
-        &bundle.join("kubernetes-json-schema-cache"),
-        &bundle.join("crds-catalog-cache"),
-        KUBERNETES_RELEASE,
-    )?;
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
     let mut disagreements = Vec::new();
     for chart in gated_charts()
         .into_iter()
         .chain(guarded_charts())
         .chain(dependency_charts())
     {
-        judge(&chart, &bundle, &kubernetes, &mut disagreements)
-            .wrap_err_with(|| chart.name.clone())?;
+        judge(&chart, kubernetes, &mut disagreements).wrap_err_with(|| chart.name.clone())?;
     }
     eyre::ensure!(disagreements.is_empty(), "{}", disagreements.join("\n"));
     Ok(())
@@ -506,11 +500,7 @@ fn plain_slot_schema() -> eyre::Result<jsonschema::Validator> {
             ),
         ],
     )?;
-    let bundle = test_util::workspace_testdata().join("provider-bundle");
-    Ok(jsonschema::validator_for(&generate(
-        chart.path(),
-        &bundle,
-    )?)?)
+    Kubernetes::shared(KUBERNETES_RELEASE)?.generated_schema(chart.path(), recovered_only(), true)
 }
 
 /// Kubernetes takes null for every optional field, and no integer beyond 64 bits.
@@ -572,10 +562,17 @@ fn write_chart(directory: &Path, files: &[(&str, &str)]) -> eyre::Result<()> {
     Ok(())
 }
 
+/// A default's type is policy, not Helm's verdict (ADR 0043).
+fn recovered_only() -> AuthoringPolicy {
+    AuthoringPolicy {
+        declared_types: DeclaredTypes::Annotate,
+        ..Default::default()
+    }
+}
+
 fn judge(
     chart: &Chart,
-    bundle: &Path,
-    kubernetes: &OfflineKubernetesValidator,
+    kubernetes: &Kubernetes,
     disagreements: &mut Vec<String>,
 ) -> eyre::Result<()> {
     let Chart {
@@ -591,29 +588,22 @@ fn judge(
         .map(|(path, contents)| (*path, contents.as_str()))
         .collect::<Vec<_>>();
     write_chart(directory.path(), &files)?;
-    let helm = PinnedHelmChart::prepare(runner, directory.path())?;
-    let schema = jsonschema::validator_for(&generate(directory.path(), bundle)?)?;
+    let chart = PinnedHelmChart::prepare(runner, directory.path())?;
+    let schema = kubernetes.generated_schema(directory.path(), recovered_only(), true)?;
     let (mut accepted, mut refused) = (0, 0);
     for document in documents {
-        let probe = helm.adjudicate(document)?;
-        let valid = probe.rendered.success()
-            && match kubernetes.validate(runner, &probe.rendered.stdout)? {
-                KubernetesVerdict::Valid => true,
-                KubernetesVerdict::Invalid(_) => false,
-                KubernetesVerdict::Uncertain(reasons) => {
-                    eyre::bail!("{document}: undecided: {reasons:?}")
-                }
-            };
-        accepted += usize::from(valid);
-        refused += usize::from(!valid);
-        let values = probe
-            .values
-            .ok_or_eyre("Helm could not coalesce the values")?;
-        let allowed = schema.is_valid(values.as_json());
-        if valid && !allowed {
+        let Verdicts {
+            helm,
+            schema: allowed,
+        } = kubernetes
+            .judge_overlay(runner, &chart, document, &schema)
+            .wrap_err_with(|| document.to_string())?;
+        accepted += usize::from(helm);
+        refused += usize::from(!helm);
+        if helm && !allowed {
             disagreements.push(format!("{name}: refuses {document}"));
         }
-        if !valid && allowed && *guard == Guard::Exact {
+        if !helm && allowed && *guard == Guard::Exact {
             disagreements.push(format!("{name}: accepts {document}"));
         }
     }
@@ -623,28 +613,4 @@ fn judge(
         "{name}: Helm refuses {refused} documents, so the guard is not the one it claims to be"
     );
     Ok(())
-}
-
-fn generate(chart: &Path, bundle: &Path) -> eyre::Result<Value> {
-    let session = AnalysisSession::new(GenerateOptions {
-        chart_source: VfsPath::new(PhysicalFS::new(chart)).into(),
-        include_tests: false,
-        include_subchart_values: true,
-        values_files: Vec::new(),
-        infer_required: false,
-        emission: SchemaProfile::Full.into(),
-        authoring: AuthoringPolicy {
-            // A default's type is policy, not Helm's verdict (ADR 0043).
-            declared_types: DeclaredTypes::Annotate,
-            ..Default::default()
-        },
-        provider: ProviderOptions {
-            k8s_versions: vec![KUBERNETES_RELEASE.to_string()],
-            k8s_schema_cache_dir: Some(bundle.join("kubernetes-json-schema-cache")),
-            crd_catalog_cache_dir: Some(bundle.join("crds-catalog-cache")),
-            allow_net: false,
-            ..Default::default()
-        },
-    });
-    Ok(session.into_generated_schema()?.schema)
 }

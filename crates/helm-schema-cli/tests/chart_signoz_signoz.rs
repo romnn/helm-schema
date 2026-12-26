@@ -20,6 +20,7 @@ mod values_yaml;
 
 use indoc::indoc;
 use serde_json::{Map, Value};
+use test_util::prelude::sim_assert_eq;
 
 #[test]
 #[expect(
@@ -566,8 +567,10 @@ fn signoz_signoz_schema_semantics_hold() -> eyre::Result<()> {
         ),
         "signoz-otel-gateway.serviceAccount.name uses Helm default and must accept null when create is true: {schema}"
     );
+    // Helm 4.2.3 aborts on both `-f` and `--set` when replicationUsername is numeric
+    // (transfer/helm-receipts/tests-honest/signoz.tsv).
     assert!(
-        schema_validates_instance(
+        !schema_validates_instance(
             &schema,
             &serde_json::json!({
                 "signoz-otel-gateway": {
@@ -582,7 +585,7 @@ fn signoz_signoz_schema_semantics_hold() -> eyre::Result<()> {
                 }
             })
         ),
-        "postgresql.auth.replicationUsername is explicitly stringified by the replication helper: {schema}"
+        "Helm 4.2.3 aborts on numeric postgresql.auth.replicationUsername: {schema}"
     );
     assert!(
         !schema_validates_instance(
@@ -815,4 +818,98 @@ fn schema_values_at_pointer<'schema>(
     {
         schema_values_at_pointer(root, child, tail, matches);
     }
+}
+
+/// Whole-chart coverage of the Zookeeper Service port facts previously tested by
+/// `signoz_zookeeper_service_behavior` (`transfer/helm-receipts/tests-honest/signoz.tsv`).
+#[test]
+fn signoz_zookeeper_service_ports_are_checked_while_they_render() -> eyre::Result<()> {
+    let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::SignozSignoz))?;
+    let validator = jsonschema::validator_for(&schema)?;
+    for (label, instance, expected) in [
+        (
+            "base client port rejects non-integer string",
+            serde_json::json!({
+                "clickhouse": { "zookeeper": { "service": { "ports": { "client": "client-port" } } } }
+            }),
+            false,
+        ),
+        (
+            "disableBaseClientPort removes client port constraint",
+            serde_json::json!({
+                "clickhouse": {
+                    "zookeeper": {
+                        "service": {
+                            "disableBaseClientPort": true,
+                            "ports": { "client": "client-port" }
+                        }
+                    }
+                }
+            }),
+            true,
+        ),
+        (
+            "tls.client.enabled rejects non-integer tls port",
+            serde_json::json!({
+                "clickhouse": {
+                    "zookeeper": {
+                        "tls": { "client": { "enabled": true } },
+                        "service": { "ports": { "tls": "tls-port" } }
+                    }
+                }
+            }),
+            false,
+        ),
+        (
+            "disabled tls.client leaves tls port unconstrained",
+            serde_json::json!({
+                "clickhouse": { "zookeeper": { "service": { "ports": { "tls": "tls-port" } } } }
+            }),
+            true,
+        ),
+    ] {
+        let composed = chart_instances::with_override("signoz-signoz", instance)?;
+        sim_assert_eq!(have: validator.is_valid(&composed), want: expected, "{label}");
+    }
+    Ok(())
+}
+
+/// Whole-chart coverage of `signoz.serviceAccount.name` scope and null-default fallback
+/// previously tested by `signoz_root_service_account_name_keeps_resource_scope_and_default_semantics`
+/// (`transfer/helm-receipts/tests-honest/signoz.tsv`).
+#[test]
+fn signoz_root_service_account_name_checks_render_and_default_fallback() -> eyre::Result<()> {
+    let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::SignozSignoz))?;
+    let validator = jsonschema::validator_for(&schema)?;
+    for (label, instance, expected) in [
+        (
+            "string name with ServiceAccount created",
+            serde_json::json!({ "signoz": { "serviceAccount": { "create": true, "name": "a" } } }),
+            true,
+        ),
+        (
+            "null name falls back to default when ServiceAccount is created",
+            serde_json::json!({ "signoz": { "serviceAccount": { "create": true, "name": null } } }),
+            true,
+        ),
+        (
+            "null name falls back to default when ServiceAccount creation is off",
+            serde_json::json!({ "signoz": { "serviceAccount": { "create": false, "name": null } } }),
+            true,
+        ),
+        (
+            "numeric name rejected when ServiceAccount is created",
+            serde_json::json!({ "signoz": { "serviceAccount": { "create": true, "name": 7 } } }),
+            false,
+        ),
+        (
+            "numeric name still rejected by StatefulSet when ServiceAccount creation is off",
+            serde_json::json!({ "signoz": { "serviceAccount": { "create": false, "name": 7 } } }),
+            false,
+        ),
+    ] {
+        let composed = chart_instances::with_override("signoz-signoz", instance)?;
+        sim_assert_eq!(have: validator.is_valid(&composed), want: expected, "{label}");
+    }
+    Ok(())
 }

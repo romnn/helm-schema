@@ -42,6 +42,10 @@ fn nats_json_decoded_extra_resources_exclude_integer_iteration() -> eyre::Result
     Ok(())
 }
 
+/// The engine replaces a `$tplYaml` map by the result of its program; its nested sentinel keys
+/// must never seed root properties.
+/// Red (value-program): R3b leaks nested `$tplYaml`/`$tplYamlSpread` sentinel keys into root
+/// `/properties` and leaves the nats root open.
 #[test]
 fn nats_tpl_yaml_sentinels_stay_nested_and_do_not_seed_root_properties() -> eyre::Result<()> {
     let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::Nats))?;
@@ -51,6 +55,15 @@ fn nats_tpl_yaml_sentinels_stay_nested_and_do_not_seed_root_properties() -> eyre
             && schema.pointer("/properties/$tplYamlSpread").is_none(),
         "the recursive tplYaml walker must not turn its nested sentinel keys into root values properties"
     );
+
+    let validator = jsonschema::validator_for(&schema)?;
+    for sentinel in ["$tplYaml", "$tplYamlSpread"] {
+        let invalid = chart_instances::with_override("nats", serde_json::json!({ sentinel: "x" }))?;
+        assert!(
+            !validator.is_valid(&invalid),
+            "sentinel key `{sentinel}` must not be admitted at root"
+        );
+    }
 
     helm_samples::assert_generated_schema_accepts_helm_samples_for_path(
         "nats",
@@ -66,9 +79,7 @@ fn nats_tpl_yaml_sentinels_stay_nested_and_do_not_seed_root_properties() -> eyre
                         $tplYaml: '{{ .Release.Name | quote }}'
             "}),
         }],
-    )?;
-
-    Ok(())
+    )
 }
 
 /// Wrapper RESULT compatibility (F104 remainder): the engine substitutes

@@ -757,7 +757,6 @@ fn break_limited_consumption_accepts_later_members_without_the_field() -> eyre::
 
 /// (c) The first member is still consumed.
 #[test]
-#[ignore = "target: ADR 0073 step 6 (ADR 0072 §6: exact bounded execution with break states)"]
 fn break_limited_consumption_rejects_an_unnamed_first_member() -> eyre::Result<()> {
     assert_helm_verdicts(
         &break_limited_schema()?,

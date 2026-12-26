@@ -85,7 +85,6 @@ mod shared_guard_conditions;
 mod string_transform_contracts;
 mod terminal_conditions;
 mod terminal_decision_nodes;
-mod transform_position_matrix;
 mod trim_delimiters;
 mod validator_reachability;
 

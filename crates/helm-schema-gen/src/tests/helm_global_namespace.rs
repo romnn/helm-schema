@@ -517,15 +517,82 @@ fn a_dependency_aliased_global_keeps_its_table_requirement() {
     sim_assert_eq!(have: have, want: expected);
 }
 
+fn root_and_alias_global_cases() -> Vec<(&'static str, Value, bool)> {
+    vec![
+        (
+            "both namespaces open to shared members",
+            serde_json::json!({ "global": { "imageRegistry": "x", "other": 1 }, "kid": { "global": { "imageRegistry": "x", "other": 1 } } }),
+            true,
+        ),
+        (
+            "valid parent and child registries",
+            serde_json::json!({ "global": { "imageRegistry": "x" }, "kid": { "global": { "imageRegistry": "local" } } }),
+            true,
+        ),
+        (
+            "parent registry wins over invalid child registry",
+            serde_json::json!({ "global": { "imageRegistry": "x" }, "kid": { "global": { "imageRegistry": 1 } } }),
+            true,
+        ),
+        (
+            "invalid parent registry overrides valid child registry",
+            serde_json::json!({ "global": { "imageRegistry": 1 }, "kid": { "global": { "imageRegistry": "local" } } }),
+            false,
+        ),
+        (
+            "child fallback rejects invalid registry when parent key absent",
+            serde_json::json!({ "global": {}, "kid": { "global": { "imageRegistry": 1 } } }),
+            false,
+        ),
+        (
+            "child fallback rejects invalid registry when parent key null-deleted",
+            serde_json::json!({ "global": { "imageRegistry": null }, "kid": { "global": { "imageRegistry": 1 } } }),
+            false,
+        ),
+        (
+            "non-map root global skips injection while child default renders",
+            serde_json::json!({ "global": "a", "kid": { "global": { "imageRegistry": "local" } } }),
+            true,
+        ),
+        (
+            "non-map root global falls through to invalid child registry",
+            serde_json::json!({ "global": "a", "kid": { "global": { "imageRegistry": 1 } } }),
+            false,
+        ),
+        (
+            "non-object kid.global aborts",
+            serde_json::json!({ "kid": { "global": "a" } }),
+            false,
+        ),
+        (
+            "non-object kid aborts",
+            serde_json::json!({ "kid": "a" }),
+            false,
+        ),
+        (
+            "missing kid.global aborts",
+            serde_json::json!({ "kid": {} }),
+            false,
+        ),
+        (
+            "null kid.global aborts",
+            serde_json::json!({ "kid": { "global": null } }),
+            false,
+        ),
+        ("missing kid aborts", serde_json::json!({}), false),
+        (
+            "closed root rejects unknown key",
+            serde_json::json!({ "kid": { "global": { "imageRegistry": "local" } }, "extra": 1 }),
+            false,
+        ),
+    ]
+}
+
 /// A dependency's `.Values.global.x` reads its alias-local `kid.global.x`,
 /// into which Helm merges the parent's `global.x`: both input paths carry the
 /// member contract under the projection's selection guards, and both
 /// namespaces stay open to shared members.
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the complete fixture scenario is clearest as one contiguous test"
-)]
 fn root_and_alias_local_global_members_are_both_admitted() {
     let schema = schema_for_dependency_values_yaml(
         dependency_contract(CONSTANT_CONFIGMAP, &[("kid", REGISTRY_CONSUMER)]),
@@ -538,411 +605,13 @@ fn root_and_alias_local_global_members_are_both_admitted() {
         "#},
         "",
     );
-    let expected_schema = serde_json::json!({
-        "definitions": {
-            "t": {
-                "anyOf": [
-                    {
-                        "const": true
-                    },
-                    {
-                        "not": {
-                            "const": 0
-                        },
-                        "type": "number"
-                    },
-                    {
-                        "minLength": 1,
-                        "type": "string"
-                    },
-                    {
-                        "minItems": 1,
-                        "type": "array"
-                    },
-                    {
-                        "minProperties": 1,
-                        "type": "object"
-                    }
-                ]
-            }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [
-            {
-                "if": {
-                    "allOf": [
-                        {
-                            "properties": {
-                                "global": {
-                                    "properties": {
-                                        "imageRegistry": {
-                                            "$ref": "#/definitions/t"
-                                        }
-                                    },
-                                    "required": [
-                                        "imageRegistry"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            "required": [
-                                "global"
-                            ],
-                            "type": "object"
-                        },
-                        {
-                            "properties": {
-                                "global": {
-                                    "properties": {
-                                        "imageRegistry": {
-                                            "not": {
-                                                "enum": [
-                                                    null
-                                                ]
-                                            }
-                                        }
-                                    },
-                                    "required": [
-                                        "imageRegistry"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            "required": [
-                                "global"
-                            ],
-                            "type": "object"
-                        },
-                        {
-                            "properties": {
-                                "global": {
-                                    "required": [
-                                        "imageRegistry"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            "required": [
-                                "global"
-                            ],
-                            "type": "object"
-                        }
-                    ]
-                },
-                "then": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "global": {
-                            "additionalProperties": {},
-                            "properties": {
-                                "imageRegistry": {
-                                    "type": [
-                                        "null",
-                                        "string"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            {
-                "if": {
-                    "allOf": [
-                        {
-                            "properties": {
-                                "kid": {
-                                    "properties": {
-                                        "global": {
-                                            "properties": {
-                                                "imageRegistry": {
-                                                    "$ref": "#/definitions/t"
-                                                }
-                                            },
-                                            "required": [
-                                                "imageRegistry"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    },
-                                    "required": [
-                                        "global"
-                                    ],
-                                    "type": "object"
-                                }
-                            },
-                            "required": [
-                                "kid"
-                            ],
-                            "type": "object"
-                        },
-                        {
-                            "anyOf": [
-                                {
-                                    "anyOf": [
-                                        {
-                                            "not": {
-                                                "properties": {
-                                                    "global": {
-                                                        "properties": {
-                                                            "imageRegistry": {}
-                                                        },
-                                                        "required": [
-                                                            "imageRegistry"
-                                                        ],
-                                                        "type": "object"
-                                                    }
-                                                },
-                                                "required": [
-                                                    "global"
-                                                ],
-                                                "type": "object"
-                                            }
-                                        },
-                                        {
-                                            "properties": {
-                                                "global": {
-                                                    "properties": {
-                                                        "imageRegistry": {
-                                                            "enum": [
-                                                                null
-                                                            ]
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "imageRegistry"
-                                                    ],
-                                                    "type": "object"
-                                                }
-                                            },
-                                            "required": [
-                                                "global"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "not": {
-                                        "properties": {
-                                            "global": {
-                                                "required": [
-                                                    "imageRegistry"
-                                                ],
-                                                "type": "object"
-                                            }
-                                        },
-                                        "required": [
-                                            "global"
-                                        ],
-                                        "type": "object"
-                                    }
-                                }
-                            ]
-                        }
-                    ]
-                },
-                "then": {
-                    "additionalProperties": {},
-                    "properties": {
-                        "kid": {
-                            "additionalProperties": {},
-                            "properties": {
-                                "global": {
-                                    "additionalProperties": {},
-                                    "properties": {
-                                        "imageRegistry": {
-                                            "type": [
-                                                "null",
-                                                "string"
-                                            ]
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            {
-                "if": {
-                    "allOf": [
-                        {
-                            "anyOf": [
-                                {
-                                    "properties": {
-                                        "kid": {
-                                            "allOf": [
-                                                {
-                                                    "type": "object"
-                                                },
-                                                {
-                                                    "anyOf": [
-                                                        {
-                                                            "not": {
-                                                                "properties": {
-                                                                    "global": {}
-                                                                },
-                                                                "required": [
-                                                                    "global"
-                                                                ],
-                                                                "type": "object"
-                                                            }
-                                                        },
-                                                        {
-                                                            "properties": {
-                                                                "global": {
-                                                                    "enum": [
-                                                                        null
-                                                                    ]
-                                                                }
-                                                            },
-                                                            "required": [
-                                                                "global"
-                                                            ],
-                                                            "type": "object"
-                                                        }
-                                                    ]
-                                                }
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "kid"
-                                    ],
-                                    "type": "object"
-                                },
-                                {
-                                    "not": {
-                                        "properties": {
-                                            "kid": {
-                                                "type": "object"
-                                            }
-                                        },
-                                        "required": [
-                                            "kid"
-                                        ],
-                                        "type": "object"
-                                    }
-                                }
-                            ]
-                        },
-                        {
-                            "anyOf": [
-                                {
-                                    "not": {
-                                        "properties": {
-                                            "kid": {}
-                                        },
-                                        "required": [
-                                            "kid"
-                                        ],
-                                        "type": "object"
-                                    }
-                                },
-                                {
-                                    "properties": {
-                                        "kid": {
-                                            "enum": [
-                                                null
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "kid"
-                                    ],
-                                    "type": "object"
-                                }
-                            ]
-                        }
-                    ]
-                },
-                "then": false
-            }
-        ],
-        "properties": {
-            "global": {
-                "additionalProperties": {},
-                "properties": {
-                    "imageRegistry": {}
-                }
-            },
-            "kid": {
-                "additionalProperties": {},
-                "allOf": [
-                    {
-                        "if": {
-                            "allOf": [
-                                {
-                                    "type": "object"
-                                },
-                                {
-                                    "anyOf": [
-                                        {
-                                            "not": {
-                                                "properties": {
-                                                    "global": {}
-                                                },
-                                                "required": [
-                                                    "global"
-                                                ],
-                                                "type": "object"
-                                            }
-                                        },
-                                        {
-                                            "properties": {
-                                                "global": {
-                                                    "enum": [
-                                                        null
-                                                    ]
-                                                }
-                                            },
-                                            "required": [
-                                                "global"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        "then": false
-                    }
-                ],
-                "properties": {
-                    "global": {
-                        "additionalProperties": {},
-                        "properties": {
-                            "imageRegistry": {}
-                        },
-                        "type": "object"
-                    }
-                },
-                "type": "object"
-            }
-        },
-        "type": "object"
-    });
-    let verdicts = [
-        serde_json::json!({
-            "global": { "imageRegistry": "x", "other": 1 },
-            "kid": { "global": { "imageRegistry": "x", "other": 1 } }
-        }),
-        serde_json::json!({
-            "global": { "imageRegistry": "x" },
-            "kid": { "global": { "imageRegistry": "local" } }
-        }),
-        serde_json::json!({
-            "global": { "imageRegistry": 1 },
-            "kid": { "global": { "imageRegistry": 1 } }
-        }),
-    ]
-    .iter()
-    .map(|instance| schema_accepts_instance(&schema, instance))
-    .collect::<Vec<_>>();
-    sim_assert_eq!(have: verdicts, want: vec![true, true, false]);
-    sim_assert_eq!(have: &schema, want: &expected_schema);
+    let cases = root_and_alias_global_cases();
+    let have: Vec<_> = cases
+        .iter()
+        .map(|(label, doc, _)| (*label, schema_accepts_instance(&schema, doc)))
+        .collect();
+    let want: Vec<_> = cases.iter().map(|(label, _, w)| (*label, *w)).collect();
+    sim_assert_eq!(have: have, want: want);
 }
 
 fn executed_registry_expected(

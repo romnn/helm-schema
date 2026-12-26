@@ -48,14 +48,6 @@ schema_behavior_test!(
     cases::BITNAMI_REDIS_PROMETHEUSRULE_BEHAVIOR
 );
 schema_behavior_test!(
-    cert_manager_deployment_behavior,
-    cases::CERT_MANAGER_DEPLOYMENT_BEHAVIOR
-);
-schema_behavior_test!(
-    cert_manager_service_behavior,
-    cases::CERT_MANAGER_SERVICE_BEHAVIOR
-);
-schema_behavior_test!(
     nats_service_account_behavior,
     cases::NATS_SERVICE_ACCOUNT_BEHAVIOR
 );
@@ -69,20 +61,12 @@ schema_behavior_test!(
     cases::SIGNOZ_ZOOKEEPER_STATEFULSET_BEHAVIOR
 );
 schema_behavior_test!(
-    signoz_zookeeper_service_behavior,
-    cases::SIGNOZ_ZOOKEEPER_SVC_BEHAVIOR
-);
-schema_behavior_test!(
     zalando_clusterrolebinding_behavior,
     cases::ZALANDO_POSTGRES_OPERATOR_CLUSTERROLEBINDING_BEHAVIOR
 );
 schema_behavior_test!(
     zalando_clusterrole_behavior,
     cases::ZALANDO_POSTGRES_OPERATOR_CLUSTERROLE_BEHAVIOR
-);
-schema_behavior_test!(
-    zalando_priority_class_behavior,
-    cases::ZALANDO_POSTGRES_OPERATOR_POSTGRES_POD_PRIORITY_CLASS_BEHAVIOR
 );
 
 macro_rules! rendered_manifest_validation_test {

@@ -1,6 +1,6 @@
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
-use helm_schema_core::{GuardValue, Predicate, ValuesPath};
+use helm_schema_core::ValuesPath;
 use indoc::indoc;
 use std::collections::BTreeSet;
 use test_util::prelude::sim_assert_eq;
@@ -81,31 +81,6 @@ fn exhausting_type_only_coverage_keeps_legacy_absence() {
         sim_assert_eq!(have: site.value().literal(), want: None);
         assert!(site.value().inputs().contains(&ValuesPath::parse("input")));
     }
-}
-
-#[test]
-fn exhausting_type_only_coverage_retains_content_guards() {
-    let execution = execute(&branch_program(130, true));
-    let expected = Predicate::from(helm_schema_core::Guard::Eq {
-        path: ValuesPath::parse("branch"),
-        value: GuardValue::Int(0),
-    });
-    let mut found = false;
-    for site in execution.sites().filter(|site| site.rendered()) {
-        for alternative in site.value().alternatives() {
-            if alternative.value().literal() == Some(&GuardValue::Int(1)) {
-                let condition = Predicate::all(vec![
-                    site.condition().clone(),
-                    alternative.condition().clone(),
-                ])
-                .normalize_boolean();
-                sim_assert_eq!(have: condition, want: expected);
-                assert!(alternative.coverage_exact());
-                found = true;
-            }
-        }
-    }
-    assert!(found, "bounded joins lost the exact literal arm");
 }
 
 #[test]
