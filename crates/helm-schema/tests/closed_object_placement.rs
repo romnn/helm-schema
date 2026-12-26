@@ -186,30 +186,45 @@ fn string_map_keys_remain_open() -> eyre::Result<()> {
 }
 
 #[test]
-fn uncertain_resource_identity_and_missing_crd_schema_abstain() -> eyre::Result<()> {
+fn resource_identity_from_values_is_judged_and_a_missing_crd_schema_abstains() -> eyre::Result<()> {
     let template = formatdoc! {"
         {POD}  dnsConfig:
             runAsUser: {{{{ .Values.v | quote }}}}
     "};
     let defaults = json!({"kind": "Pod", "apiVersion": "v1", "v": "x"});
-    let cases = [(defaults.clone(), true), (json!({"v": "y"}), true)];
-    for template in [
-        template.replace("kind: Pod", "kind: {{ .Values.kind }}"),
-        template.replace("apiVersion: v1", "apiVersion: {{ .Values.apiVersion }}"),
-        template.replace(
-            indoc! {"
+    let unnamed = json!({"v": "y"});
+    // Helm 4.3.3 renders all six files. Strict validation refuses the Pod that the defaults name and
+    // has no schema for the others.
+    for (template, defaults_are_valid) in [
+        (
+            template.replace("kind: Pod", "kind: {{ .Values.kind }}"),
+            false,
+        ),
+        (
+            template.replace("apiVersion: v1", "apiVersion: {{ .Values.apiVersion }}"),
+            false,
+        ),
+        (
+            template.replace(
+                indoc! {"
                 apiVersion: v1
                 kind: Pod
             "},
-            indoc! {"
+                indoc! {"
                 apiVersion: example.invalid/v1
                 kind: MissingExample
             "},
+            ),
+            true,
         ),
     ] {
+        let cases = [
+            (defaults.clone(), defaults_are_valid),
+            (unnamed.clone(), true),
+        ];
         sim_assert_eq!(
             have: verdicts(&template, &defaults, &cases)?,
-            want: cases.clone().map(|(_, valid)| valid),
+            want: cases.map(|(_, valid)| valid),
         );
     }
     Ok(())
