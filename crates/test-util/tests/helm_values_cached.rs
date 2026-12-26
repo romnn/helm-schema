@@ -1,6 +1,6 @@
 //! Cached values composition and dependency control inventory regressions.
 
-use color_eyre::eyre;
+use color_eyre::eyre::{self, OptionExt as _};
 use indoc::indoc;
 use serde_json::json;
 use test_util::helm_values::{
@@ -209,7 +209,7 @@ fn packaged_dependencies_expose_the_same_typed_controls() -> eyre::Result<()> {
 }
 
 #[test]
-fn dependency_inventory_depth_cap_fails_instead_of_omitting_controls() -> eyre::Result<()> {
+fn dependencies_deeper_than_helm_loads_fail_instead_of_omitting_controls() -> eyre::Result<()> {
     let scratch = ScratchDir::new("dependency-depth-cap")?;
     let mut current = scratch.path().to_path_buf();
     for depth in 0..=65 {
@@ -239,9 +239,14 @@ fn dependency_inventory_depth_cap_fails_instead_of_omitting_controls() -> eyre::
         )?;
         current = current.join("charts/child");
     }
-    let inputs = AcceptanceInputs::load(scratch.path())?;
+    let refused = AcceptanceInputs::load(scratch.path())
+        .err()
+        .ok_or_eyre("Helm loads at most 30 levels of dependencies")?;
     assert!(
-        matches!(inputs.dependency_controls(), Err(test_util::helm_values::ValuesError::Unmodelled(reason)) if reason.contains("depth cap"))
+        refused
+            .to_string()
+            .contains("chart dependency depth exceeds the maximum of 30"),
+        "{refused}"
     );
     Ok(())
 }
