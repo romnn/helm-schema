@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: x}
+{{- range $i, $a := .Values.items }}
+{{- range $j, $b := $.Values.items }}
+{{- if $a }}
+{{- if not $b }}
+data:
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+  key: text

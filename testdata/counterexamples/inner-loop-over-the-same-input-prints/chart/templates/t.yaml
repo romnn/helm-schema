@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b
+      tty: {{ range $a := .Values.items }}{{ range $b := $.Values.items }}{{ if and (eq $a.role "primary") (eq $b.role "replica") }}true #{{ end }}{{ end }}{{ end }}{{ .Values.tty }}

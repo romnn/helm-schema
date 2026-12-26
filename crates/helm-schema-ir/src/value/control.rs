@@ -1191,6 +1191,7 @@ impl Executor<'_> {
             range_zero_iterations_possible(state, input.as_ref(), bindings.key.is_some());
         let members = input
             .as_ref()
+            .filter(|collection| !state.named_members().contains(collection))
             .zip(enter.as_ref())
             .and_then(|(collection, enter)| {
                 let pass = input_member_pass(
@@ -1200,12 +1201,9 @@ impl Executor<'_> {
                     bindings,
                     enter,
                     |start, entry| {
-                        self.loop_pass(
-                            program,
-                            bindings.body,
-                            iteration(start, &entry.value, Some(&entry.key)),
-                            id,
-                        )
+                        let mut start = iteration(start, &entry.value, Some(&entry.key));
+                        start.name_member_of(collection);
+                        self.loop_pass(program, bindings.body, start, id)
                     },
                 )?;
                 if zero_iterations_possible {

@@ -1,0 +1,18 @@
+{{- range $i, $a := .Values.items }}
+{{- range $j, $b := $.Values.items }}
+{{- if and (ne $i $j) (eq $a.name $b.name) }}
+{{- fail "two items have one name" }}
+{{- end }}
+{{- end }}
+{{- if eq $a.name "reserved" }}
+{{- fail "the name is reserved" }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b

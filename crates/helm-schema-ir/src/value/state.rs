@@ -59,6 +59,7 @@ impl State {
             None,
             &super::validity::Heads::default(),
             None,
+            Vec::new(),
             &heap.arena,
         );
         let namespace = super::namespace::Namespace::unknown(&heap.arena);
@@ -255,8 +256,21 @@ impl State {
             dot,
             dot_validity,
             target_validity: None,
+            members: self.named_members().to_vec(),
             boundary: FrameBoundary::Lexical,
         }));
+    }
+
+    /// The inputs whose member at hand has the name `input.*`. A loop over one of them runs
+    /// through its other members too, so its own member stays without a name.
+    pub(super) fn named_members(&self) -> &[helm_schema_core::ValuesPath] {
+        self.frames.last().map_or(&[], |frame| &frame.members)
+    }
+
+    pub(super) fn name_member_of(&mut self, collection: &helm_schema_core::ValuesPath) {
+        if let Some(frame) = self.frames.last_mut() {
+            Rc::make_mut(frame).members.push(collection.clone());
+        }
     }
 
     pub(super) fn leave_scope(&mut self) -> bool {
@@ -304,6 +318,7 @@ impl State {
             self.frames.last().map(|frame| frame.continuation),
             &self.validity,
             target_validity,
+            self.named_members().to_vec(),
             &self.heap.arena,
         ));
     }
@@ -320,6 +335,7 @@ impl State {
             self.frames.last().map(|frame| frame.continuation),
             &self.validity,
             None,
+            self.named_members().to_vec(),
             &self.heap.arena,
         ));
     }
@@ -682,6 +698,7 @@ impl Frame {
         parent: Option<u64>,
         validity: &super::validity::Heads,
         target_validity: Option<super::validity::Heads>,
+        members: Vec<helm_schema_core::ValuesPath>,
         arena: &super::Arena,
     ) -> Rc<Self> {
         let boundary = FrameBoundary::Call(call);
@@ -704,6 +721,7 @@ impl Frame {
             dot: Some(argument),
             dot_validity,
             target_validity,
+            members,
             boundary,
         })
     }
@@ -947,6 +965,7 @@ fn join_frames(
                 dot: yes_dot,
                 dot_validity: yes_dot_validity,
                 target_validity: yes_target_validity,
+                members,
                 boundary,
             } = yes.as_ref();
             let Frame {
@@ -956,6 +975,7 @@ fn join_frames(
                 dot: no_dot,
                 dot_validity: no_dot_validity,
                 target_validity: no_target_validity,
+                members: _,
                 boundary: _,
             } = no.as_ref();
             let mut binding_validity = BTreeMap::new();
@@ -1012,6 +1032,7 @@ fn join_frames(
                     yes_target_validity.as_ref(),
                     no_target_validity.as_ref(),
                 ),
+                members: members.clone(),
                 boundary: *boundary,
             }))
         })

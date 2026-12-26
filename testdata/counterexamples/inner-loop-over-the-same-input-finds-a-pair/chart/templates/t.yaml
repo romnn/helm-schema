@@ -1,0 +1,19 @@
+{{- $found := false }}
+{{- range $i, $a := .Values.items }}
+{{- range $j, $b := $.Values.items }}
+{{- if and (eq (toString $a) "all") (kindIs "map" $b) }}
+{{- $found = true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not $found }}
+{{- fail "a map has to stand beside all" }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b

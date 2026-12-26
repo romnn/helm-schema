@@ -799,6 +799,9 @@ struct Frame {
     dot_validity: Option<validity::Heads>,
     /// Validity of the immutable program or helper name that selected this call frame.
     target_validity: Option<validity::Heads>,
+    /// The inputs whose member at hand has the name `input.*` here: an enclosing loop, of this
+    /// call or of a call around it, gave it.
+    members: Vec<ValuesPath>,
     boundary: FrameBoundary,
 }
 

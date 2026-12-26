@@ -1,0 +1,19 @@
+{{- define "mark" }}
+{{- range .root.Values.items }}
+{{- if and (eq $.role "primary") (eq . "replica") }}
+{{- $_ := set $.root.Values "tty" true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range .Values.items }}
+{{- include "mark" (dict "root" $ "role" .) }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b
+      tty: {{ .Values.tty }}

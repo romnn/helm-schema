@@ -1,0 +1,23 @@
+{{- $hit := false }}
+{{- range $i, $a := .Values.items }}
+{{- range $j, $b := $.Values.items }}
+{{- if eq $a "primary" }}
+{{- if eq $b "replica" }}
+{{- $hit = true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b
+      {{- if $hit }}
+      tty: true
+      {{- else }}
+      tty: {{ .Values.tty }}
+      {{- end }}

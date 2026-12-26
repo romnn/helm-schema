@@ -30,6 +30,8 @@ struct MemoKey {
     program: ParsedProgramId,
     namespace: NamespaceId,
     calls: Vec<CallKey>,
+    /// Whether a loop of the program names its member depends on the loops around the call.
+    members: Vec<helm_schema_core::ValuesPath>,
 }
 
 #[derive(Debug)]
@@ -207,6 +209,7 @@ impl Executor<'_> {
             program: program.id(),
             namespace: state.namespace.id(),
             calls: state.calls.clone(),
+            members: state.named_members().to_vec(),
         };
 
         // Cache lookup

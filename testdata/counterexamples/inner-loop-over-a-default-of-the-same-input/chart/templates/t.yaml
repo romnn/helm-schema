@@ -1,0 +1,17 @@
+{{- $items := .Values.items | default list }}
+{{- range $a := $items }}
+{{- range $b := $.Values.items }}
+{{- if and (eq $a "primary") (eq $b "replica") }}
+{{- $_ := set $.Values "tty" true }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b
+      tty: {{ .Values.tty }}

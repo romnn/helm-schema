@@ -649,6 +649,7 @@ field:value/mod.rs:Frame.bindings	F	canonical live state owner Frame.bindings	so
 field:value/mod.rs:Frame.dot	V	canonical runtime value/control owner Frame.dot	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:Frame.dot_validity	V	non-empty analysis validity active when Frame.dot was bound	private canonical Value/Flow/frame/invocation data	keep		aaf lane, 2026-12-02	
 field:value/mod.rs:Frame.target_validity	V	analysis validity under which the enclosing helper program was selected	private canonical Value/Flow/frame/invocation data	keep		VAL/AAF helper lookup	
+field:value/mod.rs:Frame.members	V	inputs whose member at hand an enclosing loop named, copied from the frame below	private canonical Value/Flow/frame/invocation data	keep		member names, 2026-12-26	
 field:value/mod.rs:FrozenTest.runtime	G	guard context FrozenTest.runtime	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:FrozenTest.string_check	G	canonical ValueNode proven string when a typeIs/kindIs "string" decision holds	canonical correlated runtime guard DAG	keep		opaque-tpl recovery	
 field:value/mod.rs:FrozenTest.when_false	G	guard context FrozenTest.when_false	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
@@ -914,6 +915,7 @@ field:value/tpl_memo.rs:CachedExit.validity	K	relative validity of one cached ex
 field:value/tpl_memo.rs:CachedSummary.argument	K	symbolic tpl argument for cache eligibility	memo lookup	keep		validity-s4	
 field:value/tpl_memo.rs:CachedSummary.entry_heap	K	heap version for cache eligibility	memo lookup	keep		validity-s4	
 field:value/tpl_memo.rs:CachedSummary.exits	K	relative exits of a pure tpl execution	memo replay	keep		validity-s4	
+field:value/tpl_memo.rs:MemoKey.members	K	the named members a recorded tpl run depends on	memo lookup	keep		member names, 2026-12-26	
 field:value/tpl_memo.rs:MemoTable.entries	K	bounded table of pure tpl summaries	per-analysis summary cache	keep		validity-s4	
 field:value/tpl_memo.rs:ReplayCaller.caller	K	caller state reference during memoized tpl replay	memo replay	keep		validity-cpu	
 field:value/tpl_memo.rs:ReplayCaller.exported_guard	K	precomputed exported path guard for memoized tpl replay	memo replay	keep		validity-cpu	
