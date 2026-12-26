@@ -7260,7 +7260,7 @@ impl SerializationSite {
         if omitted_members {
             return;
         }
-        let hosted = self.goes_on_list(payload, neighbors);
+        let hosted = Self::goes_on_list(payload, neighbors);
         let bad_node = if self.position.decoding.is_some()
             || !payload.flow_node() && (self.position.inline || self.position.flow.is_some())
         {
@@ -7325,7 +7325,7 @@ impl SerializationSite {
 
     /// Whether the value is a list whose items go on the list before it. A block sequence may start
     /// at the column of its key, where this mapping spelling starts a sibling key.
-    fn goes_on_list(&self, payload: &impl PayloadFacts, neighbors: &Neighbors) -> Bounds {
+    fn goes_on_list(payload: &impl PayloadFacts, neighbors: &Neighbors) -> Bounds {
         if payload.flow_node() {
             return Bounds::decided(false);
         }
@@ -7341,7 +7341,7 @@ impl SerializationSite {
         // Behind either of them the later siblings begin entries of the same collection.
         let structural = Bounds::any(vec![
             self.structural(payload),
-            self.goes_on_list(payload, neighbors),
+            Self::goes_on_list(payload, neighbors),
         ]);
         let whole = if payload.flow_node() || self.block_node && !self.position.inline {
             // Later siblings stay where the skeleton has them only where the payload's text
