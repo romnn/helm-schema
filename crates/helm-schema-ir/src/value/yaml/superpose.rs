@@ -867,21 +867,7 @@ impl LayoutBuilder<'_> {
         };
         let mut repeat_parents = AHashMap::new();
         let mut first_widen: Option<StructuralOutcome> = None;
-        // The outermost region first: where its text is not printed, the choices inside it need no
-        // layout at all. Asked last, it would double every layout they made.
-        let mut regions = sup
-            .local_regions
-            .iter()
-            .zip(block_text)
-            .filter_map(|(region, in_block)| {
-                let selection = sup.context.selections.get(region.selection_idx)?;
-                Some((region, in_block, selection))
-            })
-            .collect::<Vec<_>>();
-        regions.sort_by_key(|(_, _, selection)| {
-            std::cmp::Reverse(selection.range.end.saturating_sub(selection.range.start))
-        });
-        for (region, in_block, selection) in regions {
+        for (region, in_block, selection) in outermost_first(sup, block_text) {
             let span = selection.range;
             // Nothing in a refused document is placed. Its last line break still decides whether
             // the separator behind it begins a line.
@@ -961,6 +947,28 @@ impl LayoutBuilder<'_> {
         }
         first_widen
     }
+}
+
+/// The optional regions, each with whether it is block text. The outermost comes first: where its
+/// text is not printed, the choices inside it need no layout at all. Asked last, it would double
+/// every layout they made.
+fn outermost_first(
+    sup: &Superposed,
+    block_text: Vec<bool>,
+) -> Vec<(&LocalRegion, bool, &SelectedSpan)> {
+    let mut regions = sup
+        .local_regions
+        .iter()
+        .zip(block_text)
+        .filter_map(|(region, in_block)| {
+            let selection = sup.context.selections.get(region.selection_idx)?;
+            Some((region, in_block, selection))
+        })
+        .collect::<Vec<_>>();
+    regions.sort_by_key(|(_, _, selection)| {
+        std::cmp::Reverse(selection.range.end.saturating_sub(selection.range.start))
+    });
+    regions
 }
 
 fn unowned_serializer_outcome(
