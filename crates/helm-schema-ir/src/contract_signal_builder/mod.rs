@@ -340,6 +340,11 @@ fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) 
     )
 }
 
+/// Carries a condition on a dependency's `global` over to the ancestors that Helm merges it from:
+/// a condition that holds wherever `guard` does (`over_approx`), or one that holds only there.
+///
+/// Negations move to the leaves first. A leaf that has no such form is left out where the others
+/// suffice, and which ones do depends on the negations around it, not on where they are written.
 fn project_dependency_global_guard(
     guard: &ConditionalGuard,
     over_approx: bool,
@@ -347,27 +352,57 @@ fn project_dependency_global_guard(
     if !guard.value_paths().iter().any(has_dependency_global_path) {
         return Some((guard.clone(), true));
     }
+    let negated = |items: &[ConditionalGuard]| {
+        items
+            .iter()
+            .map(|item| match item {
+                ConditionalGuard::Not(inner) => inner.as_ref().clone(),
+                item => ConditionalGuard::Not(std::sync::Arc::new(item.clone())),
+            })
+            .collect::<Vec<_>>()
+    };
     match guard {
-        ConditionalGuard::AllOf(items) => {
-            let mut projected = Vec::with_capacity(items.len());
-            let mut all_exact = true;
-            for item in items.iter() {
-                let (next, exact) = project_dependency_global_guard(item, over_approx)?;
-                all_exact &= exact;
-                projected.push(next);
-            }
-            Some((
-                ConditionalGuard::AllOf(std::sync::Arc::new(projected)),
-                all_exact,
-            ))
-        }
+        ConditionalGuard::AllOf(items) => project_dependency_global_all_of(items, over_approx),
         ConditionalGuard::AnyOf(items) => project_dependency_global_any_of(items, over_approx),
-        ConditionalGuard::Not(inner) => {
-            let (projected, exact) = project_dependency_global_guard(inner, !over_approx)?;
-            Some((ConditionalGuard::Not(std::sync::Arc::new(projected)), exact))
-        }
-        _ => project_dependency_global_leaf(guard, over_approx),
+        ConditionalGuard::Not(inner) => match inner.as_ref() {
+            ConditionalGuard::AllOf(items) => {
+                project_dependency_global_any_of(&negated(items), over_approx)
+            }
+            ConditionalGuard::AnyOf(items) => {
+                project_dependency_global_all_of(&negated(items), over_approx)
+            }
+            ConditionalGuard::Not(inner) => project_dependency_global_guard(inner, over_approx),
+            leaf => {
+                let (projected, exact) = project_dependency_global_leaf(leaf, !over_approx)?;
+                Some((ConditionalGuard::Not(std::sync::Arc::new(projected)), exact))
+            }
+        },
+        leaf => project_dependency_global_leaf(leaf, over_approx),
     }
+}
+
+fn project_dependency_global_all_of(
+    items: &[ConditionalGuard],
+    over_approx: bool,
+) -> Option<(ConditionalGuard, bool)> {
+    let mut projected = Vec::with_capacity(items.len());
+    let mut all_exact = true;
+    for item in items {
+        if let Some((next, exact)) = project_dependency_global_guard(item, over_approx) {
+            all_exact &= exact;
+            projected.push(next);
+        } else if over_approx {
+            all_exact = false;
+        } else {
+            return None;
+        }
+    }
+    (!projected.is_empty()).then(|| {
+        (
+            ConditionalGuard::AllOf(std::sync::Arc::new(projected)),
+            all_exact,
+        )
+    })
 }
 
 fn project_dependency_global_any_of(

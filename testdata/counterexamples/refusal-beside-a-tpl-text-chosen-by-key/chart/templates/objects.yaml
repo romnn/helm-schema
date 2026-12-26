@@ -1,0 +1,7 @@
+{{- if and .Values.child.enabled .Values.other.enabled }}
+{{- fail "only one of child and other" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: x

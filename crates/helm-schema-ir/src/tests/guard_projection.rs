@@ -748,6 +748,63 @@ fn dependency_global_range_reach_projects_child_types_without_assuming_depth1_gl
     Ok(())
 }
 
+/// One condition written in three ways: the negation in front of everything, in front of each
+/// alternative, and at the leaves.
+#[test]
+fn a_dependency_global_condition_does_not_depend_on_where_its_negations_stand() -> eyre::Result<()>
+{
+    let shared = ValuesPath::parse("child.global.auth.password");
+    let own = ValuesPath::parse("child.auth.password");
+    let truthy = |path: &ValuesPath| Predicate::from(Guard::Truthy { path: path.clone() });
+    let absent = |path: &ValuesPath| Predicate::from(Guard::Absent { path: path.clone() });
+    let action_free = |path: &ValuesPath| {
+        Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+        })
+    };
+    let with_action = |path: &ValuesPath| {
+        vec![
+            truthy(path),
+            absent(path).negated(),
+            action_free(path).negated(),
+        ]
+    };
+    let own_chosen = [with_action(&own), vec![truthy(&shared).negated()]].concat();
+    let not_any = |parts: Vec<Predicate>| {
+        Predicate::Or(parts.iter().map(Predicate::negated).collect::<Vec<_>>())
+    };
+    let forms = [
+        Predicate::Or(vec![
+            Predicate::all(own_chosen.clone()),
+            Predicate::all(with_action(&shared)),
+        ])
+        .negated(),
+        Predicate::all(vec![
+            Predicate::all(own_chosen.clone()).negated(),
+            Predicate::all(with_action(&shared)).negated(),
+        ]),
+        Predicate::all(vec![not_any(own_chosen), not_any(with_action(&shared))]),
+    ];
+    let projected = forms
+        .iter()
+        .map(super::validity_ok_condition)
+        .collect::<Option<Vec<_>>>()
+        .ok_or_eyre("a form that cannot be carried over")?;
+    let [first, others @ ..] = projected.as_slice() else {
+        eyre::bail!("no form");
+    };
+    for other in others {
+        sim_assert_eq!(have: other, want: first);
+    }
+    let sources = ["global.auth.password", "child.global.auth.password"].map(ValuesPath::parse);
+    let paths = first.0.value_paths();
+    for path in sources.iter().chain([&own]) {
+        assert!(paths.contains(path), "{path:?} in {paths:?}");
+    }
+    Ok(())
+}
+
 #[test]
 fn opaque_tpl_reach_preserves_secret_alternatives_across_dependency_globals() -> eyre::Result<()> {
     use helm_schema_core::{GuardValue, ValidityAtom};
