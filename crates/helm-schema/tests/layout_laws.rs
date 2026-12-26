@@ -4187,3 +4187,157 @@ fn a_missing_value_leaves_the_rest_of_its_file_typed() -> eyre::Result<()> {
     cases.extend(wrong_types("options, ", &printed));
     check_law("missing value", &template, &json!({"prio": ""}), &cases)
 }
+
+/// The start of a container behind which each spelling below prints its lists.
+const CONTAINER: &str = indoc! {"
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: p
+    spec:
+      containers:
+      - name: c
+        image: nginx
+"};
+
+/// Lists printed at the column of their key, or below it, with a field behind them. Each comes with
+/// Helm's verdict on the values of the law, for `fixed: true` and for `fixed: false`: `x` is a
+/// render that fails, `-` one that Kubernetes refuses, `+` a valid one.
+///
+/// Not among them: two such lists behind each other. Behind the second one nothing is claimed yet.
+const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
+    (
+        "behind the entries of its key",
+        indoc! {"
+            volumeMounts:
+            - name: a
+              mountPath: /a
+            {{- toYaml .Values.list | nindent 4 }}
+        "},
+        ["x++--+xxxx", "x++--+xxxx"],
+    ),
+    (
+        "in a with",
+        indoc! {"
+            volumeMounts:
+            - name: a
+              mountPath: /a
+            {{- with .Values.list }}
+            {{- toYaml . | nindent 4 }}
+            {{- end }}
+        "},
+        ["+++--++x++", "+++--++x++"],
+    ),
+    (
+        "behind entries that may be missing",
+        indoc! {"
+            volumeMounts:
+            {{- if .Values.fixed }}
+            - name: a
+              mountPath: /a
+            {{- end }}
+            {{- toYaml .Values.list | nindent 4 }}
+        "},
+        ["x++--+xxxx", "x++--+xxxx"],
+    ),
+    (
+        "behind a key alone",
+        indoc! {"
+            volumeMounts:
+            {{- toYaml .Values.list | nindent 4 }}
+        "},
+        ["x++--+xxxx", "x++--+xxxx"],
+    ),
+    // Without the key the list has nothing to go on.
+    (
+        "behind a key that may be missing",
+        indoc! {"
+            {{- if .Values.fixed }}
+            volumeMounts:
+            - name: a
+              mountPath: /a
+            {{- end }}
+            {{- toYaml .Values.list | nindent 4 }}
+        "},
+        ["x++--+xxxx", "xxxxx+xxxx"],
+    ),
+    (
+        "behind another key",
+        indoc! {"
+            volumeMounts:
+            - name: a
+              mountPath: /a
+            tty: true
+            {{- toYaml .Values.list | nindent 4 }}
+        "},
+        ["xxxxx+xxxx", "xxxxx+xxxx"],
+    ),
+    (
+        "below its key",
+        indoc! {"
+            volumeMounts:
+              - name: a
+                mountPath: /a
+              {{- toYaml .Values.list | nindent 6 }}
+        "},
+        ["x++--xxxxx", "x++--xxxxx"],
+    ),
+];
+
+/// A list that goes on the list before it ends where that list does, so the field behind it keeps
+/// its place and its type.
+#[test]
+fn a_list_that_goes_on_the_list_before_it_keeps_the_field_behind_it() -> eyre::Result<()> {
+    let mount = json!({"name": "b", "mountPath": "/b"});
+    let lists = [
+        ("an empty list", json!([])),
+        ("a list", json!([mount])),
+        (
+            "two entries",
+            json!([mount, {"name": "d", "mountPath": "/d"}]),
+        ),
+        ("a list of lists", json!([[mount]])),
+        ("a list of texts", json!(["b"])),
+        ("a table", json!({"stdin": true})),
+        ("an empty table", json!({})),
+        ("a text", json!("b")),
+        ("an empty text", json!("")),
+        ("null", Value::Null),
+    ];
+    // The root takes only the keys that a template reads or the defaults hold.
+    let defaults = json!({"list": [], "policy": "Always", "fixed": true});
+    let mut wrong = Vec::new();
+    for (spelling, lines, verdicts_of_helm) in LISTS_BEFORE_A_FIELD {
+        let mut template = CONTAINER.to_owned();
+        for line in lines.lines() {
+            writeln!(template, "    {line}")?;
+        }
+        template.push_str("    imagePullPolicy: {{ .Values.policy }}\n");
+        for (fixed, helm) in [true, false].into_iter().zip(verdicts_of_helm) {
+            let mut cases = Vec::new();
+            for ((name, list), verdict) in lists.iter().zip(helm.chars()) {
+                for (policy, valid) in [(json!("Always"), verdict == '+'), (json!(["a"]), false)] {
+                    let values = json!({
+                        "list": list, "policy": policy, "fixed": fixed,
+                    });
+                    cases.push((*name, values, valid, verdict));
+                }
+            }
+            let asked: Vec<_> = cases
+                .iter()
+                .map(|(name, values, valid, _)| (*name, values.clone(), *valid))
+                .collect();
+            let (have, _) = verdicts(&template, &defaults, &asked)?;
+            for ((_, accepted), (name, values, valid, verdict)) in have.into_iter().zip(&cases) {
+                if accepted != *valid {
+                    wrong.push(format!(
+                        "{spelling}, fixed {fixed}, {name} with policy {}: accepted {accepted}, Helm {verdict}",
+                        values["policy"]
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    Ok(())
+}

@@ -6878,25 +6878,27 @@ fn scalar_conflict(
     None
 }
 
+/// What stands beside a serialized value among the entries of its collection.
+struct Neighbors {
+    /// Where a list before the value ends at its column, so that the items of the value go on there.
+    continued_list: Bounds,
+    scalar_conflicts: Predicate,
+}
+
 fn serialization_conflicts(
     owned: &YamlOwnership,
     site: &SerializationSite,
     terms: &[NodeRef],
     selections: &[SelectedSpan],
-) -> (Predicate, Predicate) {
-    let sequence_continuation = Predicate::Or(
-        sequence_hosts(
-            owned,
-            site.node,
-            site.range,
-            terms,
-            selections,
-            SequenceHostMode::Possible,
+) -> Neighbors {
+    let hosted = |mode| {
+        Predicate::Or(
+            sequence_hosts(owned, site.node, site.range, terms, selections, mode)
+                .into_iter()
+                .map(|(_, condition)| condition)
+                .collect(),
         )
-        .into_iter()
-        .map(|(_, condition)| condition)
-        .collect(),
-    );
+    };
     let scalar_conflicts = if site.position.sequence {
         let own = owned
             .nodes
@@ -6916,7 +6918,13 @@ fn serialization_conflicts(
     } else {
         Predicate::False
     };
-    (sequence_continuation, scalar_conflicts)
+    Neighbors {
+        continued_list: Bounds {
+            must: hosted(SequenceHostMode::Certain),
+            may: hosted(SequenceHostMode::Possible),
+        },
+        scalar_conflicts,
+    }
 }
 
 fn untemplated_site_for_transfer(
@@ -6995,8 +7003,7 @@ fn serialization_transfer(
         node: terms.get(site.piece)?,
     };
     let alternatives = term.frozen_alternatives()?;
-    let (sequence_continuation, scalar_conflicts) =
-        serialization_conflicts(owned, site, terms, selections);
+    let neighbors = serialization_conflicts(owned, site, terms, selections);
     let flow_node = term
         .node
         .serializer
@@ -7008,7 +7015,7 @@ fn serialization_transfer(
         term.node.indentation,
         flow_node,
         is_manifest,
-        &sequence_continuation,
+        &neighbors.continued_list.may,
     );
     let mut query =
         super::relationship::RelationshipQuery::new(lexical.input_objects, memo, lexical.remaining);
@@ -7029,17 +7036,18 @@ fn serialization_transfer(
                 continue;
             }
             let coverage = Predicate::all(vec![guard.clone(), payload.condition.clone()]);
-            site.judge_arm(
-                &payload,
-                coverage,
-                &sequence_continuation,
-                &scalar_conflicts,
-                &mut judged,
-            );
+            site.judge_arm(&payload, coverage, &neighbors, &mut judged);
         }
         // Payload facts prove lexical preservation; aborts require the completed output
         // stream, judged before its chunks are split and their syntax is recovered.
-        judge_constant_arms(site, value, &guard, flow_node, &mut arms, &mut judged);
+        judge_constant_arms(
+            site,
+            (value, &guard),
+            flow_node,
+            &neighbors,
+            &mut arms,
+            &mut judged,
+        );
         if let Some((untemplated_site, extra_guard)) = &untemplated
             && *extra_guard != Predicate::False
         {
@@ -7080,9 +7088,9 @@ fn serialization_transfer(
 
 fn judge_constant_arms(
     site: &SerializationSite,
-    value: &FrozenValue,
-    guard: &Predicate,
+    (value, guard): (&FrozenValue, &Predicate),
     flow_node: bool,
+    neighbors: &Neighbors,
     arms: &mut super::work::WorkBudget,
     judged: &mut Judged,
 ) {
@@ -7102,7 +7110,8 @@ fn judge_constant_arms(
         let coverage = Predicate::all(vec![guard.clone(), arm]);
         judged.preserved.push(Predicate::all(vec![
             coverage,
-            site.preservation(&ConstantArm { value, flow_node }).must,
+            site.preservation(&ConstantArm { value, flow_node }, neighbors)
+                .must,
         ]));
     }
 }
@@ -7202,8 +7211,7 @@ impl SerializationSite {
         &self,
         payload: &super::use_policy::RelationshipUse<'_>,
         coverage: Predicate,
-        sequence_continuation: &Predicate,
-        scalar_conflicts: &Predicate,
+        neighbors: &Neighbors,
         judged: &mut Judged,
     ) {
         let Some(merged) = &payload.merged else {
@@ -7211,8 +7219,7 @@ impl SerializationSite {
                 payload,
                 coverage,
                 !payload.omitted_members.is_empty(),
-                sequence_continuation,
-                scalar_conflicts,
+                neighbors,
                 judged,
             );
             return;
@@ -7230,8 +7237,7 @@ impl SerializationSite {
             },
             coverage,
             false,
-            sequence_continuation,
-            scalar_conflicts,
+            neighbors,
             judged,
         );
     }
@@ -7243,29 +7249,18 @@ impl SerializationSite {
         payload: &impl PayloadFacts,
         coverage: Predicate,
         omitted_members: bool,
-        sequence_continuation: &Predicate,
-        scalar_conflicts: &Predicate,
+        neighbors: &Neighbors,
         judged: &mut Judged,
     ) {
         let unchanged = payload.unchanged();
-        let boundary = self.preservation(payload);
+        let boundary = self.preservation(payload, neighbors);
         judged
             .preserved
             .push(Predicate::all(vec![coverage.clone(), boundary.must]));
         if omitted_members {
             return;
         }
-        // A block sequence may start at the column of its key, where this mapping spelling starts
-        // a sibling key.
-        let hosted = if payload.flow_node() {
-            Bounds::decided(false)
-        } else {
-            Bounds::all(vec![
-                Bounds::exact(sequence_continuation.clone()),
-                payload.type_is("array"),
-                payload.truthy(),
-            ])
-        };
+        let hosted = self.goes_on_list(payload, neighbors);
         let bad_node = if self.position.decoding.is_some()
             || !payload.flow_node() && (self.position.inline || self.position.flow.is_some())
         {
@@ -7281,7 +7276,7 @@ impl SerializationSite {
             let incompatible_peers = if self.position.sequence {
                 // A following item can fold into a scalar until its bytes force a YAML error.
                 Bounds::any(vec![
-                    Bounds::exact(scalar_conflicts.clone()),
+                    Bounds::exact(neighbors.scalar_conflicts.clone()),
                     Bounds::all(vec![Bounds::exact(self.peers.clone()), !payload.scalar()]),
                 ])
             } else {
@@ -7328,9 +7323,26 @@ impl SerializationSite {
         ])
     }
 
-    fn preservation(&self, payload: &impl PayloadFacts) -> Bounds {
+    /// Whether the value is a list whose items go on the list before it. A block sequence may start
+    /// at the column of its key, where this mapping spelling starts a sibling key.
+    fn goes_on_list(&self, payload: &impl PayloadFacts, neighbors: &Neighbors) -> Bounds {
+        if payload.flow_node() {
+            return Bounds::decided(false);
+        }
+        Bounds::all(vec![
+            neighbors.continued_list.clone(),
+            payload.type_is("array"),
+            payload.truthy(),
+        ])
+    }
+
+    fn preservation(&self, payload: &impl PayloadFacts, neighbors: &Neighbors) -> Bounds {
         let unchanged = payload.unchanged();
-        let structural = self.structural(payload);
+        // Behind either of them the later siblings begin entries of the same collection.
+        let structural = Bounds::any(vec![
+            self.structural(payload),
+            self.goes_on_list(payload, neighbors),
+        ]);
         let whole = if payload.flow_node() || self.block_node && !self.position.inline {
             // Later siblings stay where the skeleton has them only where the payload's text
             // stays inside its block.
