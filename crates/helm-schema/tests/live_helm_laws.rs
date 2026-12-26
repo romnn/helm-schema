@@ -596,6 +596,59 @@ fn choices_around_line_breaks_refuse_nothing_helm_accepts() -> eyre::Result<()> 
     Ok(())
 }
 
+/// A chart may ship a version that the target release does not serve. There is no schema for it,
+/// and nobody can install its defaults there, but the schema claims nothing.
+#[test]
+fn a_default_version_without_a_schema_claims_nothing() -> eyre::Result<()> {
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    for (shipped, is_known) in [("batch/v1", true), ("batch/v1beta1", false)] {
+        let chart = test_util::scratch::ScratchDir::new("shipped-version")?;
+        write_chart(
+            chart.path(),
+            &[
+                ("Chart.yaml", PARENT),
+                (
+                    "values.yaml",
+                    &format!("{{version: {shipped}, suspend: false}}\n"),
+                ),
+                (
+                    "templates/x.yaml",
+                    indoc! {"
+                        apiVersion: {{ .Values.version }}
+                        kind: CronJob
+                        metadata:
+                          name: x
+                        spec:
+                          suspend: {{ .Values.suspend }}
+                          schedule: '0 0 * * *'
+                          jobTemplate:
+                            spec:
+                              template:
+                                spec:
+                                  restartPolicy: Never
+                                  containers:
+                                  - name: x
+                                    image: nginx
+                    "},
+                ),
+            ],
+        )?;
+        let schema = kubernetes.generated_schema(chart.path(), recovered_only(), true)?;
+        for (version, suspend, is_allowed) in [
+            (shipped, json!(false), true),
+            (shipped, json!("never"), !is_known),
+            ("batch/v2", json!("never"), true),
+        ] {
+            sim_assert_eq!(
+                have: schema.is_valid(&json!({"version": version, "suspend": suspend})),
+                want: is_allowed,
+                "{shipped}: {version} {suspend}"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Pieces of text the YAML scanner treats specially, and ordinary ones around them.
 const TEXTS: [&str; 40] = [
     "a",

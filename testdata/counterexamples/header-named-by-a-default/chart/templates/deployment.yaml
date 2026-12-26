@@ -1,0 +1,16 @@
+apiVersion: {{ .Values.deploymentApiVersion | default "apps/v1" }}
+kind: Deployment
+metadata:
+  name: x
+spec:
+  selector:
+    matchLabels: {app: x}
+  template:
+    metadata:
+      labels: {app: x}
+    spec:
+      containers:
+        - name: x
+          image: nginx
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

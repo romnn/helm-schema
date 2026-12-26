@@ -52,12 +52,8 @@ pub(crate) fn project_execution_at_offset(
     let mut resource_outcomes = BTreeMap::new();
     let guarded_rows = RefCell::default();
     for document in execution.placed_documents() {
-        let resources = crate::resource_identity::placed_resources_with_memo(
-            &document,
-            execution,
-            db.predicate_memo(),
-        );
-        for resource in &resources {
+        let resources = crate::resource_identity::placed_resources_in(&document, execution, db);
+        for resource in resources.iter().filter(|resource| !resource.is_default) {
             if let Some((choice, background, taken)) = opaque_resource_outcome(&resource.condition)
             {
                 let [when_false, when_true]: &mut [bool; 2] = resource_outcomes
@@ -779,11 +775,7 @@ impl<'a> Projection<'a, '_> {
                 && !omitted.contains("apiVersion")
                 && !omitted.contains("kind")
             {
-                crate::resource_identity::placed_resources_with_memo(
-                    &document,
-                    self.execution,
-                    self.db.predicate_memo(),
-                )
+                crate::resource_identity::placed_resources_in(&document, self.execution, self.db)
             } else {
                 Vec::new()
             };

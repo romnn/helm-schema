@@ -9,6 +9,7 @@ use helm_schema_core::{
 };
 use helm_schema_syntax::YamlNodeKind;
 
+use crate::analysis_db::IrAnalysisDb;
 use crate::value::DocumentExecution;
 use crate::value::yaml::{EmittedPiece, NodeIx, PLACEMENT_ALLOWANCE, Piece, PlacedDocument};
 
@@ -17,12 +18,16 @@ pub(crate) struct PlacedResource {
     pub(crate) condition: Predicate,
     pub(crate) resource: ResourceRef,
     pub(crate) path_prefix: Vec<String>,
+    /// Whether only a chart default names it. Most documents hold the default, but a chart may ship
+    /// one that the target release does not serve.
+    pub(crate) is_default: bool,
 }
 
 struct NamedValue {
     condition: Predicate,
     text: String,
     capabilities: Vec<CapabilityGuard>,
+    is_default: bool,
 }
 
 #[derive(Default)]
@@ -39,17 +44,17 @@ pub(crate) fn placed_resources(
     document: &PlacedDocument<'_>,
     execution: &DocumentExecution,
 ) -> Vec<PlacedResource> {
-    let memo = PredicateMemo::new();
-    placed_resources_with_memo(document, execution, &memo)
+    let db = IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    placed_resources_in(document, execution, &db)
 }
 
 #[tracing::instrument(skip_all, level = "debug")]
-pub(crate) fn placed_resources_with_memo(
+pub(crate) fn placed_resources_in(
     document: &PlacedDocument<'_>,
     execution: &DocumentExecution,
-    memo: &PredicateMemo,
+    db: &IrAnalysisDb,
 ) -> Vec<PlacedResource> {
-    let projection = ResourceProjection::new(document, execution, memo);
+    let projection = ResourceProjection::new(document, execution, db);
     let mut resources = Vec::new();
     for index in projection.roots() {
         projection.mapping(index, &document.condition, &[], &[], &mut resources);
@@ -60,6 +65,7 @@ pub(crate) fn placed_resources_with_memo(
 struct ResourceProjection<'a, 'b, 'm> {
     document: &'a PlacedDocument<'b>,
     execution: &'a DocumentExecution,
+    db: &'m IrAnalysisDb,
     memo: &'m PredicateMemo,
 }
 
@@ -67,12 +73,13 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
     fn new(
         document: &'a PlacedDocument<'b>,
         execution: &'a DocumentExecution,
-        memo: &'m PredicateMemo,
+        db: &'m IrAnalysisDb,
     ) -> Self {
         Self {
             document,
             execution,
-            memo,
+            db,
+            memo: db.predicate_memo(),
         }
     }
 
@@ -140,12 +147,14 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
                 condition: Predicate::True,
                 text: String::new(),
                 capabilities: Vec::new(),
+                is_default: false,
             });
         }
         for NamedValue {
             condition: kind_condition,
             text: kind,
             capabilities: kind_capabilities,
+            is_default: is_default_kind,
         } in kinds
         {
             if kind.is_empty() {
@@ -155,6 +164,7 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
                 condition: version_condition,
                 text: version,
                 capabilities: version_capabilities,
+                is_default: is_default_version,
             } in &versions
             {
                 let condition = self.memo.normalize(Predicate::all(vec![
@@ -208,6 +218,7 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
                         kind_selector,
                     },
                     path_prefix: path_prefix.to_vec(),
+                    is_default: is_default_kind || *is_default_version,
                 });
             }
         }
@@ -316,7 +327,7 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
         if !matches!(self.document.kind(index)?, YamlNodeKind::Scalar(_)) {
             return None;
         }
-        scalar_names(self.document, self.execution, index, self.memo)
+        scalar_names(self.document, self.execution, index, self.db)
     }
 }
 
@@ -379,8 +390,9 @@ fn scalar_names(
     document: &PlacedDocument<'_>,
     execution: &DocumentExecution,
     node: NodeIx,
-    memo: &PredicateMemo,
+    db: &IrAnalysisDb,
 ) -> Option<Vec<NamedValue>> {
+    let memo = db.predicate_memo();
     let alternatives = expand_scalar_pieces(document, node, memo)?;
     let mut names = Vec::new();
     for (guard, seq) in alternatives {
@@ -388,7 +400,7 @@ fn scalar_names(
         if ambient == Predicate::False {
             continue;
         }
-        names.extend(named_values_for_sequence(seq, ambient, execution, memo)?);
+        names.extend(named_values_for_sequence(seq, ambient, execution, db)?);
     }
     Some(names)
 }
@@ -449,8 +461,9 @@ fn named_values_for_sequence(
     seq: Vec<EmittedPiece<'_>>,
     ambient: Predicate,
     execution: &DocumentExecution,
-    memo: &PredicateMemo,
+    db: &IrAnalysisDb,
 ) -> Option<Vec<NamedValue>> {
+    let memo = db.predicate_memo();
     let mut before = String::new();
     let mut after = String::new();
     let mut hole = None;
@@ -478,6 +491,7 @@ fn named_values_for_sequence(
                     condition: ambient,
                     text,
                     capabilities: Vec::new(),
+                    is_default: false,
                 })
                 .into_iter()
                 .collect(),
@@ -487,23 +501,24 @@ fn named_values_for_sequence(
         let selected = value.selected_names(|leaf| {
             if let Some(exact) = leaf.exact_text() {
                 decoded_name(&format!("{before}{exact}{after}"))
-                    .map(|text| (text, Predicate::True))
+                    .map(|text| ((text, false), Predicate::True))
                     .into_iter()
                     .collect()
             } else {
-                relationship_names(leaf, execution, &before, &after, memo)
+                relationship_names(leaf, execution, &before, &after, db)
             }
         });
         return Some(
             selected
                 .into_iter()
-                .filter_map(|(text, condition, capabilities)| {
+                .filter_map(|((text, is_default), condition, capabilities)| {
                     let condition =
                         memo.normalize(Predicate::all(vec![ambient.clone(), condition]));
                     (condition != Predicate::False).then_some(NamedValue {
                         condition,
                         text,
                         capabilities,
+                        is_default,
                     })
                 })
                 .collect(),
@@ -575,19 +590,23 @@ fn named_values_for_multi_holes(
                     condition,
                     text,
                     capabilities,
+                    is_default: false,
                 })
             })
             .collect(),
     )
 }
 
+/// The names an input gives a header: the texts that the template compares it with, and the chart's
+/// own default, which is marked. Any other text of the user names nothing.
 fn relationship_names(
     value: &crate::value::FrozenValue,
     execution: &DocumentExecution,
     before: &str,
     after: &str,
-    memo: &PredicateMemo,
-) -> Vec<(String, Predicate)> {
+    db: &IrAnalysisDb,
+) -> Vec<((String, bool), Predicate)> {
+    let memo = db.predicate_memo();
     let mut result = Vec::new();
     let mut remaining = 1024_usize;
     for relationship in execution.relationships(value, &[], remaining).known {
@@ -635,12 +654,17 @@ fn relationship_names(
                 } => {}
             }
         }
-        for candidate in candidates {
+        let default = db
+            .chart_default(policy.source.as_ref())
+            .and_then(|default| default.as_str().map(str::to_owned))
+            .filter(|default| !candidates.contains(default));
+        let candidates = candidates.into_iter().map(|text| (text, false));
+        for (candidate, is_default) in candidates.chain(default.map(|text| (text, true))) {
             let Some(text) = decoded_name(&format!("{before}{candidate}{after}")) else {
                 continue;
             };
             result.push((
-                text,
+                (text, is_default),
                 memo.normalize(Predicate::all(vec![
                     policy.condition.clone(),
                     Predicate::from(Guard::Eq {

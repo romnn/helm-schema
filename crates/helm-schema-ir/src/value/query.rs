@@ -3179,10 +3179,10 @@ impl FrozenValue {
 }
 
 impl FrozenValue {
-    pub(crate) fn selected_names(
+    pub(crate) fn selected_names<Name: Clone + PartialEq>(
         &self,
-        mut names: impl FnMut(&Self) -> Vec<(String, Predicate)>,
-    ) -> Vec<(String, Predicate, Vec<helm_schema_core::CapabilityGuard>)> {
+        mut names: impl FnMut(&Self) -> Vec<(Name, Predicate)>,
+    ) -> Vec<(Name, Predicate, Vec<helm_schema_core::CapabilityGuard>)> {
         use super::guard::RuntimeGuard;
         let Some(arena) = self.heap.arena.upgrade() else {
             return Vec::new();

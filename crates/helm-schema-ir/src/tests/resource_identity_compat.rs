@@ -26,9 +26,9 @@ pub(crate) fn collect_resource_spans(
 ) -> Vec<ResourceSpan> {
     let mut groups: Vec<ResourceGroup> = Vec::new();
     let mut unresolved = Vec::new();
-    let memo = PredicateMemo::new();
+    let db = IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     for document in execution.placed_documents() {
-        let projection = ResourceProjection::new(&document, execution, &memo);
+        let projection = ResourceProjection::new(&document, execution, &db);
         for index in projection.roots() {
             let headers = projection.headers(index);
             if let Some(kind) = headers.kind.last().copied()
@@ -43,6 +43,7 @@ pub(crate) fn collect_resource_spans(
             condition,
             resource,
             path_prefix,
+            is_default: _,
         } in placed_resources(&document, execution)
         {
             let kind_emissions = same_extent(&document, node)
@@ -307,6 +308,7 @@ pub(crate) fn executed_scalar_body(
     {
         return conditional;
     }
+    let db = IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     let mut names = Vec::new();
     for document in execution.placed_documents() {
         for node in document.nodes() {
@@ -319,12 +321,13 @@ pub(crate) fn executed_scalar_body(
             if source.start < span.start || span.end < source.end {
                 continue;
             }
-            let Some(arms) = scalar_names(&document, execution, node, &PredicateMemo::new()) else {
+            let Some(arms) = scalar_names(&document, execution, node, &db) else {
                 return HelperBranchBody::literals(Vec::new());
             };
             for NamedValue {
                 condition: _,
                 text,
+                is_default: _,
                 capabilities: _,
             } in arms
             {

@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: {{ .Values.workload.kind }}
+metadata:
+  name: x
+spec:
+  replicas: {{ .Values.replicas }}
+  serviceName: x
+  selector:
+    matchLabels: {app: x}
+  template:
+    metadata:
+      labels: {app: x}
+    spec:
+      containers:
+        - name: x
+          image: nginx
