@@ -7,15 +7,23 @@
 //! `gen.py`).
 
 use std::fmt::Write as _;
+use std::fs;
 
 use color_eyre::eyre::{self, WrapErr as _};
 use helm_schema::AnalysisSession;
 use helm_schema::generation::{AuthoringPolicy, DeclaredTypes, GenerateOptions, SchemaProfile};
 use helm_schema::provider::ProviderOptions;
+use helm_schema_test_support::helm::adjudication::{KUBERNETES_RELEASE, PinnedHelmChart};
+use helm_schema_test_support::helm::invocation::HelmRunner;
 use indoc::{formatdoc, indoc};
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use vfs::{MemoryFS, VfsPath};
+
+use judged_chart::Kubernetes;
+
+#[path = "common/judged_chart.rs"]
+mod judged_chart;
 
 const HEAD: &str = indoc! {r#"
     apiVersion: apps/v1
@@ -64,6 +72,13 @@ fn flag_regions() -> String {
     })
 }
 
+const LAW_CHART: &str = indoc! {"
+    apiVersion: v2
+    name: layout-law
+    version: 1.0.0
+    appVersion: 0.27.6
+"};
+
 fn schema_with_crd(
     template: &str,
     crd: Option<&str>,
@@ -71,15 +86,7 @@ fn schema_with_crd(
     declared_types: DeclaredTypes,
 ) -> eyre::Result<Value> {
     let chart_dir = VfsPath::new(MemoryFS::new());
-    test_util::write(
-        &chart_dir.join("Chart.yaml")?,
-        indoc! {"
-            apiVersion: v2
-            name: layout-law
-            version: 1.0.0
-            appVersion: 0.27.6
-        "},
-    )?;
+    test_util::write(&chart_dir.join("Chart.yaml")?, LAW_CHART)?;
     test_util::write(&chart_dir.join("values.yaml")?, defaults.to_string())?;
     test_util::write(&chart_dir.join("templates/dep.yaml")?, template)?;
     if let Some(crd) = crd {
@@ -4119,6 +4126,7 @@ fn wrong_types(prefix: &str, values: &Value) -> Vec<(String, Value, bool)> {
         .collect()
 }
 
+/// Asks Helm and the schema about every case. Both have to give the expected verdict.
 fn check_law(
     label: &str,
     template: &str,
@@ -4129,12 +4137,30 @@ fn check_law(
         &json!({"first": false, "second": false, "third": false}),
         defaults,
     );
-    let cases: Vec<(&str, Value, bool)> = cases
-        .iter()
-        .map(|(name, values, helm)| (name.as_str(), values.clone(), *helm))
-        .collect();
-    let (have, want) = verdicts(template, &defaults, &cases)?;
-    sim_assert_eq!(have: have, want: want, "{label}");
+    let directory = test_util::scratch::ScratchDir::new("layout-law")?;
+    let root = directory.path();
+    fs::create_dir(root.join("templates"))?;
+    fs::write(root.join("Chart.yaml"), LAW_CHART)?;
+    fs::write(root.join("values.yaml"), defaults.to_string())?;
+    fs::write(root.join("templates/dep.yaml"), template)?;
+    let authoring = AuthoringPolicy {
+        declared_types: DeclaredTypes::Annotate,
+        ..Default::default()
+    };
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    let schema = kubernetes.generated_schema(root, authoring, false)?;
+    let runner = HelmRunner::shared()?;
+    let chart = PinnedHelmChart::prepare(runner, root)?;
+    let mut have = Vec::new();
+    let mut want = Vec::new();
+    for (name, values, expected) in cases {
+        let judged_chart::Verdicts { helm, schema } = kubernetes
+            .judge_overlay(runner, &chart, values, &schema)
+            .wrap_err_with(|| format!("{label}: {name}"))?;
+        have.push((name, helm, schema));
+        want.push((name, *expected, *expected));
+    }
+    sim_assert_eq!(have: have, want: want, "{label}: (case, Helm, schema)");
     Ok(())
 }
 
