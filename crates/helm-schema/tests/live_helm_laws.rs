@@ -499,11 +499,16 @@ fn choices_around_line_breaks(random: &mut Random) -> (String, usize) {
             _ => "{{ end }}".to_owned(),
         })
         .collect();
+    (printed_by_choices(&text, &choices, &endings), choices.len())
+}
+
+/// The template that prints `text`, each part of it only where its choice is taken.
+fn printed_by_choices(text: &str, choices: &[Range<usize>], endings: &[String]) -> String {
     let mut template = String::new();
     for at in 0..=text.len() {
         for (_, ending) in choices
             .iter()
-            .zip(&endings)
+            .zip(endings)
             .rev()
             .filter(|(choice, _)| choice.end == at)
         {
@@ -514,11 +519,11 @@ fn choices_around_line_breaks(random: &mut Random) -> (String, usize) {
             .enumerate()
             .filter(|(_, choice)| choice.start == at)
         {
-            template.push_str(&format!("{{{{ if .Values.choice{index} }}}}"));
+            template.extend(["{{ if .Values.choice", &index.to_string(), " }}"]);
         }
         template.push_str(text.get(at..at + 1).unwrap_or_default());
     }
-    (template, choices.len())
+    template
 }
 
 /// Generates the schema of a chart and shows Helm every document it refuses. Returns the documents

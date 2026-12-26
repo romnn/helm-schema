@@ -2161,9 +2161,8 @@ fn spans_of_either_certificate_can_be_missing_in_any_combination() -> eyre::Resu
     oracle.finish()
 }
 
-/// A block scalar at some place of a document, with optional spans anywhere, beside and inside each
-/// other.
-fn random_document_with_a_block_scalar(rng: &mut FuzzRng) -> String {
+/// A document with a block scalar at some place, and the places between two of its words.
+fn random_text_with_a_block_scalar(rng: &mut FuzzRng) -> (String, Vec<usize>) {
     /// What stands before the block scalar, its column, a neighbour of it, and the end.
     const PLACES: &[(&str, usize, &str, &str)] = &[
         ("before: 1 # c\nkey: ", 0, "key: 1", "after: 2\n"),
@@ -2233,7 +2232,13 @@ fn random_document_with_a_block_scalar(rng: &mut FuzzRng) -> String {
         text.push('\n');
     }
     text.push_str(after);
+    (text, words)
+}
 
+/// A block scalar at some place of a document, with optional spans anywhere, beside and inside each
+/// other.
+fn random_document_with_a_block_scalar(rng: &mut FuzzRng) -> String {
+    let (text, words) = random_text_with_a_block_scalar(rng);
     // Choices of a template mostly begin and end at a line break or between two words, and
     // sometimes inside the indentation of the line behind them.
     let breaks: Vec<usize> = text
