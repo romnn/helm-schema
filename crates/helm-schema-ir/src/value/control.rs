@@ -254,24 +254,26 @@ impl LoopPass {
         }
     }
 
-    fn member_demands<'a>(
-        &'a self,
-        prior: &'a super::history::History<super::Consumption>,
-        member: &'a helm_schema_core::ValuesPath,
-    ) -> impl Iterator<Item = &'a super::Consumption> {
-        self.backedge
-            .iter()
-            .chain(&self.breaks)
-            .chain(&self.other)
-            .flat_map(|exit| exit.state.consumptions.since(prior))
-            .filter(move |fact| {
-                (&fact.path == member || fact.path.is_descendant_of(member))
-                    && matches!(
-                        fact.domain,
-                        super::ConsumptionDomain::Known { .. }
-                            | super::ConsumptionDomain::KnownFailure
-                    )
-            })
+    fn member_demands(
+        &self,
+        prior: &super::history::History<super::Consumption>,
+        member: &helm_schema_core::ValuesPath,
+    ) -> Vec<&super::Consumption> {
+        super::Consumption::distinct(
+            self.backedge
+                .iter()
+                .chain(&self.breaks)
+                .chain(&self.other)
+                .flat_map(|exit| exit.state.consumptions.since(prior))
+                .filter(|fact| {
+                    (&fact.path == member || fact.path.is_descendant_of(member))
+                        && matches!(
+                            fact.domain,
+                            super::ConsumptionDomain::Known { .. }
+                                | super::ConsumptionDomain::KnownFailure
+                        )
+                }),
+        )
     }
 }
 
@@ -353,7 +355,8 @@ fn input_member_pass(
         return Some(pass);
     }
     let prior = entry.consumptions.clone();
-    if pass.member_demands(&prior, &member).next().is_none() {
+    let demands = pass.member_demands(&prior, &member);
+    if demands.is_empty() {
         if !emits_stable_single_var_pass(entry, &pass, stable) {
             return None;
         }
@@ -363,7 +366,6 @@ fn input_member_pass(
         }
         return single_var_range_pass(entry, &collection, member, enter, scope, &run);
     }
-    let demands = pass.member_demands(&prior, &member);
     let mut restrictions = Vec::new();
     if !stable {
         restrictions.push(

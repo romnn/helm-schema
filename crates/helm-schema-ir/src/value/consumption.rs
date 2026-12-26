@@ -148,6 +148,22 @@ pub(crate) struct ConsumptionKey {
 }
 
 impl Consumption {
+    /// Each occurrence once, in order. Exits share their history prefixes, so a consumption
+    /// recorded before a fork is one fact however many exits continue from it.
+    pub(super) fn distinct<'a>(occurrences: impl Iterator<Item = &'a Self>) -> Vec<&'a Self> {
+        let mut buckets = ahash::AHashMap::<u64, Vec<&Self>>::new();
+        occurrences
+            .filter(|occurrence| {
+                let bucket = buckets.entry(occurrence.history_fingerprint()).or_default();
+                let fresh = !bucket.contains(occurrence);
+                if fresh {
+                    bucket.push(*occurrence);
+                }
+                fresh
+            })
+            .collect()
+    }
+
     /// Freezes each distinct demand occurrence once, sharing frozen requirement guards within
     /// each decision scope without merging distinct runtime guards before freezing.
     pub(super) fn freeze_histories<'a>(

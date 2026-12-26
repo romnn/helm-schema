@@ -2420,22 +2420,11 @@ pub(super) struct FailureProof {
     pub(super) validity: Option<Validity>,
 }
 
-/// The consumptions the exits recorded, each once: exits share their history prefixes, so a
-/// consumption recorded before a fork is one fact however many exits continue from it.
+/// The consumptions the exits recorded, each once.
 fn distinct_consumptions(exits: &[Exit]) -> Vec<&Consumption> {
-    let mut buckets = AHashMap::<u64, Vec<&Consumption>>::new();
-    super::history::History::shared_items(exits.iter().map(|exit| &exit.state.consumptions))
-        .filter(|consumption| {
-            let bucket = buckets
-                .entry(consumption.history_fingerprint())
-                .or_default();
-            let fresh = !bucket.contains(consumption);
-            if fresh {
-                bucket.push(*consumption);
-            }
-            fresh
-        })
-        .collect()
+    Consumption::distinct(super::history::History::shared_items(
+        exits.iter().map(|exit| &exit.state.consumptions),
+    ))
 }
 
 /// A raw host demand can already own the failure even when its individual occurrences reach

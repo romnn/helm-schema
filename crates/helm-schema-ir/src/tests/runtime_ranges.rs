@@ -1127,3 +1127,47 @@ fn zero_length_is_invalid_for_sequence_edges() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// The exits of a range body share what it recorded before they split. Taking a demand once per
+/// exit multiplied the demands at every level of nesting: this body recorded over 40,000.
+#[test]
+fn nested_ranges_do_not_multiply_the_demands_of_their_members() {
+    let source = indoc! {r#"
+        {{- $all := dict -}}
+        {{- range $a, $first := .Values.items -}}
+        {{- $outer := dict -}}
+        {{- range $b, $second := $first.next -}}
+        {{- $inner := dict -}}
+        {{- range $c, $third := $second.next -}}
+        {{- $item := dict -}}
+        {{- if hasKey $third "one" -}}
+        {{- $_ := set $item "one" (get $.Values.others $third.one) -}}
+        {{- end -}}
+        {{- if hasKey $third "two" -}}
+        {{- $_ := set $item "two" (get $.Values.others $third.two) -}}
+        {{- end -}}
+        {{- if hasKey $third "three" -}}
+        {{- $_ := set $item "three" (get $.Values.others $third.three) -}}
+        {{- end -}}
+        {{- if hasKey $third "four" -}}
+        {{- $_ := set $item "four" (get $.Values.others $third.four) -}}
+        {{- end -}}
+        {{- $_ := set $inner $c $item -}}
+        {{- end -}}
+        {{- $_ := set $outer $b $inner -}}
+        {{- end -}}
+        {{- $_ := set $all $a $outer -}}
+        {{- end -}}
+        value: {{ $all | toYaml | quote }}
+    "#};
+    let db = IrAnalysisDb::new(&DefineIndex::new());
+    let recorded = execute_document(source, None, &db)
+        .exits
+        .iter()
+        .map(|exit| exit.state.consumptions.len())
+        .max();
+    assert!(
+        recorded.is_some_and(|recorded| recorded < 2_000),
+        "the ranges recorded {recorded:?} demands"
+    );
+}
