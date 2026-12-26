@@ -46,6 +46,7 @@ pub(crate) fn synthesized_required_source_implications(
 ) -> BTreeMap<ValuesPath, Vec<ContractRequirementImplication>> {
     let mut implications: BTreeMap<ValuesPath, Vec<ContractRequirementImplication>> =
         BTreeMap::new();
+    let mut evaluated = crate::condition_encoding::GuardValueEvalCache::default();
 
     for (value_path, evidence) in contract_schema_signals.schema_evidence_by_value_path() {
         let segments = value_path
@@ -110,9 +111,10 @@ pub(crate) fn synthesized_required_source_implications(
                 continue;
             }
             if !source_has_non_null_default(values_yaml_doc, value_path)
-                && crate::condition_encoding::evaluate_guard_set_on_values(
+                && crate::condition_encoding::evaluate_guard_set_on_values_with_cache(
                     &overlay.guards,
                     values_yaml_doc,
+                    &mut evaluated,
                 ) != Some(false)
             {
                 continue;
