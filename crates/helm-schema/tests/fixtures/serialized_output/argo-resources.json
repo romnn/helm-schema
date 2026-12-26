@@ -44,18 +44,19 @@
                 },
                 "limits": {
                   "additionalProperties": {
-                    "oneOf": [
+                    "anyOf": [
                       {
-                        "type": [
-                          "string",
-                          "null"
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
                         ]
                       },
                       {
-                        "type": [
-                          "number",
-                          "null"
-                        ]
+                        "type": "null"
                       }
                     ]
                   },
@@ -66,18 +67,19 @@
                 },
                 "requests": {
                   "additionalProperties": {
-                    "oneOf": [
+                    "anyOf": [
                       {
-                        "type": [
-                          "string",
-                          "null"
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
                         ]
                       },
                       {
-                        "type": [
-                          "number",
-                          "null"
-                        ]
+                        "type": "null"
                       }
                     ]
                   },
@@ -176,7 +178,7 @@
         {
           "type": "string",
           "not": {
-            "pattern": "<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
+            "pattern": "<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
           }
         },
         {
@@ -190,7 +192,7 @@
           "propertyNames": {
             "maxLength": 170,
             "not": {
-              "pattern": "^<<$|<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
+              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
             }
           },
           "additionalProperties": {

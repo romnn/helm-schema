@@ -57,7 +57,6 @@ fn expected_service_schemas() -> [Value; 2] {
             "allOf": all_of,
             "definitions": definitions,
             "properties": {"endpoint": endpoint, "global": {}},
-            "required": ["endpoint"],
             "type": "object"
         })
     };
@@ -89,8 +88,10 @@ fn expected_service_schemas() -> [Value; 2] {
                 ]}
             }),
         ),
+        // Helm stops at an absent or null endpoint. An empty suffix prints a null `targetPort`, which
+        // the API server accepts, so the destination demands nothing.
         complete_schema(
-            json!({"allOf": [{}, {"not": {"type": "null"}}]}),
+            json!({}),
             vec![string_contract, strict_call_abort],
             json!({"helm-condition-0": wrong_input_type}),
         ),
@@ -146,7 +147,9 @@ fn split_alias_retains_the_original_source_and_respects_the_destination() -> eyr
         );
     }
 
-    let [expected_numeric, expected_named] = expected_service_schemas();
+    let [mut expected_numeric, expected_named] = expected_service_schemas();
+    // The port of a service is a required number.
+    expected_numeric["required"] = json!(["endpoint"]);
     sim_assert_eq!(have: numeric, want: expected_numeric);
     sim_assert_eq!(have: named, want: expected_named);
     Ok(())

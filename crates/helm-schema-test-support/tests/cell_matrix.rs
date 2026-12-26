@@ -625,7 +625,7 @@ fn the_real_cli_generates_from_relative_paths_and_reproduces() -> eyre::Result<(
         have: oracle,
         want: [
             "cell_id\tcolumn\tinstance_ptr\tkeyword\tdetail\tschema_ptr",
-            "s4\tk8s\tpolicy/v1/PodDisruptionBudget /spec/minAvailable\toneOf\t[1] is not valid under any of the schemas listed in the 'oneOf' keyword\thttps://helm-schema.invalid/resource#/properties/spec/properties/minAvailable/oneOf",
+            "s4\tk8s\tpolicy/v1/PodDisruptionBudget /spec/minAvailable\tanyOf\t[1] is not valid under any of the schemas listed in the 'anyOf' keyword\thttps://helm-schema.invalid/resource#/properties/spec/properties/minAvailable/anyOf",
             "s5\tk8s\tnetworking.k8s.io/v1/Ingress /spec/ingressClassName\ttype\t5 is not of types \"null\", \"string\"\thttps://helm-schema.invalid/resource#/properties/spec/properties/ingressClassName/type",
         ],
     );
