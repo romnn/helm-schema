@@ -717,7 +717,8 @@ pub fn text_is_safe_for_neutral(text: &str) -> bool {
 /// Moves the bounds of a span over the spaces that end their lines (`{{ end }} ` or
 /// `{{ if }} {{/* */}}`). Behind other text of the line such spaces are part of no path, so the
 /// text has the same nodes without either span. They can end the last line of a block scalar
-/// that stands before them; that changes its value only.
+/// that stands before them; that changes its value only. A span that ends on a line without text
+/// took the break of the line it begins in along: the one behind the spaces may be missing too.
 fn past_trailing_spaces(text: &str, span: Span, repeatable: bool) -> Span {
     if span.start >= span.end || has_whole_line_bounds(text, span, repeatable) {
         return span;
@@ -733,9 +734,7 @@ fn past_trailing_spaces(text: &str, span: Span, repeatable: bool) -> Span {
             .is_some_and(|byte| !is_ascii_yaml_space(byte))
     };
     match (line_end(span.start), line_end(span.end)) {
-        (Some(start), Some(end))
-            if behind_text(span.start) && (!repeatable || behind_text(span.end)) =>
-        {
+        (Some(start), Some(end)) if behind_text(span.start) && behind_text(span.end) => {
             Span::new(start, end)
         }
         _ => span,
