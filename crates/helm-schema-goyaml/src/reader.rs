@@ -254,5 +254,6 @@ fn reader_error(message: &str) -> Error {
         kind: ErrorKind::Reader,
         line: 0,
         message: message.to_owned(),
+        index: None,
     }
 }

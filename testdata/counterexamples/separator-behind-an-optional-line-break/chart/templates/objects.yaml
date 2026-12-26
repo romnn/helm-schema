@@ -1,0 +1,11 @@
+{{ tpl .Values.text . }}{{ if .Values.apart }}
+{{ end }}---
+apiVersion: v1
+kind: Service
+metadata:
+  name: x
+spec:
+  publishNotReadyAddresses: {{ .Values.other }}
+  ports:
+    - port: 80
+# "

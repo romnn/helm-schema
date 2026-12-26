@@ -827,6 +827,7 @@ impl ScannerCore {
                 self.mark.line + 1
             },
             message: message.to_owned(),
+            index: Some(self.mark.index),
         }
     }
 

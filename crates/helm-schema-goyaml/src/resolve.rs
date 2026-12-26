@@ -349,5 +349,6 @@ pub(crate) fn decode_error(message: impl Into<String>) -> Error {
         kind: ErrorKind::Decode,
         line: 0,
         message: message.into(),
+        index: None,
     }
 }

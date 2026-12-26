@@ -334,6 +334,9 @@ fn render_with_counts(text: &str, groups: &[Span], counts: &[usize]) -> String {
 #[derive(Clone, Copy)]
 enum BlockLines {
     Exactly,
+    /// Only paths are certified, not values: the spaces of an optional region can end the last
+    /// line of a block scalar before it.
+    WithoutTrailingSpaces,
     /// The region is a piece of a block scalar's text.
     NotAtAll,
 }
@@ -341,10 +344,19 @@ enum BlockLines {
 impl BlockLines {
     fn compared(self, placement: &ScalarPlacement) -> ScalarPlacement {
         let mut placement = placement.clone();
-        if matches!(self, Self::NotAtAll)
-            && matches!(placement.style.as_str(), "literal" | "folded")
-        {
-            placement.value.clear();
+        if matches!(placement.style.as_str(), "literal" | "folded") {
+            match self {
+                Self::Exactly => {}
+                Self::WithoutTrailingSpaces => {
+                    placement.value = placement
+                        .value
+                        .split('\n')
+                        .map(|line| line.trim_end_matches(' '))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                }
+                Self::NotAtAll => placement.value.clear(),
+            }
         }
         placement
     }
@@ -1215,6 +1227,55 @@ fn law_r_adversarial_single_document() -> eyre::Result<()> {
 }
 
 const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
+    // Spaces that end a line
+    (
+        "spaces-open-the-region",
+        "kind: A\nitems:\n  - a[[  \n  - b]]\n  - c\n",
+        true,
+        true,
+    ),
+    (
+        "spaces-behind-the-region",
+        "kind: A\nitems:\n  - a[[\n  - b]]  \n  - c\n",
+        true,
+        true,
+    ),
+    (
+        "only-spaces-behind-a-key",
+        "kind: A\nitems:[[  ]] \n  - a\n",
+        true,
+        true,
+    ),
+    (
+        "spaces-behind-spaces",
+        "kind: A\nitems:\n  - a [[ \n  - b]] \n  - c\n",
+        true,
+        true,
+    ),
+    (
+        "spaces-behind-spaces-of-their-own-line",
+        "kind: A\nitems:\n  - a\n  [[ \n  - b]]\n  - c\n",
+        false,
+        false,
+    ),
+    (
+        "spaces-behind-a-comment",
+        "kind: A\n# a[[ \nitems: 1]] \nk: 2\n",
+        true,
+        true,
+    ),
+    (
+        "spaces-on-a-line-of-their-own",
+        "a: 1\n[[  \nb: 2]]\nc: 3\n",
+        false,
+        false,
+    ),
+    (
+        "spaces-inside-a-quoted-scalar",
+        "a: \"x[[  \n  y]]\"\nb: 1\n",
+        false,
+        false,
+    ),
     // Positive multi-doc cases
     (
         "trailing-optional-doc",
@@ -1882,6 +1943,87 @@ fn generate_fuzz_doc(rng: &mut FuzzRng, doc_id: usize) -> (String, Vec<Span>) {
 /// indentless sequences, compact items, open slots, comments, plain/quoted/block scalars,
 /// flow collections, blank lines) with 3 marked groups each, checking EVERY subset and 2-copy
 /// variant of `neutral`-accepted groups against the pinned Go reader.
+/// Regions that begin at a line break, with spaces before that break or behind the region.
+#[test]
+fn law_r_fuzzed_regions_with_trailing_spaces_against_go_oracle() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    let mut rng = FuzzRng(0x0b1a_2c5b_9e37_79b9);
+    let mut accepted = 0_usize;
+    let mut variants = 0_usize;
+    let mut texts = [
+        "items:\n  - |\n    b[[  \n  - c]]\n  - d\n",
+        "items:\n  - a[[\n  - |\n    b]]  \n  - d\n",
+        "items:\n  - a[[ \n  - |-\n    b]][[  \n  - >\n    c]] \n  - d\n",
+    ]
+    .into_iter()
+    .map(extract_marked_groups)
+    .collect::<eyre::Result<Vec<_>>>()?;
+    let marked = texts.len();
+    for doc_id in 0..240_usize {
+        let (plain, lines) = generate_fuzz_doc(&mut rng, doc_id);
+        let mut text = String::new();
+        let mut groups = Vec::new();
+        let mut at = 0_usize;
+        for line in lines.iter().filter(|line| line.start > 0) {
+            let (start, end) = (line.start - 1, line.end - 1);
+            if start < at {
+                continue;
+            }
+            text.push_str(plain.get(at..start).unwrap_or_default());
+            text.push_str(&" ".repeat(rng.pick(2)));
+            let open = text.len();
+            text.push_str(&" ".repeat(rng.pick(3)));
+            text.push_str(plain.get(start..end).unwrap_or_default());
+            groups.push(Span::new(open, text.len()));
+            text.push_str(&" ".repeat(rng.pick(3)));
+            at = end;
+        }
+        text.push_str(plain.get(at..).unwrap_or_default());
+        if !groups.is_empty() {
+            texts.push((text, groups));
+        }
+    }
+    for (index, (text, groups)) in texts.iter().enumerate() {
+        if parse_owned(text).is_err() {
+            continue;
+        }
+        let reply = oracle.v2_batch(&[text.as_str()])?;
+        let base = reply.first().ok_or_eyre("missing base reply")?;
+        if !base.pointer("/v2/error").is_some_and(Value::is_null) {
+            continue;
+        }
+        let parsed = parse_manifest_chunks(text)?;
+        let chunks: Vec<ManifestChunk<'_>> = parsed
+            .iter()
+            .map(|(scope, offset, ownership)| ManifestChunk {
+                scope: *scope,
+                offset: *offset,
+                ownership,
+            })
+            .collect();
+        let counts = verify_certified_groups_against_go(
+            &mut oracle,
+            &format!("text {index}"),
+            text,
+            groups,
+            base,
+            false,
+            &Certificate {
+                accepts: &|span, repeatable| neutral_manifest(text, &chunks, span, repeatable),
+                block_lines: BlockLines::WithoutTrailingSpaces,
+            },
+        )?;
+        if index < marked {
+            sim_assert_eq!(have: counts.refused, want: 0, "{text:?}");
+        }
+        accepted += counts.accepted;
+        variants += counts.variants;
+    }
+    assert!(accepted >= 60, "accepted regions: {accepted}");
+    assert!(variants >= 200, "checked variants: {variants}");
+    oracle.finish()
+}
+
 #[test]
 fn law_r_fuzzed_block_yaml_against_go_oracle() -> eyre::Result<()> {
     let mut oracle = Oracle::start()?;

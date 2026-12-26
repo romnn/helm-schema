@@ -992,7 +992,6 @@ field:value/yaml.rs:LayoutBuilder.syntax	K	borrowed per-file syntax context cach
 field:value/yaml.rs:LayoutBuilder.terms	D	temporary graph references for the skeleton under construction	ownership segment indices retain frozen text node provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutBuilder.unknown	D	unclassified execution coverage during placement	bounds and unsupported context retain possible survivors	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LayoutContext.condition	D	guarded structural-context coverage	frozen selection predicates accompany shared graph terms	keep		C06a shared structural contexts and lowering deletion audit, 2026-10-27	
-field:value/yaml.rs:LayoutContext.without_marker	D	nodes that print the marker Helm deletes	their observations count as altered when the layout is sealed	keep		no-value	""
 field:value/yaml.rs:LexicalTransfers.buffers	K	frozen text-buffer transfer memo	immutable buffer identity and incoming lexical state key the derived result	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:LexicalTransfers.input_objects	K	borrowed canonical input-object index	lexical source preimages query the original frozen value graph	keep		text transfer ownership audit, 2026-11-02	""
 field:value/yaml.rs:LexicalTransfers.input_paths	K	borrowed canonical input-object identities	arena input path provenance for frozen map remainder guards; no new identity owner	keep		C06a frozen map projection audit, 2026-10-28	
@@ -1530,6 +1529,18 @@ variant:value/yaml/superpose.rs:LocalRegionKind::Arm	D	superposed branch arm hol
 variant:value/yaml/superpose.rs:StructuralOutcome::Certified	D	certified superposed layout and parsed chunks ready for sealing	transient return of certify_superposed	keep		layout-s1	""
 variant:value/yaml/superpose.rs:StructuralOutcome::Pin	D	first structural decision to split in the 32-pin loop	transient return of certify_superposed	keep		layout-s1	""
 variant:value/yaml/superpose.rs:StructuralOutcome::Widen	X	loss site recording why an unpinnable superposed context widened	transient return of certify_superposed	keep		layout-s1	""
+field:value/yaml/blame.rs:LaidArm.decision	D	decision that prints one outcome in a laid-out chunk	ephemeral view of a superposed region while a refused chunk is read again	keep		layout-arms	""
+field:value/yaml/blame.rs:Blame.decision	D	decision whose arm stops the YAML reader	ephemeral answer of one search, consumed by the layout loop	keep		layout-arms	""
+field:value/yaml/blame.rs:RefusedChunk.arms	D	arms laid out in a chunk the YAML reader refuses	ephemeral search state dropped with the answer	keep		layout-arms	""
+field:value/yaml/token.rs:Choice.arms	D	both outcomes of an inline choice inside one token	borrowed for one transfer over the token	keep		layout-arms	""
+field:value/yaml/superpose.rs:PinState.emptied	D	arms laid out empty in this layout	worklist state of one layout; their reach becomes unknown	keep		layout-arms	""
+field:value/yaml/superpose.rs:Superposed.unknown_places	G	places of unknown rendered text with the condition that reaches them	moved into the unknown reach before sealing	keep		layout-arms	""
+field:value/yaml/superpose.rs:UnknownPlace.reach	G	condition that reaches a place of unknown rendered text	transient, folded into the unknown reach before sealing	keep		layout-arms	""
+field:value/yaml/superpose.rs:UnknownReach.whole	G	conditions that lose the claims of the whole file	transient partition of the unknown places before sealing	keep		layout-arms	""
+field:value/yaml/superpose.rs:UnknownReach.documents	G	documents known only under a condition of their own	transient partition of the unknown places before sealing	keep		layout-arms	""
+field:value/yaml/superpose.rs:UnknownReach.anywhere	G	every condition that makes some rendered text unknown	transient, folded into OutputPlacement.unknown before sealing	keep		layout-arms	""
+field:value/yaml/superpose.rs:CertifiedLayout.known	G	documents known only under a condition of their own	boxed return payload pushed as selections when sealing	keep		layout-arms	""
+variant:value/yaml/superpose.rs:StructuralOutcome::Empty	D	arm that no reading of the chunk holds, laid out empty	transient outcome consumed by the layout loop	keep		layout-arms	""
 field:value/default_reads.rs:DefaultReads.named	K	inputs each chart default program reads, by program, helpers and root	per-analysis memo of executed default programs	keep		tpl-lineage-s1	
 field:value/default_reads.rs:DefaultReads.nested	K	default programs met by the default run in progress	worklist of one default run	keep		tpl-lineage-s1	
 field:value/default_reads.rs:DefaultNames.paths	K	input names one default program read	per-analysis memo of executed default programs	keep		tpl-lineage-s1	

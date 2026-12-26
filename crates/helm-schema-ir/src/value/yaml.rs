@@ -1,8 +1,10 @@
 //! YAML ownership and lexical coverage sealed from the executed output graph.
 
+mod blame;
 mod prefix;
 mod spelling;
 mod superpose;
+mod token;
 pub(crate) use spelling::PayloadShape;
 #[cfg(test)]
 pub(crate) use spelling::{DetectedSerializer, detect_serializer};
@@ -1285,13 +1287,11 @@ impl OutputPlacement {
         build.build_superposed(graph, condition);
         build.markers.incomplete |= !build.unknown.is_empty();
         let unknown = memo.normalize(Predicate::Or(build.unknown));
-        if unknown != Predicate::False {
-            let lost = build.lost.into_inner();
-            if !lost.is_empty() && crate::losses::enabled() {
-                let inputs = graph.inputs();
-                for lost in lost {
-                    crate::losses::record(lost, &inputs);
-                }
+        let lost = build.lost.into_inner();
+        if !lost.is_empty() && crate::losses::enabled() {
+            let inputs = graph.inputs();
+            for lost in lost {
+                crate::losses::record(lost, &inputs);
             }
         }
         Self {
@@ -2451,6 +2451,8 @@ struct ChunkParseError {
     scope: Span,
     offset: usize,
     line: Option<usize>,
+    /// The first byte the reader could not accept.
+    problem: usize,
     exact_rejection: bool,
 }
 
@@ -2458,6 +2460,15 @@ struct ChunkParseError {
 struct ParsedDocuments {
     chunks: ManifestChunks,
     errors: Vec<ChunkParseError>,
+}
+
+impl ParsedDocuments {
+    /// Whether the reader refused the chunk that holds `span`: nothing in it is placed.
+    fn refused(&self, span: Span) -> bool {
+        self.errors
+            .iter()
+            .any(|err| err.scope.start <= span.start && span.end <= err.scope.end)
+    }
 }
 
 impl LayoutBuilder<'_> {
@@ -2811,6 +2822,7 @@ impl SyntaxContexts {
                         scope: Span::new(0, skeleton.text.len()),
                         offset: 0,
                         line: err.line,
+                        problem: err.offset.unwrap_or(0),
                         exact_rejection: false,
                     });
                 }
@@ -2856,6 +2868,7 @@ impl SyntaxContexts {
                         scope,
                         offset: chunk_start,
                         line: err.line,
+                        problem: chunk_start + err.offset.unwrap_or(0),
                         exact_rejection,
                     });
                 }

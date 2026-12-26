@@ -4138,6 +4138,399 @@ fn check_law(
     Ok(())
 }
 
+/// Optional lines the YAML reader refuses, or whose text nobody knows, cost the claims of the
+/// document only where they are printed, wherever they stand and however many optional blocks
+/// stand beside them.
+#[test]
+fn an_unreadable_arm_costs_only_the_documents_that_print_it() -> eyre::Result<()> {
+    const FIELDS: [&str; 8] = [
+        "serviceAccountName: a",
+        "schedulerName: a",
+        "subdomain: a",
+        "nodeName: a",
+        "priorityClassName: a",
+        "dnsPolicy: Default",
+        "restartPolicy: Always",
+        "hostname: a",
+    ];
+    let unknown_text = concat!(
+        "    {{- with .Values.text }}\n",
+        "    {{ tpl . $ | nindent 4 }}\n",
+        "    {{- end }}\n",
+    );
+    let refused_literal = concat!(
+        "  {{- if .Values.text }}\n",
+        "  runtimeClassName:{{ .Values.text }}\n",
+        "  {{- end }}\n",
+    );
+    for blocks in [0, 1, 4, 8] {
+        let optional: String = FIELDS.iter().take(blocks).enumerate().fold(
+            String::new(),
+            |mut text, (index, field)| {
+                let _ = write!(
+                    text,
+                    "  {{{{- if .Values.f{index} }}}}\n  {field}\n  {{{{- end }}}}\n"
+                );
+                text
+            },
+        );
+        let flags = |on: bool| {
+            (0..blocks)
+                .map(|index| (format!("f{index}"), json!(on)))
+                .collect::<serde_json::Map<_, _>>()
+        };
+        let defaults = coalesced(&json!({"text": ""}), &Value::Object(flags(false)));
+        let all_on = Value::Object(flags(true));
+        let mut cases = vec![
+            ("defaults".to_owned(), json!({}), true),
+            ("blocks".to_owned(), all_on.clone(), true),
+        ];
+        cases.extend(wrong_types("", &json!({})));
+        cases.extend(wrong_types("blocks-", &all_on));
+        let printed = (
+            "printed".to_owned(),
+            json!({"text": "- name: d\n  image: nginx"}),
+            true,
+        );
+        for (label, template, known) in [
+            (
+                "text before",
+                pod_with(&format!("{unknown_text}{optional}"), ""),
+                true,
+            ),
+            ("text after", pod_with(unknown_text, &optional), true),
+            (
+                "literal before",
+                pod_with(refused_literal, &optional),
+                false,
+            ),
+            ("literal after", pod_with(&optional, refused_literal), false),
+        ] {
+            let mut cases = cases.clone();
+            if known {
+                cases.push(printed.clone());
+            }
+            check_law(
+                &format!("{label}, {blocks} blocks"),
+                &template,
+                &defaults,
+                &cases,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The arm beside an unreadable one, a `fail` in or beside it, several of them, one in a loop and
+/// one inside another arm.
+#[test]
+fn an_unreadable_arm_leaves_the_arms_around_it_alone() -> eyre::Result<()> {
+    let item = "- name: d\n  image: nginx";
+    let with_else = pod_with(
+        indoc! {"
+            #
+                {{- if .Values.text }}
+                {{ tpl .Values.text $ | nindent 4 }}
+                {{- else }}
+                - name: e
+                  image: nginx
+                  stdin: {{ .Values.other }}
+                {{- end }}
+        "},
+        "",
+    );
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("else".to_owned(), json!({"other": "text"}), false),
+        ("printed".to_owned(), json!({"text": item}), true),
+        (
+            "printed, other arm not".to_owned(),
+            json!({"text": item, "other": "text"}),
+            true,
+        ),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    let defaults = json!({"text": "", "other": false});
+    check_law("else arm", &with_else, &defaults, &cases)?;
+
+    let with_fail = pod_with(
+        indoc! {r#"
+            #
+                {{- if .Values.text }}
+                {{- if eq .Values.text "no" }}{{ fail "no" }}{{ end }}
+                {{ tpl .Values.text $ | nindent 4 }}
+                {{- end }}
+                {{- if .Values.other }}{{ fail "other" }}{{ end }}
+        "#},
+        "",
+    );
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("fail inside".to_owned(), json!({"text": "no"}), false),
+        ("fail beside".to_owned(), json!({"other": true}), false),
+        (
+            "fail beside the printed arm".to_owned(),
+            json!({"text": item, "other": true}),
+            false,
+        ),
+        ("printed".to_owned(), json!({"text": item}), true),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    check_law("fail", &with_fail, &defaults, &cases)?;
+
+    let several = pod_with(
+        indoc! {"
+            #
+                {{- range .Values.items }}
+                {{ tpl . $ | nindent 4 }}
+                {{- end }}
+                {{- with .Values.text }}
+                {{ tpl . $ | nindent 4 }}
+                {{- end }}
+        "},
+        indoc! {"
+            #
+              {{- if .Values.outer }}
+              hostIPC: {{ .Values.other }}
+              {{- if .Values.inner }}
+              runtimeClassName:{{ .Values.inner }}
+              {{- end }} {{/* the outer block ends behind the inner one */}}
+              {{- end }}
+        "},
+    );
+    let defaults = json!({"text": "", "other": false, "items": [], "outer": false, "inner": ""});
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("text".to_owned(), json!({"text": item}), true),
+        ("items".to_owned(), json!({"items": [item]}), true),
+        ("outer".to_owned(), json!({"outer": true}), true),
+        ("inner alone".to_owned(), json!({"inner": "a"}), true),
+        (
+            "outer, other".to_owned(),
+            json!({"outer": true, "other": "text"}),
+            false,
+        ),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    cases.extend(wrong_types("outer-", &json!({"outer": true})));
+    cases.extend(wrong_types("inner alone-", &json!({"inner": "a"})));
+    check_law("several", &several, &defaults, &cases)
+}
+
+/// Helm splits a rendered file at its separator lines before it reads any YAML, so an unreadable
+/// arm costs the claims of its own document only.
+#[test]
+fn an_unreadable_arm_leaves_the_other_documents_alone() -> eyre::Result<()> {
+    let service = indoc! {"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: x
+        spec:
+          publishNotReadyAddresses: {{ .Values.other }}
+          ports:
+            - port: 80
+    "};
+    let pod = pod_with(
+        concat!(
+            "    {{- with .Values.text }}\n",
+            "    {{ tpl . $ | nindent 4 }}\n",
+            "    {{- end }}\n",
+        ),
+        "",
+    );
+    let defaults = json!({"text": "", "other": false, "service": true});
+    let item = "- name: d\n  image: nginx";
+    for (label, template) in [
+        ("after", format!("{pod}---\n{service}")),
+        ("before", format!("{service}---\n{pod}")),
+        (
+            "optional neighbour",
+            format!("{pod}{{{{- if .Values.service }}}}\n---\n{service}{{{{- end }}}}\n"),
+        ),
+    ] {
+        let mut cases = vec![
+            ("defaults".to_owned(), json!({}), true),
+            ("other".to_owned(), json!({"other": "text"}), false),
+            ("printed".to_owned(), json!({"text": item}), true),
+        ];
+        cases.push((
+            "printed, other".to_owned(),
+            json!({"text": item, "other": "text"}),
+            false,
+        ));
+        cases.extend(wrong_types("", &json!({})));
+        check_law(label, &template, &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+/// A serialized block that stands before an unreadable arm keeps its own reading: the reader stops
+/// at the arm, not for want of the block's text.
+#[test]
+fn an_unreadable_arm_leaves_the_serialized_blocks_before_it_alone() -> eyre::Result<()> {
+    let after = indoc! {r#"
+        #
+        {{- with .Values.context }}
+          securityContext:
+        {{- with .user }}
+            runAsUser: {{ . }}
+        {{- end }}
+        {{ toYaml (omit . "user") | indent 4 }}
+        {{- end }}
+          hostIPC: {{ .Values.last }}
+        {{- with .Values.text }}
+          {{- tpl . $ | nindent 2 }}
+        {{- end }}
+    "#};
+    let defaults = json!({"context": {}, "last": false, "text": ""});
+    let printed = json!({"context": {"user": 3, "runAsGroup": 4}});
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("last".to_owned(), json!({"last": "text"}), false),
+        ("printed".to_owned(), printed.clone(), true),
+        (
+            "printed, last".to_owned(),
+            coalesced(&printed, &json!({"last": "text"})),
+            false,
+        ),
+        (
+            "text".to_owned(),
+            json!({"text": "hostname: a", "context": {"runAsGroup": 4}}),
+            true,
+        ),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    cases.extend(wrong_types("printed, ", &printed));
+    check_law("serialized block", &pod_with("", after), &defaults, &cases)
+}
+
+/// Entries whose parent another test prints are each unreadable without it, one after the other.
+#[test]
+fn a_run_of_entries_without_their_parent_costs_nothing_where_none_is_printed() -> eyre::Result<()> {
+    let after = indoc! {r#"
+        {{- if .Values.open }}
+          affinity:
+        {{- end }}
+        {{- with .Values.node }}
+            nodeAffinity: {{ toYaml . | nindent 6 }}
+        {{- end }}
+        {{- if eq .Values.pod "hard" }}
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution: []
+        {{- end }}
+        {{- if eq .Values.pod "soft" }}
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution: []
+        {{- end }}
+          hostIPC: {{ .Values.last }}
+    "#};
+    let defaults = json!({"open": false, "node": {}, "pod": "", "last": false});
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("last".to_owned(), json!({"last": "text"}), false),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    for pod in ["hard", "soft"] {
+        let printed = json!({"open": true, "pod": pod});
+        cases.push((format!("{pod}, open"), printed.clone(), true));
+        cases.extend(wrong_types(&format!("{pod}, open, "), &printed));
+    }
+    check_law("affinity", &pod_with("", after), &defaults, &cases)
+}
+
+/// Spaces between an action and the end of its line are part of no block and of no entry.
+#[test]
+fn spaces_behind_an_action_do_not_multiply_the_layouts() -> eyre::Result<()> {
+    const BLOCKS: usize = 7;
+    let containers = (0..BLOCKS)
+        .map(|index| {
+            format!(
+                concat!(
+                    "    {{{{- if .Values.block{index} }}}} {{{{- /* a comment */}}}} \n",
+                    "    - name: c{index}\n",
+                    "      image: nginx\n",
+                    "      stdin: {{{{ .Values.stdin }}}}\n",
+                    "    {{{{- end }}}} \n",
+                ),
+                index = index,
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let mut defaults = json!({"stdin": false});
+    if let Some(entries) = defaults.as_object_mut() {
+        entries.extend((0..BLOCKS).map(|index| (format!("block{index}"), json!(false))));
+    }
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("stdin, no block".to_owned(), json!({"stdin": "text"}), true),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    for index in [0, BLOCKS - 1] {
+        let block = format!("block{index}");
+        let printed = json!({ block.as_str(): true });
+        cases.push((block.clone(), printed.clone(), true));
+        cases.push((
+            format!("{block}, stdin"),
+            json!({ block.as_str(): true, "stdin": "text" }),
+            false,
+        ));
+        cases.extend(wrong_types(&format!("{block}, "), &printed));
+    }
+    check_law("spaces", &pod_with(&containers, ""), &defaults, &cases)
+}
+
+/// Choices inside a token do not multiply the layouts of a file, whatever the values print there.
+#[test]
+fn choices_inside_a_token_leave_the_file_typed() -> eyre::Result<()> {
+    const HELPERS: usize = 8;
+    let containers = (0..HELPERS)
+        .map(|index| {
+            format!(
+                concat!(
+                    "    - name: c{index}\n",
+                    "      image: {{{{ if .Values.registry{index} }}}}",
+                    "{{{{ printf \"%s/%s\" .Values.registry{index} .Values.image }}}}",
+                    "{{{{ else }}}}{{{{ printf \"%s\" .Values.image }}}}{{{{ end }}}}\n",
+                ),
+                index = index,
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let mut defaults = json!({"image": "nginx"});
+    if let Some(entries) = defaults.as_object_mut() {
+        entries.extend((0..HELPERS).map(|index| (format!("registry{index}"), json!(""))));
+    }
+    let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+    cases.extend(wrong_types("", &json!({})));
+    for index in [0, HELPERS - 1] {
+        let registry = format!("registry{index}");
+        for (name, text, helm) in [
+            ("word", json!("quay.io"), true),
+            ("list", json!(["quay.io"]), false),
+            ("pair", json!("a: b"), false),
+        ] {
+            cases.push((
+                format!("{registry}, {name}"),
+                json!({ registry.as_str(): text }),
+                helm,
+            ));
+        }
+        cases.extend(wrong_types(
+            &format!("{registry}, "),
+            &json!({ registry.as_str(): "quay.io" }),
+        ));
+    }
+    check_law(
+        "image helpers",
+        &pod_with(&containers, ""),
+        &defaults,
+        &cases,
+    )
+}
+
 /// The lines a block scalar opens with can depend on the values: the text differs, but every path
 /// of the file stays where it is.
 #[test]
@@ -4259,7 +4652,8 @@ fn choices_inside_a_block_scalar_leave_the_file_typed() -> eyre::Result<()> {
 }
 
 /// Helm deletes `<no value>` from a rendered file. A missing value costs no other claim of its
-/// file: the choices beside it stay regions of one layout.
+/// file: the choices beside it stay regions of one layout, and an arm the reader refuses is found
+/// at its place in the text that is left.
 #[test]
 fn a_missing_value_leaves_the_rest_of_its_file_typed() -> eyre::Result<()> {
     const OPTIONS: usize = 6;
@@ -4276,11 +4670,14 @@ fn a_missing_value_leaves_the_rest_of_its_file_typed() -> eyre::Result<()> {
         })
         .collect::<Vec<_>>()
         .concat();
-    let after = indoc! {"
+    let after = indoc! {r#"
         {{- with .Values.prio }}
           priorityClassName: {{ . }}
         {{- end }}
-    "};
+        {{- if .Values.broken }}
+          schedulerName: "x
+        {{- end }}
+    "#};
     let template = pod_with("", after).replacen(
         "spec:\n",
         &format!(
@@ -4305,7 +4702,12 @@ fn a_missing_value_leaves_the_rest_of_its_file_typed() -> eyre::Result<()> {
     ];
     cases.extend(wrong_types("", &json!({})));
     cases.extend(wrong_types("options, ", &printed));
-    check_law("missing value", &template, &json!({"prio": ""}), &cases)
+    check_law(
+        "missing value",
+        &template,
+        &json!({"prio": "", "broken": false}),
+        &cases,
+    )
 }
 
 /// The start of a container behind which each spelling below prints its lists.

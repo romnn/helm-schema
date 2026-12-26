@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  hostPID: {{ .Values.hostPID }}
+  containers:
+    - name: c
+      image: nginx
+    {{- with .Values.sidecars }}
+    {{ tpl . $ }}
+    {{- end }}
+    {{- if .Values.proxy }}
+    - name: proxy
+      image: nginx
+    {{- end }}
+    {{- if .Values.metrics }}
+    - name: metrics
+      image: nginx
+    {{- end }}
+    {{- if .Values.backup }}
+    - name: backup
+      image: nginx
+    {{- end }}
+    {{- if .Values.audit }}
+    - name: audit
+      image: nginx
+    {{- end }}
+    {{- if .Values.cache }}
+    - name: cache
+      image: nginx
+    {{- end }}
+    {{- if .Values.debug }}
+    - name: debug
+      image: nginx
+    {{- end }}
+  hostNetwork: {{ .Values.hostNetwork }}

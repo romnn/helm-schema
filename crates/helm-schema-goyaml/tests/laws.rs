@@ -651,6 +651,7 @@ fn run_bytes(input: &[u8], cuts: &[usize]) -> Run {
                     kind: helm_schema_goyaml::ErrorKind::Reader,
                     line: 0,
                     message: "invalid test partition".to_owned(),
+                    index: None,
                 });
             };
             reader.push_bytes(chunk, &mut sink)?;

@@ -39,6 +39,8 @@ pub struct Error {
     pub line: usize,
     /// Diagnostic without the common `yaml:` prefix.
     pub message: String,
+    /// Characters decoded before the problem, where the layer knows its position.
+    pub index: Option<usize>,
 }
 
 impl Error {
@@ -52,6 +54,12 @@ impl Error {
     #[must_use]
     pub fn line(&self) -> usize {
         self.line
+    }
+
+    /// Returns the number of characters decoded before the problem, when known.
+    #[must_use]
+    pub fn index(&self) -> Option<usize> {
+        self.index
     }
 }
 

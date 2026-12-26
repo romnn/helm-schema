@@ -1000,6 +1000,7 @@ pub(crate) fn json_error(message: impl Into<String>) -> Error {
         kind: ErrorKind::Json,
         line: 0,
         message: message.into(),
+        index: None,
     }
 }
 

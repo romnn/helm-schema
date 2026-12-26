@@ -182,6 +182,7 @@ pub fn neutral_manifest_in_safe_text(
     span: Span,
     repeatable: bool,
 ) -> bool {
+    let span = past_trailing_spaces(text, span, repeatable);
     let span = normalize_shifted_span(text, span, repeatable);
     let Span { start: a, end: b } = span;
     if a > b || b > text.len() {
@@ -711,6 +712,34 @@ pub fn text_is_safe_for_neutral(text: &str) -> bool {
         }
     }
     !text.lines().any(|line| line.starts_with('%'))
+}
+
+/// Moves the bounds of a span over the spaces that end their lines (`{{ end }} ` or
+/// `{{ if }} {{/* */}}`). Behind other text of the line such spaces are part of no path, so the
+/// text has the same nodes without either span. They can end the last line of a block scalar
+/// that stands before them; that changes its value only.
+fn past_trailing_spaces(text: &str, span: Span, repeatable: bool) -> Span {
+    if span.start >= span.end || has_whole_line_bounds(text, span, repeatable) {
+        return span;
+    }
+    let line_end = |at: usize| {
+        let rest = text.get(at..)?;
+        let spaces = rest.len() - rest.trim_start_matches(' ').len();
+        matches!(rest.as_bytes().get(spaces), None | Some(&b'\n')).then_some(at + spaces)
+    };
+    let behind_text = |at: usize| {
+        text.get(..at)
+            .and_then(|before| before.trim_end_matches(' ').bytes().next_back())
+            .is_some_and(|byte| !is_ascii_yaml_space(byte))
+    };
+    match (line_end(span.start), line_end(span.end)) {
+        (Some(start), Some(end))
+            if behind_text(span.start) && (!repeatable || behind_text(span.end)) =>
+        {
+            Span::new(start, end)
+        }
+        _ => span,
+    }
 }
 
 /// Shifts a span whose start and end both sit after the same `k > 0` leading spaces on a line

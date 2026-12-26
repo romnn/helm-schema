@@ -1172,5 +1172,6 @@ fn parser_error(message: &str, problem: Mark, context: Option<Mark>) -> Error {
             problem.line
         },
         message: message.to_owned(),
+        index: Some(problem.index),
     }
 }

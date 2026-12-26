@@ -429,13 +429,15 @@ fn build_skeleton(
     Ok(Skeleton { text, segments })
 }
 
-/// Failure while recovering YAML ownership, with go-yaml's 1-based error line when known.
+/// Failure while recovering YAML ownership, with the place go-yaml reports when known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnershipError {
     /// Why ownership could not be recovered.
     pub uncertainty: LayoutUncertainty,
     /// Displayed 1-based line number from go-yaml, when the reader reported one.
     pub line: Option<usize>,
+    /// The byte offset of the token the reader could not accept, when known.
+    pub offset: Option<usize>,
 }
 
 /// Parses a skeleton and maps its structural nodes to pieces.
@@ -577,9 +579,10 @@ fn ownership_with_error(
     skeleton: Skeleton,
     first_only: bool,
 ) -> Result<YamlOwnership, OwnershipError> {
-    let no_line = |uncertainty| OwnershipError {
+    let unplaced = |uncertainty| OwnershipError {
         uncertainty,
         line: None,
+        offset: None,
     };
     // Reader marks count characters; ASCII text needs no table to turn them into bytes.
     let offsets: Vec<usize> = if skeleton.text.is_ascii() {
@@ -615,16 +618,20 @@ fn ownership_with_error(
         let rest = skeleton.text.get(byte(base)..).unwrap_or_default();
         scratch.tokens.clear();
         scratch.events.clear();
-        read_first_document(rest, has_comments, &mut scratch.tokens, &mut scratch.events)?;
+        read_first_document(rest, has_comments, &mut scratch.tokens, &mut scratch.events).map_err(
+            |err| OwnershipError {
+                uncertainty: LayoutUncertainty::Parse,
+                line: (err.line() > 0).then_some(err.line()),
+                offset: err.index().map(|index| byte(base + index)),
+            },
+        )?;
         let at = |mark: Mark| byte(base + mark.index);
-        let Some(end) = tree
-            .document(
-                (&scratch.tokens, &scratch.events),
-                &at,
-                &skeleton.text,
-                has_comments,
-            )
-            .map_err(no_line)?
+        let Some(end) = tree.document(
+            (&scratch.tokens, &scratch.events),
+            &at,
+            &skeleton.text,
+            has_comments,
+        )?
         else {
             break;
         };
@@ -637,8 +644,8 @@ fn ownership_with_error(
     let mut blocks = Vec::new();
     let flatten_result = tree.flatten(&skeleton, &mut nodes, &mut blocks, scratch);
     scratch.drafts = tree.drafts;
-    flatten_result.map_err(no_line)?;
-    let computed_keys = computed_merge_keys(&nodes, &skeleton).map_err(no_line)?;
+    flatten_result.map_err(unplaced)?;
+    let computed_keys = computed_merge_keys(&nodes, &skeleton)?;
     Ok(YamlOwnership {
         skeleton,
         nodes,
@@ -728,7 +735,7 @@ fn read_first_document(
     collect_other_tokens: bool,
     tokens: &mut Vec<SlimToken>,
     events: &mut Vec<SlimEvent>,
-) -> Result<(), OwnershipError> {
+) -> Result<(), helm_schema_goyaml::Error> {
     let mut reader = Reader::syntax_only();
     let mut observe = |syntax: Syntax<'_>| {
         match syntax {
@@ -798,15 +805,8 @@ fn read_first_document(
         }
         Ok(())
     };
-    let parse_error = |err: helm_schema_goyaml::Error| OwnershipError {
-        uncertainty: LayoutUncertainty::Parse,
-        line: (err.line() > 0).then_some(err.line()),
-    };
-    reader
-        .push_str_syntax(text, &mut observe)
-        .map_err(parse_error)?;
-    reader.finish_syntax(&mut observe).map_err(parse_error)?;
-    Ok(())
+    reader.push_str_syntax(text, &mut observe)?;
+    reader.finish_syntax(&mut observe)
 }
 
 fn push(
@@ -949,12 +949,17 @@ impl Tree {
         at: &impl Fn(Mark) -> usize,
         text: &str,
         has_comments: bool,
-    ) -> Result<Option<Mark>, LayoutUncertainty> {
+    ) -> Result<Option<Mark>, OwnershipError> {
         let mut index = TokenIndex::new(tokens, at, has_comments);
         let mut stack: Vec<Frame> = Vec::new();
         let mut document = None;
         for &SlimEvent { kind, start, end } in events {
             let (start, end_offset) = (at(start), at(end));
+            let refused = |uncertainty| OwnershipError {
+                uncertainty,
+                line: None,
+                offset: Some(start),
+            };
             match kind {
                 SlimEventKind::Stream => {}
                 SlimEventKind::DocumentStart => {
@@ -964,7 +969,7 @@ impl Tree {
                 }
                 SlimEventKind::DocumentEnd { implicit } => {
                     let Some(node) = document else {
-                        return Err(LayoutUncertainty::Parse);
+                        return Err(refused(LayoutUncertainty::Parse));
                     };
                     if !implicit {
                         let marker = self.push(Some(node), YamlNodeKind::DocumentEnd, false, start);
@@ -976,21 +981,25 @@ impl Tree {
                     }
                     return Ok(Some(end));
                 }
-                SlimEventKind::Alias => return Err(LayoutUncertainty::TagOrAlias),
+                SlimEventKind::Alias => return Err(refused(LayoutUncertainty::TagOrAlias)),
                 SlimEventKind::Scalar { style, tagged } => {
-                    untagged(tagged)?;
-                    self.scalar(&mut stack, &mut index, style, (start, end_offset), text)?;
+                    untagged(tagged).map_err(refused)?;
+                    self.scalar(&mut stack, &mut index, style, (start, end_offset), text)
+                        .map_err(refused)?;
                 }
                 SlimEventKind::MappingStart { tagged } => {
-                    untagged(tagged)?;
-                    self.open_collection(&mut stack, &mut index, true, start)?;
+                    untagged(tagged).map_err(refused)?;
+                    self.open_collection(&mut stack, &mut index, true, start)
+                        .map_err(refused)?;
                 }
                 SlimEventKind::SequenceStart { tagged } => {
-                    untagged(tagged)?;
-                    self.open_collection(&mut stack, &mut index, false, start)?;
+                    untagged(tagged).map_err(refused)?;
+                    self.open_collection(&mut stack, &mut index, false, start)
+                        .map_err(refused)?;
                 }
                 SlimEventKind::CollectionEnd => {
-                    self.close_collection(&mut stack, end_offset, text)?;
+                    self.close_collection(&mut stack, end_offset, text)
+                        .map_err(refused)?;
                 }
             }
         }
@@ -1488,7 +1497,7 @@ fn block_header(text: &str) -> Option<BlockHeader> {
 fn computed_merge_keys(
     nodes: &[YamlNode],
     skeleton: &Skeleton,
-) -> Result<Vec<usize>, LayoutUncertainty> {
+) -> Result<Vec<usize>, OwnershipError> {
     let mut computed = Vec::new();
     for (index, key) in nodes.iter().enumerate() {
         if !key.key || key.kind != YamlNodeKind::Scalar(ScalarStyle::Plain) {
@@ -1503,7 +1512,11 @@ fn computed_merge_keys(
             continue;
         }
         if spelling == MergeKeySpelling::Literal {
-            return Err(LayoutUncertainty::MergeKey);
+            return Err(OwnershipError {
+                uncertainty: LayoutUncertainty::MergeKey,
+                line: None,
+                offset: Some(key.span.start),
+            });
         }
         computed.push(index);
     }

@@ -989,22 +989,24 @@ fn safe_literal_lt(text: &str, offset: usize) -> bool {
 pub(super) fn literal(states: States, text: &str, memo: &PredicateMemo) -> States {
     let mut result = BTreeMap::new();
     for (state, condition) in states {
-        let next = text
-            .char_indices()
-            .try_fold(state, |state, (offset, character)| {
-                match (state, character) {
-                    (LexicalState::PlainStart | LexicalState::FlowPlainStart, '"') => {
-                        Some(LexicalState::Double)
-                    }
-                    _ => state
-                        .step_char(character, character == '<' && safe_literal_lt(text, offset)),
-                }
-            });
-        if let Some(state) = next {
+        if let Some(state) = literal_end(state, text) {
             merge(&mut result, state, condition, memo);
         }
     }
     result
+}
+
+/// The state after `text`, or `None` where the states do not describe it.
+pub(super) fn literal_end(start: LexicalState, text: &str) -> Option<LexicalState> {
+    text.char_indices()
+        .try_fold(start, |state, (offset, character)| {
+            match (state, character) {
+                (LexicalState::PlainStart | LexicalState::FlowPlainStart, '"') => {
+                    Some(LexicalState::Double)
+                }
+                _ => state.step_char(character, character == '<' && safe_literal_lt(text, offset)),
+            }
+        })
 }
 
 pub(super) fn input(states: States, path: &ValuesPath, memo: &PredicateMemo) -> States {
