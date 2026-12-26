@@ -1475,30 +1475,41 @@ fn local_nil_fallback_reassignment_preserves_truthy_union() -> eyre::Result<()> 
     );
     assert!(!condition.contains_approximation(), "{condition:?}");
 
-    // Which arm is written first does not matter, only what holds. Helm agrees on 60 values files:
-    // `enabled` absent, null, `false`, `true`, "" or "text", five versions, `replicas` 1 or "many".
-    let memo = helm_schema_core::PredicateMemo::new();
-    let enabled = Predicate::from(Guard::Truthy {
-        path: ValuesPath::parse("feature.enabled"),
-    });
-    let unset = Predicate::from(Guard::Eq {
-        path: ValuesPath::parse("feature.enabled"),
-        value: GuardValue::Null,
-    });
-    assert!(
-        memo.exactly_implies(&enabled, &condition),
-        "a switched feature is printed for every version: {condition:?}"
-    );
-    let not_switched = Predicate::all(vec![condition.clone(), enabled.negated()]);
-    assert!(
-        memo.exactly_implies(&not_switched, &unset),
-        "`false` is no missing value: {condition:?}"
-    );
-    assert!(
-        memo.may_be_true(not_switched) && !memo.exactly_implies(&unset, &condition),
-        "without a value the version decides: {condition:?}"
-    );
-    Ok(())
+    // Which arm is written first does not matter, only what holds. Helm prints the Deployment for
+    // the same values.
+    let feature = |enabled: Option<serde_json::Value>| {
+        enabled.map_or_else(
+            || serde_json::json!({}),
+            |enabled| serde_json::json!({"enabled": enabled}),
+        )
+    };
+    let switches = [
+        (feature(None), None),
+        (feature(Some(serde_json::Value::Null)), None),
+        (feature(Some(false.into())), Some(false)),
+        (feature(Some("".into())), Some(false)),
+        (feature(Some(true.into())), Some(true)),
+        (feature(Some("text".into())), Some(true)),
+    ];
+    let versions = [
+        ("2.0.0", false),
+        ("3.0.0", true),
+        ("3.1.0", true),
+        ("x", false),
+        ("", false),
+    ];
+    let verdicts = switches
+        .iter()
+        .flat_map(|(feature, switched)| {
+            versions.map(|(version, reached)| {
+                (
+                    serde_json::json!({"feature": feature, "version": version}),
+                    switched.unwrap_or(reached),
+                )
+            })
+        })
+        .collect::<Vec<_>>();
+    crate::tests::guard_oracle::assert_helm_verdicts(&condition, &verdicts)
 }
 
 /// Go's `eq` aborts on two valid operands of different basic kinds and never on a nil one

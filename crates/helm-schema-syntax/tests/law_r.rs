@@ -2501,11 +2501,12 @@ fn random_documents_with_optional_regions(rng: &mut FuzzRng) -> String {
                 _ => format!("k{index}: 1"),
             };
             let marks = mark(rng);
-            text.push_str(&if in_front {
-                format!("{marks}{line}\n")
+            let (front, behind) = if in_front {
+                (marks.as_str(), "")
             } else {
-                format!("{line}{marks}\n")
-            });
+                ("", marks.as_str())
+            };
+            text.extend([front, line.as_str(), behind, "\n"]);
         }
         if open {
             text.push_str("]]");

@@ -786,21 +786,31 @@ fn a_dependency_global_condition_does_not_depend_on_where_its_negations_stand() 
         ]),
         Predicate::all(vec![not_any(own_chosen), not_any(with_action(&shared))]),
     ];
-    let projected = forms
-        .iter()
-        .map(super::validity_ok_condition)
-        .collect::<Option<Vec<_>>>()
-        .ok_or_eyre("a form that cannot be carried over")?;
-    let [first, others @ ..] = projected.as_slice() else {
-        eyre::bail!("no form");
+    let values = |own: &str, shared: &str, root: &str| {
+        serde_json::json!({
+            "child": {
+                "auth": {"password": own},
+                "global": {"auth": {"password": shared}}
+            },
+            "global": {"auth": {"password": root}}
+        })
     };
-    for other in others {
-        sim_assert_eq!(have: other, want: first);
-    }
-    let sources = ["global.auth.password", "child.global.auth.password"].map(ValuesPath::parse);
-    let paths = first.0.value_paths();
-    for path in sources.iter().chain([&own]) {
-        assert!(paths.contains(path), "{path:?} in {paths:?}");
+    // The bound holds where no password has an action. Which one is chosen is known only from
+    // above, so an action in the own one alone is enough to leave it.
+    let verdicts = [
+        (values("", "", ""), true),
+        (values("a", "", ""), true),
+        (values("a", "b", "c"), true),
+        (values("{{ .x }}", "", ""), false),
+        (values("{{ .x }}", "b", ""), false),
+        (values("", "{{ .x }}", ""), false),
+        (values("", "", "{{ .x }}"), false),
+    ];
+    for form in &forms {
+        let (bound, exact) =
+            super::validity_ok_condition(form).ok_or_eyre("a form that cannot be carried over")?;
+        assert!(!exact, "{form:?}");
+        crate::tests::guard_oracle::assert_helm_verdicts(&bound.predicate(), &verdicts)?;
     }
     Ok(())
 }
