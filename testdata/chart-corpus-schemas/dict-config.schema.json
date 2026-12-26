@@ -4,49 +4,6 @@
   "allOf": [
     {
       "if": {
-        "properties": {
-          "podDisruptionBudget": {
-            "$ref": "#/definitions/constrains~1enabled:t"
-          }
-        },
-        "required": [
-          "podDisruptionBudget"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "podDisruptionBudget": {
-                "required": [
-                  "minAvailable"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "podDisruptionBudget": {
-                "additionalProperties": {},
-                "properties": {
-                  "minAvailable": {
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1ingress+ingress=null"
@@ -139,9 +96,6 @@
                     "$ref": "#/definitions/constrains~1ingress.className"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1group-1"
-                  },
-                  {
                     "$ref": "#/definitions/constrains~1group-0"
                   }
                 ]
@@ -199,9 +153,6 @@
                     "type": "object"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1group-1"
-                  },
-                  {
                     "$ref": "#/definitions/constrains~1group-0"
                   }
                 ]
@@ -228,22 +179,6 @@
     "constrains/group-0": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress.className@9"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress.className@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress.className@7"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress.className@8"
-        }
-      ]
-    },
-    "constrains/group-1": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1ingress.className@10"
         },
         {
@@ -262,10 +197,22 @@
           "$ref": "#/definitions/constrains~1ingress.className@3"
         },
         {
+          "$ref": "#/definitions/constrains~1ingress.className@9"
+        },
+        {
           "$ref": "#/definitions/constrains~1ingress.className@4"
         },
         {
           "$ref": "#/definitions/constrains~1ingress.className@5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className@6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className@7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.className@8"
         }
       ]
     },
@@ -2054,7 +2001,7 @@
       "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
       "type": "string"
     },
-    "values/podDisruptionBudget/oneOf/anyOf/integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more": {
+    "values/podDisruptionBudget/oneOf/anyOf/integer+string;pattern-t-0+anyOf/object+string+string;pattern-t-1": {
       "oneOf": [
         {
           "anyOf": [
@@ -2064,15 +2011,6 @@
             },
             {
               "type": "object"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
-            },
-            {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
             },
             {
               "allOf": [
@@ -2133,15 +2071,6 @@
             },
             {
               "type": "integer"
-            },
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
-            },
-            {
-              "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
             }
           ]
         }
@@ -2421,18 +2350,30 @@
               "minAvailable": {
                 "anyOf": [
                   {
+                    "type": "object"
+                  },
+                  {
                     "pattern": "[\\r\\n]",
                     "type": "string"
+                  },
+                  {
+                    "type": "null"
                   },
                   {
                     "pattern": "<no value>",
                     "type": "string"
                   },
                   {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
                   },
                   {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+string;pattern-t-0+anyOf~1object+string+string;pattern-t-1"
                   }
                 ]
               }
@@ -2536,15 +2477,27 @@
               "maxUnavailable": {
                 "anyOf": [
                   {
+                    "type": "object"
+                  },
+                  {
                     "pattern": "[\\r\\n]",
                     "type": "string"
+                  },
+                  {
+                    "type": "null"
                   },
                   {
                     "pattern": "<no value>",
                     "type": "string"
                   },
                   {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
                   },
                   {
                     "not": {
@@ -2552,7 +2505,7 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+null+string;pattern-t-0+string;pattern-t-a-za-z0-9+1more+1more"
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+string;pattern-t-0+anyOf~1object+string+string;pattern-t-1"
                   }
                 ]
               }

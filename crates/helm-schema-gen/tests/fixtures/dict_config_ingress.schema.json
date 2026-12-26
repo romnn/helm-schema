@@ -18,9 +18,6 @@
           },
           {
             "$ref": "#/definitions/helm-condition-0"
-          },
-          {
-            "$ref": "#/definitions/helm-condition-1"
           }
         ]
       },
@@ -89,13 +86,10 @@
             "$ref": "#/definitions/helm-condition-0"
           },
           {
-            "$ref": "#/definitions/helm-condition-1"
+            "$ref": "#/definitions/helm-condition-131"
           },
           {
             "$ref": "#/definitions/helm-condition-132"
-          },
-          {
-            "$ref": "#/definitions/helm-condition-133"
           }
         ]
       },
@@ -134,9 +128,13 @@
       }
     },
     "helm-condition-1": {
-      "$ref": "#/definitions/helm-condition-0"
+      "not": {
+        "enum": [
+          null
+        ]
+      }
     },
-    "helm-condition-131": {
+    "helm-condition-130": {
       "not": {
         "anyOf": [
           {
@@ -181,7 +179,7 @@
         ]
       }
     },
-    "helm-condition-132": {
+    "helm-condition-131": {
       "anyOf": [
         {
           "properties": {
@@ -457,11 +455,11 @@
           "type": "object"
         },
         {
-          "$ref": "#/definitions/helm-condition-131"
+          "$ref": "#/definitions/helm-condition-130"
         }
       ]
     },
-    "helm-condition-133": {
+    "helm-condition-132": {
       "anyOf": [
         {
           "properties": {
@@ -744,14 +742,7 @@
       ]
     },
     "helm-condition-2": {
-      "not": {
-        "enum": [
-          null
-        ]
-      }
-    },
-    "helm-condition-3": {
-      "$ref": "#/definitions/helm-condition-2"
+      "$ref": "#/definitions/helm-condition-1"
     },
     "helm-value-pattern-0": {
       "pattern": "^(?:(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]|[\\x3a](?:[\\x3a])*[\\x21-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e]))*(?:|[\\x3a](?:[\\x3a])*))$",
@@ -2059,10 +2050,10 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/helm-condition-2"
+                "$ref": "#/definitions/helm-condition-1"
               },
               {
-                "$ref": "#/definitions/helm-condition-3"
+                "$ref": "#/definitions/helm-condition-2"
               }
             ]
           },
@@ -2199,10 +2190,10 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/helm-condition-2"
+                "$ref": "#/definitions/helm-condition-1"
               },
               {
-                "$ref": "#/definitions/helm-condition-3"
+                "$ref": "#/definitions/helm-condition-2"
               }
             ]
           },
@@ -2271,10 +2262,10 @@
                 "type": "object"
               },
               {
-                "$ref": "#/definitions/helm-condition-2"
+                "$ref": "#/definitions/helm-condition-1"
               },
               {
-                "$ref": "#/definitions/helm-condition-3"
+                "$ref": "#/definitions/helm-condition-2"
               }
             ]
           },

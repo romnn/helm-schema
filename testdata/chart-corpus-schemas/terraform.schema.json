@@ -30,7 +30,7 @@
               "$ref": "#/definitions/constrains~1global.enabled:t@2"
             },
             "then": {
-              "$ref": "#/definitions/when~1syncWorkspace.enabled:t~1then~1any~1else~1syncWorkspace.enabled=-"
+              "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t"
             }
           }
         ]
@@ -40,6 +40,20 @@
         "properties": {
           "fullnameOverride": {
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "global": {
+            "description": "global holds values that affect multiple components of the chart.",
+            "type": "object"
           }
         }
       }
@@ -65,7 +79,7 @@
               "$ref": "#/definitions/constrains~1nameOverride:t@2"
             },
             {
-              "$ref": "#/definitions/when~1syncWorkspace.enabled:t~1then~1any~1else~1syncWorkspace.enabled=-"
+              "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t"
             }
           ]
         }
@@ -75,20 +89,6 @@
         "properties": {
           "nameOverride": {
             "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@4"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "global": {
-            "description": "global holds values that affect multiple components of the chart.",
-            "type": "object"
           }
         }
       }
@@ -138,26 +138,146 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride=true@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@5"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride=null@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride:t"
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "anyOf": [
+                  false,
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1nameOverride@9"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-8"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@9"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@10"
+                  },
+                  {
+                    "not": {
+                      "$ref": "#/definitions/constrains~1nameOverride@11"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-8"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1group-10"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-8"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@12"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@7"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@5"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-9"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-11"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride@9"
+                  },
+                  {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride@10"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1nameOverride@4"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-8"
+                  }
+                ]
               },
               {
                 "anyOf": [
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1nameOverride@12"
+                      },
+                      {
                         "$ref": "#/definitions/constrains~1nameOverride@8"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride"
@@ -173,13 +293,16 @@
                   {
                     "allOf": [
                       {
+                        "$ref": "#/definitions/constrains~1nameOverride@12"
+                      },
+                      {
                         "$ref": "#/definitions/constrains~1nameOverride@8"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride@6"
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                        "$ref": "#/definitions/constrains~1nameOverride=true"
                       },
                       {
                         "$ref": "#/definitions/constrains~1nameOverride"
@@ -191,19 +314,52 @@
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
                       }
                     ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+nameOverride=false+2more"
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride=true"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-6"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-7"
+                      }
+                    ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@12"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.enabled:t+nameOverride+nameOverride:t+syncWorkspace+1more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global.enabled:t+nameOverride+nameOverride:t+5more@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global.enabled:t+nameOverride+nameOverride:t+5more"
               }
             ]
           },
@@ -217,46 +373,20 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-1"
+                        "$ref": "#/definitions/constrains~1global.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-3"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-6"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t"
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-0"
@@ -282,82 +412,10 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global.enabled:t+nameOverride+nameOverride:t+5more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-4"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-1"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-6"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t"
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
                       },
                       {
                         "$ref": "#/definitions/constrains~1group-0"
@@ -373,20 +431,49 @@
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-5"
+                        "$ref": "#/definitions/constrains~1global.enabled:t@2"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-2"
+                        "$ref": "#/definitions/constrains~1group-4"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
                       },
                       {
                         "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-1"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-1"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
                       },
                       {
                         "$ref": "#/definitions/constrains~1fullnameOverride:t"
@@ -395,7 +482,7 @@
                         "$ref": "#/definitions/constrains~1global.enabled:t"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1group-3"
+                        "$ref": "#/definitions/constrains~1group-4"
                       }
                     ]
                   }
@@ -509,13 +596,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
@@ -566,13 +647,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
@@ -604,13 +679,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
@@ -669,13 +738,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
@@ -734,13 +797,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
@@ -772,13 +829,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
@@ -930,13 +981,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
@@ -987,13 +1032,7 @@
             "type": "object"
           },
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
@@ -1025,13 +1064,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+            "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
@@ -1089,28 +1122,12 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1CACerts:t"
-              },
-              {
                 "anyOf": [
                   {
                     "properties": {
                       "CACerts": {
                         "enum": [
                           null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "CACerts"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "CACerts": {
-                        "enum": [
-                          ""
                         ]
                       }
                     },
@@ -1144,63 +1161,9 @@
                     }
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "syncWorkspace": {
-                        "properties": {
-                          "sensitiveVariables": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "sensitiveVariables"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "syncWorkspace"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "syncWorkspace": {
-                          "properties": {
-                            "sensitiveVariables": {}
-                          },
-                          "required": [
-                            "sensitiveVariables"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "syncWorkspace"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1CACerts:t"
               }
             ]
           },
@@ -1251,42 +1214,58 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "not": {
-                  "properties": {
-                    "fullnameOverride": {
-                      "type": "string"
-                    }
+                "anyOf": [
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "sensitiveVariables": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "sensitiveVariables"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
                   },
-                  "required": [
-                    "fullnameOverride"
-                  ],
-                  "type": "object"
-                }
+                  {
+                    "not": {
+                      "properties": {
+                        "syncWorkspace": {
+                          "properties": {
+                            "sensitiveVariables": {}
+                          },
+                          "required": [
+                            "sensitiveVariables"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "syncWorkspace"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               }
             ]
           },
@@ -1321,7 +1300,30 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@4"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "properties": {
+                    "fullnameOverride": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "fullnameOverride"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               }
             ]
           },
@@ -1331,7 +1333,7 @@
                 "not": {
                   "anyOf": [
                     {
-                      "$ref": "#/definitions/constrains~1nameOverride@8"
+                      "$ref": "#/definitions/constrains~1nameOverride@12"
                     },
                     {
                       "$ref": "#/definitions/constrains~1nameOverride:t"
@@ -1340,59 +1342,29 @@
                 }
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-              },
-              {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey"
+                    "$ref": "#/definitions/constrains~1global.enabled:t@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1global.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
+                    "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
                   }
                 ]
               },
               {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
+                    "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
+                    "$ref": "#/definitions/constrains~1global.enabled:t"
                   }
                 ]
               },
@@ -1402,16 +1374,39 @@
                     "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey"
+                    "$ref": "#/definitions/constrains~1global.enabled:t@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-                  },
+                  }
+                ]
+              },
+              {
+                "anyOf": [
                   {
                     "$ref": "#/definitions/constrains~1global.enabled:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1group-8"
+                    "$ref": "#/definitions/constrains~1group-12"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-13"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1global.enabled:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-12"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-13"
                   }
                 ]
               }
@@ -1423,13 +1418,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.imagePullPolicy:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -1484,13 +1473,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.terraformVersion:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -1545,13 +1528,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.insecure:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -1606,13 +1583,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.imagePullPolicy:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+15more"
@@ -1712,13 +1683,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.tfeAddress:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -1773,13 +1738,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.terraformVersion:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more"
@@ -1879,13 +1838,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.insecure:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -1985,13 +1938,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.k8WatchNamespace:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-+syncWorkspace.tfeAddress+4more"
@@ -2075,13 +2022,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.tfeAddress:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -2178,16 +2119,30 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretKey"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey@2"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+50more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1syncWorkspace.logLevel:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "anyOf": [
@@ -2265,537 +2220,285 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+              },
+              {
                 "anyOf": [
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretName"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName@2"
-                          }
-                        ]
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.sensitiveVariables+1more"
                   },
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@10"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@11"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@9"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretName"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretName"
-                              },
-                              {
-                                "properties": {
-                                  "syncWorkspace": {
-                                    "properties": {
-                                      "terraformRC": {
-                                        "$ref": "#/definitions/constrains~1secretName@8"
-                                      }
-                                    },
-                                    "required": [
-                                      "terraformRC"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "syncWorkspace"
-                                ],
-                                "type": "object"
-                              }
-                            ]
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@5"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@6"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@7"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName@2"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "$ref": "#/definitions/constrains~1secretName@4"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          }
-                        ]
-                      }
-                    ]
+                    "$ref": "#/definitions/constrains~1syncWorkspace.sensitiveVariables.secretName@2"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+54more"
               }
             ]
           },
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+              },
+              {
                 "anyOf": [
                   {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretKey"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey@2"
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20-x5b"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
                           }
-                        ]
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
                       }
-                    ]
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20-x25"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20@2"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretKey"
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+                        "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretKey"
                       },
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-                      },
-                      {
-                        "anyOf": [
-                          {
+                        "properties": {
+                          "syncWorkspace": {
                             "properties": {
-                              "syncWorkspace": {
+                              "terraformRC": {
                                 "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20-x5b"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
+                                  "secretKey": {
+                                    "$ref": "#/definitions/constrains~1secretName~1allOf~1not~1object+object@4"
                                   }
                                 },
                                 "required": [
-                                  "terraformRC"
+                                  "secretKey"
                                 ],
                                 "type": "object"
                               }
                             },
                             "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20-x25"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20@2"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1string;pattern-x20"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretKey"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretKey"
-                              },
-                              {
-                                "properties": {
-                                  "syncWorkspace": {
-                                    "properties": {
-                                      "terraformRC": {
-                                        "properties": {
-                                          "secretKey": {
-                                            "$ref": "#/definitions/constrains~1secretName~1allOf~1not~1object+object@4"
-                                          }
-                                        },
-                                        "required": [
-                                          "secretKey"
-                                        ],
-                                        "type": "object"
-                                      }
-                                    },
-                                    "required": [
-                                      "terraformRC"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "syncWorkspace"
-                                ],
-                                "type": "object"
-                              }
-                            ]
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1anyOf~1array"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1anyOf~1array@3"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1anyOf~1array@2"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
-                            ],
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey@2"
-                          },
-                          {
-                            "properties": {
-                              "syncWorkspace": {
-                                "properties": {
-                                  "terraformRC": {
-                                    "properties": {
-                                      "secretKey": {
-                                        "$ref": "#/definitions/constrains~1secretName~1allOf~1not~1object+object@5"
-                                      }
-                                    },
-                                    "required": [
-                                      "secretKey"
-                                    ],
-                                    "type": "object"
-                                  }
-                                },
-                                "required": [
-                                  "terraformRC"
-                                ],
-                                "type": "object"
-                              }
-                            },
-                            "required": [
-                              "syncWorkspace"
+                              "terraformRC"
                             ],
                             "type": "object"
                           }
-                        ]
+                        },
+                        "required": [
+                          "syncWorkspace"
+                        ],
+                        "type": "object"
                       }
                     ]
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1anyOf~1array"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1anyOf~1array@3"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1anyOf~1array@2"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey@2"
+                  },
+                  {
+                    "properties": {
+                      "syncWorkspace": {
+                        "properties": {
+                          "terraformRC": {
+                            "properties": {
+                              "secretKey": {
+                                "$ref": "#/definitions/constrains~1secretName~1allOf~1not~1object+object@5"
+                              }
+                            },
+                            "required": [
+                              "secretKey"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "terraformRC"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "syncWorkspace"
+                    ],
+                    "type": "object"
                   }
                 ]
               },
@@ -2899,49 +2602,14 @@
                         ]
                       },
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
                       }
                     ]
                   },
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.sensitiveVariables+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1syncWorkspace.sensitiveVariables.secretName@2"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
                       },
                       {
                         "anyOf": [
@@ -3143,13 +2811,230 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretName"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName@2"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@10"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@11"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@9"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1syncWorkspace+syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretName"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC+syncWorkspace.terraformRC.secretName"
+                              },
+                              {
+                                "properties": {
+                                  "syncWorkspace": {
+                                    "properties": {
+                                      "terraformRC": {
+                                        "$ref": "#/definitions/constrains~1secretName@8"
+                                      }
+                                    },
+                                    "required": [
+                                      "terraformRC"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "syncWorkspace"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@5"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@6"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@7"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName@2"
+                          },
+                          {
+                            "properties": {
+                              "syncWorkspace": {
+                                "properties": {
+                                  "terraformRC": {
+                                    "$ref": "#/definitions/constrains~1secretName@4"
+                                  }
+                                },
+                                "required": [
+                                  "terraformRC"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "syncWorkspace"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+45more"
+              }
+            ]
+          },
+          {
+            "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+15more"
@@ -3830,13 +3715,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.terraformVersion:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more"
@@ -4451,13 +4330,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.insecure:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+25more"
@@ -4823,7 +4696,7 @@
                           "syncWorkspace": {
                             "properties": {
                               "insecure": {
-                                "$ref": "#/definitions/values~1allOf~1not~1object+object"
+                                "$ref": "#/definitions/values~1allOf~1not~1object+object@3"
                               }
                             },
                             "required": [
@@ -4849,7 +4722,7 @@
                           "syncWorkspace": {
                             "properties": {
                               "insecure": {
-                                "$ref": "#/definitions/values~1allOf~1not~1object+object@3"
+                                "$ref": "#/definitions/values~1allOf~1not~1object+object"
                               }
                             },
                             "required": [
@@ -5069,13 +4942,7 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               },
               {
                 "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+30more"
@@ -5760,13 +5627,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
                       },
                       {
                         "anyOf": [
@@ -5863,13 +5724,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
                       },
                       {
                         "anyOf": [
@@ -6068,13 +5923,7 @@
                   {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
                       },
                       {
                         "anyOf": [
@@ -7435,25 +7284,9 @@
       "type": "object"
     },
     "constrains/fullnameOverride": {
-      "properties": {
-        "fullnameOverride": {
-          "$ref": "#/definitions/constrains~1fullnameOverride~1string;pattern-x30-x39-x41"
-        }
-      },
-      "required": [
-        "fullnameOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/fullnameOverride+fullnameOverride:t": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-        }
-      ]
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+      }
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+15more": {
       "allOf": [
@@ -7505,7 +7338,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
             },
             {
               "allOf": [
@@ -7812,10 +7645,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@4"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@3"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@5"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@4"
         }
       ]
     },
@@ -7828,10 +7661,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@4"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@5"
         }
       ]
     },
@@ -7844,10 +7677,10 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1array"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@4"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1object@3"
         }
       ]
     },
@@ -7959,7 +7792,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/array": {
       "items": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "type": "array"
     },
@@ -7977,7 +7810,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/array@4": {
       "items": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "type": "array"
     },
@@ -7990,7 +7823,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/object": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x@2"
@@ -8008,7 +7841,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/object@3": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x@2"
@@ -8026,7 +7859,7 @@
     },
     "constrains/fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more/object@5": {
       "additionalProperties": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
       },
       "propertyNames": {
         "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1string;pattern-x09-x@2"
@@ -8112,7 +7945,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
             },
             {
               "allOf": [
@@ -8941,7 +8774,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
             },
             {
               "properties": {
@@ -9228,7 +9061,7 @@
               ]
             },
             {
-              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
             },
             {
               "properties": {
@@ -9270,13 +9103,7 @@
           "anyOf": [
             false,
             {
-              "$ref": "#/definitions/constrains~1nameOverride@3"
-            },
-            {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
-            },
-            {
-              "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+              "$ref": "#/definitions/constrains~1global.enabled:t+nameOverride+nameOverride:t+syncWorkspace+1more"
             }
           ]
         },
@@ -9289,125 +9116,179 @@
       "anyOf": [
         false,
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+nameOverride=false+2more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global.enabled:t+nameOverride+nameOverride:t+5more@3"
         }
       ]
     },
-    "constrains/fullnameOverride/string;pattern-x30-x39-x41": {
-      "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
-      "type": "string"
-    },
-    "constrains/fullnameOverride:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-      }
-    },
-    "constrains/fullnameOverride:t+nameOverride+nameOverride:t+nameOverride=false+2more": {
-      "allOf": [
+    "constrains/fullnameOverride+fullnameOverride:t+global.enabled:t+nameOverride+nameOverride:t+5more@3": {
+      "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride:t"
-        },
-        {
-          "anyOf": [
+          "allOf": [
             {
-              "$ref": "#/definitions/constrains~1nameOverride:t"
+              "$ref": "#/definitions/constrains~1fullnameOverride@3"
             },
             {
-              "allOf": [
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            },
+            {
+              "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                  "$ref": "#/definitions/constrains~1nameOverride:t"
                 },
                 {
-                  "anyOf": [
+                  "allOf": [
                     {
-                      "allOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride@8"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1nameOverride@5"
-                        }
-                      ]
+                      "$ref": "#/definitions/constrains~1nameOverride:t@2"
                     },
                     {
-                      "allOf": [
+                      "anyOf": [
                         {
-                          "not": {
-                            "$ref": "#/definitions/constrains~1nameOverride@8"
-                          }
-                        },
-                        {
-                          "anyOf": [
+                          "allOf": [
                             {
-                              "properties": {
-                                "nameOverride": {
-                                  "type": "number"
-                                }
-                              },
-                              "required": [
-                                "nameOverride"
-                              ],
-                              "type": "object"
-                            },
-                            {
-                              "properties": {
-                                "nameOverride": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "nameOverride"
-                              ],
-                              "type": "object"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride=true"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride=false"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@4"
+                              "$ref": "#/definitions/constrains~1nameOverride@12"
                             },
                             {
                               "$ref": "#/definitions/constrains~1nameOverride@7"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@5"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@2"
                             }
                           ]
                         },
                         {
-                          "anyOf": [
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride=true"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride=false"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride=null"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@4"
-                            },
-                            {
-                              "$ref": "#/definitions/constrains~1nameOverride@7"
-                            },
+                          "allOf": [
                             {
                               "$ref": "#/definitions/constrains~1nameOverride@2"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=true@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=false"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@6"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@10"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride+nameOverride=null@2"
+                                }
+                              ]
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@7"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=true@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=false"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1group-9"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride@12"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride@5"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1nameOverride@2"
+                    },
+                    {
+                      "anyOf": [
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride=null"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride@10"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1nameOverride@4"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/definitions/constrains~1nameOverride+nameOverride=null"
+                            }
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1nameOverride@6"
+                              }
                             },
                             {
                               "not": {
@@ -9416,10 +9297,40 @@
                                     "$ref": "#/definitions/constrains~1nameOverride=null"
                                   },
                                   {
-                                    "$ref": "#/definitions/constrains~1nameOverride@2"
+                                    "$ref": "#/definitions/constrains~1nameOverride@4"
                                   }
                                 ]
                               }
+                            },
+                            {
+                              "not": {
+                                "$ref": "#/definitions/constrains~1nameOverride+nameOverride=null"
+                              }
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@11"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=true@2"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=false"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride=null"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@10"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@4"
+                                },
+                                {
+                                  "$ref": "#/definitions/constrains~1nameOverride@5"
+                                }
+                              ]
                             }
                           ]
                         }
@@ -9433,10 +9344,45 @@
         }
       ]
     },
+    "constrains/fullnameOverride/string;pattern-x09-x20-x2": {
+      "pattern": "^(?:(?:[\\x09\\x20-\\x21\\x23-\\x26\\x28-\\x3b\\x3d\\x3f-\\x5a\\x5c-\\x7a\\x7d-\\x7e])*)$",
+      "type": "string"
+    },
+    "constrains/fullnameOverride/string;pattern-x30-x39-x41": {
+      "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
+      "type": "string"
+    },
+    "constrains/fullnameOverride:t": {
+      "not": {
+        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+      }
+    },
     "constrains/fullnameOverride:t@2": {
       "properties": {
         "fullnameOverride": {
           "$ref": "#/definitions/t"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride@2": {
+      "properties": {
+        "fullnameOverride": {
+          "$ref": "#/definitions/constrains~1fullnameOverride~1string;pattern-x09-x20-x2"
+        }
+      },
+      "required": [
+        "fullnameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/fullnameOverride@3": {
+      "properties": {
+        "fullnameOverride": {
+          "$ref": "#/definitions/constrains~1fullnameOverride~1string;pattern-x30-x39-x41"
         }
       },
       "required": [
@@ -9504,7 +9450,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
         },
         {
           "allOf": [
@@ -9931,36 +9877,51 @@
         }
       ]
     },
-    "constrains/global+syncWorkspace.enabled:t+syncWorkspace.enabled=-": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t"
-        }
-      ]
-    },
     "constrains/global.enabled:t": {
       "not": {
         "$ref": "#/definitions/constrains~1global.enabled:t@2"
       }
     },
-    "constrains/global.enabled:t+syncWorkspace": {
+    "constrains/global.enabled:t+nameOverride+nameOverride:t+syncWorkspace+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
+          "properties": {
+            "nameOverride": {
+              "$ref": "#/definitions/constrains~1fullnameOverride~1string;pattern-x30-x39-x41"
+            }
+          },
+          "required": [
+            "nameOverride"
+          ],
+          "type": "object"
         },
         {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1nameOverride@5"
+            },
+            {
+              "$ref": "#/definitions/constrains~1nameOverride:t@2"
+            }
+          ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
         }
       ]
     },
     "constrains/global.enabled:t+syncWorkspace+syncWorkspace.enabled=-": {
-      "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
+        }
+      ]
     },
     "constrains/global.enabled:t+syncWorkspace+syncWorkspace.enabled=-+5more": {
       "anyOf": [
@@ -10140,13 +10101,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.terraformVersion:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               }
             ]
           }
@@ -10371,13 +10326,7 @@
                     "$ref": "#/definitions/constrains~1syncWorkspace.insecure:t"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                    "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
                   }
                 ]
               }
@@ -10605,13 +10554,7 @@
                 "$ref": "#/definitions/constrains~1syncWorkspace.logLevel:t"
               },
               {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+                "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
               }
             ]
           }
@@ -10691,7 +10634,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5"
+          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
         },
         {
           "allOf": [
@@ -10894,44 +10837,35 @@
       ]
     },
     "constrains/global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2": {
-      "allOf": [
+      "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1global.enabled:t@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
+            }
+          ]
         },
         {
-          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global+syncWorkspace.enabled:t+syncWorkspace.enabled=-"
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
+            },
+            {
+              "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
+            },
+            {
+              "$ref": "#/definitions/constrains~1global.enabled:t"
+            }
+          ]
         }
       ]
     },
     "constrains/global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@3": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t"
-        }
-      ]
-    },
-    "constrains/global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@4": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-"
-        }
-      ]
-    },
-    "constrains/global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@5": {
       "not": {
-        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-"
+        "$ref": "#/definitions/constrains~1global.enabled:t+syncWorkspace+syncWorkspace.enabled=-@2"
       }
     },
     "constrains/global.enabled:t@2": {
@@ -10967,129 +10901,56 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1global.enabled:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-7"
+          "$ref": "#/definitions/constrains~1group-2"
         }
       ]
     },
     "constrains/group-1": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1nameOverride@5"
+          "$ref": "#/definitions/constrains~1global.enabled:t"
         },
         {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-7"
+          "$ref": "#/definitions/constrains~1group-2"
         }
       ]
     },
-    "constrains/group-2": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-7"
-        }
-      ]
-    },
-    "constrains/group-3": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@5"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-7"
-        }
-      ]
-    },
-    "constrains/group-4": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-7"
-        }
-      ]
-    },
-    "constrains/group-5": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t"
-        }
-      ]
-    },
-    "constrains/group-6": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1global.enabled:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-7"
-        }
-      ]
-    },
-    "constrains/group-7": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@6"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride:t@2"
-        }
-      ]
-    },
-    "constrains/group-8": {
+    "constrains/group-10": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey=null"
+          "$ref": "#/definitions/constrains~1nameOverride@9"
         },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@11"
+        }
+      ]
+    },
+    "constrains/group-11": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride=true@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t"
+        }
+      ]
+    },
+    "constrains/group-12": {
+      "anyOf": [
         {
           "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey=''"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName=null"
-        },
-        {
-          "$ref": "#/definitions/constrains~1syncWorkspace.sensitiveVariables.secretName"
         },
         {
           "$ref": "#/definitions/constrains~1syncWorkspace.sensitiveVariables.secretName=''"
@@ -11102,10 +10963,139 @@
         }
       ]
     },
-    "constrains/nameOverride": {
+    "constrains/group-13": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretKey"
+        },
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName"
+        },
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.terraformRC.secretName=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.sensitiveVariables.secretName"
+        },
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
+        }
+      ]
+    },
+    "constrains/group-2": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        }
+      ]
+    },
+    "constrains/group-3": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-5"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        }
+      ]
+    },
+    "constrains/group-6": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride@8"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride:t@2"
+        }
+      ]
+    },
+    "constrains/group-7": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        }
+      ]
+    },
+    "constrains/group-8": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@5"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-11"
+        }
+      ]
+    },
+    "constrains/group-9": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@6"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-10"
+        }
+      ]
+    },
+    "constrains/nameOverride": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@12"
         },
         {
           "not": {
@@ -11122,6 +11112,37 @@
           }
         }
       ]
+    },
+    "constrains/nameOverride+nameOverride=null": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@11"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride=null"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@9"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@10"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@4"
+        }
+      ]
+    },
+    "constrains/nameOverride+nameOverride=null@2": {
+      "not": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1nameOverride=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride@4"
+          }
+        ]
+      }
     },
     "constrains/nameOverride:t": {
       "not": {
@@ -11166,6 +11187,11 @@
       "type": "object"
     },
     "constrains/nameOverride=true": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride=true@2"
+      }
+    },
+    "constrains/nameOverride=true@2": {
       "properties": {
         "nameOverride": {
           "enum": [
@@ -11178,7 +11204,50 @@
       ],
       "type": "object"
     },
+    "constrains/nameOverride@10": {
+      "properties": {
+        "nameOverride": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride@11": {
+      "properties": {
+        "nameOverride": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
+    "constrains/nameOverride@12": {
+      "properties": {
+        "nameOverride": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nameOverride"
+      ],
+      "type": "object"
+    },
     "constrains/nameOverride@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride@12"
+      }
+    },
+    "constrains/nameOverride@3": {
+      "not": {
+        "$ref": "#/definitions/constrains~1nameOverride@5"
+      }
+    },
+    "constrains/nameOverride@4": {
       "not": {
         "properties": {
           "nameOverride": {}
@@ -11189,10 +11258,10 @@
         "type": "object"
       }
     },
-    "constrains/nameOverride@3": {
+    "constrains/nameOverride@5": {
       "properties": {
         "nameOverride": {
-          "$ref": "#/definitions/constrains~1fullnameOverride~1string;pattern-x30-x39-x41"
+          "$ref": "#/definitions/constrains~1fullnameOverride~1string;pattern-x09-x20-x2"
         }
       },
       "required": [
@@ -11200,7 +11269,7 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@4": {
+    "constrains/nameOverride@6": {
       "properties": {
         "nameOverride": {
           "maxItems": 0,
@@ -11212,7 +11281,7 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@5": {
+    "constrains/nameOverride@7": {
       "properties": {
         "nameOverride": {
           "pattern": "^(?:(?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
@@ -11224,7 +11293,7 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@6": {
+    "constrains/nameOverride@8": {
       "properties": {
         "nameOverride": {
           "pattern": "^[\\x00-\\x7f]{0,63}$",
@@ -11236,21 +11305,10 @@
       ],
       "type": "object"
     },
-    "constrains/nameOverride@7": {
+    "constrains/nameOverride@9": {
       "properties": {
         "nameOverride": {
-          "type": "null"
-        }
-      },
-      "required": [
-        "nameOverride"
-      ],
-      "type": "object"
-    },
-    "constrains/nameOverride@8": {
-      "properties": {
-        "nameOverride": {
-          "type": "string"
+          "type": "boolean"
         }
       },
       "required": [
@@ -12581,9 +12639,7 @@
       ]
     },
     "constrains/syncWorkspace.enabled:t": {
-      "not": {
-        "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-      }
+      "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
     },
     "constrains/syncWorkspace.enabled:t+syncWorkspace.enabled=-": {
       "allOf": [
@@ -12591,11 +12647,16 @@
           "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-"
         },
         {
-          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
+          "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
         }
       ]
     },
     "constrains/syncWorkspace.enabled:t@2": {
+      "not": {
+        "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@3"
+      }
+    },
+    "constrains/syncWorkspace.enabled:t@3": {
       "properties": {
         "syncWorkspace": {
           "$ref": "#/definitions/constrains~1enabled:t"
@@ -13485,7 +13546,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -13537,7 +13598,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@3"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -13589,7 +13650,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@2"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -13641,7 +13702,7 @@
                 "$ref": "#/definitions/values~1string;pattern-x09-x@13"
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -13759,7 +13820,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
               },
               {
                 "allOf": [
@@ -13876,7 +13937,7 @@
     "values/anyOf/allOf/array+not/array+allOf/not/object+object+1more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         },
         {
           "allOf": [
@@ -13925,7 +13986,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@10"
@@ -13951,7 +14012,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@7"
@@ -13977,7 +14038,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@9"
@@ -13990,7 +14051,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         },
         {
           "allOf": [
@@ -14042,7 +14103,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@6"
@@ -14055,7 +14116,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         },
         {
           "allOf": [
@@ -14094,7 +14155,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@13"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         },
         {
           "allOf": [
@@ -14146,7 +14207,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@3"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
         },
         {
           "$ref": "#/definitions/values~1allOf~1not~1object+object@8"
@@ -14159,7 +14220,7 @@
           "$ref": "#/definitions/values~1string;pattern-x09-x@3"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+global+global.enabled:t+global.imageK8S+20more~1anyOf~1array+null,boolean,number+object+string;pattern-x09-x@2"
         },
         {
           "allOf": [
@@ -16179,15 +16240,6 @@
     "values/string;pattern-x09-x@9": {
       "pattern": "^(?:(?:(?:(?:[\\x09\\x20-\\x21\\x23-\\x3b\\x3d-\\x5b\\x5d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*(?:(?:[\\x09\\x20\\x22\\x27\\x30\\x4c\\x4e\\x50\\x5c\\x5f\\x61-\\x62\\x65-\\x66\\x6e\\x72\\x74\\x76]|(?:(?:[\\x78]|(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x44\\x64][\\x30-\\x37])|(?:(?:[\\x75]|[\\x55][\\x30][\\x30][\\x30][\\x30])[\\x30-\\x39\\x41-\\x43\\x45-\\x46\\x61-\\x63\\x65-\\x66]|(?:[\\x55][\\x30][\\x30][\\x31][\\x30]|[\\x55][\\x30][\\x30][\\x30][\\x31-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66])[\\x30-\\x39\\x41-\\x46\\x61-\\x66][\\x30-\\x39\\x41-\\x46\\x61-\\x66])|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x21\\x23-\\x2c\\x2f-\\x3b\\x3d-\\x5b\\x5d-\\x7e])))*(?:(?:[\\x22]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x22])|(?:[\\x5c]|[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])(?:[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x5c])*[\\x0a\\x0d\\x85 - ](?:[\\x09-\\x0a\\x0d\\x20\\x85 - ])*[\\x22])(?:[\\x5d\\x7d](?:[\\x09\\x20])*|[\\x09\\x20](?:[\\x09\\x20])*[\\x5d\\x7d](?:[\\x09\\x20])*))$",
       "type": "string"
-    },
-    "when/syncWorkspace.enabled:t/then/any/else/syncWorkspace.enabled=-": {
-      "else": {
-        "$ref": "#/definitions/constrains~1syncWorkspace.enabled=-@2"
-      },
-      "if": {
-        "$ref": "#/definitions/constrains~1syncWorkspace.enabled:t@2"
-      },
-      "then": true
     }
   },
   "properties": {

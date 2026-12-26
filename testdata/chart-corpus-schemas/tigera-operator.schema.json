@@ -175,40 +175,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tigeraOperator": {
-            "additionalProperties": {},
-            "description": "Image and registry configuration for the tigera/operator pod.",
-            "properties": {
-              "env": {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                },
-                "items": {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "properties": {
               "dnsPolicy": {
                 "type": "object"
@@ -237,495 +203,6 @@
               }
             ],
             "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "tigeraOperator": {
-                "properties": {
-                  "version": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "version"
-                ],
-                "type": "object"
-              }
-            },
-            "required": [
-              "tigeraOperator"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tigeraOperator": {
-            "additionalProperties": {},
-            "description": "Image and registry configuration for the tigera/operator pod.",
-            "properties": {
-              "version": {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "dnsConfig": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "additionalProperties": false,
-                "description": "PodDNSConfig defines the DNS parameters of a pod in addition to those generated from DNSPolicy.",
-                "properties": {
-                  "nameservers": {
-                    "description": "A list of DNS name server IP addresses. This will be appended to the base nameservers generated from DNSPolicy. Duplicated nameservers will be removed.",
-                    "items": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "type": [
-                      "array",
-                      "null"
-                    ]
-                  },
-                  "options": {
-                    "description": "A list of DNS resolver options. This will be merged with the base options generated from DNSPolicy. Duplicated entries will be removed. Resolution options given in Options will override those that appear in the base DNSPolicy.",
-                    "items": {
-                      "additionalProperties": false,
-                      "description": "PodDNSConfigOption defines DNS resolver options of a pod.",
-                      "properties": {
-                        "name": {
-                          "description": "Required.",
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "value": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    },
-                    "type": [
-                      "array",
-                      "null"
-                    ]
-                  },
-                  "searches": {
-                    "description": "A list of DNS search domains for host-name lookup. This will be appended to the base search paths generated from DNSPolicy. Duplicated search paths will be removed.",
-                    "items": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "type": [
-                      "array",
-                      "null"
-                    ]
-                  }
-                },
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-              }
-            ],
-            "description": "Custom DNS configuration for the tigera/operator pod. calico-node inherits this and dnsPolicy\nwhen set."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tigeraOperator": {
-            "additionalProperties": {},
-            "description": "Image and registry configuration for the tigera/operator pod.",
-            "properties": {
-              "version": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "pattern": "[\\r\\n]",
-                    "type": "string"
-                  },
-                  {
-                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
-                    "type": "null"
-                  },
-                  {
-                    "pattern": "<no value>",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-1"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                      }
-                    ],
-                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
-                    "type": "string"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "priorityClassName": {
-            "anyOf": [
-              {
-                "type": "object"
-              },
-              {
-                "pattern": "[\\r\\n]",
-                "type": "string"
-              },
-              {
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "null"
-              },
-              {
-                "pattern": "<no value>",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  }
-                ],
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "string"
-              }
-            ],
-            "description": "PriorityClassName for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity:helm-yaml-contained+affinity:t+affinity=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+9more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tolerations": {
-            "anyOf": [
-              {
-                "description": "If specified, the pod's tolerations.",
-                "items": {
-                  "additionalProperties": false,
-                  "description": "The pod this Toleration is attached to tolerates any taint that matches the triple <key,value,effect> using the matching operator <operator>.",
-                  "properties": {
-                    "effect": {
-                      "description": "Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "key": {
-                      "description": "Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "operator": {
-                      "description": "Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "tolerationSeconds": {
-                      "description": "TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "value": {
-                      "description": "Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "type": [
-                    "object",
-                    "null"
-                  ]
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-              }
-            ],
-            "description": "Tolerations for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "nodeSelector": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "description": "NodeSelector is a selector which must be true for the pod to fit on a node. Selector which must match a node's labels for the pod to be scheduled on that node. More info: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/",
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "x-kubernetes-map-type": "atomic"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-                  }
-                ],
-                "description": "NodeSelector for the tigera/operator pod."
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "podLabels": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-                  }
-                ],
-                "description": "Custom labels for the tigera/operator pod."
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podAnnotations": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-              }
-            ],
-            "description": "Custom annotations for the tigera/operator pod."
           }
         }
       }
@@ -1438,6 +915,26 @@
           {
             "allOf": [
               {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "$ref": "#/definitions/constrains~1additionalLabels:t"
               },
               {
@@ -1471,40 +968,23 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1priorityClassName:t"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
               },
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1priorityClassName"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1priorityClassName@4"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dnsPolicy:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+                "not": {
+                  "anyOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
+                      }
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -1574,6 +1054,71 @@
           {
             "allOf": [
               {
+                "$ref": "#/definitions/constrains~1priorityClassName:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName@4"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1dnsPolicy:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1tigeraOperator.env"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
                 "not": {
                   "allOf": [
                     {
@@ -1628,51 +1173,6 @@
                     "$ref": "#/definitions/constrains~1podLabels:helm-yaml-contained"
                   }
                 ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1tigeraOperator.env"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
               }
             ]
           },
@@ -1841,29 +1341,6 @@
           {
             "allOf": [
               {
-                "not": {
-                  "anyOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1priorityClassName:t"
               },
               {
@@ -1993,40 +1470,53 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+39more"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more"
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "resources": {
+          "dnsConfig": {
             "anyOf": [
               {
                 "$ref": "#/definitions/values~1not~1:t"
               },
               {
                 "additionalProperties": false,
-                "description": "ResourceRequirements describes the compute resource requirements.",
+                "description": "PodDNSConfig defines the DNS parameters of a pod in addition to those generated from DNSPolicy.",
                 "properties": {
-                  "claims": {
-                    "description": "Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.\n\nThis is an alpha field and requires enabling the DynamicResourceAllocation feature gate.\n\nThis field is immutable. It can only be set for containers.",
+                  "nameservers": {
+                    "description": "A list of DNS name server IP addresses. This will be appended to the base nameservers generated from DNSPolicy. Duplicated nameservers will be removed.",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "options": {
+                    "description": "A list of DNS resolver options. This will be merged with the base options generated from DNSPolicy. Duplicated entries will be removed. Resolution options given in Options will override those that appear in the base DNSPolicy.",
                     "items": {
                       "additionalProperties": false,
-                      "description": "ResourceClaim references one entry in PodSpec.ResourceClaims.",
+                      "description": "PodDNSConfigOption defines DNS resolver options of a pod.",
                       "properties": {
                         "name": {
-                          "$ref": "#/definitions/constrains~1@items.name~1string;name-must-match-the"
+                          "description": "Required.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "value": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
-                      "required": [
-                        "name"
-                      ],
                       "type": [
                         "object",
                         "null"
@@ -2035,29 +1525,18 @@
                     "type": [
                       "array",
                       "null"
-                    ],
-                    "x-kubernetes-list-map-keys": [
-                      "name"
-                    ],
-                    "x-kubernetes-list-type": "map"
-                  },
-                  "limits": {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1oneOf~1number,null+string,null"
-                    },
-                    "description": "Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
-                    "type": [
-                      "object",
-                      "null"
                     ]
                   },
-                  "requests": {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1oneOf~1number,null+string,null"
+                  "searches": {
+                    "description": "A list of DNS search domains for host-name lookup. This will be appended to the base search paths generated from DNSPolicy. Duplicated search paths will be removed.",
+                    "items": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
-                    "description": "Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
                     "type": [
-                      "object",
+                      "array",
                       "null"
                     ]
                   }
@@ -2071,65 +1550,14 @@
                 "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
               }
             ],
-            "description": "Resource requests and limits for the tigera/operator pod."
+            "description": "Custom DNS configuration for the tigera/operator pod. calico-node inherits this and dnsPolicy\nwhen set."
           }
         }
       }
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "dnsPolicy": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "dnsPolicy"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "dnsPolicy": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            ],
-            "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "priorityClassName": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "priorityClassName"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-          }
-        ]
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
       },
       "then": {
         "additionalProperties": {},
@@ -2137,36 +1565,15 @@
           "priorityClassName": {
             "anyOf": [
               {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            ],
-            "description": "PriorityClassName for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "dnsPolicy": {
-            "anyOf": [
-              {
                 "type": "object"
-              },
-              {
-                "description": "Set DNS policy for the pod. Defaults to \"ClusterFirst\". Valid values are 'ClusterFirstWithHostNet', 'ClusterFirst', 'Default' or 'None'. DNS parameters given in DNSConfig will be merged with the policy selected with DNSPolicy. To have DNS options set along with hostNetwork, you have to specify DNS policy explicitly to 'ClusterFirstWithHostNet'.",
-                "type": "null"
               },
               {
                 "pattern": "[\\r\\n]",
                 "type": "string"
+              },
+              {
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "null"
               },
               {
                 "pattern": "<no value>",
@@ -2223,11 +1630,270 @@
                     "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
                   }
                 ],
-                "description": "Set DNS policy for the pod. Defaults to \"ClusterFirst\". Valid values are 'ClusterFirstWithHostNet', 'ClusterFirst', 'Default' or 'None'. DNS parameters given in DNSConfig will be merged with the policy selected with DNSPolicy. To have DNS options set along with hostNetwork, you have to specify DNS policy explicitly to 'ClusterFirstWithHostNet'.",
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
                 "type": "string"
               }
             ],
-            "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
+            "description": "PriorityClassName for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "tigeraOperator": {
+                "properties": {
+                  "version": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "tigeraOperator"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tigeraOperator": {
+            "additionalProperties": {},
+            "description": "Image and registry configuration for the tigera/operator pod.",
+            "properties": {
+              "version": {
+                "$ref": "#/definitions/values~1not~1array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity:helm-yaml-contained+affinity:t+affinity=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+9more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tolerations": {
+            "anyOf": [
+              {
+                "description": "If specified, the pod's tolerations.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "The pod this Toleration is attached to tolerates any taint that matches the triple <key,value,effect> using the matching operator <operator>.",
+                  "properties": {
+                    "effect": {
+                      "description": "Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "key": {
+                      "description": "Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "operator": {
+                      "description": "Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tolerationSeconds": {
+                      "description": "TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "value": {
+                      "description": "Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+              }
+            ],
+            "description": "Tolerations for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tigeraOperator": {
+            "additionalProperties": {},
+            "description": "Image and registry configuration for the tigera/operator pod.",
+            "properties": {
+              "env": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                },
+                "items": {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "nodeSelector": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "NodeSelector is a selector which must be true for the pod to fit on a node. Selector which must match a node's labels for the pod to be scheduled on that node. More info: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "x-kubernetes-map-type": "atomic"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "NodeSelector for the tigera/operator pod."
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "podLabels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "Custom labels for the tigera/operator pod."
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podAnnotations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+              }
+            ],
+            "description": "Custom annotations for the tigera/operator pod."
           }
         }
       }
@@ -2287,25 +1953,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1imagePullSecrets+installation+installation.enabled:t+5more"
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1installation+installation.imagePullSecrets"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1installation.imagePullSecrets+installation.imagePullSecrets=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1installation.imagePullSecrets:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-0"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1installation.imagePullSecrets:helm-yaml-flow-stable"
-                  }
-                ]
               }
             ]
           }
@@ -3678,6 +3325,91 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+39more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "additionalProperties": false,
+                "description": "ResourceRequirements describes the compute resource requirements.",
+                "properties": {
+                  "claims": {
+                    "description": "Claims lists the names of resources, defined in spec.resourceClaims, that are used by this container.\n\nThis is an alpha field and requires enabling the DynamicResourceAllocation feature gate.\n\nThis field is immutable. It can only be set for containers.",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "ResourceClaim references one entry in PodSpec.ResourceClaims.",
+                      "properties": {
+                        "name": {
+                          "$ref": "#/definitions/constrains~1@items.name~1string;name-must-match-the"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "x-kubernetes-list-map-keys": [
+                      "name"
+                    ],
+                    "x-kubernetes-list-type": "map"
+                  },
+                  "limits": {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1anyOf~1null+oneOf~1number+string"
+                    },
+                    "description": "Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "requests": {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1anyOf~1null+oneOf~1number+string"
+                    },
+                    "description": "Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+              }
+            ],
+            "description": "Resource requests and limits for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "properties": {
               "tigeraOperator": {
                 "properties": {
@@ -3723,6 +3455,162 @@
       "if": {
         "allOf": [
           {
+            "properties": {
+              "dnsPolicy": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "dnsPolicy"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "dnsPolicy": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1array"
+              }
+            ],
+            "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "priorityClassName": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "priorityClassName"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1array"
+              }
+            ],
+            "description": "PriorityClassName for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "dnsPolicy": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "description": "Set DNS policy for the pod. Defaults to \"ClusterFirst\". Valid values are 'ClusterFirstWithHostNet', 'ClusterFirst', 'Default' or 'None'. DNS parameters given in DNSConfig will be merged with the policy selected with DNSPolicy. To have DNS options set along with hostNetwork, you have to specify DNS policy explicitly to 'ClusterFirstWithHostNet'.",
+                "type": "null"
+              },
+              {
+                "pattern": "[\\r\\n]",
+                "type": "string"
+              },
+              {
+                "pattern": "<no value>",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  }
+                ],
+                "description": "Set DNS policy for the pod. Defaults to \"ClusterFirst\". Valid values are 'ClusterFirstWithHostNet', 'ClusterFirst', 'Default' or 'None'. DNS parameters given in DNSConfig will be merged with the policy selected with DNSPolicy. To have DNS options set along with hostNetwork, you have to specify DNS policy explicitly to 'ClusterFirstWithHostNet'.",
+                "type": "string"
+              }
+            ],
+            "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1installation+installation:helm-yaml-contained+installation=null"
           },
           {
@@ -3740,9 +3628,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1installation.imagePullSecrets:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1installation.imagePullSecrets+installation.imagePullSecrets=null@2"
                   },
                   {
                     "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t"
@@ -3836,6 +3721,99 @@
               }
             ],
             "description": "PriorityClassName for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tigeraOperator": {
+            "additionalProperties": {},
+            "description": "Image and registry configuration for the tigera/operator pod.",
+            "properties": {
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "[\\r\\n]",
+                    "type": "string"
+                  },
+                  {
+                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
+                    "type": "null"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-1"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      }
+                    ],
+                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
           }
         }
       }
@@ -4423,25 +4401,6 @@
           "allOf": [
             {
               "not": {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1additionalLabels@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1additionalLabels@2"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "not": {
                 "anyOf": [
                   {
                     "properties": {
@@ -4479,6 +4438,25 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1additionalLabels"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1additionalLabels@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1additionalLabels@2"
                   }
                 ]
               }
@@ -5915,22 +5893,6 @@
       ],
       "type": "object"
     },
-    "constrains/group-0": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1installation.enabled:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1installation.imagePullSecrets+installation.imagePullSecrets=null@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1installation.imagePullSecrets:helm-yaml-contained"
-        }
-      ]
-    },
     "constrains/imagePullSecrets": {
       "properties": {
         "imagePullSecrets": {
@@ -6009,13 +5971,22 @@
           "$ref": "#/definitions/constrains~1installation+installation.imagePullSecrets"
         },
         {
+          "$ref": "#/definitions/constrains~1installation.enabled:t"
+        },
+        {
           "$ref": "#/definitions/constrains~1installation.imagePullSecrets:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-0"
+          "$ref": "#/definitions/constrains~1installation.imagePullSecrets+installation.imagePullSecrets=null@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t"
         },
         {
           "$ref": "#/definitions/constrains~1installation.imagePullSecrets:helm-yaml-flow-stable"
+        },
+        {
+          "$ref": "#/definitions/constrains~1installation.imagePullSecrets:helm-yaml-contained"
         }
       ]
     },
@@ -7091,7 +7062,7 @@
                       ]
                     },
                     "divisor": {
-                      "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1oneOf~1number,null+string,null"
+                      "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1anyOf~1null+oneOf~1number+string"
                     },
                     "resource": {
                       "description": "Required: resource to select",
@@ -7155,26 +7126,27 @@
         }
       ]
     },
+    "constrains/name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more/anyOf/null+oneOf/number+string": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      ]
+    },
     "constrains/name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more/not/:helm-yaml-contained": {
       "not": {
         "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null~1:helm-yaml-contained"
       }
-    },
-    "constrains/name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more/oneOf/number,null+string,null": {
-      "oneOf": [
-        {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        {
-          "type": [
-            "number",
-            "null"
-          ]
-        }
-      ]
     },
     "constrains/name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more/string,null;name-of-the-referent": {
       "description": "Name of the referent. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names",
@@ -7910,7 +7882,7 @@
                 "tigeraOperator": {
                   "properties": {
                     "image": {
-                      "pattern": "^(?:(?:[\\x20])*[\\x2d])$",
+                      "pattern": "^(?:(?:[\\x20])*[\\x2d][\\x2d])$",
                       "type": "string"
                     }
                   },
@@ -7937,7 +7909,7 @@
                 "tigeraOperator": {
                   "properties": {
                     "image": {
-                      "pattern": "^(?:(?:[\\x20])*[\\x2d][\\x2d])$",
+                      "pattern": "^(?:(?:[\\x20])*[\\x2d])$",
                       "type": "string"
                     }
                   },
@@ -9617,6 +9589,117 @@
         {
           "allOf": [
             {
+              "properties": {
+                "tigeraOperator": {
+                  "properties": {
+                    "registry": {
+                      "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more~1string;pattern-x09-x20-x2"
+                    }
+                  },
+                  "required": [
+                    "registry"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "tigeraOperator"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator=null"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tigeraOperator.registry:t"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.version=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.version@6"
+                },
+                {
+                  "properties": {
+                    "tigeraOperator": {
+                      "properties": {
+                        "version": {
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more~1string;pattern-x09-x20-x2"
+                        }
+                      },
+                      "required": [
+                        "version"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "tigeraOperator"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.version@5"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.version=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.version=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.version"
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.image=true"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.image@6"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.image=null"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.image@5"
+                },
+                {
+                  "properties": {
+                    "tigeraOperator": {
+                      "properties": {
+                        "image": {
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more~1string;pattern-x09-x20-x2"
+                        }
+                      },
+                      "required": [
+                        "image"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "tigeraOperator"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.image=false"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1tigeraOperator.image"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
               "anyOf": [
                 {
                   "properties": {
@@ -9719,6 +9802,10 @@
           ]
         }
       ]
+    },
+    "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more/string;pattern-x09-x20-x2": {
+      "pattern": "^(?:(?:[\\x09\\x20-\\x21\\x23-\\x26\\x28-\\x3b\\x3d\\x3f-\\x5a\\x5c-\\x7a\\x7d-\\x7e])*)$",
+      "type": "string"
     },
     "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.registry+2more": {
       "allOf": [

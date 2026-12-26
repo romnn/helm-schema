@@ -4,6 +4,24 @@
   "allOf": [
     {
       "if": {
+        "$ref": "#/definitions/constrains~1store.type=file"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "store": {
+            "additionalProperties": {},
+            "properties": {
+              "file": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1operator:t"
       },
       "then": {
@@ -13,64 +31,6 @@
             "type": "object"
           }
         }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1store.type=file"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "store": {
-                "additionalProperties": {},
-                "properties": {
-                  "file": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "store": {
-                "additionalProperties": {},
-                "properties": {
-                  "file": {
-                    "required": [
-                      "storageSize"
-                    ],
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "store": {
-                "additionalProperties": {},
-                "properties": {
-                  "file": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "storageSize": {
-                        "not": {
-                          "type": "null"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        ]
       }
     },
     {
@@ -1160,7 +1120,7 @@
                 "$ref": "#/definitions/constrains~1operator+operator=null"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
+                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
               },
               {
                 "$ref": "#/definitions/constrains~1operator:t"
@@ -1173,7 +1133,7 @@
                 "$ref": "#/definitions/constrains~1operator+operator=null"
               },
               {
-                "$ref": "#/definitions/constrains~1operator.systemaccountjwt+operator.systemaccountjwt=null"
+                "$ref": "#/definitions/constrains~1operator.operatorjwt+operator.operatorjwt=null"
               },
               {
                 "$ref": "#/definitions/constrains~1operator:t"
@@ -2835,17 +2795,18 @@
                       },
                       "limits": {
                         "additionalProperties": {
-                          "oneOf": [
+                          "anyOf": [
                             {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
+                              "type": "null"
                             },
                             {
-                              "type": [
-                                "number",
-                                "null"
+                              "oneOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                }
                               ]
                             }
                           ]
@@ -2858,17 +2819,18 @@
                       },
                       "requests": {
                         "additionalProperties": {
-                          "oneOf": [
+                          "anyOf": [
                             {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
+                              "type": "null"
                             },
                             {
-                              "type": [
-                                "number",
-                                "null"
+                              "oneOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                }
                               ]
                             }
                           ]
@@ -7181,15 +7143,27 @@
                   "storageSize": {
                     "anyOf": [
                       {
+                        "type": "object"
+                      },
+                      {
                         "pattern": "[\\r\\n]",
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
                       },
                       {
                         "pattern": "<no value>",
                         "type": "string"
                       },
                       {
+                        "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-a-za-z0-9"
+                      },
+                      {
                         "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-a-za-z0"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-null-null"
                       },
                       {
                         "oneOf": [
@@ -7199,16 +7173,7 @@
                                 "type": "object"
                               },
                               {
-                                "type": "null"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-a-za-z0-9"
-                              },
-                              {
                                 "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-1"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-null-null"
                               },
                               {
                                 "allOf": [
@@ -7254,15 +7219,6 @@
                               },
                               {
                                 "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-a-za-z0-9"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1configMap.name~1string;pattern-t-null-null"
                               }
                             ]
                           }
