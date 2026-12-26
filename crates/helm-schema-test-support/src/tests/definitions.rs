@@ -1,4 +1,5 @@
-//! The release-definitions derivation reproduces upstream's standalone-strict documents.
+//! The release-definitions derivation reproduces upstream's standalone-strict documents, both read
+//! as the API server reads an object.
 
 use std::fs;
 use std::path::Path;
@@ -61,13 +62,26 @@ fn derived(
     .map_err(|error| eyre::eyre!(error))
 }
 
-/// `schema` without annotation keywords, which never change what a schema accepts.
+/// `schema` without what never changes what it accepts: annotation keywords, and null among the
+/// types beside an `enum` that does not list it.
 fn validating(schema: &Value) -> Value {
     match schema {
         Value::Object(node) => {
             let mut kept = Map::new();
             for (keyword, value) in node {
                 if keyword == "description" || keyword == "$schema" || keyword.starts_with("x-") {
+                    continue;
+                }
+                let refuses_null = node
+                    .get("enum")
+                    .and_then(Value::as_array)
+                    .is_some_and(|constants| !constants.contains(&Value::Null));
+                if refuses_null
+                    && keyword == "type"
+                    && let Some([declared, null]) = value.as_array().map(Vec::as_slice)
+                    && null == "null"
+                {
+                    kept.insert(keyword.clone(), declared.clone());
                     continue;
                 }
                 let value = if keyword == "properties"
@@ -87,6 +101,53 @@ fn validating(schema: &Value) -> Value {
             Value::Object(kept)
         }
         Value::Array(items) => Value::Array(items.iter().map(validating).collect()),
+        other => other.clone(),
+    }
+}
+
+/// `schema` without null at a quantity or an int-or-string, whichever way it is spelled: among the
+/// types of the alternatives, as upstream publishes it, or beside them, as the provider reads it.
+fn without_null_at_alternatives(schema: &Value) -> Value {
+    match schema {
+        Value::Object(node) => {
+            if node.len() == 1
+                && let Some([quantity, null]) = node
+                    .get("anyOf")
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                && quantity.get("oneOf").is_some()
+                && *null == json!({"type": "null"})
+            {
+                return without_null_at_alternatives(quantity);
+            }
+            let one_type =
+                |alternative: &Value| match alternative.get("type").and_then(Value::as_array) {
+                    Some(types) if types.len() == 2 && types.contains(&json!("null")) => {
+                        let mut alternative = alternative.clone();
+                        if let Some(declared) = alternative.get_mut("type") {
+                            *declared = types
+                                .iter()
+                                .find(|declared| *declared != "null")
+                                .cloned()
+                                .unwrap_or_default();
+                        }
+                        alternative
+                    }
+                    _ => alternative.clone(),
+                };
+            node.iter()
+                .map(|(keyword, value)| {
+                    let value = match value {
+                        Value::Array(alternatives) if keyword == "oneOf" => {
+                            alternatives.iter().map(one_type).collect()
+                        }
+                        value => without_null_at_alternatives(value),
+                    };
+                    (keyword.clone(), value)
+                })
+                .collect()
+        }
+        Value::Array(items) => items.iter().map(without_null_at_alternatives).collect(),
         other => other.clone(),
     }
 }
@@ -114,11 +175,49 @@ fn derived_schemas_equal_the_pinned_ones_of_the_default_release() -> eyre::Resul
     Ok(())
 }
 
+/// The schema that the pinned document of a kind gives when the provider reads it.
+fn read_pinned(
+    provider: &KubernetesJsonSchemaProvider,
+    api_version: &str,
+    kind: &str,
+) -> eyre::Result<Value> {
+    let resource = ResourceRef::concrete(api_version.to_string(), kind.to_string());
+    let ReleaseDefinition { release: _, source } = provider
+        .release_definition(&resource)
+        .ok_or_else(|| eyre::eyre!("{api_version}/{kind} is not readable"))?;
+    let ReleaseSchemaSource::Document(document) = source else {
+        eyre::bail!("{api_version}/{kind} has no document");
+    };
+    let mut schema = document.into_schema();
+    // A volume and a claim need a size in an object of their own. The catalog cannot say so: its
+    // definition of a claim is that of a claim template, too, which may lack one.
+    for sizes in ["/capacity", "/resources/properties/requests"] {
+        let sizes = format!("/properties/spec/properties{sizes}");
+        if let Some(Value::Object(sizes)) = schema.pointer_mut(&sizes)
+            && sizes.get("required") == Some(&json!(["storage"]))
+        {
+            sizes.remove("required");
+            sizes.remove("properties");
+        }
+    }
+    Ok(schema)
+}
+
 /// Derives every kind pinned in `directory`, and counts them.
 fn compare_with_pinned(
     provider: &KubernetesJsonSchemaProvider,
     directory: &Path,
 ) -> eyre::Result<usize> {
+    let release = directory
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_eyre("the pinned release has no name")?;
+    let cache = test_util::scratch::ScratchDir::new("pinned-release")?;
+    let documents = cache.path().join("default").join(release);
+    fs::create_dir_all(&documents)?;
+    let pinned_provider = KubernetesJsonSchemaProvider::new(release)
+        .with_cache_dir(cache.path())
+        .with_allow_download(false);
     let mut compared = 0;
     let mut entries: Vec<_> = fs::read_dir(directory)?.collect::<Result<_, _>>()?;
     entries.sort_by_key(fs::DirEntry::path);
@@ -127,8 +226,8 @@ fn compare_with_pinned(
         if path.extension().is_none_or(|extension| extension != "json") {
             continue;
         }
-        let pinned: Value = serde_json::from_slice(&fs::read(&path)?)?;
-        let [identity] = pinned
+        let published: Value = serde_json::from_slice(&fs::read(&path)?)?;
+        let [identity] = published
             .get("x-kubernetes-group-version-kind")
             .and_then(Value::as_array)
             .ok_or_eyre("pinned schema lacks its group-version-kind")?
@@ -141,8 +240,16 @@ fn compare_with_pinned(
             "" => field("version").to_string(),
             group => format!("{group}/{}", field("version")),
         };
+        fs::copy(&path, documents.join(entry.file_name()))?;
         let derived = derived(provider, &api_version, field("kind"))?;
-        sim_assert_eq!(have: validating(&derived), want: validating(&pinned));
+        let pinned = read_pinned(&pinned_provider, &api_version, field("kind"))?;
+        let pinned = validating(&pinned);
+        // The reading differs from the published text in nothing else than null at alternatives.
+        sim_assert_eq!(
+            have: without_null_at_alternatives(&pinned),
+            want: without_null_at_alternatives(&validating(&published))
+        );
+        sim_assert_eq!(have: validating(&derived), want: pinned);
         compared += 1;
     }
     Ok(compared)
