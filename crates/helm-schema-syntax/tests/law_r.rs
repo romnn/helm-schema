@@ -2010,6 +2010,7 @@ fn law_r_fuzzed_regions_with_trailing_spaces_against_go_oracle() -> eyre::Result
             false,
             &Certificate {
                 accepts: &|span, repeatable| neutral_manifest(text, &chunks, span, repeatable),
+                one_loop: &|_, _| false,
                 block_lines: BlockLines::WithoutTrailingSpaces,
             },
         )?;

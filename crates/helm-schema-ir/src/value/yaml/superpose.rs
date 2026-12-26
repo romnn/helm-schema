@@ -1835,7 +1835,21 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
 
 /// Which regions are pieces of the text of a block scalar that can be missing.
 fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<bool> {
-    let mut inside = vec![false; sup.local_regions.len()];
+    let ranges: Vec<Span> = sup
+        .local_regions
+        .iter()
+        .map(|region| {
+            // An anchored arm also claims the start of its line, which is printed without it.
+            let lead_back = region.line_anchor.map_or(0, |(lead_back, _)| lead_back);
+            sup.context
+                .selections
+                .get(region.selection_idx)
+                .map_or(Span::new(0, 0), |selection| {
+                    Span::new(selection.range.start + lead_back, selection.range.end)
+                })
+        })
+        .collect();
+    let mut inside = vec![false; ranges.len()];
     for document in documents {
         if document.ownership.blocks.is_empty() {
             continue;
@@ -1844,29 +1858,17 @@ fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<
             at.saturating_sub(document.offset)
                 .min(document.ownership.skeleton.text.len())
         };
-        let ranges = || {
-            sup.local_regions.iter().map(|region| {
-                // An anchored arm also claims the start of its line, which is printed without it.
-                let lead_back = region.line_anchor.map_or(0, |(lead_back, _)| lead_back);
-                sup.context
-                    .selections
-                    .get(region.selection_idx)
-                    .map_or(Span::new(0, 0), |selection| {
-                        Span::new(selection.range.start + lead_back, selection.range.end)
-                    })
-            })
-        };
         let pieces: Vec<OptionalSpan> = sup
             .local_regions
             .iter()
-            .zip(ranges())
+            .zip(&ranges)
             .map(|(region, range)| OptionalSpan {
                 span: Span::new(local(range.start), local(range.end)),
                 repeatable: matches!(region.kind, LocalRegionKind::Repeat(_)),
             })
             .collect();
         let accepted = neutral_block_text(&document.ownership, &pieces);
-        for ((inside, range), accepted) in inside.iter_mut().zip(ranges()).zip(accepted) {
+        for ((inside, range), accepted) in inside.iter_mut().zip(&ranges).zip(accepted) {
             *inside |=
                 accepted && document.offset <= range.start && range.end <= document.scope.end;
         }

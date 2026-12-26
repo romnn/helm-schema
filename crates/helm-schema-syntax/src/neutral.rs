@@ -862,7 +862,8 @@ fn has_whole_line_bounds(text: &str, span: Span, repeatable: bool) -> bool {
     let ends_line = bytes.get(span.end.saturating_sub(1)) == Some(&b'\n');
     let ends_text = span.end == text.len();
     let between_breaks = bytes.get(span.start) == Some(&b'\n')
-        && (ends_text || bytes.get(span.end) == Some(&b'\n') && !ends_line);
+        && !ends_line
+        && (ends_text || bytes.get(span.end) == Some(&b'\n'));
     begins_line && (ends_line || ends_text && !repeatable) || between_breaks
 }
 
@@ -927,7 +928,8 @@ fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: b
     // For repeatable spans, if the last non-comment node inside `[a, b)` is a `BlockScalar`:
     // - an indented `#` comment at the start of copy 2 can be absorbed as block content;
     // - for `Chomping::Keep`, a blank line at copy 2's start (or `\n`..`\n` join) appends a
-    //   trailing newline to copy 1's decoded scalar.
+    //   trailing newline to copy 1's decoded scalar. A body of whole lines can begin with an
+    //   empty line, which `content_slice` no longer shows.
     let repeat_boundary_blank =
         span_starts_with_blank || (slice.starts_with('\n') && slice.ends_with('\n'));
     if repeatable && (repeat_boundary_blank || span_starts_with_comment) {
