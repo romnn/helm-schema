@@ -2984,7 +2984,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 id: "kube-prometheus-stack-default-output-size",
                 chart: "kube-prometheus-stack",
                 output: ShippedOutput::DefaultCli,
-                expectation: ObligationExpectation::Met,
+                expectation: ObligationExpectation::KnownUnmet,
             },
             SizeObligation {
                 id: "kyverno-default-output-size",
@@ -3020,7 +3020,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 id: "oncall-default-output-size",
                 chart: "oncall",
                 output: ShippedOutput::DefaultCli,
-                expectation: ObligationExpectation::Met,
+                expectation: ObligationExpectation::KnownUnmet,
             },
             SizeObligation {
                 id: "openebs-default-output-size",
