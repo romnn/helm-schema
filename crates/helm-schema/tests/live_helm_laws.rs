@@ -763,6 +763,372 @@ fn plain_slots_accept_every_text_that_decodes_into_them() -> eyre::Result<()> {
     Ok(())
 }
 
+/// Edits of a text. Some add characters of their own.
+const EDITS: [&str; 15] = [
+    "trim",
+    "trunc 3",
+    "trunc -3",
+    r#"trimSuffix ":""#,
+    r#"trimPrefix "a""#,
+    r#"trimAll "-""#,
+    "base",
+    "dir",
+    "b64enc",
+    r#"trunc 63 | trimSuffix "-""#,
+    r#"trim | replace "a" "\n""#,
+    r#"trim | replace "a" " " | trunc 5"#,
+    r#"replace "a " "\"" | trim"#,
+    r#"replace "ab" "- ""#,
+    r#"regexReplaceAll "[ab]" "TEXT" "\n""#,
+];
+
+/// Places of an edited text, each with lines behind it. The last two may have a deeper line, which
+/// becomes the value of a key that the text ends with or leaves empty.
+const PLACES: [&str; 5] = [
+    "      pair: TEXT\n",
+    "      pair: ab:TEXT\n",
+    "      list:\n      - TEXT\n      - last\n",
+    "      pair: TEXT\n      {{- with .Values.deeper }}\n        {{- toYaml . | nindent 8 }}\n      {{- end }}\n",
+    "      - TEXT\n      {{- with .Values.deeper }}\n        {{- toYaml . | nindent 8 }}\n      {{- end }}\n",
+];
+
+/// Places beside Helm's document separator, with another document behind it. At the start of a line
+/// the text itself can be the separator.
+const SEPARATED_PLACES: [&str; 2] = ["      pair: TEXT\n---\nNEXT", "      pair: a\nTEXT\nNEXT"];
+
+/// A free field that prints an edited text of two values, with typed fields behind it.
+fn edited_text_charts(place: &str, edits: &[&str], documents: &[Value]) -> Vec<Chart> {
+    let next = indoc! {"
+        apiVersion: traefik.io/v1alpha1
+        kind: Middleware
+        metadata:
+          name: z
+        spec:
+    "};
+    let mut charts = Vec::new();
+    for &edit in edits {
+        for text in [
+            r#"(printf "%s%s" .Values.left .Values.right)"#,
+            r#"(include "lines" .)"#,
+        ] {
+            // Only `trim` takes the line breaks around a helper's text away.
+            let is_helper = text.contains("include");
+            if is_helper && !edit.starts_with("trim |") && edit != "trim" {
+                continue;
+            }
+            let printed = edit
+                .strip_prefix(r#"regexReplaceAll "[ab]" "TEXT" "#)
+                .map_or_else(
+                    || format!("{{{{ {text} | {edit} }}}}"),
+                    |added| format!(r#"{{{{ regexReplaceAll "[ab]" {text} {added} }}}}"#),
+                );
+            let template = [
+                indoc! {r#"
+                        {{- define "lines" }}
+                        {{ .Values.left }}{{ .Values.right }}
+                        {{ end -}}
+                        apiVersion: traefik.io/v1alpha1
+                        kind: Middleware
+                        metadata:
+                          name: x
+                        spec:
+                          plugin:
+                            free:
+                    "#},
+                &place.replace("TEXT", &printed).replace("NEXT", next),
+                "  retry:\n    attempts: {{ .Values.attempts }}\n",
+                "  addPrefix:\n    prefix: {{ .Values.close }}\n",
+            ]
+            .concat();
+            charts.push(Chart {
+                name: format!("{edit} of {text} in {place:?}"),
+                files: vec![
+                    ("Chart.yaml", PARENT.to_owned()),
+                    (
+                        "values.yaml",
+                        json!({"left": "a", "right": "", "attempts": 3, "close": "ok"}).to_string(),
+                    ),
+                    ("templates/x.yaml", template),
+                ],
+                guard: Guard::Widened,
+                documents: documents.to_vec(),
+            });
+        }
+    }
+    charts
+}
+
+/// Texts that YAML reads as something else than a word, or that go beyond their line.
+const ODD_TEXTS: &[&str] = &[
+    "",
+    "a",
+    "a:",
+    "a: ",
+    "a: b",
+    "- ",
+    "- a",
+    "?",
+    "? ",
+    "? a",
+    ": a",
+    "a #b",
+    "&a",
+    "*a",
+    "!!binary",
+    "!!map",
+    "\"a",
+    "'a",
+    "[a",
+    "{a",
+    "- \"a",
+    "a: 'b",
+    "|",
+    ">-",
+    "a\nb",
+    "\na",
+    "a\n",
+    " a",
+    "<no value>\"a",
+    "%a",
+    "@a",
+    "---",
+    "~",
+    "\ta",
+];
+
+/// Ordinary texts in pairs, each with a right and then a wrong value for the field behind them.
+fn ordinary_documents() -> Vec<Value> {
+    let texts = ["a", "b/c:d", "x-1.2", "", "1", "b c", "a:b", "-", "#x"];
+    texts
+        .iter()
+        .flat_map(|left| texts.iter().map(move |right| (left, right)))
+        .flat_map(|(left, right)| {
+            [json!(3), json!("no")]
+                .map(|attempts| json!({"left": left, "right": right, "attempts": attempts}))
+        })
+        .collect()
+}
+
+/// The odd texts with a wrong value behind them, each beside every one of `others`.
+fn odd_documents(others: &[Value]) -> Vec<Value> {
+    let mut documents = vec![
+        json!({}),
+        json!({"attempts": "no"}),
+        json!({"left": "x-1.2", "right": "", "close": "ok", "attempts": 3}),
+        json!({"left": "---", "right": "", "close": "ok", "attempts": 3}),
+    ];
+    for left in ODD_TEXTS {
+        // What ends the quote that the text opens, two fields later.
+        let close = left.matches(['"', '\'']).next().unwrap_or("ok");
+        for right in ["", ":", "\n  a: "] {
+            let document = json!({
+                "left": left, "right": right, "close": close, "attempts": "no",
+            });
+            documents.extend(others.iter().map(|other| with(&document, other)));
+        }
+    }
+    documents
+}
+
+/// Counts the pairs of [`ordinary_documents`] that Helm and Kubernetes tell apart, and records where
+/// the schema does not.
+fn judge_mistakes(
+    chart: &Chart,
+    ordinary: &[Value],
+    disagreements: &mut Vec<String>,
+) -> eyre::Result<usize> {
+    let verdicts = file_verdicts(chart).wrap_err_with(|| chart.name.clone())?;
+    let mut mistakes = 0;
+    for (documents, verdicts) in ordinary.chunks(2).zip(verdicts.chunks(2)) {
+        let ([right, wrong], [with_right, with_wrong]) = (documents, verdicts) else {
+            continue;
+        };
+        if !with_right.helm || with_wrong.helm {
+            continue;
+        }
+        mistakes += 1;
+        if !with_right.schema {
+            disagreements.push(format!("{}: refuses {right}", chart.name));
+        }
+        if with_wrong.schema {
+            disagreements.push(format!("{}: accepts {wrong}", chart.name));
+        }
+    }
+    Ok(mistakes)
+}
+
+/// An edited text that stays on its line leaves the lines behind it in their places, so a mistake
+/// there is refused. A text that takes them in, or that a deeper line completes, refuses nothing.
+#[test]
+fn an_edited_text_keeps_the_lines_behind_it() -> eyre::Result<()> {
+    let ordinary = ordinary_documents();
+    // Edits that write a quote or a line break promise nothing about an ordinary text.
+    let harmless = EDITS
+        .into_iter()
+        .filter(|edit| !edit.contains('\\'))
+        .collect::<Vec<_>>();
+
+    let mut disagreements = Vec::new();
+    for place in PLACES.into_iter().chain(SEPARATED_PLACES) {
+        let has_deeper = place.contains("deeper");
+        let is_separated = SEPARATED_PLACES.contains(&place);
+        let edits = |edits: &[&'static str]| {
+            let edits = edits.iter().copied();
+            edits
+                .filter(|edit| !is_separated || edit.starts_with("tr"))
+                .collect::<Vec<_>>()
+        };
+        let documents = if has_deeper {
+            odd_documents(&[json!({}), json!({"deeper": {"b": 1}})])
+        } else {
+            odd_documents(&[json!({})])
+        };
+        for chart in edited_text_charts(place, &edits(&EDITS), &documents) {
+            let verdicts = file_verdicts(&chart).wrap_err_with(|| chart.name.clone())?;
+            let (mut accepted, mut refused) = (0, 0);
+            for (document, Verdicts { helm, schema }) in documents.iter().zip(verdicts) {
+                accepted += usize::from(helm);
+                refused += usize::from(!helm);
+                if helm && !schema {
+                    disagreements.push(format!("{}: refuses {document}", chart.name));
+                }
+            }
+            eyre::ensure!(
+                accepted > 0 && refused > 0,
+                "{}: {accepted} accepted, {refused} refused",
+                chart.name
+            );
+        }
+        if has_deeper || place.contains("\nTEXT") {
+            continue;
+        }
+        // A replacement behind `trim` may turn a letter into a blank that `trim` never saw, so a
+        // helper's text with breaks around it promises nothing there.
+        let kept =
+            |chart: &Chart| !(chart.name.contains("include") && chart.name.contains("replace"));
+        let charts = edited_text_charts(place, &edits(&harmless), &ordinary);
+        for chart in charts.into_iter().filter(kept) {
+            let mistakes = judge_mistakes(&chart, &ordinary, &mut disagreements)?;
+            eyre::ensure!(mistakes > 9, "{}: {mistakes} mistakes", chart.name);
+        }
+    }
+    eyre::ensure!(
+        disagreements.is_empty(),
+        "{} disagreements:\n{}",
+        disagreements.len(),
+        disagreements.join("\n")
+    );
+    Ok(())
+}
+
+/// What a helper prints on each of two lines, with what stands behind the helper.
+const LINES: [&str; 5] = [
+    "{{ .Values.VALUE }}",
+    "{{ .Values.VALUE | b64enc }}",
+    "{{ .Values.VALUE | quote }}",
+    "{{ .Values.VALUE | toYaml }}",
+    "{{ .Values.VALUE | toString | sha256sum }}",
+];
+
+/// `trim` takes the breaks at the ends of a helper's text away, and the ones inside stay. A null is
+/// no end: `trim` still sees its `<no value>`, which Helm takes out last. Here a line `spec:` of the
+/// helper takes the field behind it out of the metadata.
+#[test]
+fn a_trimmed_helper_keeps_the_breaks_between_its_lines() -> eyre::Result<()> {
+    let values = [
+        json!(null),
+        json!(""),
+        json!("a"),
+        json!("spec:"),
+        json!(1),
+        json!(true),
+        json!([]),
+        json!(["a"]),
+        json!({}),
+        json!({"spec": null}),
+    ];
+    let mut documents = Vec::new();
+    for first in &values {
+        for second in &values {
+            for tail in ["", "spec:"] {
+                documents
+                    .push(json!({"first": first, "second": second, "tail": tail, "flag": true}));
+            }
+        }
+    }
+    let mut moved = 0;
+    let mut disagreements = Vec::new();
+    for first in LINES {
+        for second in LINES {
+            let lines = [
+                first.replace("VALUE", "first"),
+                second.replace("VALUE", "second"),
+            ];
+            let template = [
+                "{{- define \"lines\" }}\n",
+                &lines.join("\n"),
+                "\n{{- end }}\n",
+                indoc! {r#"
+                    apiVersion: v1
+                    kind: Service
+                    metadata:
+                      name: x
+                      annotations:
+                        note: {{ include "lines" . | trim }}{{ .Values.tail }}
+                        publishNotReadyAddresses: {{ .Values.flag }}
+                "#},
+            ]
+            .concat();
+            let chart = Chart {
+                name: lines.join(", "),
+                files: vec![
+                    ("Chart.yaml", PARENT.to_owned()),
+                    (
+                        "values.yaml",
+                        json!({"first": "a", "second": "", "tail": "", "flag": "ok"}).to_string(),
+                    ),
+                    ("templates/x.yaml", template),
+                ],
+                guard: Guard::Widened,
+                documents: documents.clone(),
+            };
+            let verdicts = file_verdicts(&chart).wrap_err_with(|| chart.name.clone())?;
+            for (document, Verdicts { helm, schema }) in documents.iter().zip(verdicts) {
+                moved += usize::from(helm);
+                if helm && !schema {
+                    disagreements.push(format!("{}: refuses {document}", chart.name));
+                }
+            }
+        }
+    }
+    eyre::ensure!(moved > 0, "no line leaves the metadata");
+    eyre::ensure!(
+        disagreements.is_empty(),
+        "{} disagreements:\n{}",
+        disagreements.len(),
+        disagreements.join("\n")
+    );
+    Ok(())
+}
+
+/// Both verdicts on each document of a chart, given as a values file only: `--set` reads texts and
+/// small numbers alike.
+fn file_verdicts(chart: &Chart) -> eyre::Result<Vec<Verdicts>> {
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    let runner = HelmRunner::shared()?;
+    let (helm, schema) = prepared(&chart.files, kubernetes)?;
+    chart
+        .documents
+        .iter()
+        .map(|document| {
+            let probe = helm.adjudicate(document)?;
+            kubernetes
+                .judge(runner, probe, &schema)
+                .wrap_err_with(|| document.to_string())
+        })
+        .collect()
+}
+
 fn write_chart(directory: &Path, files: &[(&str, &str)]) -> eyre::Result<()> {
     for (path, contents) in files {
         let path = directory.join(path);
@@ -780,6 +1146,24 @@ fn recovered_only() -> AuthoringPolicy {
     }
 }
 
+/// A chart of these files, ready for Helm, and the schema generated for it.
+fn prepared(
+    files: &[(&str, String)],
+    kubernetes: &Kubernetes,
+) -> eyre::Result<(PinnedHelmChart, jsonschema::Validator)> {
+    let directory = test_util::scratch::ScratchDir::new("guarded-failures")?;
+    let files = files
+        .iter()
+        .map(|(path, contents)| (*path, contents.as_str()))
+        .collect::<Vec<_>>();
+    write_chart(directory.path(), &files)?;
+    let schema = kubernetes.generated_schema(directory.path(), recovered_only(), true)?;
+    Ok((
+        PinnedHelmChart::prepare(HelmRunner::shared()?, directory.path())?,
+        schema,
+    ))
+}
+
 fn judge(
     chart: &Chart,
     kubernetes: &Kubernetes,
@@ -792,14 +1176,7 @@ fn judge(
         documents,
     } = chart;
     let runner = HelmRunner::shared()?;
-    let directory = test_util::scratch::ScratchDir::new("guarded-failures")?;
-    let files = files
-        .iter()
-        .map(|(path, contents)| (*path, contents.as_str()))
-        .collect::<Vec<_>>();
-    write_chart(directory.path(), &files)?;
-    let chart = PinnedHelmChart::prepare(runner, directory.path())?;
-    let schema = kubernetes.generated_schema(directory.path(), recovered_only(), true)?;
+    let (chart, schema) = prepared(files, kubernetes)?;
     let (mut accepted, mut refused) = (0, 0);
     for document in documents {
         let Verdicts {

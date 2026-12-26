@@ -475,3 +475,159 @@ fn closed_sublanguages_enforce_ascii_and_delimiters_for_whole_text_edits() {
     );
     sim_assert_eq!(have: run(LexicalState::SuffixWordStart, "a-b"), want: None);
 }
+
+/// Every text of four frequent characters, and every one of three that has a rare one.
+fn short_texts() -> Vec<String> {
+    let frequent = [' ', '\n', ':', '-', '"', '/', 'a', 'b'];
+    let rare = ['<', '>', '\'', '[', '{', '|', '\t', '\r', '\u{2028}'];
+    let mut texts = vec![String::new()];
+    for (characters, length) in [
+        (frequent.to_vec(), 4),
+        ([frequent.as_slice(), rare.as_slice()].concat(), 3),
+    ] {
+        let mut longest = vec![String::new()];
+        for _ in 0..length {
+            longest = longest
+                .iter()
+                .flat_map(|text| characters.iter().map(move |last| format!("{text}{last}")))
+                .collect();
+            texts.extend(longest.iter().cloned());
+        }
+    }
+    texts.sort_unstable();
+    texts.dedup();
+    texts
+}
+
+/// Edits of a text, and what may map its characters afterwards.
+fn edits_and_maps() -> (Vec<TextTransform>, Vec<Vec<TextTransform>>) {
+    let replace = |from: &str, to: &str| TextTransform::Replace {
+        from: from.to_owned(),
+        to: to.to_owned(),
+    };
+    let regex_replace = |replacement: &str| TextTransform::RegexReplace {
+        pattern: "[ab]".to_owned(),
+        replacement: replacement.to_owned(),
+    };
+    let edits = vec![
+        TextTransform::Truncate(2),
+        TextTransform::Truncate(-2),
+        TextTransform::TrimPrefix("a".to_owned()),
+        TextTransform::TrimPrefix("-".to_owned()),
+        TextTransform::TrimSuffix(":".to_owned()),
+        TextTransform::TrimAll("-:".to_owned()),
+        TextTransform::PathBase,
+        TextTransform::PathDir,
+        TextTransform::Cut(":".to_owned()),
+        replace("a:", "- "),
+        replace("ab", "\n"),
+        replace("ab", "\""),
+        regex_replace("-"),
+        regex_replace("\n"),
+        TextTransform::CodecRoundTrip,
+    ];
+    let maps = vec![
+        vec![],
+        vec![TextTransform::Upper],
+        vec![replace("a", " ")],
+        vec![replace("a", "\n")],
+        vec![replace("a", "\"")],
+        vec![replace(".", "\n")],
+    ];
+    (edits, maps)
+}
+
+/// A plan promises where an edited text ends from where its source ends, whatever the source.
+/// The edits run here as Go runs them, on every short text over the characters that matter.
+#[test]
+fn edited_plans_hold_for_every_text_they_admit() {
+    let run = |start: LexicalState, text: &str| text.chars().try_fold(start, LexicalState::step);
+    let map = |text: &str, maps: &[TextTransform]| {
+        text.chars()
+            .map(|character| mapped_character(character, maps))
+            .collect::<Option<String>>()
+    };
+    let run_edit = |edit: &TextTransform, text: &str| match edit {
+        TextTransform::RegexReplace {
+            pattern: _,
+            replacement,
+        } => Some(text.replace(['a', 'b'], replacement)),
+        TextTransform::CodecRoundTrip => Some(text.to_owned()),
+        edit => edit.apply(text, 4096),
+    };
+    let texts = short_texts();
+    let (edits, maps) = edits_and_maps();
+    let states = [
+        LexicalState::PlainStart,
+        LexicalState::PlainDash,
+        LexicalState::PlainDashes,
+        LexicalState::Plain,
+        LexicalState::PlainColon,
+        LexicalState::Double,
+        LexicalState::Single,
+        LexicalState::Inline,
+        LexicalState::TrimInlineStart,
+        LexicalState::TrimInline,
+        LexicalState::TrimInlineEnd,
+    ];
+    let mut admitted = std::collections::BTreeMap::<LexicalState, usize>::new();
+    let mut check = |state: LexicalState,
+                     op: EditedOp<'_>,
+                     maps: &[TextTransform],
+                     edit: &dyn Fn(&str) -> Option<String>| {
+        for EditedPlan {
+            source_start,
+            source_end,
+            target_end,
+        } in state.edited_plans(op, maps)
+        {
+            for text in &texts {
+                let Some(source) = map(text, maps) else {
+                    continue;
+                };
+                if run(source_start, &source) != Some(source_end) {
+                    continue;
+                }
+                let Some(output) = edit(text).and_then(|text| map(&text, maps)) else {
+                    continue;
+                };
+                // The inline states promise nothing about the text, only what follows from it.
+                let start = match target_end {
+                    LexicalState::Inline | LexicalState::TrimInline => target_end,
+                    _ => state,
+                };
+                sim_assert_eq!(
+                    have: (text, &output, run(start, &output)),
+                    want: (text, &output, Some(target_end)),
+                    "{state:?} {op:?} {maps:?}"
+                );
+                *admitted.entry(target_end).or_default() += 1;
+            }
+        }
+    };
+    for state in states {
+        for maps in &maps {
+            for edit in &edits {
+                check(state, EditedOp::Text(edit), maps, &|text: &str| {
+                    run_edit(edit, text)
+                });
+            }
+            check(state, EditedOp::Trim, maps, &|text: &str| {
+                Some(text.trim().to_owned())
+            });
+            for (start, end) in [(0, 1), (0, 2), (1, 2), (1, 3), (2, 4)] {
+                check(state, EditedOp::Substring, maps, &|text: &str| {
+                    text.get(start..end).map(str::to_owned)
+                });
+            }
+        }
+    }
+    for state in [
+        LexicalState::Plain,
+        LexicalState::Double,
+        LexicalState::Inline,
+        LexicalState::TrimInline,
+    ] {
+        assert!(admitted.contains_key(&state), "no text reaches {state:?}");
+    }
+}

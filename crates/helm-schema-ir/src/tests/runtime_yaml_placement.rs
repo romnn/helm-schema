@@ -818,7 +818,7 @@ fn an_unknown_body_keeps_resource_diagnostics_without_inventing_placed_fields() 
         apiVersion: autoscaling/v2beta1
         kind: HorizontalPodAutoscaler
         metadata:
-          name: {{ .Values.name | replace "ab" ": " }}
+          name: {{ .Values.name | replace "ab" "\n" }}
         spec:
           replicas: {{ .Values.replicas }}
     "#};
@@ -834,8 +834,7 @@ fn an_unknown_body_keeps_resource_diagnostics_without_inventing_placed_fields() 
             activation: Some(Vec::new()),
         }
     ]));
-    // Multi-character replacement has no closed-sublanguage transfer, so it
-    // cannot establish placement of the later field.
+    // The replacement may break the line, so nothing places the later field.
     let placed = contract
         .uses()
         .iter()

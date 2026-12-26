@@ -73,6 +73,15 @@ pub(super) enum LexicalState {
     SuffixWord,
     RootedPlainStart,
     FlowRootedPlainStart,
+    /// A block text that stays on its line and opens nothing a later line could continue. Whatever
+    /// it reads as (a scalar, a nested one-line node, an error of the whole document), the lines
+    /// behind it keep their place.
+    Inline,
+    /// The source of a trimmed [`Self::Inline`] text, with blanks and line breaks around it. Only a
+    /// part that prints nothing or blanks leaves it at its start or behind its end.
+    TrimInlineStart,
+    TrimInline,
+    TrimInlineEnd,
 }
 
 /// A whole-text scalar edit whose output stays in a closed token sublanguage.
@@ -174,6 +183,17 @@ impl LexicalState {
             Self::FlowRootedPlainStart => {
                 return (character == '/').then_some(Self::FlowTruncatableWord);
             }
+            Self::Inline => return opens_nothing(character).then_some(self),
+            Self::TrimInlineStart | Self::TrimInline | Self::TrimInlineEnd => {
+                let is_break = helm_schema_syntax::is_yaml_line_break(character);
+                let is_space = is_break || matches!(character, ' ' | '\t');
+                return match self {
+                    Self::TrimInline if is_break => Some(Self::TrimInlineEnd),
+                    Self::TrimInlineStart | Self::TrimInlineEnd if is_space => Some(self),
+                    Self::TrimInlineEnd => None,
+                    _ => opens_nothing(character).then_some(Self::TrimInline),
+                };
+            }
             _ => {}
         }
         if helm_schema_syntax::is_yaml_line_break(character) {
@@ -207,14 +227,26 @@ impl LexicalState {
         })
     }
 
+    /// The step behind a closed flow collection. On an inline block mapping pair (`k: []://...`,
+    /// `k: []: 1`) no `:` can follow in YAML 1.1 (`transfer/helm-receipts/textcap-plain-lexical/`).
+    fn step_behind_collection(self, character: char) -> Option<Self> {
+        match character {
+            ' ' | '\t' => Some(self),
+            ':' if self == Self::FlowEnd => Some(Self::BlockInvalid),
+            ']' | '}' | ',' | ':' | '#' => None,
+            _ => Some(Self::CollectionInvalid),
+        }
+    }
+
     fn step_block(self, character: char, safe_lt: bool) -> Option<Self> {
         use LexicalState::{
             BlockInvalid, Closed, ClosedCollection, CollectionInvalid, Comment, Directive,
             DirectiveInvalid, Double, Escape, FlowEmptyStart, FlowEnd, FlowMappingStart, FlowPlain,
             FlowPlainColon, FlowPlainDash, FlowPlainDashes, FlowPlainStart, FlowSequenceWord,
-            FoldedDouble, Hex1, Hex2, Hex3, Hex4, Invalid, LineInvalid, LineStart, LineWord, Plain,
-            PlainColon, PlainDash, PlainDashes, PlainStart, Separated, Single, SingleEnd,
-            Surrogate3, Unicode4, Unicode5, Unicode5Max, Unicode6, Unicode7, Unicode8,
+            FoldedDouble, Hex1, Hex2, Hex3, Hex4, Inline, Invalid, LineInvalid, LineStart,
+            LineWord, Plain, PlainColon, PlainDash, PlainDashes, PlainStart, Separated, Single,
+            SingleEnd, Surrogate3, TrimInline, TrimInlineEnd, TrimInlineStart, Unicode4, Unicode5,
+            Unicode5Max, Unicode6, Unicode7, Unicode8,
         };
         // Removing Helm's `<no value>` marker cannot change any transition in this alphabet;
         // a literal `<` is admitted only when the surrounding literal proves no marker can match.
@@ -249,32 +281,6 @@ impl LexicalState {
             // space), `:` (`PlainColon`), `<` (marker unless literal-safe), and `\t` stays plain
             // (receipts: `transfer/helm-receipts/textcap-plain-lexical/`).
             Plain | PlainColon if !matches!(character, '#' | '\t') => Plain,
-            // Flow plain states never reach here: they delegate to their block twins above.
-            Directive
-            | PlainStart
-            | PlainDash
-            | PlainDashes
-            | Plain
-            | PlainColon
-            | FlowPlainStart
-            | FlowPlain
-            | FlowPlainColon
-            | FlowPlainDash
-            | FlowPlainDashes
-            | Self::DoubleSafe
-            | Self::SingleSafe
-            | Self::TruncatableStart
-            | Self::TruncatableWord
-            | Self::FlowTruncatableStart
-            | Self::FlowTruncatableWord
-            | Self::TrimPlainStart
-            | Self::FlowTrimPlainStart
-            | Self::SuffixWordStart
-            | Self::SuffixWord
-            | Self::RootedPlainStart
-            | Self::FlowRootedPlainStart => {
-                return None;
-            }
             Double => match character {
                 '"' => Closed,
                 '\\' => Escape,
@@ -301,20 +307,38 @@ impl LexicalState {
             LineStart if character.is_ascii_alphanumeric() || character == '_' => LineWord,
             LineStart if character == '#' => Comment,
             LineWord if character != ':' => LineWord,
-            FlowMappingStart | LineStart | LineWord => return None,
-            ClosedCollection => match character {
-                ' ' | '\t' => self,
-                ']' | '}' | ',' | ':' | '#' => return None,
-                _ => CollectionInvalid,
-            },
-            // A closed flow value on an inline block mapping pair (`k: []://...`, `k: []: 1`)
-            // cannot be followed by `:` in YAML 1.1 (`transfer/helm-receipts/textcap-plain-lexical/`).
-            FlowEnd => match character {
-                ' ' | '\t' => self,
-                ':' => BlockInvalid,
-                ']' | '}' | ',' | '#' => return None,
-                _ => CollectionInvalid,
-            },
+            // Flow plain states never reach here: they delegate to their block twins above.
+            Directive
+            | PlainStart
+            | PlainDash
+            | PlainDashes
+            | Plain
+            | PlainColon
+            | FlowPlainStart
+            | FlowPlain
+            | FlowPlainColon
+            | FlowPlainDash
+            | FlowPlainDashes
+            | Self::DoubleSafe
+            | Self::SingleSafe
+            | Self::TruncatableStart
+            | Self::TruncatableWord
+            | Self::FlowTruncatableStart
+            | Self::FlowTruncatableWord
+            | Self::TrimPlainStart
+            | Self::FlowTrimPlainStart
+            | Self::SuffixWordStart
+            | Self::SuffixWord
+            | Self::RootedPlainStart
+            | Self::FlowRootedPlainStart
+            | Inline
+            | TrimInline
+            | TrimInlineEnd
+            | TrimInlineStart
+            | FlowMappingStart
+            | LineStart
+            | LineWord => return None,
+            ClosedCollection | FlowEnd => return self.step_behind_collection(character),
             Escape | Hex1 | Hex2 | Hex3 | Hex4 | Unicode4 | Unicode5 | Unicode5Max | Unicode6
             | Unicode7 | Unicode8 | Surrogate3 => step_escape_state(self, character),
             BlockInvalid | CollectionInvalid | DirectiveInvalid | Invalid | LineInvalid => self,
@@ -387,6 +411,10 @@ impl LexicalState {
                 | Self::SuffixWord
                 | Self::RootedPlainStart
                 | Self::FlowRootedPlainStart
+                | Self::Inline
+                | Self::TrimInlineStart
+                | Self::TrimInline
+                | Self::TrimInlineEnd
         )
     }
 
@@ -394,12 +422,91 @@ impl LexicalState {
     /// from `self`. Every closed sublanguage is strictly ASCII, so byte-level `trunc` never cuts a
     /// multi-byte UTF-8 rune on certified inputs.
     pub(super) fn edited_plans(self, op: EditedOp<'_>, after: &[TextTransform]) -> Vec<EditedPlan> {
+        if !after.iter().all(TextTransform::maps_characters) {
+            return Vec::new();
+        }
+        let mut plans = self.word_plans(op, after);
+        plans.extend(self.inline_plans(op, after));
+        plans
+    }
+
+    /// The state behind a part that prints a word, whichever it is: an encoded text, or the
+    /// `<no value>` of a null, which an edit sees and Helm takes out last.
+    pub(super) fn behind_a_word(self) -> Option<Self> {
+        match self {
+            Self::TrimInlineStart => Some(Self::TrimInline),
+            Self::TrimInlineEnd => None,
+            _ => Some(self),
+        }
+    }
+
+    /// The plans that keep the text on its line. An edit cuts, drops and maps characters, so what
+    /// it leaves of an inline text is inline if the characters that it adds itself are.
+    fn inline_plans(
+        self,
+        op: EditedOp<'_>,
+        after: &[TextTransform],
+    ) -> impl Iterator<Item = EditedPlan> {
+        let target_end = match self {
+            Self::PlainStart
+            | Self::PlainDash
+            | Self::PlainDashes
+            | Self::Plain
+            | Self::PlainColon
+            | Self::Inline => Some(Self::Inline),
+            Self::TrimInlineStart | Self::TrimInline => Some(Self::TrimInline),
+            _ => None,
+        };
+        let added: &str = match op {
+            EditedOp::Text(TextTransform::PathBase | TextTransform::PathDir) => "./",
+            EditedOp::Text(
+                TextTransform::Replace { from: _, to: added }
+                | TextTransform::RegexReplace {
+                    pattern: _,
+                    replacement: added,
+                },
+            ) => added,
+            EditedOp::Trim
+            | EditedOp::Substring
+            | EditedOp::Text(
+                TextTransform::Truncate(_)
+                | TextTransform::TrimPrefix(_)
+                | TextTransform::TrimSuffix(_)
+                | TextTransform::TrimAll(_)
+                | TextTransform::Cut(_)
+                | TextTransform::Upper
+                | TextTransform::Lower
+                | TextTransform::CodecRoundTrip,
+            ) => "",
+        };
+        let target_end = target_end.filter(|_| {
+            added.chars().all(|character| {
+                mapped_character(character, after)
+                    .is_some_and(|text| text.chars().all(opens_nothing))
+            })
+        });
+        // `after` could print a line break where `trim` took a character of the source for a
+        // blank, so only an unmapped trim may have breaks around its source.
+        let (source_start, source_ends): (_, &[_]) =
+            if matches!(op, EditedOp::Trim) && after.is_empty() {
+                (Self::TrimInlineStart, lexical_states(Self::TrimInlineStart))
+            } else {
+                (Self::Inline, lexical_states(Self::Inline))
+            };
+        target_end.into_iter().flat_map(move |target_end| {
+            source_ends.iter().map(move |source_end| EditedPlan {
+                source_start,
+                source_end: *source_end,
+                target_end,
+            })
+        })
+    }
+
+    /// The plans that keep the text one plain or quoted word.
+    fn word_plans(self, op: EditedOp<'_>, after: &[TextTransform]) -> Vec<EditedPlan> {
         let mut plans = self.raw_edited_plans(op);
         if after.is_empty() {
             return plans;
-        }
-        if !after.iter().all(TextTransform::maps_characters) {
-            return Vec::new();
         }
         let preserves_nonempty = after
             .iter()
@@ -761,7 +868,11 @@ impl LexicalState {
             | Self::SuffixWordStart
             | Self::SuffixWord
             | Self::RootedPlainStart
-            | Self::FlowRootedPlainStart => false,
+            | Self::FlowRootedPlainStart
+            | Self::Inline
+            | Self::TrimInlineStart
+            | Self::TrimInline
+            | Self::TrimInlineEnd => false,
             Self::Double
             | Self::FlowEmptyStart
             | Self::FlowMappingStart
@@ -782,6 +893,13 @@ impl LexicalState {
             | Self::Surrogate3 => true,
         }
     }
+}
+
+/// Whether a character neither breaks the line nor opens a quoted, flow or block scalar or a
+/// collection. Helm deletes `<no value>`, which could bring such a character to the front.
+fn opens_nothing(character: char) -> bool {
+    matches!(character, '\t' | ' '..='~')
+        && !matches!(character, '"' | '\'' | '[' | '{' | '|' | '>' | '<')
 }
 
 fn step_escape_state(state: LexicalState, character: char) -> LexicalState {
@@ -890,6 +1008,14 @@ fn lexical_states(start: LexicalState) -> &'static [LexicalState] {
             LexicalState::FlowTruncatableWord,
             LexicalState::FlowRootedPlainStart,
         ],
+        LexicalState::Inline => &[LexicalState::Inline],
+        LexicalState::TrimInlineStart | LexicalState::TrimInline | LexicalState::TrimInlineEnd => {
+            &[
+                LexicalState::TrimInlineStart,
+                LexicalState::TrimInline,
+                LexicalState::TrimInlineEnd,
+            ]
+        }
         _ => &STATES,
     }
 }
@@ -1075,18 +1201,20 @@ fn build_formatted(
         return each_member_formatted(&collection, state, memo);
     }
     let mut result = input(BTreeMap::from([(state, Predicate::True)]), path, memo);
-    merge(
-        &mut result,
-        state,
-        Predicate::Or(vec![
-            Predicate::from(Guard::Absent { path: path.clone() }),
-            Predicate::from(Guard::TypeIs {
-                path: path.clone(),
-                schema_type: "null".to_owned(),
-            }),
-        ]),
-        memo,
-    );
+    if let Some(end) = state.behind_a_word() {
+        merge(
+            &mut result,
+            end,
+            Predicate::Or(vec![
+                Predicate::from(Guard::Absent { path: path.clone() }),
+                Predicate::from(Guard::TypeIs {
+                    path: path.clone(),
+                    schema_type: "null".to_owned(),
+                }),
+            ]),
+            memo,
+        );
+    }
     for boolean in [false, true] {
         let guard = Predicate::from(Guard::Eq {
             path: path.clone(),
@@ -1216,10 +1344,12 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         }
         LexicalState::Double | LexicalState::FoldedDouble => Some(LexicalState::Double),
         LexicalState::Single => Some(LexicalState::Single),
+        LexicalState::TrimInlineStart | LexicalState::TrimInline => Some(LexicalState::TrimInline),
         LexicalState::DoubleSafe
         | LexicalState::SingleSafe
         | LexicalState::TruncatableWord
         | LexicalState::FlowTruncatableWord
+        | LexicalState::Inline
         | LexicalState::Comment
         | LexicalState::Invalid
         | LexicalState::LineInvalid
@@ -1258,7 +1388,8 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         | LexicalState::SuffixWordStart
         | LexicalState::SuffixWord
         | LexicalState::RootedPlainStart
-        | LexicalState::FlowRootedPlainStart => None,
+        | LexicalState::FlowRootedPlainStart
+        | LexicalState::TrimInlineEnd => None,
     }
 }
 
@@ -1533,6 +1664,10 @@ static CLOSED_TRANSITIONS: std::sync::LazyLock<
         LexicalState::SuffixWord,
         LexicalState::RootedPlainStart,
         LexicalState::FlowRootedPlainStart,
+        LexicalState::Inline,
+        LexicalState::TrimInlineStart,
+        LexicalState::TrimInline,
+        LexicalState::TrimInlineEnd,
     ]
     .into_iter()
     .filter_map(|start| {
@@ -1917,7 +2052,9 @@ fn each_member_formatted(
     if scalar_end == Some(state) {
         arms.entry(state).or_default().push(ValuePattern::Scalar);
     } else {
-        arms.entry(state).or_default().push(ValuePattern::Null);
+        if let Some(end) = state.behind_a_word() {
+            arms.entry(end).or_default().push(ValuePattern::Null);
+        }
         if let Some(end) = scalar_end {
             arms.entry(end).or_default().push(ValuePattern::AllOf(vec![
                 ValuePattern::Scalar,

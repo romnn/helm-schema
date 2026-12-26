@@ -1087,8 +1087,8 @@ fn chained_edits_flow_plain_trim_prefix_and_negative_trunc_keep_later_placements
     }
 }
 
-/// Representative kured B2 law: `base` and `dir` path edits preserve plain scalar tokens so later
-/// placements stay live without falsely rejecting unrooted dot-dot paths.
+/// `base` and `dir` leave a path on its line, so the fields behind it keep their places. Helm
+/// renders `path: ---` for the unrooted path, which is a text.
 #[test]
 fn path_base_and_dir_edits_keep_later_placements() {
     let src = indoc! {r"
@@ -1133,8 +1133,8 @@ fn path_base_and_dir_edits_keep_later_placements() {
         ),
         (
             serde_json::json!({ "rebootSentinel": "a/../---/c", "b": "3" }),
-            true,
-            "unrooted path with dash stays uncertified for plain-start dir",
+            false,
+            "unrooted dot-dot path rejects bad boolean field",
         ),
     ] {
         sim_assert_eq!(

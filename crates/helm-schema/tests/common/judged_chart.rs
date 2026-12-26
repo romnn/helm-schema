@@ -128,7 +128,7 @@ impl Kubernetes {
     /// Both verdicts on the document `probe` rendered (`-f` channel).
     #[allow(
         dead_code,
-        reason = "used by counterexamples; template_behavior and live_helm_laws use judge_overlay"
+        reason = "used by counterexamples and live_helm_laws; template_behavior uses judge_overlay"
     )]
     pub fn judge(
         &self,

@@ -3292,6 +3292,9 @@ impl<'a> LexicalTransfers<'a> {
                         | LexicalState::FlowPlainColon
                         | LexicalState::TruncatableWord
                         | LexicalState::FlowTruncatableWord
+                        | LexicalState::Inline
+                        | LexicalState::TrimInlineStart
+                        | LexicalState::TrimInline
                 ) {
                     quoted::literal(BTreeMap::from([(state, Predicate::True)]), "0", memo)
                 } else {
@@ -3871,27 +3874,38 @@ impl<'a> LexicalTransfers<'a> {
                         | LexicalState::FlowTrimPlainStart
                         | LexicalState::SuffixWordStart
                         | LexicalState::SuffixWord
+                        | LexicalState::Inline
+                        | LexicalState::TrimInlineStart
+                        | LexicalState::TrimInline
                 ) {
                     quoted::literal(initial, "0", memo)
                 } else {
                     States::new()
                 }
             }
-            crate::function_semantics::OutputAlphabet::Base64 => {
-                if matches!(
-                    state,
-                    LexicalState::Double
-                        | LexicalState::DoubleSafe
-                        | LexicalState::Single
-                        | LexicalState::SingleSafe
-                        | LexicalState::TruncatableWord
-                        | LexicalState::FlowTruncatableWord
-                ) {
-                    initial
-                } else {
-                    States::new()
+            crate::function_semantics::OutputAlphabet::Base64 => match state {
+                LexicalState::Double
+                | LexicalState::DoubleSafe
+                | LexicalState::Single
+                | LexicalState::SingleSafe
+                | LexicalState::TruncatableWord
+                | LexicalState::FlowTruncatableWord
+                | LexicalState::Inline
+                | LexicalState::TrimInlineStart
+                | LexicalState::TrimInline => {
+                    let end = state.behind_a_word().into_iter();
+                    end.map(|end| (end, Predicate::True)).collect()
                 }
-            }
+                // Its first character may be `+`, `/` or `=`, and an empty text prints nothing.
+                LexicalState::PlainStart
+                | LexicalState::PlainDash
+                | LexicalState::PlainDashes
+                | LexicalState::Plain
+                | LexicalState::PlainColon => {
+                    States::from([(LexicalState::Inline, Predicate::True)])
+                }
+                _ => States::new(),
+            },
         }
     }
 
@@ -4380,6 +4394,9 @@ fn scalar_type_states(
                 | LexicalState::FlowTrimPlainStart
                 | LexicalState::SuffixWordStart
                 | LexicalState::SuffixWord
+                | LexicalState::Inline
+                | LexicalState::TrimInlineStart
+                | LexicalState::TrimInline
         ),
         super::ScalarType::Int | super::ScalarType::Int64 => matches!(
             state,
@@ -4395,6 +4412,9 @@ fn scalar_type_states(
                 | LexicalState::FlowPlainColon
                 | LexicalState::TruncatableWord
                 | LexicalState::FlowTruncatableWord
+                | LexicalState::Inline
+                | LexicalState::TrimInlineStart
+                | LexicalState::TrimInline
         ),
         super::ScalarType::Invalid
         | super::ScalarType::Nil
@@ -4704,6 +4724,10 @@ fn process_quoted_scalar(
         // extracting the disjoint preservation guard.
         let _ = token_failures(owned, node, &mut states);
     }
+    // A key or a whole document that reads as something else moves the lines behind it.
+    if node.key || block_parent(owned, node).is_none_or(|parent| parent == YamlNodeKind::Document) {
+        states.remove(&LexicalState::Inline);
+    }
     let preserved = token_preservation(&mut states, style, closed);
     if crate::losses::enabled()
         && active != Predicate::False
@@ -4998,6 +5022,7 @@ fn token_preservation(
             LexicalState::Closed,
             LexicalState::PlainStart,
             LexicalState::PlainColon,
+            LexicalState::Inline,
             LexicalState::FlowPlain,
             LexicalState::FlowPlainStart,
             LexicalState::FlowPlainColon,
