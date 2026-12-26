@@ -29,8 +29,8 @@ fn secretproviderclass_metadata_name_uses_objectmeta_string_schema() {
         .into_schema();
 
     sim_assert_eq!(
-        have: schema.get("type").and_then(serde_json::Value::as_str),
-        want: Some("string"),
+        have: schema.get("type"),
+        want: Some(&serde_json::json!(["string", "null"])),
         "metadata.name should use the standard objectmeta string schema, got {schema}"
     );
 }

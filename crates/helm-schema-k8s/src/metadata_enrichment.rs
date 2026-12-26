@@ -1,5 +1,7 @@
 use serde_json::{Map, Value, json};
 
+use crate::kubernetes_openapi::server_reading::admit_null;
+
 pub(crate) fn enrich_root_metadata_schema(mut root: Value) -> Value {
     if let Some(properties) = root.get_mut("properties").and_then(Value::as_object_mut) {
         enrich_metadata_object(
@@ -39,23 +41,20 @@ fn enrich_metadata_object(metadata: &mut Value) {
         return;
     };
     for (name, schema) in object_meta() {
-        match properties.get_mut(name) {
-            Some(existing) if !is_weak_metadata_leaf(existing) => {}
-            Some(existing) => *existing = schema,
-            None => {
-                properties.insert(name.to_string(), schema);
-            }
+        if properties.get(name).is_none_or(is_weak_metadata_leaf) {
+            properties.insert(name.to_string(), schema);
         }
     }
+    properties.values_mut().for_each(admit_null);
 }
 
-/// The members of `ObjectMeta`. The server reads null there as a field nobody set, and only the
-/// name has to be set.
+/// The members of `ObjectMeta`. The server decodes the metadata of every kind as one, whatever a
+/// CRD states, and reads null there as a field nobody set.
 fn object_meta() -> [(&'static str, Value); 4] {
     let text = json!({ "type": ["string", "null"] });
     let texts = json!({ "type": ["object", "null"], "additionalProperties": text });
     [
-        ("name", json!({ "type": "string" })),
+        ("name", text.clone()),
         ("namespace", text),
         ("labels", texts.clone()),
         ("annotations", texts),
@@ -82,3 +81,7 @@ fn is_weak_metadata_leaf(schema: &Value) -> bool {
         .and_then(Value::as_object)
         .is_some_and(Map::is_empty)
 }
+
+#[cfg(test)]
+#[path = "tests/metadata_enrichment.rs"]
+mod tests;

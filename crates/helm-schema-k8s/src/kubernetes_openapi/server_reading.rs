@@ -120,6 +120,10 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
     if let Some(Value::Object(properties)) = schema.get_mut("properties") {
         for (name, property) in properties {
             read_subschemas(property, required);
+            // Upstream gives an `enum` to `apiVersion` and `kind` alone, which name the type.
+            if property.get("enum").is_some() {
+                continue;
+            }
             if required_properties
                 .as_array()
                 .is_some_and(|names| names.iter().any(|required| required == name))
@@ -147,8 +151,12 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
 }
 
 /// Lets null stand wherever `schema` stands.
-fn admit_null(schema: &mut Value) {
-    if schema.get("oneOf").is_some() {
+pub(crate) fn admit_null(schema: &mut Value) {
+    let refuses_null = ["enum", "oneOf", "anyOf", "allOf"];
+    if refuses_null
+        .iter()
+        .any(|keyword| schema.get(keyword).is_some())
+    {
         *schema = json!({ "anyOf": [schema.take(), { "type": "null" }] });
     } else if let Some(declared) = schema.get_mut("type")
         && declared.is_string()

@@ -224,7 +224,8 @@ fn lazy_root_metadata_descent_enriches_only_metadata_leaf() {
         &["metadata".to_string(), "name".to_string()],
     )
     .expect("metadata.name should be synthesized from object metadata");
-    sim_assert_eq!(have: metadata_name, want: json!({ "type": "string" }));
+    // The server reads null as a field nobody set.
+    sim_assert_eq!(have: metadata_name, want: json!({ "type": ["string", "null"] }));
 
     let metadata_name_leaf = descend_schema_path_expanding_leaf_with_root_metadata_source(
         &root,

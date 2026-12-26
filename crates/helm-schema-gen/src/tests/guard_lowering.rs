@@ -793,9 +793,10 @@ fn multiple_guarded_variants_lower_branch_specific_target_schemas() {
         .find(|branch| branch_has_mode_enum(branch, "labels"))
         .expect("expected mode=labels branch");
 
+    // Null leaves the field unset.
     sim_assert_eq!(
-        have: name_branch.pointer("/then/properties/feature/properties/value/type"),
-        want: Some(&serde_json::json!("string")),
+        have: name_branch.pointer("/then/properties/feature/properties/value"),
+        want: Some(&serde_json::json!({ "anyOf": [{ "type": "null" }, { "type": "string" }] })),
         "name branch should keep the metadata.name string contract: {schema}"
     );
     let labels_value = labels_branch

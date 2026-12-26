@@ -646,7 +646,10 @@ fn provider_schema_for_path(
 fn metadata_field_schema(field: MetadataFieldKind) -> Value {
     match field {
         MetadataFieldKind::StringMap => string_map_schema(),
-        MetadataFieldKind::Name | MetadataFieldKind::Namespace => type_schema("string"),
+        // Null leaves the field unset.
+        MetadataFieldKind::Name | MetadataFieldKind::Namespace => {
+            serde_json::json!({ "type": ["string", "null"] })
+        }
     }
 }
 

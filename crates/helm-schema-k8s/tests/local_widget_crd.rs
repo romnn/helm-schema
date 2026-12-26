@@ -86,7 +86,7 @@ fn materialize_expands_refs() -> eyre::Result<()> {
                         "type": ["object", "null"],
                         "additionalProperties": {"type": ["string", "null"]}
                     },
-                    "name": {"type": "string"},
+                    "name": {"type": ["string", "null"]},
                     "namespace": {"type": ["string", "null"]}
                 }
             },

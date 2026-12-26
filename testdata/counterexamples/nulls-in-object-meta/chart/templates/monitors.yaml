@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  generateName: monitor-
+  name: {{ .Values.name }}
+spec:
+  selector: {}
+  podMetricsEndpoints:
+    - port: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: named
+  generateName: {{ .Values.prefix }}
+spec:
+  selector: {}
+  podMetricsEndpoints:
+    - port: http
+{{- range $index, $namespace := .Values.namespaces }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: listed-{{ $index }}
+  namespace: {{ $namespace | toJson }}
+{{- end }}
