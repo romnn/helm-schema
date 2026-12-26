@@ -15,7 +15,8 @@
 use crate::Span;
 use crate::rendered::{HoleShape, LayoutUncertainty, RenderedArm, RenderedBody, RenderedPiece};
 use helm_schema_goyaml::{
-    EventKind, Mark, Reader, ScalarStyle as ScalarStyleEvent, Syntax, TokenKind,
+    ErrorKind, EventKind, Mark, Reader, ScalarStyle as ScalarStyleEvent, Syntax, TokenKind,
+    forbidden_character,
 };
 
 /// Upper bound on one arm's skeleton, in bytes. It is well above the largest
@@ -622,7 +623,12 @@ fn ownership_with_error(
             |err| OwnershipError {
                 uncertainty: LayoutUncertainty::Parse,
                 line: (err.line() > 0).then_some(err.line()),
-                offset: err.index().map(|index| byte(base + index)),
+                offset: if err.kind() == ErrorKind::Reader {
+                    // go-yaml reads ahead and names no position for a forbidden character.
+                    forbidden_character(rest).map(|at| byte(base) + at)
+                } else {
+                    err.index().map(|index| byte(base + index))
+                },
             },
         )?;
         let at = |mark: Mark| byte(base + mark.index);

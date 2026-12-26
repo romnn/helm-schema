@@ -679,6 +679,20 @@ fn ownership_error_reports_go_yaml_line_number() {
     );
 }
 
+/// go-yaml names no position for a character it forbids. Whoever looks for the arm that printed it
+/// needs one.
+#[test]
+fn ownership_error_says_where_a_forbidden_character_stands() {
+    for text in ["a: 1\n\u{c}\nb: 2\n", "\u{e4}: 1\nb: \u{7}\n"] {
+        let err = first_document_ownership_with_error_line(Skeleton {
+            text: text.to_owned(),
+            segments: Vec::new(),
+        })
+        .expect_err("a control character must fail parse");
+        sim_assert_eq!(have: err.offset, want: text.find(['\u{c}', '\u{7}']), "{text:?}");
+    }
+}
+
 /// Only the caller knows what a hole prints, so a key a hole can complete to the merge key `<<` is
 /// returned with the layout. A key spelled `<<` by literal bytes leaves the layout uncertain.
 #[test]

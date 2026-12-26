@@ -46,8 +46,7 @@ impl ByteReader {
     ///
     /// Port of `readerc.go:91` (`yaml_parser_update_buffer`, UTF-8 branch and range check).
     pub(crate) fn accept_utf8(&mut self, character: char) -> Result<(), Error> {
-        if !matches!(u32::from(character), 0x09 | 0x0a | 0x0d | 0x20..=0x7e | 0x85 | 0xa0..=0xd7ff | 0xe000..=0xfffd | 0x0001_0000..=0x0010_ffff)
-        {
+        if !is_allowed(u32::from(character)) {
             return Err(reader_error("control characters are not allowed"));
         }
         self.offset += character.len_utf8();
@@ -142,8 +141,7 @@ impl ByteReader {
             let Some(Decoded { value, width }) = decoded else {
                 break;
             };
-            if !matches!(value, 0x09 | 0x0a | 0x0d | 0x20..=0x7e | 0x85 | 0xa0..=0xd7ff | 0xe000..=0xfffd | 0x0001_0000..=0x0010_ffff)
-            {
+            if !is_allowed(value) {
                 return Err(reader_error("control characters are not allowed"));
             }
             let character =
@@ -246,6 +244,19 @@ impl ByteReader {
 struct Decoded {
     value: u32,
     width: usize,
+}
+
+/// Port of `readerc.go:91` (`yaml_parser_update_buffer`, range check).
+fn is_allowed(value: u32) -> bool {
+    matches!(value, 0x09 | 0x0a | 0x0d | 0x20..=0x7e | 0x85 | 0xa0..=0xd7ff | 0xe000..=0xfffd | 0x0001_0000..=0x0010_ffff)
+}
+
+/// The byte offset of the first character of `text` that the reader refuses, wherever it stands.
+#[must_use]
+pub fn forbidden_character(text: &str) -> Option<usize> {
+    text.char_indices()
+        .find(|(_, character)| !is_allowed(u32::from(*character)))
+        .map(|(at, _)| at)
 }
 
 /// Port of `readerc.go:8` (`yaml_parser_set_reader_error`).
