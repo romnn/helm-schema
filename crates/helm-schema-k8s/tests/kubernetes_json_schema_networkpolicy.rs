@@ -4,7 +4,7 @@ use std::fs;
 
 use color_eyre::eyre;
 use helm_schema_core::{ProviderSchemaUse, ResourceRef, ResourceSchemaOracle, ValueKind, YamlPath};
-use helm_schema_k8s::{Chain, K8sSchemaProvider};
+use helm_schema_k8s::{Chain, K8sSchemaProvider, KubernetesJsonSchemaProvider};
 
 /// Shared provider fixtures for K8s integration tests.
 pub mod common;
@@ -26,8 +26,14 @@ fn materialize_schema_for_resource(
 #[test]
 fn a_plain_document_reads_as_the_standalone_strict_one() -> eyre::Result<()> {
     let provider = bundled_k8s_provider("v1.35.0");
-    let pinned =
-        test_util::workspace_testdata().join("upstream-strict-schemas/v1.35.0-standalone-strict");
+    let strict = "v1.35.0-standalone-strict";
+    let pinned = test_util::workspace_testdata().join("upstream-strict-schemas");
+    let cache = test_util::scratch::ScratchDir::new("strict-flavour")?;
+    let release = cache.path().join("default").join(strict);
+    fs::create_dir_all(&release)?;
+    let strict_provider = KubernetesJsonSchemaProvider::new(strict)
+        .with_cache_dir(cache.path())
+        .with_allow_download(false);
     for (api_version, kind, file) in [
         ("apps/v1", "Deployment", "deployment-apps-v1.json"),
         ("v1", "Service", "service-v1.json"),
@@ -45,8 +51,43 @@ fn a_plain_document_reads_as_the_standalone_strict_one() -> eyre::Result<()> {
         let resource = ResourceRef::concrete(api_version.to_string(), kind.to_string());
         let schema = materialize_schema_for_resource(&provider, &resource)
             .ok_or_else(|| eyre::eyre!("{api_version}/{kind} is not in the bundle"))?;
-        let expected: serde_json::Value = serde_json::from_slice(&fs::read(pinned.join(file))?)?;
+        fs::copy(pinned.join(strict).join(file), release.join(file))?;
+        let expected = materialize_schema_for_resource(&strict_provider, &resource)
+            .ok_or_else(|| eyre::eyre!("{file} is not readable"))?;
         sim_assert_eq!(have: schema, want: expected, "{api_version}/{kind}");
+    }
+    Ok(())
+}
+
+/// The server refuses a claim without a size, and null is no size. It takes a `StatefulSet` whose
+/// claim template has none.
+#[test]
+fn a_claim_needs_a_size_and_a_claim_template_does_not() -> eyre::Result<()> {
+    for release in ["v1.29.0-standalone-strict", "v1.35.0"] {
+        let provider = bundled_k8s_provider(release);
+        for (api_version, kind, claim, takes_null) in [
+            ("v1", "PersistentVolumeClaim", "", false),
+            (
+                "apps/v1",
+                "StatefulSet",
+                "spec.volumeClaimTemplates[*].",
+                true,
+            ),
+        ] {
+            let resource = ResourceRef::concrete(api_version.to_string(), kind.to_string());
+            let path = format!("{claim}spec.resources.requests.storage");
+            let path = YamlPath(path.split('.').map(str::to_string).collect());
+            let size = provider
+                .lookup(&resource, &path)
+                .into_schema_fragment()
+                .ok_or_else(|| eyre::eyre!("{release}: no size of {kind}"))?
+                .into_schema();
+            sim_assert_eq!(
+                have: size.to_string().contains("null"),
+                want: takes_null,
+                "{release}: {kind} {size}"
+            );
+        }
     }
     Ok(())
 }

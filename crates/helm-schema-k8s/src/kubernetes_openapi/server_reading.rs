@@ -10,8 +10,11 @@
 //! Only `-standalone-strict` spells out both. Reading every document by them makes a version
 //! name a Kubernetes release, whichever flavour's directory holds the document.
 //!
-//! In one point the documents stay stricter than the server, as every flavour is: a place for an
-//! int-or-string or a quantity refuses null, although the server accepts it.
+//! No flavour gets the first rule right for an int-or-string or a quantity: null matches both
+//! alternatives of the `oneOf` or neither, so every place refuses it. The server decodes null
+//! there as zero (`Quantity.UnmarshalJSON`, `IntOrString.UnmarshalJSON`) or, behind a pointer, as
+//! a field nobody set. Zero is what a required port and the size of a volume or a claim
+//! cannot be.
 
 use std::collections::BTreeSet;
 
@@ -24,9 +27,19 @@ const DEFINITIONS_PREFIX: &str = "#/definitions/";
 /// A definition admits null, because most places that refer to it do; the copy does not.
 const REQUIRED_DEFINITION_SUFFIX: &str = "@required";
 
+/// The types that need a size in an object of their own.
+const SIZED_DEFINITIONS: [&str; 2] = [
+    "io.k8s.api.core.v1.PersistentVolumeClaimSpec",
+    "io.k8s.api.core.v1.PersistentVolumeSpec",
+];
+
+/// Ends the name of the copy of such a definition that asks for the size.
+const SIZED_DEFINITION_SUFFIX: &str = "@sized";
+
 /// `document`, a resource schema or a release's `_definitions.json`, with both rules spelled
-/// out. A `-standalone-strict` document spells them out already and is unchanged.
+/// out.
 pub(crate) fn read_as_api_server(mut document: Value) -> Value {
+    require_sizes(&mut document);
     let mut required = BTreeSet::new();
     read_subschemas(&mut document, &mut required);
     if let Some(Value::Object(definitions)) = document.get_mut("definitions") {
@@ -48,6 +61,51 @@ pub(crate) fn read_as_api_server(mut document: Value) -> Value {
         definitions.extend(copies);
     }
     document
+}
+
+/// Asks a volume and a claim for a size, as `ValidatePersistentVolumeSpec` and
+/// `ValidatePersistentVolumeClaimSpec` do. The server checks these two objects alone: the claim
+/// template of a `StatefulSet` has the same type and may lack a size.
+///
+/// A document either spells the type out or refers to a definition, whose copy asks for the size.
+fn require_sizes(document: &mut Value) {
+    if let Some(spec) = document.pointer_mut("/properties/spec") {
+        if let Some(Value::String(reference)) = spec.get_mut("$ref")
+            && SIZED_DEFINITIONS
+                .iter()
+                .any(|name| reference.ends_with(name))
+        {
+            reference.push_str(SIZED_DEFINITION_SUFFIX);
+        } else if spec.pointer("/properties/accessModes").is_some() {
+            require_size(spec);
+        }
+    }
+    for name in SIZED_DEFINITIONS {
+        let Some(mut spec) = document.pointer(&format!("/definitions/{name}")).cloned() else {
+            continue;
+        };
+        if let Some(resources) = spec.pointer_mut("/properties/resources")
+            && let Some(name) = resources.get("$ref").and_then(Value::as_str)
+            && let Some(definition) = document.pointer(name.trim_start_matches('#'))
+        {
+            *resources = definition.clone();
+        }
+        require_size(&mut spec);
+        if let Some(Value::Object(definitions)) = document.get_mut("definitions") {
+            definitions.insert(format!("{name}{SIZED_DEFINITION_SUFFIX}"), spec);
+        }
+    }
+}
+
+fn require_size(spec: &mut Value) {
+    for sizes in ["/capacity", "/resources/properties/requests"] {
+        if let Some(sizes) = spec.pointer_mut(&format!("/properties{sizes}"))
+            && let Some(quantity) = sizes.get("additionalProperties").cloned()
+        {
+            sizes["properties"] = json!({ "storage": quantity });
+            sizes["required"] = json!(["storage"]);
+        }
+    }
 }
 
 /// Applies the rules below `schema`, whose own place decides whether it admits null itself.
@@ -81,19 +139,30 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
             admit_null(member);
         }
     }
-    // Null matches each alternative of an int-or-string or a quantity, so `oneOf` refuses it.
     if let Some(Value::Array(alternatives)) = schema.get_mut("oneOf") {
         for alternative in alternatives {
-            admit_null(alternative);
+            refuse_null(alternative);
         }
     }
 }
 
+/// Lets null stand wherever `schema` stands.
 fn admit_null(schema: &mut Value) {
-    if let Some(declared) = schema.get_mut("type")
+    if schema.get("oneOf").is_some() {
+        *schema = json!({ "anyOf": [schema.take(), { "type": "null" }] });
+    } else if let Some(declared) = schema.get_mut("type")
         && declared.is_string()
     {
         *declared = json!([declared.take(), "null"]);
+    }
+}
+
+fn refuse_null(schema: &mut Value) {
+    if let Some(declared) = schema.get_mut("type")
+        && let Some([one, null]) = declared.as_array().map(Vec::as_slice)
+        && null == "null"
+    {
+        *declared = one.clone();
     }
 }
 

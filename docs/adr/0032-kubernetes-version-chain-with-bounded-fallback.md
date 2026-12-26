@@ -35,8 +35,9 @@ Kubernetes document by both rules before anything else sees it:
   properties has no others. Types without declared properties (`RawExtension`,
   `FieldsV1`, `JSON`) and maps stay open.
 
-The rules leave a `-standalone-strict` document as it is, so the CLI's default
-and the corpus's release mean the same thing.
+The rules leave a `-standalone-strict` document as it is except at an
+int-or-string or a quantity, so the CLI's default and the corpus's release mean
+the same thing.
 
 ## Consequences
 
@@ -53,10 +54,10 @@ and the corpus's release mean the same thing.
 - Reading `-standalone-strict` first instead was rejected: it drops the
   self-referencing `CustomResourceDefinition`, answers differently on a warm
   plain cache, and inlines the definitions whose names the output shows.
-- The documents stay stricter than the server in one point, in every flavour:
-  a place for an int-or-string or a quantity refuses null, because null matches
-  both or neither alternative of the `oneOf` that upstream writes there. The
-  server accepts it (F37 and F39 in `plan/schema-bug-hunt-v1.md`, open).
+- No flavour states the first rule for an int-or-string or a quantity: null
+  matches both alternatives of the `oneOf` that upstream writes there, or
+  neither. The provider puts null beside the `oneOf` of an optional place, as the
+  server reads it: a quantity becomes zero, a pointer stays unset.
 - A misspelled field below a Kubernetes object is refused at every version. Before
   2026-12-24 the default version accepted it.
 - Two differences between the flavours remain: only the standalone ones fix the

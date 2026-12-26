@@ -3068,9 +3068,10 @@ fn verdicts_for_chart_files(
 /// Bitnami `networkpolicy.yaml` pattern: an `egress:` block under `if allowExternalEgress` /
 /// `else` references `containerPorts.mysql`, adding `allowExternalEgress ∨ preserved(mysql)` to
 /// the superposed prefix guard of `ingress:`. When `allowExternalEgress` is true, omitting or
-/// nulling `containerPorts.mysql` still renders `port: null` in `ingress:` and must be rejected.
+/// nulling `containerPorts.mysql` still renders `port: null` in `ingress:`, which Kubernetes reads
+/// as every port (`NetworkPolicyPort.Port` is a pointer), and a boolean there must be rejected.
 #[test]
-fn s1_bitnami_networkpolicy_disjunctive_prefix_guard_requires_port() -> eyre::Result<()> {
+fn s1_bitnami_networkpolicy_disjunctive_prefix_guard_checks_port() -> eyre::Result<()> {
     let template = indoc! {r#"
         {{- if .Values.networkPolicy.enabled }}
         apiVersion: networking.k8s.io/v1
@@ -3107,23 +3108,28 @@ fn s1_bitnami_networkpolicy_disjunctive_prefix_guard_requires_port() -> eyre::Re
     let np_off = json!({"enabled": false, "allowExternalEgress": true, "allowExternal": true});
     let defaults =
         json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {"mysql": 3306}});
-    let schema = schema_with_crd(template, None, &defaults, DeclaredTypes::Assert)?;
+    let schema = schema_with_crd(template, None, &defaults, DeclaredTypes::Annotate)?;
     let validator = jsonschema::validator_for(&schema).wrap_err("compile generated schema")?;
     let cases = [
         ("defaults-ok", defaults.clone(), true),
         (
-            "null-mysql-port-rejected",
+            "null-mysql-port-is-every-port",
             json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {"mysql": null}}),
-            false,
+            true,
         ),
         (
-            "absent-mysql-port-rejected",
+            "absent-mysql-port-is-every-port",
             json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {}}),
+            true,
+        ),
+        (
+            "boolean-mysql-port-rejected",
+            json!({"networkPolicy": np_on, "labelKey": "demo", "containerPorts": {"mysql": true}}),
             false,
         ),
         (
-            "disabled-np-allows-null-port",
-            json!({"networkPolicy": np_off, "labelKey": "demo", "containerPorts": {"mysql": null}}),
+            "disabled-np-allows-boolean-port",
+            json!({"networkPolicy": np_off, "labelKey": "demo", "containerPorts": {"mysql": true}}),
             true,
         ),
     ];

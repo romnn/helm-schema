@@ -2206,7 +2206,7 @@ fn ranged_member_provider_sources_bind_however_declared() {
     }
 }
 
-/// An optional provider field still rejects an explicitly rendered null.
+/// The size of a claim rejects an explicitly rendered null, which means zero.
 /// Direct source deletion therefore requires presence even when the field
 /// itself is not listed in its parent's `required` array.
 #[test]
@@ -2281,8 +2281,8 @@ fn helper_set_root_guard_scopes_provider_source_presence() {
         spec:
           ports:
             - name: https
-              port: 443
-              targetPort: {{ .Values.feature.port }}
+              port: {{ .Values.feature.port }}
+              targetPort: https
         {{- end }}
     "#};
     let values_yaml = indoc! {r#"

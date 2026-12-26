@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: single
+      image: nginx
+      livenessProbe:
+        httpGet:
+          port: {{ .Values.probe }}
+      resources:
+        limits:
+          cpu: {{ .Values.cpu }}
+    - name: whole
+      image: nginx
+      resources:
+        {{- toYaml .Values.resources | nindent 8 }}
+  volumes:
+    - name: cache
+      emptyDir:
+        sizeLimit: {{ .Values.size }}
