@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: a
+      image: b
+      ports:
+        - name: first
+          containerPort: 80
+        {{- range .Values.ports }}
+        - name: more
+          containerPort: 81
+        {{- end }}     
+        {{- if .Values.admin  }}  
+        - name: admin
+          containerPort: 82
+        {{- end }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      tty: {{ .Values.tty }}
