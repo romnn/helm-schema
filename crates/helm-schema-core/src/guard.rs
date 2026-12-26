@@ -39,6 +39,17 @@ impl GuardValue {
         value.is_finite().then(|| Self::Float(value.to_string()))
     }
 
+    /// Whether Go templates take the literal for true. `None` for a number that cannot be read.
+    #[must_use]
+    pub fn truth(&self) -> Option<bool> {
+        Some(match self {
+            Self::String(value) => !value.is_empty(),
+            Self::Bool(value) => *value,
+            Self::Int(_) | Self::Float(_) => self.number()? != 0.0,
+            Self::Null => false,
+        })
+    }
+
     /// Whether no value equals both literals.
     pub(crate) fn excludes(&self, other: &Self) -> bool {
         let keys = self.key().zip(other.key());

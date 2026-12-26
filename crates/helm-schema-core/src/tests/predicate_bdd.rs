@@ -1883,6 +1883,174 @@ fn a_spelling_between_two_numbers_hides_nothing() {
     assert!(!PredicateMemo::new().may_be_true(all));
 }
 
+/// `eq .Values.mode "hard"` holds only where `mode` is not empty, and `eq .Values.mode ""` only where
+/// it is.
+#[test]
+fn equality_with_a_literal_decides_whether_the_value_is_empty() {
+    let path = ValuesPath::parse("mode");
+    let truthy = Predicate::from(Guard::Truthy { path: path.clone() });
+    let elsewhere = Predicate::Or(vec![
+        Predicate::from(Guard::Truthy {
+            path: ValuesPath::parse("first"),
+        }),
+        Predicate::from(Guard::Truthy {
+            path: ValuesPath::parse("second"),
+        }),
+    ]);
+    for (value, truth) in [
+        (GuardValue::String("hard".to_owned()), true),
+        (GuardValue::String("0".to_owned()), true),
+        (GuardValue::String(String::new()), false),
+        (GuardValue::Bool(true), true),
+        (GuardValue::Bool(false), false),
+        (GuardValue::Int(2), true),
+        (GuardValue::Int(0), false),
+        (GuardValue::Float("0.5".to_owned()), true),
+        (GuardValue::Float("-0".to_owned()), false),
+        (GuardValue::Null, false),
+    ] {
+        let equal = Predicate::from(Guard::Eq {
+            path: path.clone(),
+            value: value.clone(),
+        });
+        let (follows, excluded) = if truth {
+            (truthy.clone(), truthy.negated())
+        } else {
+            (truthy.negated(), truthy.clone())
+        };
+        // Only the equality is stated, the truth follows from it.
+        let unstated = Predicate::all(vec![equal.clone(), follows.clone()]).negated();
+        for beside in [Predicate::True, elsewhere.clone()] {
+            let possible = |parts: Vec<Predicate>| {
+                let parts = parts.into_iter().chain([beside.clone()]).collect();
+                PredicateMemo::new().may_be_true(Predicate::all(parts))
+            };
+            assert!(
+                !possible(vec![equal.clone(), excluded.clone()]),
+                "{value:?}"
+            );
+            assert!(
+                !possible(vec![equal.clone(), unstated.clone()]),
+                "{value:?}"
+            );
+            assert!(possible(vec![equal.clone(), follows.clone()]), "{value:?}");
+            assert!(
+                possible(vec![equal.negated(), excluded.clone()]),
+                "{value:?}"
+            );
+        }
+        let implies = |premise: &Predicate, conclusion: &Predicate| {
+            PredicateMemo::new().exactly_implies(premise, conclusion)
+        };
+        assert!(implies(&equal, &follows), "{value:?}");
+        assert!(
+            implies(
+                &equal,
+                &Predicate::all(vec![equal.clone(), follows.clone()])
+            ),
+            "{value:?}"
+        );
+        assert!(!implies(&follows, &equal), "{value:?}");
+    }
+}
+
+/// The members of two loops over one list share a path, and one can be `"hard"` where the other is
+/// empty.
+#[test]
+fn equality_with_a_literal_says_nothing_about_another_member() {
+    let mut member = ValuesPath::parse("modes");
+    member.push_each_member();
+    let hard = Predicate::from(Guard::Eq {
+        path: member.clone(),
+        value: GuardValue::String("hard".to_owned()),
+    });
+    let empty = Predicate::from(Guard::Truthy { path: member }).negated();
+    assert!(PredicateMemo::new().may_be_true(Predicate::all(vec![hard, empty])));
+}
+
+/// What literals say about truth is worked out beside the caller's budget: a condition that had
+/// just enough of it before is still simplified.
+#[test]
+fn the_truth_of_literals_costs_the_caller_nothing() {
+    let truthy = |path: &str| {
+        Predicate::from(Guard::Truthy {
+            path: ValuesPath::parse(path),
+        })
+    };
+    let equal = |path: &str, value: &str| {
+        Predicate::from(Guard::Eq {
+            path: ValuesPath::parse(path),
+            value: GuardValue::String(value.to_owned()),
+        })
+    };
+    let spent = |same_paths: bool| {
+        let other = |path: &str| {
+            if same_paths {
+                path.to_owned()
+            } else {
+                format!("{path}2")
+            }
+        };
+        let mut alternatives = vec![truthy("z"), equal(&other("z"), "")];
+        for path in ["b", "c", "d"] {
+            alternatives.push(truthy(path).negated());
+            alternatives.push(equal(&other(path), "hard"));
+        }
+        let condition = Predicate::all(vec![truthy("a"), Predicate::Or(alternatives)]);
+        let mut remaining = 1 << 14;
+        let normalized = PredicateMemo::new().normalize_bounded(condition, &mut remaining);
+        assert!(normalized.is_some());
+        (1 << 14) - remaining
+    };
+    sim_assert_eq!(have: spent(true), want: spent(false));
+}
+
+/// The nodes that the truth of literals needed on the way do not count against what comes after it.
+#[test]
+fn the_truth_of_literals_leaves_room_for_the_projection() -> eyre::Result<()> {
+    let path = |index: usize| ValuesPath::parse(&format!("p{index:02}"));
+    let truths = (0..44).map(|index| Guard::Truthy { path: path(index) });
+    let last = Guard::Eq {
+        path: ValuesPath::parse("z"),
+        value: GuardValue::String("hard".to_owned()),
+    };
+    let literals = (0..44)
+        .map(|index| Guard::Eq {
+            path: path(index),
+            value: GuardValue::String("hard".to_owned()),
+        })
+        .chain([last.clone()]);
+    let choice = crate::RequirementChoice {
+        scope: "chart".to_owned(),
+        decision: 17,
+    };
+    let atoms = truths
+        .clone()
+        .chain(literals.clone())
+        .map(crate::RequirementAtom::Value)
+        .chain([crate::RequirementAtom::Choice(choice.clone())])
+        .collect::<Vec<_>>();
+    let any = |guards: Vec<Guard>| Predicate::Or(guards.into_iter().map(Predicate::from).collect());
+    let empty = any(truths.collect()).negated();
+    let hard = any(literals.collect());
+
+    let mut work = crate::RequirementBdd::WORK_BUDGET;
+    let mut bdd =
+        crate::RequirementBdd::new(&atoms, &mut work).ok_or_eyre("inventory exhausted")?;
+    let some_literal = bdd.predicate(&hard).ok_or_eyre("literals exhausted")?;
+    let unknown = bdd.choice(&choice).ok_or_eyre("choice exhausted")?;
+    let some = bdd.or(some_literal, unknown).ok_or_eyre("or exhausted")?;
+    let none = bdd.predicate(&empty).ok_or_eyre("truths exhausted")?;
+    let root = bdd.and(none, some).ok_or_eyre("and exhausted")?;
+    let projected = bdd.finish(root).ok_or_eyre("projection exhausted")?;
+    let have = projected.predicate();
+    let want = Predicate::all(vec![empty, Predicate::from(last)]);
+    let memo = PredicateMemo::new();
+    assert!(memo.exactly_implies(&have, &want), "{have:?}");
+    assert!(memo.exactly_implies(&want, &have), "{have:?}");
+    Ok(())
+}
+
 #[test]
 fn has_key_implies_parent_truthiness_and_object_type_in_memo() {
     let memo = PredicateMemo::new();

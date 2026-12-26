@@ -873,6 +873,16 @@ impl<'a> WitnessAtom<'a> {
     }
 }
 
+impl WitnessAtom<'_> {
+    /// The truth of a value that equals the literal of this atom.
+    fn implied_truth(self) -> Option<(Self, bool)> {
+        match self {
+            Self::Eq(path, value) => Some((Self::Truthy(path), literal_truth(path, value)?)),
+            Self::Truthy(_) | Self::TypeIs(_, _) | Self::Other { guard: _, hash: _ } => None,
+        }
+    }
+}
+
 impl PartialEq for WitnessAtom<'_> {
     fn eq(&self, other: &Self) -> bool {
         match (*self, *other) {
@@ -1010,13 +1020,15 @@ impl<'a> WitnessSolver<'a> {
                 let (atom, positive) = WitnessAtom::from_predicate(predicate, guard);
                 let assigned = positive == want;
                 if let Some(previous) = self.env.insert(atom, assigned) {
-                    previous == assigned
-                } else {
-                    if assigned {
-                        self.record_positive(atom);
-                    }
-                    true
+                    return previous == assigned;
                 }
+                if assigned {
+                    self.record_positive(atom);
+                    if let Some((truthy, holds)) = atom.implied_truth() {
+                        return self.env.insert(truthy, holds).unwrap_or(holds) == holds;
+                    }
+                }
+                true
             }
         }
     }
@@ -1062,6 +1074,16 @@ impl<'a> WitnessSolver<'a> {
                     && !self.can_assign_true_dnf_consistent(atom)
                 {
                     return false;
+                }
+                if assigned && let Some((truthy, holds)) = atom.implied_truth() {
+                    match self.env.get(&truthy) {
+                        Some(&existing) if existing != holds => return false,
+                        Some(_) => {}
+                        None => {
+                            self.env.insert(truthy, holds);
+                            trail.push(truthy);
+                        }
+                    }
                 }
                 self.env.insert(atom, assigned);
                 if assigned {
@@ -1481,6 +1503,11 @@ fn normalize_literal_conjunction(predicate: &Predicate) -> Option<Predicate> {
             .insert(atom, positive)
             .is_some_and(|old| old != positive);
     }
+    contradictory |= literals.iter().any(|(atom, &positive)| match atom {
+        GuardAtom::Eq(path, value, _) if positive => literal_truth(path, value)
+            .is_some_and(|truth| literals.get(&GuardAtom::Truthy(path, true)) == Some(&!truth)),
+        _ => false,
+    });
     if contradictory {
         return Some(Predicate::False);
     }
@@ -1862,6 +1889,7 @@ struct BddNode {
     depth: u32,
 }
 
+#[derive(Clone, Copy)]
 enum NodeBudget {
     Arena { charge_allocations: bool },
     Operation { remaining_nodes: usize },
@@ -1873,7 +1901,9 @@ enum PredicateBuilds<'a> {
     Structural(AHashMap<&'a Predicate, usize>),
 }
 
-struct HasKeyImplications {
+/// Tests that hold wherever another one does.
+#[derive(Default)]
+struct Implications {
     premise_above: Vec<(u32, Vec<u32>)>,
     ancestor_above: Vec<(u32, Vec<u32>)>,
 }
@@ -1883,7 +1913,8 @@ struct PredicateBdd<'a> {
     other_by_ptr: Option<FastUsizeMap<usize>>,
     atom_indices: Option<AHashMap<AtomIndexKey<'a>, usize>>,
     disjoint_exclusions: Option<Vec<(u32, Vec<u32>)>>,
-    has_key_implications: Option<HasKeyImplications>,
+    has_key_implications: Option<Implications>,
+    literal_truths: Option<LiteralTruths>,
     literal_prototypes: RefCell<Vec<Option<Predicate>>>,
     tables: BddTables,
     built: PredicateBuilds<'a>,
@@ -2792,6 +2823,7 @@ impl<'a> PredicateBdd<'a> {
             atom_indices: None,
             disjoint_exclusions: None,
             has_key_implications: None,
+            literal_truths: None,
             literal_prototypes: RefCell::default(),
             tables,
             built,
@@ -3194,75 +3226,95 @@ impl<'a> PredicateBdd<'a> {
         restricted
     }
 
-    /// Simplifies `root` modulo mutually-exclusive atoms on the same values path
-    /// (Coudert-Madre `restrict` with `!(first && second)`). Never introduces variables not
-    /// already tested in `root`, and falls back to the last valid root on budget exhaustion.
-    fn restrict_disjoint_atoms(&mut self, mut root: usize, remaining: &mut usize) -> usize {
+    /// Simplifies `root` modulo what its atoms say about each other: equalities, types and patterns
+    /// at one path exclude each other, a present key needs its parents, and equality with a literal
+    /// decides truth. Never introduces variables not already tested in `root`, and falls back to
+    /// the last valid root on budget exhaustion.
+    fn restrict_disjoint_atoms(&mut self, root: usize, remaining: &mut usize) -> usize {
         if root == FALSE || root == TRUE {
             return root;
         }
         let exclusions = self
             .disjoint_exclusions
-            .get_or_insert_with(|| disjoint_atom_exclusions(&self.atoms).unwrap_or_default());
-        if !exclusions.is_empty() {
-            let exclusions = std::mem::take(exclusions);
-            let mut before_cache = AHashMap::new();
-            let mut after_cache = AHashMap::new();
-            for (first, forbidden) in &exclusions {
-                if root == FALSE || root == TRUE {
-                    break;
-                }
-                let Some(root_node) = self.node(root) else {
-                    break;
-                };
-                if root_node.variable > *first {
-                    continue;
-                }
-                let Some(&max_forbidden) = forbidden.last() else {
-                    continue;
-                };
-                before_cache.clear();
-                after_cache.clear();
-                self.remaining_work = *remaining;
-                let next = self.restrict_disjoint_var(
-                    root,
-                    *first,
-                    forbidden,
-                    max_forbidden,
-                    &mut before_cache,
-                    &mut after_cache,
-                );
-                *remaining = self.remaining_work;
-                let Some(next) = next else {
-                    break;
-                };
-                root = next;
-            }
-            self.disjoint_exclusions = Some(exclusions);
-        }
-        self.restrict_has_key_implications(root, remaining)
-    }
+            .take()
+            .unwrap_or_else(|| disjoint_atom_exclusions(&self.atoms).unwrap_or_default());
+        let root = self.restrict_exclusions(root, &exclusions, remaining);
+        self.disjoint_exclusions = Some(exclusions);
 
-    /// Simplifies `root` modulo ancestor key-presence implications: any descendant guard that
-    /// requires a present value at `parent.key` (or below it) implies `HasKey(parent, key)`.
-    /// Never introduces variables not already in `root`, and stops cleanly on budget exhaustion.
-    fn restrict_has_key_implications(&mut self, mut root: usize, remaining: &mut usize) -> usize {
-        if root == FALSE || root == TRUE {
-            return root;
-        }
         let implications = self
             .has_key_implications
-            .get_or_insert_with(|| has_key_implications(&self.atoms));
-        if implications.premise_above.is_empty() && implications.ancestor_above.is_empty() {
-            return root;
+            .take()
+            .unwrap_or_else(|| has_key_implications(&self.atoms));
+        let root = self.restrict_implications(root, &implications, remaining);
+        self.has_key_implications = Some(implications);
+
+        // The truth of literals has an allowance of its own and gives back the nodes that its
+        // result does not need: what the caller still wants to do does not depend on it.
+        let truths = self
+            .literal_truths
+            .take()
+            .unwrap_or_else(|| literal_truths(&self.atoms));
+        let (work, nodes) = (self.remaining_work, self.node_budget);
+        let committed = self.tables.scratch.nodes.len();
+        let mut allowance = MAX_BDD_WORK;
+        let restricted = self.restrict_exclusions(root, &truths.excluded, &mut allowance);
+        let restricted = self.restrict_implications(restricted, &truths.implied, &mut allowance);
+        (self.remaining_work, self.node_budget) = (work, nodes);
+        self.literal_truths = Some(truths);
+        self.compact_operation(committed, Some(restricted))
+            .unwrap_or(root)
+    }
+
+    /// Simplifies `root` modulo pairs of atoms that never hold together (Coudert-Madre `restrict`
+    /// with `!(first && second)`).
+    fn restrict_exclusions(
+        &mut self,
+        mut root: usize,
+        exclusions: &[(u32, Vec<u32>)],
+        remaining: &mut usize,
+    ) -> usize {
+        let mut before_cache = AHashMap::new();
+        let mut after_cache = AHashMap::new();
+        for (first, forbidden) in exclusions {
+            if root == FALSE || root == TRUE {
+                break;
+            }
+            let Some(root_node) = self.node(root) else {
+                break;
+            };
+            if root_node.variable > *first {
+                continue;
+            }
+            let Some(&max_forbidden) = forbidden.last() else {
+                continue;
+            };
+            before_cache.clear();
+            after_cache.clear();
+            self.remaining_work = *remaining;
+            let next = self.restrict_disjoint_var(
+                root,
+                *first,
+                forbidden,
+                max_forbidden,
+                &mut before_cache,
+                &mut after_cache,
+            );
+            *remaining = self.remaining_work;
+            let Some(next) = next else {
+                break;
+            };
+            root = next;
         }
-        let implications = std::mem::replace(
-            implications,
-            HasKeyImplications {
-                premise_above: Vec::new(),
-                ancestor_above: Vec::new(),
-            },
-        );
+        root
+    }
+
+    /// Simplifies `root` modulo atoms that hold wherever another one does.
+    fn restrict_implications(
+        &mut self,
+        mut root: usize,
+        implications: &Implications,
+        remaining: &mut usize,
+    ) -> usize {
         let mut before_cache = AHashMap::new();
         let mut after_cache = AHashMap::new();
         for (premise, ancestors) in &implications.premise_above {
@@ -3291,7 +3343,6 @@ impl<'a> PredicateBdd<'a> {
             );
             *remaining = self.remaining_work;
             let Some(next) = next else {
-                self.has_key_implications = Some(implications);
                 return root;
             };
             root = next;
@@ -3326,7 +3377,6 @@ impl<'a> PredicateBdd<'a> {
             };
             root = next;
         }
-        self.has_key_implications = Some(implications);
         root
     }
 
@@ -4134,7 +4184,58 @@ fn disjoint_atom_exclusions(atoms: &[GuardAtom<'_>]) -> Option<Vec<(u32, Vec<u32
     )
 }
 
-fn has_key_implications(atoms: &[GuardAtom<'_>]) -> HasKeyImplications {
+/// What equality with a literal says about the truth of the same value.
+#[derive(Default)]
+struct LiteralTruths {
+    /// A truthy value equals none of these.
+    excluded: Vec<(u32, Vec<u32>)>,
+    /// A value that is not truthy equals none of these.
+    implied: Implications,
+}
+
+fn literal_truths(atoms: &[GuardAtom<'_>]) -> LiteralTruths {
+    let mut literals: AHashMap<&crate::ValuesPath, Vec<(u32, bool)>> = AHashMap::new();
+    for (var, atom) in (0_u32..).zip(atoms) {
+        if let GuardAtom::Eq(path, value, _) = atom
+            && let Some(truth) = literal_truth(path, value)
+        {
+            literals.entry(path).or_default().push((var, truth));
+        }
+    }
+    let mut truths = LiteralTruths::default();
+    if literals.is_empty() {
+        return truths;
+    }
+    for (truthy, atom) in (0_u32..).zip(atoms) {
+        let GuardAtom::Truthy(path, _) = atom else {
+            continue;
+        };
+        let of_truth = |wanted: bool| {
+            literals
+                .get(*path)
+                .into_iter()
+                .flatten()
+                .filter(|(_, truth)| *truth == wanted)
+                .map(|(literal, _)| *literal)
+                .collect::<Vec<_>>()
+        };
+        // In the order of the atoms, truth stands above every equality.
+        truths.excluded.push((truthy, of_truth(false)));
+        truths.implied.ancestor_above.push((truthy, of_truth(true)));
+    }
+    truths
+}
+
+/// The truth of a value that equals `value`. Two loops over one input give their members the same
+/// path, so a path through a member says nothing about one value.
+fn literal_truth(path: &crate::ValuesPath, value: &crate::GuardValue) -> Option<bool> {
+    if path.segments().any(crate::Segment::is_each_member) {
+        return None;
+    }
+    value.truth()
+}
+
+fn has_key_implications(atoms: &[GuardAtom<'_>]) -> Implications {
     let mut has_key_by_child: AHashMap<crate::ValuesPath, Vec<u32>> = AHashMap::new();
     let mut has_key_by_parent: AHashMap<&crate::ValuesPath, Vec<u32>> = AHashMap::new();
     for (index, atom) in atoms.iter().enumerate() {
@@ -4150,7 +4251,7 @@ fn has_key_implications(atoms: &[GuardAtom<'_>]) -> HasKeyImplications {
         has_key_by_parent.entry(path).or_default().push(var);
     }
     if has_key_by_child.is_empty() {
-        return HasKeyImplications {
+        return Implications {
             premise_above: Vec::new(),
             ancestor_above: Vec::new(),
         };
@@ -4198,7 +4299,7 @@ fn has_key_implications(atoms: &[GuardAtom<'_>]) -> HasKeyImplications {
             })
             .collect()
     };
-    HasKeyImplications {
+    Implications {
         premise_above: normalize(premise_above),
         ancestor_above: normalize(ancestor_above),
     }

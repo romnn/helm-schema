@@ -2369,13 +2369,7 @@ impl State {
 
     fn truth_of_consumed(&self, value: &Value) -> Option<bool> {
         if let Some(literal) = value.constant() {
-            return Some(match literal {
-                GuardValue::Null => false,
-                GuardValue::Bool(value) => *value,
-                GuardValue::String(value) => !value.is_empty(),
-                GuardValue::Int(value) => *value != 0,
-                GuardValue::Float(value) => value.parse::<f64>().ok()? != 0.0,
-            });
+            return literal.truth();
         }
         if let ValueNode::Leaf(Leaf {
             datum:
