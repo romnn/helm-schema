@@ -180,6 +180,10 @@ impl LexicalState {
             return self.line_break();
         }
         if let Some(block) = self.flow_plain_as_block() {
+            // At the start of a flow scalar a colon always separates a key from its value.
+            if character == ':' && matches!(block, Self::PlainStart) {
+                return None;
+            }
             let next = block.step_char(character, safe_lt)?;
             return match next.flow_plain() {
                 // Any YAML 1.1 flow indicator ends the scalar and changes the enclosing collection.
@@ -235,7 +239,11 @@ impl LexicalState {
             {
                 Plain
             }
-            Plain | PlainColon if character == ':' => PlainColon,
+            // A colon that no blank follows is a character of a block scalar, the first one too
+            // (go-yaml `fetchNextToken`).
+            PlainStart | PlainDash | PlainDashes | Plain | PlainColon if character == ':' => {
+                PlainColon
+            }
             PlainColon if matches!(character, ' ' | '\t') => BlockInvalid,
             // Inside a block plain scalar, every printable ASCII byte except `#` (comment after
             // space), `:` (`PlainColon`), `<` (marker unless literal-safe), and `\t` stays plain
