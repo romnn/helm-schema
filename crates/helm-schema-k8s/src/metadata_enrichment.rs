@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::kubernetes_openapi::server_reading::admit_null;
+use crate::kubernetes_openapi::server_reading::{admit_null, admit_null_beside};
 
 pub(crate) fn enrich_root_metadata_schema(mut root: Value) -> Value {
     if let Some(properties) = root.get_mut("properties").and_then(Value::as_object_mut) {
@@ -45,7 +45,17 @@ fn enrich_metadata_object(metadata: &mut Value) {
             properties.insert(name.to_string(), schema);
         }
     }
-    properties.values_mut().for_each(admit_null);
+    for member in properties.values_mut() {
+        // A CRD may restrict a member with keywords that no published type uses.
+        if ["enum", "anyOf", "allOf"]
+            .iter()
+            .any(|keyword| member.get(keyword).is_some())
+        {
+            admit_null_beside(member);
+        } else {
+            admit_null(member);
+        }
+    }
 }
 
 /// The members of `ObjectMeta`. The server decodes the metadata of every kind as one, whatever a

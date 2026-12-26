@@ -150,19 +150,22 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
     }
 }
 
-/// Lets null stand wherever `schema` stands.
+/// Lets null stand wherever `schema` stands, a schema that upstream publishes: alternatives are
+/// the one keyword beside `type` that decides about null there.
 pub(crate) fn admit_null(schema: &mut Value) {
-    let refuses_null = ["enum", "oneOf", "anyOf", "allOf"];
-    if refuses_null
-        .iter()
-        .any(|keyword| schema.get(keyword).is_some())
-    {
-        *schema = json!({ "anyOf": [schema.take(), { "type": "null" }] });
+    if schema.get("oneOf").is_some() {
+        admit_null_beside(schema);
     } else if let Some(declared) = schema.get_mut("type")
         && declared.is_string()
     {
         *declared = json!([declared.take(), "null"]);
     }
+}
+
+/// Lets null stand beside `schema`, whatever it says. This moves `schema` down, so no reference
+/// may point into it.
+pub(crate) fn admit_null_beside(schema: &mut Value) {
+    *schema = json!({ "anyOf": [schema.take(), { "type": "null" }] });
 }
 
 fn refuse_null(schema: &mut Value) {
