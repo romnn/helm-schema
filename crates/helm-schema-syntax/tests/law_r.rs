@@ -2310,6 +2310,85 @@ fn spans_of_either_certificate_can_be_missing_in_any_combination() -> eyre::Resu
     oracle.finish()
 }
 
+/// Helm splits a file into its documents before anything reads them. Whichever spans the
+/// certificates allow to be missing, the separator behind their document still begins a line.
+#[test]
+fn a_separator_survives_every_combination_of_missing_spans() -> eyre::Result<()> {
+    const BEHIND: &str = "---\nlast: 1\n";
+    let mut oracle = Oracle::start()?;
+    let mut rng = FuzzRng(0x5eed_5e9a_7a70_0001);
+    let (mut variants, mut at_the_separator) = (0_usize, 0_usize);
+    for index in 0..12_000_usize {
+        let marked = random_document_with_a_block_scalar(&mut rng);
+        // Half of the time the block scalar and what stands beside it end the document.
+        let marked = marked
+            .strip_suffix("after: 2\n")
+            .filter(|_| index % 2 == 0)
+            .unwrap_or(&marked);
+        let (text, groups) = extract_marked_groups(&format!("{marked}{BEHIND}"))?;
+        let Ok(parsed) = parse_manifest_chunks(&text) else {
+            continue;
+        };
+        let chunks: Vec<ManifestChunk<'_>> = parsed
+            .iter()
+            .map(|(scope, offset, ownership)| ManifestChunk {
+                scope: *scope,
+                offset: *offset,
+                ownership,
+            })
+            .collect();
+        let [first, _last] = chunks.as_slice() else {
+            continue;
+        };
+        sim_assert_eq!(have: first.offset, want: 0, "{text:?}");
+        let optional: Vec<OptionalSpan> = groups
+            .iter()
+            .map(|&span| OptionalSpan {
+                span,
+                repeatable: false,
+            })
+            .collect();
+        let accepted: Vec<bool> = neutral_block_text(first.ownership, &optional)
+            .into_iter()
+            .zip(&groups)
+            .map(|(in_block, &span)| in_block || neutral_manifest(&text, &chunks, span, false))
+            .collect();
+        let mut combinations = vec![Vec::new()];
+        for &allowed in &accepted {
+            combinations = combinations
+                .into_iter()
+                .flat_map(|counts: Vec<usize>| {
+                    let choices = if allowed { 0..=1_usize } else { 1..=1 };
+                    choices.map(move |count| [counts.as_slice(), &[count]].concat())
+                })
+                .collect();
+        }
+        let printed: Vec<String> = combinations
+            .iter()
+            .map(|counts| render_with_counts(&text, &groups, counts))
+            .collect();
+        let texts: Vec<&str> = printed.iter().map(String::as_str).collect();
+        for (printed, documents) in texts.iter().zip(oracle.split_batch(&texts)?) {
+            eyre::ensure!(
+                documents.last().map(|last| last.trim()) == Some("last: 1"),
+                "the separator is lost: {marked:?} printed as {printed:?}"
+            );
+        }
+        variants += texts.len();
+        at_the_separator += groups
+            .iter()
+            .zip(&accepted)
+            .filter(|(span, accepted)| **accepted && span.end + BEHIND.len() == text.len())
+            .count();
+    }
+    assert!(variants >= 10_000, "checked variants: {variants}");
+    assert!(
+        at_the_separator >= 100,
+        "allowed spans in front of the separator: {at_the_separator}"
+    );
+    oracle.finish()
+}
+
 /// A document with a block scalar at some place, and the places between two of its words.
 fn random_text_with_a_block_scalar(rng: &mut FuzzRng) -> (String, Vec<usize>) {
     /// What stands before the block scalar, its column, a neighbour of it, and the end.
