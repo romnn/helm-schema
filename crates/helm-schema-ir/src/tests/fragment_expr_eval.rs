@@ -1444,7 +1444,7 @@ fn helper_range_fallback_retains_the_root_provider_candidate() {
 }
 
 #[test]
-fn local_nil_fallback_reassignment_preserves_truthy_union() {
+fn local_nil_fallback_reassignment_preserves_truthy_union() -> eyre::Result<()> {
     let defines = DefineIndex::new();
     let context = crate::SymbolicIrContext::new(&defines);
     let source = indoc::indoc! {r#"
@@ -1463,40 +1463,42 @@ fn local_nil_fallback_reassignment_preserves_truthy_union() {
     let replicas = ir
         .uses()
         .iter()
-        .find(|use_| use_.source_expr == conditional_path("feature.replicas"));
-
-    assert!(
-        replicas.is_some_and(|use_| {
-            use_.condition.disjuncts().iter().any(|conjunction| {
-                conjunction.iter().any(|predicate| {
-                    let helm_schema_core::PredicateKind::Or(arms) = predicate.kind() else {
-                        return false;
-                    };
-                    let has_direct_arm = arms.iter().any(|arm| {
-                        arm.value_paths()
-                            .contains(&helm_schema_core::ValuesPath::parse("feature.enabled"))
-                            && !arm
-                                .value_paths()
-                                .contains(&helm_schema_core::ValuesPath::parse("version"))
-                    });
-                    let has_fallback_arm = arms.iter().any(|arm| {
-                        arm.value_paths()
-                            .contains(&helm_schema_core::ValuesPath::parse("feature.enabled"))
-                            && arm
-                                .value_paths()
-                                .contains(&helm_schema_core::ValuesPath::parse("version"))
-                    });
-                    has_direct_arm && has_fallback_arm
-                })
-            }) && !use_
-                .condition
-                .disjuncts()
-                .iter()
-                .flatten()
-                .any(Predicate::contains_approximation)
-        }),
-        "the post-assignment truth condition must retain both live arms: {ir:#?}"
+        .find(|use_| use_.source_expr == conditional_path("feature.replicas"))
+        .ok_or_eyre("no use of the replicas")?;
+    let condition = Predicate::Or(
+        replicas
+            .condition
+            .disjuncts()
+            .iter()
+            .map(|conjunction| Predicate::all(conjunction.iter().cloned().collect()))
+            .collect(),
     );
+    assert!(!condition.contains_approximation(), "{condition:?}");
+
+    // Which arm is written first does not matter, only what holds. Helm agrees on 60 values files:
+    // `enabled` absent, null, `false`, `true`, "" or "text", five versions, `replicas` 1 or "many".
+    let memo = helm_schema_core::PredicateMemo::new();
+    let enabled = Predicate::from(Guard::Truthy {
+        path: ValuesPath::parse("feature.enabled"),
+    });
+    let unset = Predicate::from(Guard::Eq {
+        path: ValuesPath::parse("feature.enabled"),
+        value: GuardValue::Null,
+    });
+    assert!(
+        memo.exactly_implies(&enabled, &condition),
+        "a switched feature is printed for every version: {condition:?}"
+    );
+    let not_switched = Predicate::all(vec![condition.clone(), enabled.negated()]);
+    assert!(
+        memo.exactly_implies(&not_switched, &unset),
+        "`false` is no missing value: {condition:?}"
+    );
+    assert!(
+        memo.may_be_true(not_switched) && !memo.exactly_implies(&unset, &condition),
+        "without a value the version decides: {condition:?}"
+    );
+    Ok(())
 }
 
 /// Go's `eq` aborts on two valid operands of different basic kinds and never on a nil one
