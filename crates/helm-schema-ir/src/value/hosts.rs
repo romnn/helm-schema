@@ -315,6 +315,9 @@ pub(super) fn typed_map(mut value: Value, view: MapType, arena: &super::Arena) -
                 && !writable(view)
             {
                 arena.read_only_objects.borrow_mut().insert(target.clone());
+                if view == MapType::Semver {
+                    arena.versions.borrow_mut().insert(target.clone());
+                }
             }
         }
         ValueNode::Leaf(Leaf {

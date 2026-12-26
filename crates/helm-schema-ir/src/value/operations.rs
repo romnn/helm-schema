@@ -5691,12 +5691,30 @@ pub(super) fn opaque_call(
                 let owner = instance_values_path(argument, &state)
                     .or_else(|| executing_values_path(&state));
                 let owners = Vec::from_iter(owner);
-                write_reached(reached, sources, &owners, &mut state, lost);
+                let versions = reached_versions(argument, &mut state);
+                let influences = write_reached(reached, sources, &owners, &mut state, lost);
+                state
+                    .heap
+                    .widen(versions, super::Reach::empty(), influences);
                 done.push(state);
             }
         }
     }
     done
+}
+
+/// The parsed versions an unknown program run against `argument` reaches.
+fn reached_versions(argument: &Value, state: &mut State) -> BTreeSet<super::ObjectId> {
+    if state.heap.arena.versions.borrow().is_empty() {
+        return BTreeSet::new();
+    }
+    let reached = reached_objects(std::slice::from_ref(argument), state, ReachMode::ReadOnly);
+    let versions = state.heap.arena.versions.borrow();
+    versions
+        .iter()
+        .filter(|id| !reached.bounded || reached.objects.contains(*id))
+        .cloned()
+        .collect()
 }
 
 /// How an unknown `tpl` call against `argument` can write heap storage.
@@ -5732,6 +5750,7 @@ pub(super) fn tpl_write_effect(argument: &Value, state: &mut State) -> TplWriteE
         return TplWriteEffect::Scoped(validity_scopes(argument, state));
     }
     let read_only = state.heap.arena.read_only_objects.borrow();
+    let versions = state.heap.arena.versions.borrow();
     let instance_objects = state.heap.arena.instance_objects.borrow();
     let input_paths = state.heap.arena.input_paths.borrow();
     let covers_instance = |path: &helm_schema_core::ValuesPath| {
@@ -5746,7 +5765,7 @@ pub(super) fn tpl_write_effect(argument: &Value, state: &mut State) -> TplWriteE
     let mut all_unmodified_inputs = true;
     let mut scoped_inputs = BTreeSet::new();
     for id in &reached.objects {
-        if read_only.contains(id) {
+        if read_only.contains(id) && !versions.contains(id) {
             continue;
         }
         writable_count += 1;
@@ -5790,6 +5809,7 @@ pub(super) fn tpl_write_effect(argument: &Value, state: &mut State) -> TplWriteE
     drop(input_paths);
     drop(instance_objects);
     drop(read_only);
+    drop(versions);
     if !reaches_instance {
         let live_local = !non_input_writable.is_empty()
             && any_object_live_in_caller_frames(&non_input_writable, state);
@@ -6009,6 +6029,7 @@ pub(super) fn widen_instance_values(
     let Some(values) = instance_values_object(argument, &state) else {
         return opaque_call(argument, sources, state, lost);
     };
+    let versions = reached_versions(argument, &mut state);
     let (written, _) = instance_values_write_targets(&owner, &values, &mut state);
     let mut influences = inputs(sources, &state);
     influences.insert(owner.clone());
@@ -6027,6 +6048,9 @@ pub(super) fn widen_instance_values(
     let reachable = super::Reach::bounded(written.clone(), BTreeSet::from([owner]));
     let influences = Rc::new(influences);
     widen_objects(written, &influences, &reachable, &mut state);
+    state
+        .heap
+        .widen(versions, super::Reach::empty(), Rc::clone(&influences));
     crate::losses::record_region(&influences, lost);
     vec![state]
 }

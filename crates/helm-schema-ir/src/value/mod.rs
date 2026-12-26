@@ -542,6 +542,9 @@ struct Arena {
     /// The host objects no template can write (see [`hosts::writable`]): an unknown writer leaves
     /// them, and everything they hold, as they are.
     read_only_objects: RefCell<BTreeSet<ObjectId>>,
+    /// The parsed versions among them. An unknown program may call their rewriting methods
+    /// ([`crate::function_semantics::Method::SemverRewrite`]); no known writer does.
+    versions: RefCell<BTreeSet<ObjectId>>,
     /// The input regions of observed heap versions, by input generation and version ordinals.
     region_paths: RefCell<AHashMap<RegionKey, Rc<BTreeSet<ValuesPath>>>>,
     /// Memoized `tpl` namespace overlays by `(base_namespace, parsed_program)`.
