@@ -858,6 +858,8 @@ fn hex_float_literals_decode() {
         ("{{ f 0x.1p1024 }}", 1.123_558_209_288_947_4e307),
         // Go accepts a zero mantissa with any exponent as plain zero.
         ("{{ f 0x0p10000 }}", 0.0),
+        // The longest mantissa that float64 holds.
+        ("{{ f 0x1.fffffffffffffp0 }}", 1.999_999_999_999_999_8),
     ];
     for (action, want) in cases {
         let exprs = parse_action_expressions(action);
@@ -870,18 +872,26 @@ fn hex_float_literals_decode() {
         );
     }
 
-    // Out-of-range exponents overflow f64; Go rejects them outright
-    // ("illegal number syntax"), and a non-finite Literal::Float would
-    // break expression equality (NaN != NaN). They must degrade to
-    // Unknown, never to inf or NaN.
-    let exprs = parse_action_expressions("{{ f 0x1p10000 }}");
-    let TemplateExpr::Call { args, .. } = first(&exprs) else {
-        panic!("expected Call: {exprs:?}");
-    };
-    assert!(
-        !matches!(args.first(), Some(TemplateExpr::Literal(Literal::Float(_)))),
-        "non-finite hex float must not decode: {args:?}"
-    );
+    for action in [
+        // Out-of-range exponents overflow f64; Go rejects them outright
+        // ("illegal number syntax"), and a non-finite Literal::Float would
+        // break expression equality (NaN != NaN). They must degrade to
+        // Unknown, never to inf or NaN.
+        "{{ f 0x1p10000 }}",
+        "{{ f 0x1p-10000 }}",
+        // Go rounds these to 1.0000000000000002 and to the least subnormal.
+        "{{ f 0x1.000000000000081p0 }}",
+        "{{ f 0x1.8p-1075 }}",
+    ] {
+        let exprs = parse_action_expressions(action);
+        let TemplateExpr::Call { args, .. } = first(&exprs) else {
+            panic!("expected Call for {action}: {exprs:?}");
+        };
+        assert!(
+            matches!(args.first(), Some(TemplateExpr::Unknown(_))),
+            "{action} must not decode: {args:?}"
+        );
+    }
 }
 
 #[test]

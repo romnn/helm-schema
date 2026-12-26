@@ -818,7 +818,7 @@ fn predicates_are_contradictory(left: &Predicate, right: &Predicate) -> bool {
                 path: right_path,
                 value: right_value,
             }),
-        ) => left_path == right_path && left_value != right_value,
+        ) => left_path == right_path && left_value.excludes(right_value),
         (
             PredicateKind::Guard(Guard::MatchesPattern {
                 path: pattern_path, ..
@@ -856,18 +856,8 @@ fn predicates_are_contradictory(left: &Predicate, right: &Predicate) -> bool {
                 path: type_path,
                 schema_type,
             }),
-        ) => type_path == value_path && !guard_value_has_schema_type(value, schema_type),
+        ) => type_path == value_path && value.excludes_type(schema_type),
         _ => false,
-    }
-}
-
-pub(crate) fn guard_value_has_schema_type(value: &crate::GuardValue, schema_type: &str) -> bool {
-    match value {
-        crate::GuardValue::String(_) => schema_type == "string",
-        crate::GuardValue::Bool(_) => schema_type == "boolean",
-        crate::GuardValue::Int(_) => matches!(schema_type, "integer" | "number"),
-        crate::GuardValue::Float(_) => schema_type == "number",
-        crate::GuardValue::Null => schema_type == "null",
     }
 }
 

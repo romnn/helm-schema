@@ -746,12 +746,12 @@ fn parse_float_literal(raw: &str) -> Option<f64> {
 /// memory-size helpers spell binary unit factors this way (`0x1p20` for
 /// one MiB). Returns `None` for malformed input; the caller
 /// ([`parse_float_literal`]) rejects non-finite results for both float
-/// spellings. Rounding on very long mantissas may differ from Go's
-/// correctly-rounded `strconv.ParseFloat` in the last ULP, and an
-/// exponent below the subnormal range underflows to `0` where Go
-/// reports a range error — both far outside any precision a chart
-/// value needs.
+/// spellings. Also `None` where float64 does not hold the literal
+/// exactly: Go rounds a long mantissa once, and a guessed last bit would
+/// make two spellings of one number look like two numbers.
 fn parse_hex_float(digits: &str) -> Option<f64> {
+    /// Every whole number up to here is a float64.
+    const MAX_EXACT: f64 = 9_007_199_254_740_992.0;
     let (mantissa, exponent) = digits.split_once('p').or_else(|| digits.split_once('P'))?;
     let exponent = exponent.parse::<i32>().ok()?;
     let (int_part, frac_part) = match mantissa.split_once('.') {
@@ -768,10 +768,15 @@ fn parse_hex_float(digits: &str) -> Option<f64> {
     let mut value = 0.0f64;
     for c in int_part.chars().chain(frac_part.chars()) {
         value = value * 16.0 + f64::from(c.to_digit(16)?);
+        if value > MAX_EXACT {
+            return None;
+        }
     }
     let frac_digits = i32::try_from(frac_part.chars().count()).ok()?;
-    let scaled = scale_by_pow2(value, exponent.checked_sub(frac_digits.checked_mul(4)?)?);
-    scaled.is_finite().then_some(scaled)
+    let exponent = exponent.checked_sub(frac_digits.checked_mul(4)?)?;
+    let scaled = scale_by_pow2(value, exponent);
+    let exact = scale_by_pow2(scaled, exponent.checked_neg()?).to_bits() == value.to_bits();
+    (scaled.is_finite() && exact).then_some(scaled)
 }
 
 /// Multiply `value` by 2^`exp` without letting an intermediate power of

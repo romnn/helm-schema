@@ -1791,6 +1791,98 @@ fn has_key_implications_eliminate_redundant_ancestor_keys() -> eyre::Result<()> 
     Ok(())
 }
 
+/// `1` from a values file equals `1.0` and prints as `1`: literals of one number do not exclude each
+/// other, however many equalities stand beside them, and literals of two numbers do.
+#[test]
+fn one_number_equals_all_of_its_spellings_and_no_other_number() {
+    let equal = |path: &str, value: GuardValue| {
+        Predicate::from(Guard::Eq {
+            path: ValuesPath::parse(path),
+            value,
+        })
+    };
+    let float = |value: &str| GuardValue::Float(value.to_owned());
+    let integer = Predicate::from(Guard::TypeIs {
+        path: ValuesPath::parse("count"),
+        schema_type: "integer".to_owned(),
+    });
+    for (first, second, possible) in [
+        (GuardValue::Int(1), float("1"), true),
+        (GuardValue::Int(1000), float("1e3"), true),
+        (GuardValue::Int(0), float("-0"), true),
+        (float("0"), float("-0"), true),
+        (float("0.1"), float("0.10000000000000001"), true),
+        // A values file rounds the first to the second.
+        (
+            GuardValue::Int(9_007_199_254_740_993),
+            float("9007199254740992"),
+            true,
+        ),
+        (GuardValue::Int(1), GuardValue::Int(2), false),
+        (GuardValue::Int(1), float("2"), false),
+        (float("1"), float("2"), false),
+        (float("0.5"), GuardValue::Int(0), false),
+        (
+            GuardValue::Int(1),
+            GuardValue::String("1".to_owned()),
+            false,
+        ),
+        (GuardValue::Int(1), GuardValue::Bool(true), false),
+        (GuardValue::Int(0), GuardValue::Null, false),
+    ] {
+        for others in [0, 12] {
+            let conditions = [
+                equal("count", first.clone()),
+                // The choice makes the search for a witness take a branch.
+                Predicate::Or(vec![
+                    equal("count", second.clone()),
+                    equal("count", GuardValue::String("other".to_owned())),
+                ]),
+            ];
+            let others =
+                (0..others).map(|index| equal(&format!("other{index}"), GuardValue::Bool(true)));
+            let all = Predicate::all(conditions.into_iter().chain(others).collect());
+            sim_assert_eq!(
+                have: PredicateMemo::new().may_be_true(all),
+                want: possible,
+                "{first:?} and {second:?}"
+            );
+        }
+    }
+    for (value, whole) in [
+        (GuardValue::Int(1), true),
+        (float("1"), true),
+        (float("1e3"), true),
+        (float("0.5"), false),
+    ] {
+        let both = Predicate::all(vec![equal("count", value.clone()), integer.clone()]);
+        sim_assert_eq!(have: PredicateMemo::new().may_be_true(both), want: whole, "{value:?}");
+    }
+}
+
+/// The number between two others has the key of the first, and does not hide that the last has not.
+#[test]
+fn a_spelling_between_two_numbers_hides_nothing() {
+    let equal = |path: &str, value: GuardValue| {
+        Predicate::from(Guard::Eq {
+            path: ValuesPath::parse(path),
+            value,
+        })
+    };
+    let conditions = [
+        GuardValue::Int(1),
+        GuardValue::Float("1".to_owned()),
+        GuardValue::Int(2),
+    ]
+    .map(|value| equal("count", value))
+    .into_iter()
+    .chain((0..6).map(|index| equal(&format!("other{index}"), GuardValue::Bool(true))))
+    .collect();
+    let all = Predicate::all(conditions);
+    assert!(!PredicateMemo::new().has_consistent_witness(&all));
+    assert!(!PredicateMemo::new().may_be_true(all));
+}
+
 #[test]
 fn has_key_implies_parent_truthiness_and_object_type_in_memo() {
     let memo = PredicateMemo::new();

@@ -1121,17 +1121,14 @@ impl<'a> WitnessSolver<'a> {
     fn can_assign_true_dnf_consistent(&self, candidate: WitnessAtom<'a>) -> bool {
         match candidate {
             WitnessAtom::Eq(path, value) => {
-                if !self
-                    .positive_eqs
-                    .iter()
-                    .all(|&(other_path, other_value)| other_path != path || other_value == value)
-                {
+                if !self.positive_eqs.iter().all(|&(other_path, other_value)| {
+                    other_path != path || !other_value.excludes(value)
+                }) {
                     return false;
                 }
                 self.positive_constraints.iter().all(|&atom| match atom {
                     WitnessAtom::TypeIs(other_path, schema_type) => {
-                        other_path != path
-                            || crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
+                        other_path != path || !value.excludes_type(schema_type)
                     }
                     WitnessAtom::Other {
                         guard:
@@ -1145,8 +1142,7 @@ impl<'a> WitnessSolver<'a> {
             }
             WitnessAtom::TypeIs(path, schema_type) => {
                 self.positive_eqs.iter().all(|&(other_path, value)| {
-                    other_path != path
-                        || crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
+                    other_path != path || !value.excludes_type(schema_type)
                 })
             }
             WitnessAtom::Other {
@@ -1167,7 +1163,7 @@ impl<'a> WitnessSolver<'a> {
             for (index, &(path, value)) in self.positive_eqs.iter().enumerate() {
                 if let Some(rest) = self.positive_eqs.get(index + 1..)
                     && rest.iter().any(|&(other_path, other_value)| {
-                        other_path == path && other_value != value
+                        other_path == path && other_value.excludes(value)
                     })
                 {
                     return false;
@@ -1177,11 +1173,7 @@ impl<'a> WitnessSolver<'a> {
                 match atom {
                     WitnessAtom::TypeIs(path, schema_type)
                         if self.positive_eqs.iter().any(|&(other_path, value)| {
-                            other_path == path
-                                && !crate::guard_dnf::guard_value_has_schema_type(
-                                    value,
-                                    schema_type,
-                                )
+                            other_path == path && value.excludes_type(schema_type)
                         }) =>
                     {
                         return false;
@@ -1204,7 +1196,7 @@ impl<'a> WitnessSolver<'a> {
             AHashMap::with_capacity(self.positive_eqs.len());
         for &(path, value) in &self.positive_eqs {
             if let Some(previous) = eq_by_path.insert(path, value)
-                && previous != value
+                && previous.excludes(value)
             {
                 return false;
             }
@@ -1213,7 +1205,7 @@ impl<'a> WitnessSolver<'a> {
             match atom {
                 WitnessAtom::TypeIs(path, schema_type) => {
                     if let Some(value) = eq_by_path.get(path)
-                        && !crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
+                        && value.excludes_type(schema_type)
                     {
                         return false;
                     }
@@ -4068,22 +4060,6 @@ fn rank_and_minimize_true_paths(
     ))
 }
 
-fn guard_values_disjoint(left: &crate::GuardValue, right: &crate::GuardValue) -> bool {
-    use crate::GuardValue;
-    match (left, right) {
-        (GuardValue::Int(_) | GuardValue::Float(_), GuardValue::Float(_))
-        | (GuardValue::Float(_), GuardValue::Int(_)) => false,
-        _ => left != right,
-    }
-}
-
-fn guard_value_disjoint_from_schema_type(value: &crate::GuardValue, schema_type: &str) -> bool {
-    match value {
-        crate::GuardValue::Float(_) => !matches!(schema_type, "integer" | "number"),
-        _ => !crate::guard_dnf::guard_value_has_schema_type(value, schema_type),
-    }
-}
-
 /// Groups mutually-exclusive atom pairs `(first, second)` with `first < second` by `first`.
 ///
 /// Only includes pairs proved impossible for every JSON/YAML value under JSON Schema semantics.
@@ -4113,7 +4089,7 @@ fn disjoint_atom_exclusions(atoms: &[GuardAtom<'_>]) -> Option<Vec<(u32, Vec<u32
     for eqs in eq_by_path.values() {
         for (position, &(left_var, left_val)) in eqs.iter().enumerate() {
             for &(right_var, right_val) in eqs.iter().skip(position + 1) {
-                if guard_values_disjoint(left_val, right_val) {
+                if left_val.excludes(right_val) {
                     record(left_var, right_var);
                 }
             }
@@ -4125,7 +4101,7 @@ fn disjoint_atom_exclusions(atoms: &[GuardAtom<'_>]) -> Option<Vec<(u32, Vec<u32
             GuardAtom::TypeIs(path, schema_type, _) => {
                 if let Some(eqs) = eq_by_path.get(path) {
                     for &(eq_var, value) in eqs {
-                        if guard_value_disjoint_from_schema_type(value, schema_type) {
+                        if value.excludes_type(schema_type) {
                             record(eq_var, var);
                         }
                     }
@@ -4256,7 +4232,7 @@ fn path_ids_are_dnf_contradictory(path: &[u32], atoms: &[GuardAtom<'_>]) -> bool
         };
         if eq_values
             .iter()
-            .any(|&(other_path, other_value)| other_path == path && other_value != value)
+            .any(|&(other_path, other_value)| other_path == path && other_value.excludes(value))
         {
             return true;
         }
@@ -4271,10 +4247,10 @@ fn path_ids_are_dnf_contradictory(path: &[u32], atoms: &[GuardAtom<'_>]) -> bool
         }
         match atoms.get((literal_id >> 1) as usize) {
             Some(&GuardAtom::TypeIs(path, schema_type, _)) => {
-                if eq_values.iter().any(|&(eq_path, value)| {
-                    eq_path == path
-                        && !crate::guard_dnf::guard_value_has_schema_type(value, schema_type)
-                }) {
+                if eq_values
+                    .iter()
+                    .any(|&(eq_path, value)| eq_path == path && value.excludes_type(schema_type))
+                {
                     return true;
                 }
             }

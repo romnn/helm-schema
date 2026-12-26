@@ -38,6 +38,57 @@ impl GuardValue {
     pub fn float(value: f64) -> Option<Self> {
         value.is_finite().then(|| Self::Float(value.to_string()))
     }
+
+    /// Whether no value equals both literals.
+    pub(crate) fn excludes(&self, other: &Self) -> bool {
+        let keys = self.key().zip(other.key());
+        keys.is_some_and(|(left, right)| left != right)
+    }
+
+    /// Whether no value of this JSON Schema type equals the literal.
+    pub(crate) fn excludes_type(&self, schema_type: &str) -> bool {
+        match self {
+            Self::String(_) => schema_type != "string",
+            Self::Bool(_) => schema_type != "boolean",
+            Self::Null => schema_type != "null",
+            Self::Int(_) | Self::Float(_) => match schema_type {
+                "number" => false,
+                "integer" => self.number().is_some_and(|number| number.fract() != 0.0),
+                _ => true,
+            },
+        }
+    }
+
+    fn key(&self) -> Option<LiteralKey<'_>> {
+        Some(match self {
+            Self::String(value) => LiteralKey::String(value),
+            Self::Bool(value) => LiteralKey::Bool(*value),
+            Self::Int(_) | Self::Float(_) => LiteralKey::Number(self.number()?.to_bits()),
+            Self::Null => LiteralKey::Null,
+        })
+    }
+
+    /// The nearest float64 of a number, with one zero.
+    fn number(&self) -> Option<f64> {
+        let number = match self {
+            Self::Int(value) => Number::from(*value).as_f64()?,
+            Self::Float(value) => value.parse::<f64>().ok()?,
+            Self::String(_) | Self::Bool(_) | Self::Null => return None,
+        };
+        Some(number + 0.0)
+    }
+}
+
+/// Literals with different keys have no value in common. One number has several spellings, and a
+/// values file rounds it to float64: `1`, `1.0` and `1e0` have one key, and so do integers that
+/// float64 cannot tell apart.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LiteralKey<'a> {
+    String(&'a str),
+    Bool(bool),
+    /// The bits of the float64.
+    Number(u64),
+    Null,
 }
 
 impl Serialize for GuardValue {

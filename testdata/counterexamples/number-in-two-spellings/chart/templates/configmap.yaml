@@ -1,0 +1,13 @@
+{{- $single := false }}
+{{- if eq (toString .Values.replicas) "1" }}
+{{- if eq .Values.replicas 1.0 }}
+{{- $single = true }}
+{{- end }}
+{{- end }}
+{{- if not $single }}
+{{- fail "this chart runs one replica" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: single
