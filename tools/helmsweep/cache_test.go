@@ -10,7 +10,7 @@ import (
 
 func testKey() cacheKey {
 	return cacheKey{
-		Format: cacheFormat, Executable: "e", Go: "go1.26.5", Helm: "v4.2.3", HelmBuild: "b", JSONSchema: "v6.0.2", Patch: "p", JSONSchemaPatch: "jp",
+		Format: cacheFormat, Executable: "e", Go: "go1.27.4", Helm: "v4.3.3", HelmBuild: "b", JSONSchema: "v6.0.3", Patch: "p", JSONSchemaPatch: "jp",
 		Environment: cacheEnv, Mode: "lint", KubeVersion: "1.29.0", Chart: "c", Schema: "s", Override: "o",
 	}
 }

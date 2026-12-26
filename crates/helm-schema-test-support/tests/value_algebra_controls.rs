@@ -179,7 +179,7 @@ const LITERAL: &str = indoc! {r#"
 /// `--show-only`, or the sidecar abort diagnostic.
 const FAKE_HELM: &str = indoc! {r#"
     #!/bin/sh
-    if [ "$1" = version ]; then echo 'fake helm v4.2.3'; exit 0; fi
+    if [ "$1" = version ]; then echo 'fake helm v4.3.3'; exit 0; fi
     chart="$3"
     show=""
     while [ $# -gt 0 ]; do

@@ -41,7 +41,7 @@ const ENGINE_VAR: &str = "SCHEMA_HELM_ENGINE";
 const HELMSWEEP_VAR: &str = "HELM_SCHEMA_HELMSWEEP";
 
 /// The pinned Helm release every adjudication runs.
-const PINNED_HELM_VERSION: &str = "v4.2.3";
+const PINNED_HELM_VERSION: &str = "v4.3.3";
 
 /// Domain of invocation keys and the stored entry format. Changing what an
 /// entry holds or how a request is encoded must change this.
@@ -63,10 +63,10 @@ const RESIDENT_ENGINE: &str = "helmsweep";
 
 /// The lines of `helmsweep version` naming the Helm it is built from and the
 /// release build information templates see (`helm version` of the pinned
-/// v4.2.3 release binary).
+/// v4.3.3 release binary).
 const HELMSWEEP_HELM_LINES: [&str; 2] = [
-    "helm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3",
-    "helm-build v4.2.3 43e8b7feece8beb0fcba47059ec9b522fd929a64 clean go1.26.5",
+    "helm.sh/helm/v4 v4.3.3 => ./third_party/helm-v4.3.3",
+    "helm-build v4.3.3 cd79a8946f4c14b5c153fe988f14d0b2fe32f11c clean go1.27.4",
 ];
 
 /// How long a resident server may take to answer one render before it is

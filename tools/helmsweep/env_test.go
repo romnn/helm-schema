@@ -103,11 +103,12 @@ func TestCleanEnvKeepsOnlyTemporaryDirectoryVariables(t *testing.T) {
 // installed plugins; the empty configuration is not.
 func TestUnreproducedConfigurationIsRefused(t *testing.T) {
 	for name, setup := range map[string]func(home string){
-		"debug":      func(string) { t.Setenv("HELM_DEBUG", "true") },
-		"driver":     func(string) { t.Setenv("HELM_DRIVER", "memory") },
-		"registry":   func(home string) { writeFiles(t, home, map[string]string{"config/registry/config.json": "{}"}) },
-		"repository": func(home string) { writeFiles(t, home, map[string]string{"config/repositories.yaml": "{}"}) },
-		"plugins":    func(home string) { writeFiles(t, home, map[string]string{"data/plugins/p/plugin.yaml": "name: p\n"}) },
+		"debug":             func(string) { t.Setenv("HELM_DEBUG", "true") },
+		"driver":            func(string) { t.Setenv("HELM_DRIVER", "memory") },
+		"source-date-epoch": func(string) { t.Setenv("SOURCE_DATE_EPOCH", "-1") },
+		"registry":          func(home string) { writeFiles(t, home, map[string]string{"config/registry/config.json": "{}"}) },
+		"repository":        func(home string) { writeFiles(t, home, map[string]string{"config/repositories.yaml": "{}"}) },
+		"plugins":           func(home string) { writeFiles(t, home, map[string]string{"data/plugins/p/plugin.yaml": "name: p\n"}) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			isolateEnv(t)

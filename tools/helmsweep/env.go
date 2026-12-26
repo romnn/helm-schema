@@ -96,16 +96,18 @@ func requireCleanEnv() error {
 	return nil
 }
 
-// unsupportedConfiguration refuses Helm configuration whose CLI code path
+// unsupportedConfiguration refuses Helm configuration whose CLI path
 // helmsweep does not reproduce, instead of silently differing from the CLI:
-// debug output, a storage driver, registry client initialization, the
-// repository expiry check and CLI plugin loading.
+// debug output, a storage driver, SOURCE_DATE_EPOCH, registry client
+// initialization, the repository expiry check and CLI plugin loading.
 func unsupportedConfiguration(settings *cli.EnvSettings) error {
 	switch {
 	case settings.Debug:
 		return errors.New("HELM_DEBUG is not reproduced")
 	case os.Getenv("HELM_DRIVER") != "":
 		return errors.New("HELM_DRIVER is not reproduced")
+	case os.Getenv("SOURCE_DATE_EPOCH") != "":
+		return errors.New("SOURCE_DATE_EPOCH is not reproduced")
 	}
 	for _, path := range []string{settings.RegistryConfig, settings.RepositoryConfig} {
 		if _, err := os.Stat(path); err == nil {

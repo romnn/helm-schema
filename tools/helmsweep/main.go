@@ -1,5 +1,5 @@
 // Command helmsweep reproduces the verdicts of `helm lint` and
-// `helm template --skip-schema-validation` in-process with Helm v4.2.3's own
+// `helm template --skip-schema-validation` in-process with Helm v4.3.3's own
 // code, for helm-schema's landing sweep gate.
 // The only deviations from the Helm CLI are performance: a memoized schema
 // compile and indexed compiler queue (PATCH.md), a bounded worker pool and a
@@ -30,14 +30,14 @@ var jsonschemaPatch []byte
 
 const (
 	helmModule            = "helm.sh/helm/v4"
-	helmVersion           = "v4.2.3"
-	helmReplacement       = "./third_party/helm-v4.2.3"
+	helmVersion           = "v4.3.3"
+	helmReplacement       = "./third_party/helm-v4.3.3"
 	jsonschemaModule      = "github.com/santhosh-tekuri/jsonschema/v6"
-	jsonschemaVer         = "v6.0.2"
+	jsonschemaVer         = "v6.0.3"
 	jsonschemaReplacement = "./third_party/jsonschema-v6"
-	// helmReleaseBuild is `helm version` of the pinned v4.2.3 release binary
+	// helmReleaseBuild is `helm version` of the pinned v4.3.3 release binary
 	// (version, Git commit, tree state, Go), linked in by build:helmsweep.
-	helmReleaseBuild = "v4.2.3 43e8b7feece8beb0fcba47059ec9b522fd929a64 clean go1.26.5"
+	helmReleaseBuild = "v4.3.3 cd79a8946f4c14b5c153fe988f14d0b2fe32f11c clean go1.27.4"
 )
 
 // Exit codes besides a cell's own rc.

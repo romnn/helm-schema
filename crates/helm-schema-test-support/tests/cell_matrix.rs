@@ -742,7 +742,7 @@ fn slow_generations_and_slow_helm_renders_time_out() -> eyre::Result<()> {
         (
             "helm version holds its pipes",
             None,
-            Some(wrapper("version", &pipes_kept("v4.2.3"), &helm)),
+            Some(wrapper("version", &pipes_kept("v4.3.3"), &helm)),
             None,
             vec!["[\"version\"", "timed out"],
         ),

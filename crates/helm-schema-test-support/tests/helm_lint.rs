@@ -78,7 +78,7 @@ fn lint_uses_cli_identity_schema_validation_and_its_own_replay_key() -> eyre::Re
         indoc::indoc! {r#"
         #!/bin/sh
         case "$1" in
-          version) printf v4.2.3 ;;
+          version) printf v4.3.3 ;;
           lint) printf '1 chart(s) linted, 0 chart(s) failed\n' ;;
           template) printf 'rendered\n' ;;
           *) exit 2 ;;

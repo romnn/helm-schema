@@ -89,7 +89,7 @@ jobs:
           cache: true
           env: false
       # go builds the helmsweep server the Helm adjudication renders in.
-      - run: mise install task helm go@1.26.5 aqua:nextest-rs/nextest/cargo-nextest
+      - run: mise install task helm go@1.27.4 aqua:nextest-rs/nextest/cargo-nextest
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -112,7 +112,7 @@ jobs:
           install: false
           cache: true
           env: false
-      - run: mise install task go@1.26.5 golangci-lint
+      - run: mise install task go@1.27.4 golangci-lint
       - name: Build
         run: task build:helmsweep
       - name: Lint, race tests and formatting

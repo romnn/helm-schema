@@ -16,9 +16,69 @@ use super::ignore::Rules;
 use super::semver::Version;
 use super::yaml;
 
-/// Helm's per-file and per-archive decompressed size limits.
-const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
-const MAX_ARCHIVE_BYTES: u64 = 100 * 1024 * 1024;
+/// Helm 4.3.3 chart-tree budgets (`pkg/chart/loader/archive/{archive.go,budget.go}`).
+const MAX_CHART_BYTES: u64 = 300 * 1024 * 1024;
+const MAX_TAR_ENTRIES: usize = 50_000;
+const MAX_DEPENDENCY_DEPTH: usize = 30;
+
+struct ChartBudget {
+    remaining_bytes: u64,
+    remaining_tar_entries: usize,
+}
+
+impl Default for ChartBudget {
+    fn default() -> Self {
+        Self {
+            remaining_bytes: MAX_CHART_BYTES,
+            remaining_tar_entries: MAX_TAR_ENTRIES,
+        }
+    }
+}
+
+impl ChartBudget {
+    fn count_tar_entry(&mut self, label: &str) -> Result<(), ValuesError> {
+        let Some(remaining) = self.remaining_tar_entries.checked_sub(1) else {
+            return Err(ValuesError::NotValidated(format!(
+                "{label}: chart contains more than {MAX_TAR_ENTRIES} tar entries"
+            )));
+        };
+        self.remaining_tar_entries = remaining;
+        Ok(())
+    }
+
+    fn budget_exceeded(label: &str) -> ValuesError {
+        ValuesError::NotValidated(format!(
+            "{label}: chart exceeds maximum decompressed size of {MAX_CHART_BYTES} bytes"
+        ))
+    }
+
+    fn charge_bytes(&mut self, size: u64, label: &str) -> Result<(), ValuesError> {
+        let Some(remaining) = self.remaining_bytes.checked_sub(size) else {
+            return Err(Self::budget_exceeded(label));
+        };
+        self.remaining_bytes = remaining;
+        Ok(())
+    }
+
+    fn read_with_budget(
+        &mut self,
+        reader: &mut impl std::io::Read,
+        declared_size: u64,
+        label: &str,
+        io: impl FnOnce(std::io::Error) -> ValuesError,
+    ) -> Result<Vec<u8>, ValuesError> {
+        if declared_size > self.remaining_bytes {
+            return Err(Self::budget_exceeded(label));
+        }
+        let mut data = Vec::new();
+        reader
+            .take(self.remaining_bytes.saturating_add(1))
+            .read_to_end(&mut data)
+            .map_err(io)?;
+        self.charge_bytes(u64::try_from(data.len()).unwrap_or(u64::MAX), label)?;
+        Ok(data)
+    }
+}
 
 #[derive(Clone)]
 pub(super) struct Chart {
@@ -94,14 +154,16 @@ pub(super) fn directory_rules(chart_dir: &Path) -> Result<Rules, ValuesError> {
 
 pub(super) fn load_directory(chart_dir: &Path, rules: &Rules) -> Result<Chart, ValuesError> {
     let mut files = Vec::new();
-    collect_files(chart_dir, "", rules, &mut files)?;
-    load_files(files)
+    let mut budget = ChartBudget::default();
+    collect_files(chart_dir, "", rules, &mut budget, &mut files)?;
+    load_files(files, 0, &mut budget)
 }
 
 fn collect_files(
     dir: &Path,
     prefix: &str,
     rules: &Rules,
+    budget: &mut ChartBudget,
     files: &mut Vec<ChartFile>,
 ) -> Result<(), ValuesError> {
     let io = |source| ValuesError::Io {
@@ -128,7 +190,7 @@ fn collect_files(
         })?;
         if metadata.is_dir() {
             if !rules.ignores(&name, true) {
-                collect_files(&path, &format!("{name}/"), rules, files)?;
+                collect_files(&path, &format!("{name}/"), rules, budget, files)?;
             }
             continue;
         }
@@ -140,11 +202,7 @@ fn collect_files(
                 "Helm cannot load irregular file {name}"
             )));
         }
-        if metadata.len() > MAX_FILE_BYTES {
-            return Err(ValuesError::NotValidated(format!(
-                "Helm refuses {name}: larger than the maximum file size"
-            )));
-        }
+        budget.charge_bytes(metadata.len(), &name)?;
         files.push(ChartFile {
             name,
             source: Source::Disk(path),
@@ -154,16 +212,21 @@ fn collect_files(
 }
 
 /// `loader.LoadArchive`: a packaged chart; `.helmignore` does not apply.
-fn load_archive(bytes: &[u8], label: &str) -> Result<Chart, ValuesError> {
+fn load_archive(
+    bytes: &[u8],
+    label: &str,
+    depth: usize,
+    budget: &mut ChartBudget,
+) -> Result<Chart, ValuesError> {
     let io = |source| ValuesError::Io {
         path: label.to_string(),
         source,
     };
     let mut archive = tar::Archive::new(GzDecoder::new(bytes));
     let mut files = Vec::new();
-    let mut remaining = MAX_ARCHIVE_BYTES;
     for entry in archive.entries().map_err(io)? {
         let mut entry = entry.map_err(io)?;
+        budget.count_tar_entry(label)?;
         let kind = entry.header().entry_type();
         if kind.is_dir() || kind.is_pax_global_extensions() || kind.is_pax_local_extensions() {
             continue;
@@ -197,14 +260,7 @@ fn load_archive(bytes: &[u8], label: &str) -> Result<Chart, ValuesError> {
             )));
         }
         let size = entry.size();
-        if size > remaining || size > MAX_FILE_BYTES {
-            return Err(ValuesError::NotValidated(format!(
-                "{label}: {path} is larger than the maximum size"
-            )));
-        }
-        let mut data = Vec::new();
-        entry.read_to_end(&mut data).map_err(io)?;
-        remaining -= size;
+        let data = budget.read_with_budget(&mut entry, size, &format!("{label}: {path}"), io)?;
         files.push(ChartFile {
             name: name.join("/"),
             source: Source::Memory(data),
@@ -215,11 +271,20 @@ fn load_archive(bytes: &[u8], label: &str) -> Result<Chart, ValuesError> {
             "{label}: no files in chart archive"
         )));
     }
-    load_files(files)
+    load_files(files, depth, budget)
 }
 
 /// `loader.LoadFiles`.
-fn load_files(files: Vec<ChartFile>) -> Result<Chart, ValuesError> {
+fn load_files(
+    files: Vec<ChartFile>,
+    depth: usize,
+    budget: &mut ChartBudget,
+) -> Result<Chart, ValuesError> {
+    if depth > MAX_DEPENDENCY_DEPTH {
+        return Err(ValuesError::NotValidated(format!(
+            "chart dependency depth exceeds the maximum of {MAX_DEPENDENCY_DEPTH}"
+        )));
+    }
     let Some(manifest) = files.iter().find(|file| file.name == "Chart.yaml") else {
         return Err(ValuesError::NotValidated(
             "Chart.yaml file is missing".to_string(),
@@ -266,7 +331,7 @@ fn load_files(files: Vec<ChartFile>) -> Result<Chart, ValuesError> {
     }
 
     validate_metadata(&name, &version, &chart_type, requirements.as_deref())?;
-    let dependencies = load_subcharts(&name, subcharts)?;
+    let dependencies = load_subcharts(&name, subcharts, depth + 1, budget)?;
 
     Ok(Chart {
         name,
@@ -323,6 +388,8 @@ fn validate_metadata(
 fn load_subcharts(
     name: &str,
     subcharts: BTreeMap<String, Vec<ChartFile>>,
+    depth: usize,
+    budget: &mut ChartBudget,
 ) -> Result<Vec<Chart>, ValuesError> {
     let mut dependencies = Vec::new();
     for (subchart, files) in subcharts {
@@ -339,7 +406,7 @@ fn load_subcharts(
                     "error unpacking subchart tar {subchart} in {name}"
                 )));
             };
-            dependencies.push(load_archive(&archive.read()?, &label)?);
+            dependencies.push(load_archive(&archive.read()?, &label, depth, budget)?);
         } else {
             let mut nested = Vec::new();
             for file in files {
@@ -350,7 +417,7 @@ fn load_subcharts(
                     });
                 }
             }
-            dependencies.push(load_files(nested)?);
+            dependencies.push(load_files(nested, depth, budget)?);
         }
     }
     Ok(dependencies)

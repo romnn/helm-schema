@@ -11,7 +11,7 @@ import (
 const (
 	exitHarness      = 1
 	exitRefused      = 2
-	yamlSourceDigest = "8896c202ce52cfd954fc8913e1cdd4a1c9685b6ccf9aad25272572d4cd6c0e8e"
+	yamlSourceDigest = "da0a76d11ce03312aba308cd92c5cda32fc65f3aa45fb429829d5df5b7e3659d"
 )
 
 func main() {
@@ -42,14 +42,14 @@ func pinnedVersions() ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("goyamlsweep has no build information")
 	}
-	if info.GoVersion != "go1.26.5" {
-		return nil, fmt.Errorf("goyamlsweep needs go1.26.5, linked %s", info.GoVersion)
+	if info.GoVersion != "go1.27.4" {
+		return nil, fmt.Errorf("goyamlsweep needs go1.27.4, linked %s", info.GoVersion)
 	}
 	expected := []struct{ path, version, replacement string }{
-		{"go.yaml.in/yaml/v2", "v2.4.3", "./third_party/yaml-v2.4.3"},
+		{"go.yaml.in/yaml/v2", "v2.4.4", "./third_party/yaml-v2.4.4"},
 		{"sigs.k8s.io/yaml", "v1.6.0", ""},
 		{"github.com/Masterminds/sprig/v3", "v3.3.0", ""},
-		{"helm.sh/helm/v4", "v4.2.3", ""},
+		{"helm.sh/helm/v4", "v4.3.3", ""},
 	}
 	lines := []string{"go " + info.GoVersion}
 	for _, want := range expected {

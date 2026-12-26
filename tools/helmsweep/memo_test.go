@@ -104,23 +104,32 @@ func TestMemoKeepsNoFailedCompile(t *testing.T) {
 }
 
 // A compile that loaded an external resource is never kept: the resource may
-// change while the schema bytes do not.
+// change while the schema bytes do not. Helm v4.3.3 denies file/http/https
+// $ref loaders and resolves only urn: through util.URNResolver.
 func TestMemoKeepsNoCompileThatLoadedAResource(t *testing.T) {
-	external := filepath.Join(t.TempDir(), "external.json")
-	if err := os.WriteFile(external, []byte(`{"type":"integer"}`), 0o600); err != nil {
-		t.Fatal(err)
+	prev := util.URNResolver
+	t.Cleanup(func() { util.URNResolver = prev })
+	doc := map[string]any{"type": "integer"}
+	util.URNResolver = func(urn string) (any, error) {
+		if urn == "urn:helmsweep-test:external" {
+			return doc, nil
+		}
+		return nil, fmt.Errorf("unexpected urn: %s", urn)
 	}
-	schema := schemaFor(t, fmt.Sprintf(`"type":"object","properties":{"a":{"$ref":"file://%s"}}`, external))
+	schema := schemaFor(t, `"type":"object","properties":{"a":{"$ref":"urn:helmsweep-test:external"}}`)
 	var first, second string
 	compiles, hits := memoDelta(func() {
 		first = validate(schema, map[string]any{"a": "x"})
-		if err := os.WriteFile(external, []byte(`{"type":"string"}`), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		doc = map[string]any{"type": "string"}
 		second = validate(schema, map[string]any{"a": "x"})
 	})
 	if compiles != 2 || hits != 0 || first == "" || second != "" {
 		t.Fatalf("compiles=%d hits=%d verdicts %q / %q", compiles, hits, first, second)
+	}
+
+	denied := schemaFor(t, `"type":"object","properties":{"a":{"$ref":"file:///etc/hosts"}}`)
+	if got := validate(denied, map[string]any{"a": "x"}); !strings.Contains(got, "external schema $ref resolution is not supported") {
+		t.Fatalf("file $ref was not denied: %q", got)
 	}
 }
 
@@ -162,15 +171,15 @@ func TestConcurrentValidationMatchesFreshCompiles(t *testing.T) {
 }
 
 // The staged module (stage/main.go; the tests run in its build directory) is the
-// tagged v4.2.3 module (h1:JEejtPE0… in go.sum), every file byte-identical
+// tagged v4.3.3 module (h1:vg9PIJyl… in go.sum), every file byte-identical
 // except the two files helm-memo.patch changes (PATCH.md).
 func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 	const (
-		root      = "third_party/helm-v4.2.3"
+		root      = "third_party/helm-v4.3.3"
 		patched   = "pkg/chart/common/util/jsonschema.go"
-		upstream  = "273e9869fc19585e7d008927724102a3ae1e40b0c22f8dae449a77d11e423735" // 1982 unpatched files
-		patchedTo = "98d7b0cfcaba4953e4716c8cbaa26c1bac1b5c2d4c8a3acbeb6f35bbf69da4b8"
-		patchFile = "6f87f4cc1c25316fffd450894b0b6c322e69b517e87f69f81cd30a6a80072f08"
+		upstream  = "06591bfc194815ccaaf8c913cc3e1f27029e8bee460a4c00e85640e39ae23fdb" // 2015 unpatched files
+		patchedTo = "4e1abb4bd3cd5df23722ecdb6df4ebbd6996cdf4de3a4c035b01acaa08c0c277"
+		patchFile = "a498df42782874c7ec75b62d02a123355adbb1cb97fa00acb5383a0ff76b6c3b"
 	)
 	if sum, err := fileSHA256("helm-memo.patch"); err != nil || sum != patchFile {
 		t.Fatalf("helm-memo.patch has sha256 %s (%v), want %s", sum, err, patchFile)
@@ -189,7 +198,7 @@ func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 			return err
 		}
 		if rel == "pkg/action/validate.go" {
-			if sum != "fe1c92a2c4c37559ff7c9127a01191a4e07cf343e2e68864879f0fa4e665f5a2" {
+			if sum != "b4d486d206cabc33b7b2c4326b736b608aa541008c05831f697bb4af179235c0" {
 				t.Errorf("metadata visitor bridge changed: %s", sum)
 			}
 			return nil
@@ -207,24 +216,25 @@ func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	sort.Slice(lines, func(i, j int) bool { return lines[i][66:] < lines[j][66:] })
-	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 1982 || got != upstream {
-		t.Fatalf("%d unpatched files hash to %s, want 1982 hashing to %s", len(lines), got, upstream)
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 2015 || got != upstream {
+		t.Fatalf("%d unpatched files hash to %s, want 2015 hashing to %s", len(lines), got, upstream)
 	}
 }
 
-// The staged jsonschema/v6 module is the pinned romnn/jsonschema/v6 tree,
-// every file byte-identical except the three files jsonschema-perf.patch
+// The staged jsonschema/v6 module is upstream v6.0.3 (h1:1EYB5Izj… in go.sum),
+// every file byte-identical except the four files jsonschema-perf.patch
 // changes (PATCH.md).
 func TestVendoredJSONSchemaIsUpstreamPlusOnePatch(t *testing.T) {
 	const (
 		root      = "third_party/jsonschema-v6"
-		upstream  = "e0121b0c8b7a1d7c7db112e20522623588a5cff2a59cf1f6d83ebc96e4607f7b" // 82 unpatched files
-		patchFile = "4c1c3e4250426324bb3fe81fad714952a9ed02f3742df1ed126cf954a323e50d"
+		upstream  = "076f94bec1889078f932c4ad447c13e1349fb14104de9fcdc5eb85fc3fadacd8" // 85 unpatched files
+		patchFile = "1996e79bd79b0feacf4c12b9f47d990e957a6c362a94c7d6608c15eccf064cee"
 	)
 	patchedTo := map[string]string{
+		"compiler.go":  "f6dd64aef0d23a8d9c7d601f364cb9b42c3431f49696eda1221a7582dea2ddca",
 		"root.go":      "c14414d2eb6893e642bf95e2ccb153ff601421edc6af26c5c7e7f22b395610ea",
 		"roots.go":     "dff8d370dedd7b6dc424d6a4ace565994dee10982ce27b6d9c00b2780514cf39",
-		"validator.go": "b2232a86fbab4fdbc0545a2577ea62a9369a0de563fed2566b1b0cffdb543373",
+		"validator.go": "4ecf6b044916e8f9fd2fcb197671e2e23e4b7c887f453469f9db2eb23132f927",
 	}
 	if sum, err := fileSHA256("jsonschema-perf.patch"); err != nil || sum != patchFile {
 		t.Fatalf("jsonschema-perf.patch has sha256 %s (%v), want %s", sum, err, patchFile)
@@ -261,8 +271,8 @@ func TestVendoredJSONSchemaIsUpstreamPlusOnePatch(t *testing.T) {
 		t.Fatalf("saw %d patched files, want %d", seenPatched, len(patchedTo))
 	}
 	sort.Slice(lines, func(i, j int) bool { return lines[i][66:] < lines[j][66:] })
-	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 82 || got != upstream {
-		t.Fatalf("%d unpatched files hash to %s, want 82 hashing to %s", len(lines), got, upstream)
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 85 || got != upstream {
+		t.Fatalf("%d unpatched files hash to %s, want 85 hashing to %s", len(lines), got, upstream)
 	}
 }
 
@@ -279,7 +289,7 @@ func TestBuildIdentityPinsHelmJSONSchemaAndPatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id.Helm != "v4.2.3 => ./third_party/helm-v4.2.3" || id.JSONSchema != "v6.0.2 => ./third_party/jsonschema-v6" || id.Patch != patch || id.JSONSchemaPatch != jsPatch || len(id.Executable) != 64 {
+	if id.Helm != "v4.3.3 => ./third_party/helm-v4.3.3" || id.JSONSchema != "v6.0.3 => ./third_party/jsonschema-v6" || id.Patch != patch || id.JSONSchemaPatch != jsPatch || len(id.Executable) != 64 {
 		t.Fatalf("identity %+v (patch %s, jsPatch %s)", id, patch, jsPatch)
 	}
 }

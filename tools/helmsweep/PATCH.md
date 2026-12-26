@@ -1,33 +1,40 @@
-# Helm v4.2.3, its memo patch and the validator fork
+# Helm v4.3.3, its memo patch and the validator performance patch
 
 The source tree holds no Helm sources. `go.mod` requires the tagged module
-`helm.sh/helm/v4 v4.2.3`, pinned by `go.sum`
-(`h1:JEejtPE04+SvyRomOfgRXVxyJ/lude7eShio30oQr0Y=`). `stage/main.go` (run by
+`helm.sh/helm/v4 v4.3.3`, pinned by `go.sum`
+(`h1:vg9PIJylWMmDbodbGctjtV+BOwRk+wzXLcJvRvCecGA=`). `stage/main.go` (run by
 `task build:helmsweep` and `task test:helmsweep`) builds from a build-local
 copy under the target directory, never the source tree:
 
-1. `go mod download helm.sh/helm/v4@v4.2.3` (`GOFLAGS=-mod=mod`; Go verifies the
-   zip against `go.sum`);
-2. copies the module from `GOMODCACHE` to `<build>/third_party/helm-v4.2.3`,
-   writable, next to a copy of this module's sources;
-3. refuses unless the copy's content digest (sha256 of `shasum -a 256` over
-   every file, paths in C sort order) is the pinned
-   `ad77014f…9867305f`;
-4. applies `helm-memo.patch` with `git apply --check`, then `git apply`
-   (no fuzz; any reject refuses);
-5. appends `replace helm.sh/helm/v4 => ./third_party/helm-v4.2.3` to the build
-   copy's `go.mod`, where `go build -trimpath -buildvcs=false` and the tests run.
+1. `go mod download helm.sh/helm/v4@v4.3.3` and
+   `github.com/santhosh-tekuri/jsonschema/v6@v6.0.3` (`GOFLAGS=-mod=mod`; Go
+   verifies both zips against `go.sum`);
+2. copies the modules from `GOMODCACHE` to `<build>/third_party/helm-v4.3.3`
+   and `<build>/third_party/jsonschema-v6`, writable, next to a copy of this
+   module's sources;
+3. refuses unless each copy's content digest (sha256 of `shasum -a 256` over
+   every file, paths in C sort order) is the pinned one
+   (`c414a5cc…2ca0a0f3` for Helm v4.3.3; `a100922e…53c11e77` for
+   jsonschema/v6 v6.0.3);
+4. applies `helm-memo.patch` and `jsonschema-perf.patch` with
+   `git apply --check`, then `git apply` (no fuzz; any reject refuses);
+5. appends `replace helm.sh/helm/v4 => ./third_party/helm-v4.3.3` and
+   `replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema-v6`
+   to the build copy's `go.mod`, where `go build -trimpath -buildvcs=false` and
+   the tests run.
 
-The patch changes `pkg/chart/common/util/jsonschema.go` (patched SHA-256
-`98d7b0cfcaba4953e4716c8cbaa26c1bac1b5c2d4c8a3acbeb6f35bbf69da4b8`)
+The Helm patch changes `pkg/chart/common/util/jsonschema.go` (patched SHA-256
+`4e1abb4bd3cd5df23722ecdb6df4ebbd6996cdf4de3a4c035b01acaa08c0c277`)
 and exposes the existing private install metadata visitor from
-`pkg/action/validate.go` for sidecar evidence.
+`pkg/action/validate.go` (patched SHA-256
+`b4d486d206cabc33b7b2c4326b736b608aa541008c05831f697bb4af179235c0`)
+for sidecar evidence.
 The bridge delegates directly and changes no install behavior.
-Patch SHA-256: `6f87f4cc1c25316fffd450894b0b6c322e69b517e87f69f81cd30a6a80072f08`.
-`TestVendoredHelmIsUpstreamPlusOnePatch` pins both changed files and all 1,982
+Patch SHA-256: `a498df42782874c7ec75b62d02a123355adbb1cb97fa00acb5383a0ff76b6c3b`.
+`TestVendoredHelmIsUpstreamPlusOnePatch` pins both changed files and all 2,015
 unchanged files; `helmsweep version` prints the patch identity.
 
-## The change
+## The Helm change (`helm-memo.patch`)
 
 `ValidateAgainstSingleSchema` keeps upstream's panic recovery, its logging,
 `Validate` and the `JSONSchemaValidationError` wrapping on every call. Both
@@ -43,12 +50,13 @@ failed compiles always run upstream's unmarshal and compile path:
   the cache reference, so active validators and waiters remain valid. An evicted
   compile is not reinserted. Capacity bounds entries, not schema size or total
   process memory.
-- On a miss, `compileSchema` runs upstream's loader (`file`, `http`, `https`,
-  `urn`), `AddResource("file:///values.schema.json", …)` and `Compile`
+- On a miss, `compileSchema` runs upstream's loader (`deniedURLLoader` for
+  `file`/`http`/`https` and `urnLoader` for `urn`),
+  `AddResource("file:///values.schema.json", …)` and `Compile`
   sequence unchanged. The loader is wrapped only to record whether it ran.
 - Only a successful compile that loaded no external resource is kept: a
-  failed compile, or one whose result depends on a file, URL or URN, compiles
-  again on every call exactly as upstream does.
+  failed compile, or one whose result depends on a URN or denied external
+  loader, compiles again on every call exactly as upstream does.
 - The compiled `*jsonschema.Schema` is shared read-only. jsonschema/v6's
   `Schema.Validate` allocates a fresh validator and error tree per call and
   only reads the compiled schema; `TestConcurrentValidationMatchesFreshCompiles`
@@ -64,38 +72,26 @@ within one command still share upstream's once-per-URN warning behavior.
 No `slog` default, `log` output, `URNResolver`, archive limit or environment
 setting is touched by the patch.
 
-## Validator queue index
-
-`go.mod` replaces `github.com/santhosh-tekuri/jsonschema/v6 v6.0.2` with
-`github.com/romnn/jsonschema/v6 v6.0.3-0.20261018154229-cb4d114ec4c7`
-([commit cb4d114ec4c7ffa5a1bbc3ee02cbd0346c477b09](https://github.com/romnn/jsonschema/commit/cb4d114ec4c7ffa5a1bbc3ee02cbd0346c477b09),
-branch `perf/indexed-queue`).
-This is one commit on upstream v6.0.2: an index keyed by the existing `urlPtr`
-sits beside the ordered compile queue, replacing its linear lookup while
-preserving traversal order and schema reuse identity.
-Helm's required dependency versions and validator options stay pinned.
-The fork retains the upstream module declaration; Go accepts a versioned
-replacement at the fork's repository path without changing Helm's imports.
-
-The OnCall profile attributed 27.40% of compile/validation CPU samples to
-the queue's `slices.IndexFunc` scan, alongside a separate definition-discovery
-cost and exponential DAG re-evaluation during validation.
-
 ## Staged validator performance patch (`jsonschema-perf.patch`)
 
-`go.mod` and `go.sum` remain pinned to Helm v4.2.3's requirement set and
-`github.com/romnn/jsonschema/v6 v6.0.3-0.20261018154229-cb4d114ec4c7` without a
-module bump. At build time, `stage/main.go` copies that verified module into
-`<build>/third_party/jsonschema-v6`, checks its pinned content digest
-(`f3895418…fe94dfdd`), applies `jsonschema-perf.patch` strictly (SHA-256
-`4c1c3e4250426324bb3fe81fad714952a9ed02f3742df1ed126cf954a323e50d`), and rewrites
-the staged `go.mod` replacement to `./third_party/jsonschema-v6`.
-`TestVendoredJSONSchemaIsUpstreamPlusOnePatch` pins the three patched files
-(`root.go`, `roots.go`, `validator.go`) and all 82 unpatched files;
-`helmsweep version` and verdict-cache keys bind both patches.
+`go.mod` and `go.sum` remain pinned to Helm v4.3.3's exact requirement set,
+including upstream `github.com/santhosh-tekuri/jsonschema/v6 v6.0.3`
+(`h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28=`) with no module fork or
+checked-in replacement. At build time, `stage/main.go` copies that verified
+upstream module into `<build>/third_party/jsonschema-v6`, checks its pinned
+content digest (`a100922e…53c11e77`), applies `jsonschema-perf.patch` strictly
+(SHA-256 `1996e79bd79b0feacf4c12b9f47d990e957a6c362a94c7d6608c15eccf064cee`),
+and appends `replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema-v6`
+to the staged `go.mod`. `TestVendoredJSONSchemaIsUpstreamPlusOnePatch` pins
+the four patched files (`compiler.go`, `root.go`, `roots.go`, `validator.go`)
+and all 85 unpatched files; `helmsweep version` and verdict-cache keys bind
+both patches.
 
-`jsonschema-perf.patch` makes two semantics-preserving algorithmic fixes:
+`jsonschema-perf.patch` makes three semantics-preserving algorithmic fixes:
 
+- **Indexed compile queue (`compiler.go`):** adds a `map[urlPtr]*Schema` index
+  beside the ordered compile queue, replacing its linear `slices.IndexFunc` scan
+  while preserving discovery order and schema reuse identity.
 - **In-place subschema rollback (`root.go`, `roots.go`):** replaces
   `r.clone()` in `ensureSubschema` (which copied the entire `subschemasProcessed`
   and `resources` maps for every `#/d/<k>` definition) with a `rootUndo` journal
@@ -108,7 +104,9 @@ the staged `go.mod` replacement to `./third_party/jsonschema-v6`.
   `errCycleFailed` sentinels for boolean-only checks while still constructing
   full `ValidationError` trees on top-level rejections, plus an `objValidate`
   property-iteration fast path when `PatternProperties`, `AdditionalProperties`,
-  and `uneval` are empty.
+  and `uneval` are empty. (Upstream v6.0.3 already passes `strconv.Itoa(evaluated+i)`
+  for `additionalItems` and `items2020`, so no separate `validateValAt` wrapper
+  is needed.)
 
 To drop the staged validator patch, remove the `jsonschema-v6` staging block
 from `stage/main.go` and `jsonschema-perf.patch`, and update `main.go`,

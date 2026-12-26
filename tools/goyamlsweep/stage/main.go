@@ -1,4 +1,4 @@
-// Command stage copies the oracle and a digest-verified go-yaml v2.4.3 module,
+// Command stage copies the oracle and a digest-verified go-yaml v2.4.4 module,
 // then adds an observation adapter without changing any pinned source file.
 // Run from tools/goyamlsweep with go run ./stage <build directory>.
 package main
@@ -19,7 +19,7 @@ import (
 
 // The content digest of the tagged module: the sha256 of `shasum -a 256` output lines
 // ("<hex>  ./<path>") over every regular file, sorted bytewise by path.
-const yamlPinned = "8896c202ce52cfd954fc8913e1cdd4a1c9685b6ccf9aad25272572d4cd6c0e8e"
+const yamlPinned = "da0a76d11ce03312aba308cd92c5cda32fc65f3aa45fb429829d5df5b7e3659d"
 
 //go:embed yaml-probe.go.txt
 var yamlProbe []byte
@@ -44,7 +44,7 @@ func stage(out string) error {
 	if err != nil {
 		return err
 	}
-	if err := run(src, []string{"GOFLAGS=-mod=mod"}, "go", "mod", "download", "go.yaml.in/yaml/v2@v2.4.3"); err != nil {
+	if err := run(src, []string{"GOFLAGS=-mod=mod"}, "go", "mod", "download", "go.yaml.in/yaml/v2@v2.4.4"); err != nil {
 		return err
 	}
 	if err := os.RemoveAll(out); err != nil { //nolint:gosec // G703: The caller selects this disposable local build directory.
@@ -71,7 +71,7 @@ func stage(out string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := goMod.WriteString("\nreplace go.yaml.in/yaml/v2 => ./third_party/yaml-v2.4.3\n"); err != nil {
+	if _, err := goMod.WriteString("\nreplace go.yaml.in/yaml/v2 => ./third_party/yaml-v2.4.4\n"); err != nil {
 		goMod.Close()
 		return err
 	}
@@ -84,7 +84,7 @@ func stageYAML(src, thirdParty string) error {
 	if err != nil {
 		return err
 	}
-	destination := filepath.Join(thirdParty, "yaml-v2.4.3")
+	destination := filepath.Join(thirdParty, "yaml-v2.4.4")
 	if err := copyTree(module, destination); err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func stageYAML(src, thirdParty string) error {
 		return err
 	}
 	if digest != yamlPinned {
-		return fmt.Errorf("go-yaml v2.4.3 module copy has digest %s, not the pinned %s", digest, yamlPinned)
+		return fmt.Errorf("go-yaml v2.4.4 module copy has digest %s, not the pinned %s", digest, yamlPinned)
 	}
 	return os.WriteFile(filepath.Join(destination, "reader_probe.go"), yamlProbe, 0o644) //nolint:gosec // G306: Generated Go source is non-secret and must remain readable to build tools.
 }

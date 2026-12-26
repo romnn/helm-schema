@@ -5,16 +5,16 @@ vars:
   # The image's Rust 1.93 predates the integer bit_width API used by the interpreter.
   RELEASE_RUST: "1.99.1"
   GORELEASER_VERSION: "2.17.0"
-  # The Go toolchain the pinned Helm v4.2.3 release binary was built with.
-  HELMSWEEP_GO: "1.26.5"
-  # The pinned Helm release's build information (`helm version` of the v4.2.3
+  # The Go toolchain the pinned Helm v4.3.3 release binary was built with.
+  HELMSWEEP_GO: "1.27.4"
+  # The pinned Helm release's build information (`helm version` of the v4.3.3
   # release binary), linked in as Helm's Makefile does: templates read it as
   # .Capabilities.HelmVersion.
-  HELMSWEEP_HELM_COMMIT: "43e8b7feece8beb0fcba47059ec9b522fd929a64"
+  HELMSWEEP_HELM_COMMIT: "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c"
   HELMSWEEP_LDFLAGS: >-
-    -X helm.sh/helm/v4/internal/version.version=v4.2.3
+    -X helm.sh/helm/v4/internal/version.version=v4.3.3
     -X helm.sh/helm/v4/internal/version.metadata=
-    -X helm.sh/helm/v4/internal/version.gitCommit=43e8b7feece8beb0fcba47059ec9b522fd929a64
+    -X helm.sh/helm/v4/internal/version.gitCommit=cd79a8946f4c14b5c153fe988f14d0b2fe32f11c
     -X helm.sh/helm/v4/internal/version.gitTreeState=clean
 
 tasks:
@@ -217,7 +217,7 @@ tasks:
       - cargo fc --exclude-package clippy-wrapper nextest run -P default --lib --bins --no-tests warn --no-fail-fast {{.CLI_ARGS}}
 
   build:helmsweep:
-    desc: "build the in-process Helm v4.2.3 lint/template driver of the landing sweep"
+    desc: "build the in-process Helm v4.3.3 lint/template driver of the landing sweep"
     dir: "{{.ROOT_DIR}}/tools/helmsweep"
     vars:
       # The go command's work files stay under the target directory, never in
@@ -249,9 +249,9 @@ tasks:
         version="$("${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep{{exeExt}}" version)"
         patch="$(cat "${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep-build/helm-memo.patch.sha256")"
         jspatch="$(cat "${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep-build/jsonschema-perf.patch.sha256")"
-        for line in "go go{{.HELMSWEEP_GO}}" "helm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3" \
-          "helm-build v4.2.3 {{.HELMSWEEP_HELM_COMMIT}} clean go{{.HELMSWEEP_GO}}" \
-          "github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 => ./third_party/jsonschema-v6" \
+        for line in "go go{{.HELMSWEEP_GO}}" "helm.sh/helm/v4 v4.3.3 => ./third_party/helm-v4.3.3" \
+          "helm-build v4.3.3 {{.HELMSWEEP_HELM_COMMIT}} clean go{{.HELMSWEEP_GO}}" \
+          "github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 => ./third_party/jsonschema-v6" \
           "patch $patch" "jsonschema-patch $jspatch"; do
           printf '%s\n' "$version" | grep -qxF "$line" || { echo "helmsweep version lacks: $line" >&2; exit 1; }
         done

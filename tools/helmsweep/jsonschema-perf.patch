@@ -1,3 +1,62 @@
+--- a/compiler.go
++++ b/compiler.go
+@@ -188,7 +188,7 @@
+ }
+ 
+ func (c *Compiler) doCompile(up urlPtr) (*Schema, error) {
+-	q := &queue{}
++	q := &queue{index: map[urlPtr]*Schema{}}
+ 	compiled := 0
+ 
+ 	c.enqueue(q, up)
+@@ -207,7 +207,7 @@
+ 		}
+ 		compiled++
+ 	}
+-	for _, sch := range *q {
++	for _, sch := range q.items {
+ 		c.schemas[sch.up] = sch
+ 	}
+ 	return c.schemas[up], nil
+@@ -280,26 +280,29 @@
+ 
+ // queue --
+ 
+-type queue []*Schema
++// queue keeps schemas in discovery order; index answers get in O(1).
++// enqueue appends only after get misses, so each urlPtr appears once and
++// the index returns exactly what a first-match scan of items would.
++type queue struct {
++	items []*Schema
++	index map[urlPtr]*Schema
++}
+ 
+ func (q *queue) append(sch *Schema) {
+-	*q = append(*q, sch)
++	q.items = append(q.items, sch)
++	q.index[sch.up] = sch
+ }
+ 
+ func (q *queue) at(i int) *Schema {
+-	return (*q)[i]
++	return q.items[i]
+ }
+ 
+ func (q *queue) len() int {
+-	return len(*q)
++	return len(q.items)
+ }
+ 
+ func (q *queue) get(up urlPtr) *Schema {
+-	i := slices.IndexFunc(*q, func(sch *Schema) bool { return sch.up == up })
+-	if i != -1 {
+-		return (*q)[i]
+-	}
+-	return nil
++	return q.index[up]
+ }
+ 
+ // regexp --
 --- a/root.go
 +++ b/root.go
 @@ -6,11 +6,39 @@
@@ -339,25 +398,7 @@
  	if len(additionalPros) > 0 {
  		vd.addError(&kind.AdditionalProperties{Properties: additionalPros})
  	}
-@@ -375,7 +479,7 @@
- 				}
- 			case *Schema:
- 				for i, item := range arr[evaluated:] {
--					vd.addErr(vd.validateVal(additional, item, strconv.Itoa(i)))
-+					vd.addErr(vd.validateValAt(additional, item, strconv.Itoa(i), strconv.Itoa(evaluated+i)))
- 				}
- 			}
- 		}
-@@ -390,7 +494,7 @@
- 		// items2020 --
- 		if s.Items2020 != nil {
- 			for i, item := range arr[evaluated:] {
--				vd.addErr(vd.validateVal(s.Items2020, item, strconv.Itoa(i)))
-+				vd.addErr(vd.validateValAt(s.Items2020, item, strconv.Itoa(i), strconv.Itoa(evaluated+i)))
- 			}
- 		}
- 	}
-@@ -655,8 +759,22 @@
+@@ -657,8 +761,22 @@
  // validation helpers --
  
  func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) error {
@@ -381,7 +422,7 @@
  	subvd := validator{
  		v:            vd.v,
  		vloc:         vd.vloc,
-@@ -664,8 +782,10 @@
+@@ -666,8 +784,10 @@
  		scp:          scp,
  		uneval:       uneval,
  		errors:       nil,
@@ -393,7 +434,7 @@
  		meta:         vd.meta,
  		resources:    vd.resources,
  		assertVocabs: vd.assertVocabs,
-@@ -673,16 +793,31 @@
+@@ -675,8 +795,19 @@
  	}
  	subvd.handleMeta()
  	uneval, err := subvd.validate()
@@ -413,12 +454,8 @@
  	}
  	return err
  }
- 
+@@ -684,7 +815,7 @@
  func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
-+	return vd.validateValAt(sch, v, vtok, vtok)
-+}
-+
-+func (vd *validator) validateValAt(sch *Schema, v any, vtok, locTok string) error {
  	vloc := append(vd.vloc, vtok)
  	scp := vd.scp.child(sch, "", vd.scp.vid+1)
 -	uneval := unevalFrom(v, sch, false)
@@ -426,16 +463,16 @@
  	subvd := validator{
  		v:            v,
  		vloc:         vloc,
-@@ -692,6 +827,8 @@
+@@ -694,6 +825,8 @@
  		errors:       nil,
  		boolResult:   vd.boolResult,
  		regexpEngine: vd.regexpEngine,
-+		loc:          vd.loc.child(locTok),
++		loc:          vd.loc.child(vtok),
 +		memo:         vd.memo,
  		meta:         vd.meta,
  		resources:    vd.resources,
  		assertVocabs: vd.assertVocabs,
-@@ -699,13 +836,19 @@
+@@ -701,13 +834,19 @@
  	}
  	subvd.handleMeta()
  	_, err := subvd.validate()
@@ -456,7 +493,7 @@
  	subvd := validator{
  		v:            v,
  		vloc:         vloc,
-@@ -715,6 +858,8 @@
+@@ -717,6 +856,8 @@
  		errors:       nil,
  		boolResult:   vd.boolResult,
  		regexpEngine: vd.regexpEngine,
@@ -465,7 +502,7 @@
  		meta:         vd.meta,
  		resources:    vd.resources,
  		assertVocabs: vd.assertVocabs,
-@@ -722,6 +867,12 @@
+@@ -724,6 +865,12 @@
  	}
  	subvd.handleMeta()
  	_, err := subvd.validate()
@@ -478,7 +515,7 @@
  	return err
  }
  
-@@ -752,6 +903,9 @@
+@@ -754,6 +901,9 @@
  func (vd *validator) validateRef(sch *Schema, kw string) error {
  	err := vd.validateSelf(sch, kw, false)
  	if err != nil {
@@ -488,7 +525,7 @@
  		refErr := vd.error(&kind.Reference{Keyword: kw, URL: sch.Location})
  		verr := err.(*ValidationError)
  		if _, ok := verr.ErrorKind.(*kind.Group); ok {
-@@ -819,7 +973,7 @@
+@@ -821,7 +971,7 @@
  
  func (vd *validator) error(kind ErrorKind) *ValidationError {
  	if vd.boolResult {
@@ -497,7 +534,7 @@
  	}
  	return &ValidationError{
  		SchemaURL:        vd.sch.Location,
-@@ -840,6 +994,16 @@
+@@ -842,6 +992,16 @@
  }
  
  func (vd *validator) addErrors(errors []*ValidationError, kind ErrorKind) {
@@ -514,7 +551,7 @@
  	err := vd.error(kind)
  	err.Causes = errors
  	vd.errors = append(vd.errors, err)
-@@ -893,6 +1057,15 @@
+@@ -895,6 +1055,15 @@
  	return nil
  }
  
