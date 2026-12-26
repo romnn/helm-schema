@@ -59,10 +59,9 @@ pub(crate) fn source_span(
     };
     let mut result: Option<Span> = None;
     for term in document.terms(span) {
-        let offset =
-            (document.layout.source_mapped && term.node.indentation == 0 && !term.placeholder)
-                .then(|| (term.range.start + document.document.offset).checked_sub(term.node.start))
-                .flatten();
+        let offset = (term.node.indentation == 0 && !term.placeholder)
+            .then(|| (term.range.start + document.document.offset).checked_sub(term.node.start))
+            .flatten();
         let mut context = term.context().peekable();
         let ids = if context.peek().is_some() {
             context.collect::<Vec<_>>()

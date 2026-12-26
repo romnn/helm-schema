@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: c
+      image: nginx
+      args:
+{{- if .Values.flag }}
+        - <no {{ (dict).missing }}value>"unclosed
+{{- else }}
+        - ok
+  hostNetwork: {{ .Values.hostNetwork }}
+{{- end }}

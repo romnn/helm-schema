@@ -84,8 +84,6 @@ pub(crate) enum LossSite {
     LayoutUnreadable,
     /// A layout's serialized holes could not be completed into documents.
     LayoutUnresolved,
-    /// A layout whose local selections cannot be attributed to its documents.
-    LayoutSelections,
     /// Rendered text past the output bound became unknown text.
     OutputBound,
     /// The heap widened an object past an allocation bound.
@@ -637,7 +635,6 @@ impl fmt::Display for LossSite {
             | Self::LayoutBudget
             | Self::LayoutUnreadable
             | Self::LayoutUnresolved
-            | Self::LayoutSelections
             | Self::OutputBound
             | Self::HeapBound
             | Self::TokenBudget

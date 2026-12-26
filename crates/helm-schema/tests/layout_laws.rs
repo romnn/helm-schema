@@ -4081,3 +4081,109 @@ fn a_computed_key_over_a_map_keeps_the_document_typed() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// A pod whose five typed fields stand before, beside and after the lines the caller adds.
+fn pod_with(containers: &str, after: &str) -> String {
+    format!(
+        concat!(
+            "apiVersion: v1\n",
+            "kind: Pod\n",
+            "metadata:\n",
+            "  name: x\n",
+            "spec:\n",
+            "  hostPID: {{{{ .Values.first }}}}\n",
+            "  containers:\n",
+            "    - name: c\n",
+            "      image: nginx\n",
+            "      tty: {{{{ .Values.second }}}}\n",
+            "{containers}",
+            "  hostNetwork: {{{{ .Values.third }}}}\n",
+            "{after}",
+        ),
+        containers = containers,
+        after = after,
+    )
+}
+
+/// Every typed field of [`pod_with`] refused with a text, on top of `values`.
+fn wrong_types(prefix: &str, values: &Value) -> Vec<(String, Value, bool)> {
+    ["first", "second", "third"]
+        .into_iter()
+        .map(|field| {
+            (
+                format!("{prefix}{field}"),
+                coalesced(values, &json!({ field: "text" })),
+                false,
+            )
+        })
+        .collect()
+}
+
+fn check_law(
+    label: &str,
+    template: &str,
+    defaults: &Value,
+    cases: &[(String, Value, bool)],
+) -> eyre::Result<()> {
+    let defaults = coalesced(
+        &json!({"first": false, "second": false, "third": false}),
+        defaults,
+    );
+    let cases: Vec<(&str, Value, bool)> = cases
+        .iter()
+        .map(|(name, values, helm)| (name.as_str(), values.clone(), *helm))
+        .collect();
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want, "{label}");
+    Ok(())
+}
+
+/// Helm deletes `<no value>` from a rendered file. A missing value costs no other claim of its
+/// file: the choices beside it stay regions of one layout.
+#[test]
+fn a_missing_value_leaves_the_rest_of_its_file_typed() -> eyre::Result<()> {
+    const OPTIONS: usize = 6;
+    let options = (0..OPTIONS)
+        .map(|index| {
+            format!(
+                concat!(
+                    "    {{{{- if .Values.option{index} }}}}\n",
+                    "    option{index}: \"\"\n",
+                    "    {{{{- end }}}}\n",
+                ),
+                index = index,
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    let after = indoc! {"
+        {{- with .Values.prio }}
+          priorityClassName: {{ . }}
+        {{- end }}
+    "};
+    let template = pod_with("", after).replacen(
+        "spec:\n",
+        &format!(
+            concat!(
+                "  labels:\n",
+                "    a: {{{{ (dict).missing }}}}\n",
+                "    b: x{{{{ (dict).missing }}}}\n",
+                "    c: {{{{ (dict).missing }}}}\n",
+                "  annotations:\n",
+                "    d: e\n",
+                "{options}",
+                "spec:\n",
+            ),
+            options = options,
+        ),
+        1,
+    );
+    let printed = json!({"prio": "high", "option0": true, "option5": true});
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        ("options".to_owned(), printed.clone(), true),
+    ];
+    cases.extend(wrong_types("", &json!({})));
+    cases.extend(wrong_types("options, ", &printed));
+    check_law("missing value", &template, &json!({"prio": ""}), &cases)
+}

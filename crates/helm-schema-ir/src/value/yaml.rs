@@ -75,7 +75,7 @@ impl SelectedSpan {
         self.range.start < span.end && span.start < self.range.end
     }
 
-    fn in_document(&self, document: &DocumentLayout, source_mapped: bool) -> Option<Self> {
+    fn in_document(&self, document: &DocumentLayout) -> Option<Self> {
         let start = self.range.start.saturating_sub(document.offset);
         let end = self
             .range
@@ -85,13 +85,8 @@ impl SelectedSpan {
         if self.local && start >= end {
             return None;
         }
-        let range = if source_mapped {
-            Span::new(start, end)
-        } else {
-            Span::new(0, document.ownership.skeleton.text.len())
-        };
         Some(Self {
-            range,
+            range: Span::new(start, end),
             ..self.clone()
         })
     }
@@ -128,8 +123,6 @@ pub(super) struct Layout {
     terms: Vec<NodeRef>,
     placeholders: usize,
     invalid: Vec<QuotedFailure>,
-    /// Whether skeleton offsets map back to template source.
-    source_mapped: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1452,7 +1445,6 @@ impl OutputPlacement {
             documents: _,
             terms: _,
             placeholders: _,
-            source_mapped: _,
             invalid,
         } in &self.layouts
         {
@@ -2019,13 +2011,7 @@ fn stamp_layout_validities<'a>(
         let mut collector =
             super::validity::ConditionalInputCollector::new(arena, &doc_cond, &refuter, cache);
         record_document_unconditional_predicates(&doc_cond, document, &mut collector);
-        collect_document_term_inputs(
-            layout.source_mapped,
-            &layout.terms,
-            document,
-            next_start,
-            &mut collector,
-        );
+        collect_document_term_inputs(&layout.terms, document, next_start, &mut collector);
         let reads = collector.finish();
         document.validity =
             arena.validity_reading_conditional(&exit.state.validity, &reads, instance);
@@ -2061,16 +2047,14 @@ fn record_document_unconditional_predicates(
 }
 
 fn collect_document_term_inputs(
-    source_mapped: bool,
     terms: &[NodeRef],
     document: &DocumentLayout,
     next_start: Option<usize>,
     collector: &mut super::validity::ConditionalInputCollector<'_, '_, '_>,
 ) {
-    let has_local_selections = source_mapped
-        && document.selections.iter().any(|selection| {
-            selection.local && !selection.survival_suffix && selection.capability.is_none()
-        });
+    let has_local_selections = document.selections.iter().any(|selection| {
+        selection.local && !selection.survival_suffix && selection.capability.is_none()
+    });
     let mut piece_ranges: AHashMap<usize, Vec<Span>> = AHashMap::new();
     if has_local_selections {
         for segment in &document.ownership.skeleton.segments {
@@ -2081,7 +2065,7 @@ fn collect_document_term_inputs(
         }
     }
     for (piece, term) in terms.iter().enumerate() {
-        if source_mapped && next_start.is_some_and(|end| term.start >= end) {
+        if next_start.is_some_and(|end| term.start >= end) {
             continue;
         }
         let Some(node) = term.node() else {
@@ -2138,7 +2122,7 @@ fn document_scope_summary(
         acc = acc.join(cache.predicate_summary(&selection.condition));
     }
     for term in &layout.terms {
-        if layout.source_mapped && next_start.is_some_and(|end| term.start >= end) {
+        if next_start.is_some_and(|end| term.start >= end) {
             continue;
         }
         let Some(node) = term.node() else {
@@ -2434,6 +2418,8 @@ impl FrozenSpelling {
 struct LayoutContext {
     skeleton: Skeleton,
     terms: Vec<NodeRef>,
+    /// The nodes that print `<no value>`, which Helm deletes from a rendered file.
+    without_marker: Vec<NodeRef>,
     selections: Vec<SelectedSpan>,
     condition: Predicate,
 }
@@ -2451,11 +2437,11 @@ impl ManifestChunks {
     /// Whether a refused exact chunk aborts the render wherever its layout is selected.
     /// Chunk boundaries also depend on earlier rendered bytes, so merged local alternatives
     /// preceding a chunk leave its rejection undecided.
-    fn refusal(&self, selections: &[SelectedSpan], removed: &[Span]) -> Predicate {
+    fn refusal(&self, selections: &[SelectedSpan]) -> Predicate {
         decided(self.rejected.iter().any(|scope| {
-            !selections.iter().any(|selection| {
-                selection.local && (!removed.is_empty() || selection.range.start < scope.end)
-            })
+            !selections
+                .iter()
+                .any(|selection| selection.local && selection.range.start < scope.end)
         }))
     }
 }
@@ -2496,7 +2482,6 @@ impl LayoutBuilder<'_> {
         &mut self,
         skeleton: &mut Skeleton,
         terms: &[NodeRef],
-        removed: &mut Vec<Span>,
     ) -> Vec<DocumentLayout> {
         let mut text = String::new();
         let mut start = 0;
@@ -2520,33 +2505,28 @@ impl LayoutBuilder<'_> {
         if start != 0 {
             text.push_str(&skeleton.text[start..]);
             skeleton.text = text;
-            *removed = marker_ranges(&skeleton.text);
             return self
                 .syntax
-                .documents(skeleton, removed, self.output)
+                .documents(skeleton, self.output)
                 .map(|parsed| parsed.chunks.owned)
                 .unwrap_or_default();
         }
         Vec::new()
     }
 
-    fn seal_layout(
-        &mut self,
-        context: LayoutContext,
-        chunks: ManifestChunks,
-        mut removed: Vec<Span>,
-    ) {
+    fn seal_layout(&mut self, context: LayoutContext, chunks: ManifestChunks) {
         let LayoutContext {
             mut skeleton,
             terms,
+            without_marker,
             selections,
             condition,
         } = context;
         let empty = skeleton.text.trim().is_empty();
-        self.markers
-            .record(&skeleton, &terms, &selections, &removed);
+        self.markers.record(&skeleton, &terms, &selections);
+        self.markers.record_nodes(&without_marker);
         let mut failures = Vec::new();
-        let refusal = chunks.refusal(&selections, &removed);
+        let refusal = chunks.refusal(&selections);
         if refusal != Predicate::False {
             failures.push(QuotedFailure {
                 key: refusal.clone(),
@@ -2571,19 +2551,11 @@ impl LayoutBuilder<'_> {
             && owned_documents.is_empty()
             && !selections.iter().any(|selection| selection.local)
         {
-            owned_documents = self.recover_multiline(&mut skeleton, &terms, &mut removed);
-        }
-        if !owned_documents.is_empty()
-            && !removed.is_empty()
-            && selections.iter().any(|selection| selection.local)
-        {
-            self.lose(lost!(LayoutSelections));
-            self.unknown.push(condition);
-            return;
+            owned_documents = self.recover_multiline(&mut skeleton, &terms);
         }
         let mut documents = Vec::new();
         for document in owned_documents {
-            let (document, invalid) = self.seal_document(document, &terms, &selections, &removed);
+            let (document, invalid) = self.seal_document(document, &terms, &selections);
             failures.extend(invalid);
             // Recovery proves only irreversible lexical failure, not resource placement.
             if !recovered {
@@ -2599,7 +2571,6 @@ impl LayoutBuilder<'_> {
                 .filter(|segment| segment.placeholder)
                 .count(),
             invalid: failures,
-            source_mapped: removed.is_empty(),
             terms,
         });
     }
@@ -2608,13 +2579,11 @@ impl LayoutBuilder<'_> {
         mut document: DocumentLayout,
         terms: &[NodeRef],
         selections: &[SelectedSpan],
-        removed: &[Span],
     ) -> (DocumentLayout, Vec<QuotedFailure>) {
         let ambient = selections.iter().filter(|selection| {
             !selection.local
-                && (!removed.is_empty()
-                    || (selection.range.start <= document.scope.end
-                        && document.scope.start <= selection.range.end))
+                && selection.range.start <= document.scope.end
+                && document.scope.start <= selection.range.end
         });
         document.condition = self.memo.normalize(Predicate::all(
             std::iter::once(self.root_condition.clone())
@@ -2627,7 +2596,7 @@ impl LayoutBuilder<'_> {
             .chain(ambient.filter(|span| {
                 span.condition.contains_approximation() || span.capability.is_some()
             }))
-            .filter_map(|span| span.in_document(&document, removed.is_empty()))
+            .filter_map(|span| span.in_document(&document))
             .collect();
         document.serializations =
             serialization_sites(&document.ownership, &document.selections, terms);
@@ -2658,6 +2627,7 @@ impl LayoutContext {
                 segments: Vec::new(),
             },
             terms: Vec::new(),
+            without_marker: Vec::new(),
             selections: Vec::new(),
             condition: Predicate::True,
         }
@@ -2776,18 +2746,8 @@ impl SyntaxContexts {
     }
 
     #[tracing::instrument(skip_all, name = "syntax_context", fields(cache_hit = tracing::field::Empty))]
-    fn documents(
-        &mut self,
-        skeleton: &Skeleton,
-        removed: &[Span],
-        output: FileOutput,
-    ) -> Option<ParsedDocuments> {
-        let skeleton = if removed.is_empty() {
-            Cow::Borrowed(skeleton)
-        } else {
-            Cow::Owned(stripped_skeleton(skeleton, removed))
-        };
-        let cache_key = (skeleton.into_owned(), output);
+    fn documents(&mut self, skeleton: &Skeleton, output: FileOutput) -> Option<ParsedDocuments> {
+        let cache_key = (skeleton.clone(), output);
         if let Some(cached) = self.entries.get(&cache_key) {
             tracing::Span::current().record("cache_hit", true);
             return cached.clone();
@@ -3015,13 +2975,7 @@ fn marker_ranges(text: &str) -> Vec<Span> {
 }
 
 impl MarkerProvenance {
-    fn record(
-        &mut self,
-        skeleton: &Skeleton,
-        terms: &[NodeRef],
-        selections: &[SelectedSpan],
-        removed: &[Span],
-    ) {
+    fn record(&mut self, skeleton: &Skeleton, terms: &[NodeRef], selections: &[SelectedSpan]) {
         let mut affected = BTreeSet::new();
         let mut mark = |span: Span| {
             let start = skeleton
@@ -3037,8 +2991,8 @@ impl MarkerProvenance {
                     .map(|segment| segment.piece),
             );
         };
-        for span in removed {
-            mark(*span);
+        for span in marker_ranges(&skeleton.text) {
+            mark(span);
         }
         for segment in skeleton
             .segments
@@ -3083,13 +3037,19 @@ impl MarkerProvenance {
                 self.incomplete = true;
                 continue;
             };
-            let ids = term
+            self.record_nodes(std::slice::from_ref(term));
+        }
+    }
+
+    fn record_nodes(&mut self, nodes: &[NodeRef]) {
+        for reference in nodes {
+            let ids: Vec<_> = reference
                 .node()
                 .into_iter()
                 .flat_map(|node| node.occurrences.iter())
-                .chain(term.context.iter())
+                .chain(reference.context.iter())
                 .copied()
-                .collect::<Vec<_>>();
+                .collect();
             self.incomplete |= ids.is_empty();
             self.affected.extend(ids);
         }
@@ -3103,44 +3063,6 @@ fn may_be_stripped(text: &str) -> bool {
             text.ends_with(&REMOVED_MARKER[..length])
                 || text.starts_with(&REMOVED_MARKER[REMOVED_MARKER.len() - length..])
         })
-}
-
-fn stripped_skeleton(skeleton: &Skeleton, removed: &[Span]) -> Skeleton {
-    let translate = |position: usize| {
-        position
-            - removed
-                .iter()
-                .map(|range| position.min(range.end).saturating_sub(range.start))
-                .sum::<usize>()
-    };
-    let mut text = String::with_capacity(skeleton.text.len());
-    let mut start = 0;
-    for range in removed {
-        text.push_str(&skeleton.text[start..range.start]);
-        start = range.end;
-    }
-    text.push_str(&skeleton.text[start..]);
-    Skeleton {
-        text,
-        segments: skeleton
-            .segments
-            .iter()
-            .filter_map(|segment| {
-                let SkeletonSegment {
-                    range,
-                    piece,
-                    placeholder,
-                } = *segment;
-                let start = translate(range.start);
-                let end = translate(range.end);
-                (start < end).then_some(SkeletonSegment {
-                    range: Span::new(start, end),
-                    piece,
-                    placeholder,
-                })
-            })
-            .collect(),
-    }
 }
 
 fn segments_in(skeleton: &Skeleton, span: Span) -> impl Iterator<Item = &SkeletonSegment> {
@@ -7492,7 +7414,6 @@ impl super::DocumentExecution {
 pub(super) struct DecodeLayout<'a> {
     pub(super) condition: &'a Predicate,
     pub(super) invalid: Predicate,
-    pub(super) source_mapped: bool,
     pub(super) documents: Vec<PlacedDocument<'a>>,
 }
 
@@ -7562,7 +7483,6 @@ impl OutputPlacement {
                             .collect(),
                     )
                 },
-                source_mapped: layout.source_mapped,
                 documents: layout
                     .documents
                     .iter()

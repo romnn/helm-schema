@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: x
+  labels:
+    app: x
+    release: {{ (dict).missing }}
+    {{- with .Values.owner }}
+    owner: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.team }}
+    team: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.stage }}
+    stage: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.region }}
+    region: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.tier }}
+    tier: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.zone }}
+    zone: {{ . | quote }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.replicas }}
+  serviceName: x
+  selector:
+    matchLabels:
+      app: x
+  template:
+    metadata:
+      labels:
+        app: x
+        release: {{ (dict).missing }}
+    spec:
+      hostNetwork: {{ .Values.hostNetwork }}
+      containers:
+        - name: c
+          image: nginx
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: config
+          emptyDir: {}
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+  {{- else }}
+        - name: data
+          emptyDir: {}
+  {{- end }}

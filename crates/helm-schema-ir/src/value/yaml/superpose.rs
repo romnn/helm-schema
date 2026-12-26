@@ -22,9 +22,9 @@ use super::spelling::{
 };
 use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
-    ParsedDocuments, SelectedSpan, SerializerSpelling, SyntaxContexts, flow_ancestor,
-    indented_spelling, marker_ranges, possible_layout_guard, segments_in, selection_guard,
-    token_query,
+    ParsedDocuments, REMOVED_MARKER, SelectedSpan, SerializerSpelling, SyntaxContexts,
+    flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
+    selection_guard, token_query,
 };
 use crate::losses::lost;
 
@@ -116,7 +116,6 @@ struct ExpandedSelect {
 struct CertifiedLayout {
     context: LayoutContext,
     documents: ManifestChunks,
-    removed: Vec<Span>,
     partial_unknown: Predicate,
     all_unknown: Predicate,
     suffix_guards: Vec<(Span, Predicate, bool)>,
@@ -151,9 +150,8 @@ impl LayoutBuilder<'_> {
                 self.unknown.push(root_condition.clone());
                 return;
             }
-            let removed = marker_ranges(&sup.context.skeleton.text);
             sup.context.condition = root_condition.clone();
-            self.seal_layout(sup.context, ManifestChunks::default(), removed);
+            self.seal_layout(sup.context, ManifestChunks::default());
             return;
         }
         let mut pending = VecDeque::from([root]);
@@ -217,7 +215,6 @@ impl LayoutBuilder<'_> {
         let CertifiedLayout {
             mut context,
             documents,
-            removed,
             partial_unknown,
             all_unknown,
             suffix_guards,
@@ -257,7 +254,7 @@ impl LayoutBuilder<'_> {
         if context.condition == Predicate::False {
             false
         } else {
-            self.seal_layout(context, documents, removed);
+            self.seal_layout(context, documents);
             true
         }
     }
@@ -397,11 +394,13 @@ impl LayoutBuilder<'_> {
         if sup.hit_limit {
             return StructuralOutcome::Widen(lost!(LayoutBudget, LayoutWork));
         }
+        if let Some(outcome) = self.marker_outcome(&sup) {
+            return outcome;
+        }
         let mut parsed = match self.parse_pass1(&mut sup) {
             Ok(parsed) => parsed,
             Err(outcome) => return outcome,
         };
-        let mut removed = marker_ranges(&sup.context.skeleton.text);
         if sup.payload_slots.iter().any(|slot| slot.shape.is_none()) {
             classify_all_payload_slots(&mut sup, &parsed.chunks.owned);
             if !apply_payload_slots(&mut sup) {
@@ -411,11 +410,7 @@ impl LayoutBuilder<'_> {
                 return StructuralOutcome::Widen(lost!(LayoutBudget, LayoutWork));
             };
             self.remaining = next;
-            removed = marker_ranges(&sup.context.skeleton.text);
-            let Some(pass2) = self
-                .syntax
-                .documents(&sup.context.skeleton, &removed, self.output)
-            else {
+            let Some(pass2) = self.syntax.documents(&sup.context.skeleton, self.output) else {
                 return StructuralOutcome::Widen(lost!(LayoutUnreadable));
             };
             parsed = pass2;
@@ -439,10 +434,10 @@ impl LayoutBuilder<'_> {
             );
             return StructuralOutcome::Pin(decision);
         }
-        if let Some(outcome) = self.first_structural_region(&sup, &parsed.chunks.owned, &removed) {
+        if let Some(outcome) = self.first_structural_region(&sup, &parsed.chunks.owned) {
             return outcome;
         }
-        let merge_reach = self.merge_key_reach(&sup, &parsed.chunks.owned, removed.is_empty());
+        let merge_reach = self.merge_key_reach(&sup, &parsed.chunks.owned);
         let (partial_unknown, all_unknown, mut suffix_guards) =
             self.collect_partial_slot_guards(&sup, &parsed.chunks.owned, merge_reach);
         for slot in &sup.payload_slots {
@@ -457,21 +452,34 @@ impl LayoutBuilder<'_> {
         StructuralOutcome::Certified(Box::new(CertifiedLayout {
             context: sup.context,
             documents: parsed.chunks,
-            removed,
             partial_unknown,
             all_unknown,
             suffix_guards,
         }))
     }
 
+    /// What becomes of a file whose text still holds `<no value>` after every piece lost its own.
+    /// Either the marker is spread over several pieces and Helm deletes it, or deleting others
+    /// brought it together and Helm keeps it: nobody knows which.
+    fn marker_outcome(&self, sup: &Superposed) -> Option<StructuralOutcome> {
+        if !matches!(self.output, FileOutput::Manifest) {
+            return None;
+        }
+        let marker = *marker_ranges(&sup.context.skeleton.text).first()?;
+        Some(
+            superposed_decisions(sup)
+                .filter(|(arm, _)| arm.start < marker.end && marker.start < arm.end)
+                .max_by_key(|(arm, _)| arm.end - arm.start)
+                .map_or(
+                    StructuralOutcome::Widen(lost!(LayoutUnresolved)),
+                    |(_, decision)| StructuralOutcome::Pin(Rc::clone(decision)),
+                ),
+        )
+    }
+
     /// Where a computed key may render the merge key `<<` over its collection. The merge can
     /// replace entries written before the key, so nothing of the file is known there.
-    fn merge_key_reach(
-        &mut self,
-        sup: &Superposed,
-        owned_docs: &[DocumentLayout],
-        source_mapped: bool,
-    ) -> Predicate {
+    fn merge_key_reach(&mut self, sup: &Superposed, owned_docs: &[DocumentLayout]) -> Predicate {
         let mut reach = Vec::new();
         for doc in owned_docs {
             let owned = &doc.ownership;
@@ -494,14 +502,10 @@ impl LayoutBuilder<'_> {
                     })
                     .remove(&LexicalState::SingleSafe)
                     .unwrap_or(Predicate::False);
-                let active = if source_mapped {
-                    selection_guard(
-                        &sup.context.selections,
-                        Span::new(doc.offset + key.span.start, doc.offset + key.span.end),
-                    )
-                } else {
-                    Predicate::True
-                };
+                let active = selection_guard(
+                    &sup.context.selections,
+                    Span::new(doc.offset + key.span.start, doc.offset + key.span.end),
+                );
                 let safe = super::super::validity::under_approximate_unbound_wildcards(
                     &self
                         .memo
@@ -577,11 +581,7 @@ impl LayoutBuilder<'_> {
                 return Err(StructuralOutcome::Widen(lost!(LayoutBudget, LayoutWork)));
             };
             self.remaining = next;
-            let removed = marker_ranges(&sup.context.skeleton.text);
-            let Some(parsed) = self
-                .syntax
-                .documents(&sup.context.skeleton, &removed, self.output)
-            else {
+            let Some(parsed) = self.syntax.documents(&sup.context.skeleton, self.output) else {
                 return Err(StructuralOutcome::Widen(lost!(LayoutUnreadable)));
             };
             if parsed.errors.is_empty() || sup.payload_slots.is_empty() {
@@ -635,7 +635,6 @@ impl LayoutBuilder<'_> {
         &self,
         sup: &Superposed,
         owned_docs: &[DocumentLayout],
-        removed: &[Span],
     ) -> Option<StructuralOutcome> {
         let text = &sup.context.skeleton.text;
         let is_manifest = matches!(self.output, FileOutput::Manifest);
@@ -662,12 +661,9 @@ impl LayoutBuilder<'_> {
             let line_anchor_ok = region.line_anchor.is_none_or(|(_, select_end_seg)| {
                 line_anchor_satisfied(&sup.context.skeleton, &chunks, span, select_end_seg)
             });
-            let in_block = removed.is_empty()
-                && is_manifest
-                && line_anchor_ok
-                && region_inside_block_scalar(&chunks, span);
-            let is_neutral = removed.is_empty()
-                && line_anchor_ok
+            let in_block =
+                is_manifest && line_anchor_ok && region_inside_block_scalar(&chunks, span);
+            let is_neutral = line_anchor_ok
                 && (in_block
                     || text_is_safe
                         && region_is_neutral(
@@ -707,7 +703,6 @@ impl LayoutBuilder<'_> {
                 in_block,
                 group_ok,
                 header_conflict,
-                removed = removed.len(),
                 span = ?span,
                 snippet = ?text.get(span.start..span.end.min(span.start + 160)),
                 "non-neutral local region"
@@ -887,6 +882,7 @@ struct WalkCheckpoint {
     local_regions: usize,
     payload_slots: usize,
     inline_selects: usize,
+    without_marker: usize,
 }
 
 impl SuperposeWalker<'_, '_> {
@@ -912,7 +908,7 @@ impl SuperposeWalker<'_, '_> {
             };
             match output.content() {
                 TextPart::Bytes(bytes) => {
-                    self.state.hit_limit |= !self.state.context.append(bytes, false, node);
+                    self.append_literal(bytes, node);
                 }
                 TextPart::Frozen(value) => self.walk_frozen(value, node, frame),
                 TextPart::Select { decision, yes, no } => {
@@ -931,7 +927,7 @@ impl SuperposeWalker<'_, '_> {
         if let Some(text) = &spelling.text
             && spelling.independent
         {
-            self.state.hit_limit |= !self.state.context.append(text, false, node);
+            self.append_literal(text, node);
             return;
         }
         let is_text = matches!(self.builder.output, FileOutput::Text);
@@ -1004,11 +1000,37 @@ impl SuperposeWalker<'_, '_> {
             self.state.hit_limit = true;
             return;
         }
-        self.state.hit_limit |=
-            !self
-                .state
-                .context
-                .append(text.unwrap_or("00000000"), text.is_none(), node);
+        if let Some(text) = text {
+            self.append_literal(text, node);
+        } else {
+            self.state.hit_limit |= !self.state.context.append("00000000", true, node);
+        }
+    }
+
+    /// Appends text as Helm writes it: a missing value prints `<no value>`, which Helm deletes
+    /// from every rendered file.
+    fn append_literal(&mut self, text: &str, node: NodeRef) {
+        if !matches!(self.builder.output, FileOutput::Manifest) || !text.contains(REMOVED_MARKER) {
+            self.state.hit_limit |= !self.state.context.append(text, false, node);
+            return;
+        }
+        let written = text.replace(REMOVED_MARKER, "");
+        if !written.is_empty() {
+            let occurrences = node
+                .node()
+                .map(|node| node.occurrences.clone())
+                .unwrap_or_default();
+            let without_marker = NodeRef {
+                buffer: Rc::new(TextBuffer::immutable_text(vec![OutputNode {
+                    part: TextPart::Bytes(written.clone()),
+                    occurrences,
+                }])),
+                index: 0,
+                ..node.clone()
+            };
+            self.state.hit_limit |= !self.state.context.append(&written, false, without_marker);
+        }
+        self.state.context.without_marker.push(node);
     }
 
     fn walk_select(
@@ -1110,6 +1132,7 @@ impl SuperposeWalker<'_, '_> {
             local_regions: self.state.local_regions.len(),
             payload_slots: self.state.payload_slots.len(),
             inline_selects: self.state.inline_selects.len(),
+            without_marker: self.state.context.without_marker.len(),
         }
     }
 
@@ -1137,6 +1160,7 @@ impl SuperposeWalker<'_, '_> {
             && self.state.local_regions.len() == cp.local_regions
             && self.state.payload_slots.len() == cp.payload_slots
             && self.state.inline_selects.len() == cp.inline_selects
+            && self.state.context.without_marker.len() == cp.without_marker
         {
             self.state.context.skeleton.text.truncate(cp.text);
             self.state.context.skeleton.segments.truncate(cp.segments);

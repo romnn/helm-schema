@@ -75,13 +75,9 @@ pub(super) fn decode_yaml_capture(
     let effective_guards: Vec<Option<Predicate>> = layouts
         .iter()
         .map(|layout| {
-            let doc_guard = if layout.source_mapped {
-                match layout.documents.as_slice() {
-                    [doc] => doc.completion_guard(),
-                    _ => Predicate::True,
-                }
-            } else {
-                Predicate::True
+            let doc_guard = match layout.documents.as_slice() {
+                [doc] => doc.completion_guard(),
+                _ => Predicate::True,
             };
             let guard = state
                 .heap
@@ -185,10 +181,9 @@ impl<'a> LayoutDecoder<'a> {
         state: &mut State,
         depth: usize,
     ) -> Option<(Predicate, Value)> {
-        if !layout.source_mapped || layout.documents.len() != 1 {
+        let [document] = layout.documents.as_slice() else {
             return None;
-        }
-        let document = layout.documents.first()?;
+        };
         let effective = self.effective_guards.get(index)?.as_ref()?;
         let mut parts = vec![effective.clone(), self.unknown.negated()];
         for (other_index, other_condition) in self.layout_conditions.iter().enumerate() {
