@@ -1,0 +1,20 @@
+{{ if .Values.wrap }}apiVersion: v1
+kind: ConfigMap
+metadata: {name: first}
+data:
+  a: {{ .Values.text }}{{ end }}---
+apiVersion: v1
+kind: Service
+metadata:
+  name: x
+  annotations:
+    k1{{ if .Values.f1 }}x{{ end }}: a
+    k2{{ if .Values.f2 }}x{{ end }}: a
+    k3{{ if .Values.f3 }}x{{ end }}: a
+    k4{{ if .Values.f4 }}x{{ end }}: a
+    k5{{ if .Values.f5 }}x{{ end }}: a
+spec:
+  publishNotReadyAddresses: {{ .Values.other }}
+  ports:
+    - port: 80
+# "

@@ -201,7 +201,21 @@ pub fn neutral_manifest_in_safe_text(
     if !has_sep_in_span {
         return neutral_single_chunk_manifest(text, chunks, span, repeatable);
     }
-    neutral_multi_chunk_manifest(text, chunks, span, slice, repeatable)
+    // Two such regions side by side each leave the other's separator, and both together none.
+    !separated_at_both_ends(slice)
+        && neutral_multi_chunk_manifest(text, chunks, span, slice, repeatable)
+}
+
+/// Whether separators are the first and the last thing in `region`. They can be the same one.
+fn separated_at_both_ends(region: &str) -> bool {
+    let blank = |text: &str| text.chars().all(helm_schema_goyaml::stages::is_space);
+    region
+        .trim_start_matches(helm_schema_goyaml::stages::is_space)
+        .starts_with("---")
+        && split_manifest_ranges(region)
+            .last()
+            .and_then(|last| region.get(last.start..last.end))
+            .is_some_and(blank)
 }
 
 /// Splits `text` using Helm 4.3.3's exact `SplitManifests` separator grammar:

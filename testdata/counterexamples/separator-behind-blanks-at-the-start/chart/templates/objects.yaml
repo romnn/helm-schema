@@ -1,0 +1,14 @@
+{{ if .Values.wrap }}apiVersion: v1
+kind: ConfigMap
+metadata: {name: first}
+data:
+  a: !!str {{ .Values.text }}{{ else }} {{ end }} ---
+apiVersion: v1
+kind: Service
+metadata:
+  name: x
+spec:
+  publishNotReadyAddresses: {{ .Values.other }}
+  ports:
+    - port: 80
+# "

@@ -1460,9 +1460,22 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
     // indentation. Helm 4.3.3 takes only the blanks of the separator's own line.
     (
         "double-sep-keeps-the-indentation-on-zero",
-        concat!("a: 1\n", "[[---\n", "]]---\n", "  b:\n", "  c: 3"),
+        concat!("a: 1\n", "[[---\nx: 1\n", "]]---\n", "  b:\n", "  c: 3"),
         true,
         true,
+    ),
+    // Beside another region like it, both together can take every separator away.
+    (
+        "separator-of-its-own",
+        "a: 1\n[[---\n]]---\nb: 2\n",
+        false,
+        false,
+    ),
+    (
+        "separators-at-both-ends",
+        "a: 1\n[[---\nx: 1\n---\n]]---\nb: 2\n",
+        false,
+        false,
     ),
     // Helm SplitManifests & `---key:` lines
     (
@@ -1491,26 +1504,28 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
     // Helm 4.3.3 retains `\n` before `---`, so a clipped block scalar at EOF changes its decoded
     // value between 0 and 1 trailing LFs, while a stripped block scalar (`|-`) drops all of them.
     (
-        "clipped-block-scalar-optional-trailing-separator",
+        "clipped-block-scalar-optional-trailing-document",
         indoc! {"
             apiVersion: v1
             metadata:
               name: demo
             kind: |
               ConfigMap[[
-            ---]]"},
+            ---
+            x: 1]]"},
         false,
         false,
     ),
     (
-        "stripped-block-scalar-optional-trailing-separator",
+        "stripped-block-scalar-optional-trailing-document",
         indoc! {"
             apiVersion: v1
             metadata:
               name: demo
             kind: |-
               ConfigMap[[
-            ---]]"},
+            ---
+            x: 1]]"},
         true,
         true,
     ),
@@ -2353,17 +2368,7 @@ fn a_separator_survives_every_combination_of_missing_spans() -> eyre::Result<()>
             .zip(&groups)
             .map(|(in_block, &span)| in_block || neutral_manifest(&text, &chunks, span, false))
             .collect();
-        let mut combinations = vec![Vec::new()];
-        for &allowed in &accepted {
-            combinations = combinations
-                .into_iter()
-                .flat_map(|counts: Vec<usize>| {
-                    let choices = if allowed { 0..=1_usize } else { 1..=1 };
-                    choices.map(move |count| [counts.as_slice(), &[count]].concat())
-                })
-                .collect();
-        }
-        let printed: Vec<String> = combinations
+        let printed: Vec<String> = combinations(&accepted)
             .iter()
             .map(|counts| render_with_counts(&text, &groups, counts))
             .collect();
@@ -2387,6 +2392,140 @@ fn a_separator_survives_every_combination_of_missing_spans() -> eyre::Result<()>
         "allowed spans in front of the separator: {at_the_separator}"
     );
     oracle.finish()
+}
+
+/// An optional region can hold separators, alone or around documents of its own. Whichever of the
+/// allowed ones are missing, every other line stays in its document.
+#[test]
+fn missing_separators_join_no_documents() -> eyre::Result<()> {
+    let mut oracle = Oracle::start()?;
+    let mut rng = FuzzRng(0x5eed_5e9a_7a70_0002);
+    let (mut variants, mut allowed_separators) = (0_usize, 0_usize);
+    for _ in 0..12_000_usize {
+        let marked = random_documents_with_optional_regions(&mut rng);
+        let (text, groups) = extract_marked_groups(&marked)?;
+        let Ok(parsed) = parse_manifest_chunks(&text) else {
+            continue;
+        };
+        let chunks: Vec<ManifestChunk<'_>> = parsed
+            .iter()
+            .map(|(scope, offset, ownership)| ManifestChunk {
+                scope: *scope,
+                offset: *offset,
+                ownership,
+            })
+            .collect();
+        let accepted: Vec<bool> = groups
+            .iter()
+            .map(|&span| neutral_manifest(&text, &chunks, span, false))
+            .collect();
+        allowed_separators += groups
+            .iter()
+            .zip(&accepted)
+            .filter(|(span, accepted)| {
+                **accepted
+                    && text
+                        .get(span.start..span.end)
+                        .is_some_and(|region| region.contains("---"))
+            })
+            .count();
+        let printed: Vec<String> = combinations(&accepted)
+            .iter()
+            .map(|counts| render_with_counts(&text, &groups, counts))
+            .collect();
+        let texts: Vec<&str> = std::iter::once(text.as_str())
+            .chain(printed.iter().map(String::as_str))
+            .collect();
+        let replies = oracle.split_batch(&texts)?;
+        let (complete, replies) = replies.split_first().ok_or_eyre("missing base reply")?;
+        for (printed, documents) in printed.iter().zip(replies) {
+            let left: Vec<String> = complete
+                .iter()
+                .map(|document| {
+                    document
+                        .lines()
+                        .filter(|line| printed.contains(*line))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+                .filter(|document| !document.is_empty())
+                .collect();
+            let documents: Vec<String> = documents
+                .iter()
+                .map(|document| document.trim().to_owned())
+                .collect();
+            sim_assert_eq!(have: documents, want: left, "{marked:?} printed as {printed:?}");
+        }
+        variants += printed.len();
+    }
+    assert!(variants >= 10_000, "checked variants: {variants}");
+    assert!(
+        allowed_separators >= 1000,
+        "allowed regions with a separator: {allowed_separators}"
+    );
+    oracle.finish()
+}
+
+/// Two to four regions among lines, comments and separators. They begin and end in front of a line
+/// or behind its text, and blanks can stand in front of everything.
+fn random_documents_with_optional_regions(rng: &mut FuzzRng) -> String {
+    loop {
+        let in_front = rng.pick(2) == 0;
+        let mut open = false;
+        let mut mark = |rng: &mut FuzzRng| {
+            let mut marks = String::new();
+            if open && rng.pick(2) == 0 {
+                marks.push_str("]]");
+                open = false;
+            }
+            if !open && rng.pick(2) == 0 {
+                marks.push_str("[[");
+                open = true;
+            }
+            marks
+        };
+        let mut text = match rng.pick(10) {
+            0 => " ".to_owned(),
+            1 => "\n".to_owned(),
+            2 => "[[ ]] ".to_owned(),
+            3 => "[[ \n]]".to_owned(),
+            _ => String::new(),
+        };
+        for index in 0..4 + rng.pick(6) {
+            let line = match rng.pick(9) {
+                0..=2 => "---".to_owned(),
+                3 => "--- ".to_owned(),
+                4 => format!("--- # c{index}"),
+                5 => format!("---k{index}: 1"),
+                6 => format!("# c{index}"),
+                _ => format!("k{index}: 1"),
+            };
+            let marks = mark(rng);
+            text.push_str(&if in_front {
+                format!("{marks}{line}\n")
+            } else {
+                format!("{line}{marks}\n")
+            });
+        }
+        if open {
+            text.push_str("]]");
+        }
+        if (2..=4).contains(&text.matches("[[").count()) {
+            return text;
+        }
+    }
+}
+
+/// Every way to leave out some of the spans that are allowed to be missing, as copies per span.
+fn combinations(allowed: &[bool]) -> Vec<Vec<usize>> {
+    allowed.iter().fold(vec![Vec::new()], |all, &allowed| {
+        all.into_iter()
+            .flat_map(|counts: Vec<usize>| {
+                let choices = if allowed { 0..=1_usize } else { 1..=1 };
+                choices.map(move |count| [counts.as_slice(), &[count]].concat())
+            })
+            .collect()
+    })
 }
 
 /// A document with a block scalar at some place, and the places between two of its words.

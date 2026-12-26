@@ -1859,13 +1859,24 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
             // It separates only at the start of a line, so the break before it belongs to it.
             Span::new(end.saturating_sub("\n---".len()), end)
         })
+        // Text in front of the one that begins the file would stand in its line.
+        .filter(|separator| text.get(separator.start..separator.end) == Some("\n---"))
         .collect();
+    // Text laid out empty touches its neighbours, but only what reaches beyond it on both sides
+    // holds it.
+    let holds_printed = |selection: &SelectedSpan| {
+        if printed.start < printed.end {
+            selection.covers(printed)
+        } else {
+            selection.range.start < printed.start && printed.end < selection.range.end
+        }
+    };
     let kept = |separator: &Span, document: Span| {
         sup.local_regions
             .iter()
             .filter_map(|region| sup.context.selections.get(region.selection_idx))
             .filter(|selection| selection.overlaps(*separator))
-            .all(|selection| selection.covers(printed) || selection.covers(document))
+            .all(|selection| holds_printed(selection) || selection.covers(document))
     };
     // The last document runs to the end of the file, blank lines included.
     if let Some(last) = documents.last_mut() {
