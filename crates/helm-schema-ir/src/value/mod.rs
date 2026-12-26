@@ -65,7 +65,7 @@ pub(crate) use session::{project_chart_documents, project_documents};
 pub(crate) use site_index::Observation;
 #[cfg(test)]
 pub(crate) use tests::execute_documents;
-pub(crate) use validity::under_approximate;
+pub(crate) use validity::{over_approximate, under_approximate};
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};

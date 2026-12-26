@@ -739,10 +739,12 @@ impl<'a> Projection<'a, '_> {
         node: NodeIx,
         peers: &Predicate,
     ) -> Vec<ContractUse> {
+        // The items stand in the list with or without peers. Where there are certainly none, the row
+        // for the whole list says the same.
         row.condition = self.guard(
             &row.condition,
             &Predicate::all(vec![
-                peers.clone(),
+                crate::value::over_approximate(peers),
                 Predicate::from(helm_schema_core::Guard::TypeIs {
                     path: row.source_expr.clone(),
                     schema_type: "array".to_owned(),

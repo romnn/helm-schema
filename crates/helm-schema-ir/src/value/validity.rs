@@ -1693,7 +1693,7 @@ pub(super) fn predicate_implies(
 }
 
 /// Over-approximation of `predicate` with no `Approximate` nodes (`predicate ⇒ result`).
-pub(super) fn over_approximate(predicate: &Predicate) -> Predicate {
+pub(crate) fn over_approximate(predicate: &Predicate) -> Predicate {
     if !predicate.contains_approximation() {
         return predicate.clone();
     }

@@ -1,0 +1,24 @@
+{{- $url := "" }}
+{{- range .Values.env }}
+{{- if eq .name "URL" }}
+{{- $url = .value | toString }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: x
+spec:
+  containers:
+    - name: c
+      image: i
+      args:
+        {{- if .Values.debug }}
+        - "-debug"
+        {{- end }}
+        {{- if ne $url "" }}
+        - "-url=$(URL)"
+        {{- end }}
+        {{- with .Values.extraArgs }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}

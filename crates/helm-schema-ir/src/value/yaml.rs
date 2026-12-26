@@ -7377,25 +7377,31 @@ impl SerializationSite {
             self.structural(payload),
             Self::goes_on_list(payload, neighbors),
         ]);
-        let whole = if payload.flow_node() || self.block_node && !self.position.inline {
+        if payload.flow_node() || self.block_node && !self.position.inline {
             // Later siblings stay where the skeleton has them only where the payload's text
             // stays inside its block.
-            unchanged.clone()
-        } else {
-            Bounds::all(vec![payload.scalar(), payload.flow_stable()])
-        };
-        if self.member_splice {
-            Bounds::any(vec![
-                Bounds::all(vec![Bounds::exact(self.peers.negated()), whole]),
-                Bounds::all(vec![
-                    Bounds::exact(self.peers.clone()),
-                    structural,
-                    unchanged,
-                ]),
-            ])
-        } else {
-            whole
+            if !self.member_splice {
+                return unchanged;
+            }
+            // Entries hold their place with or without peers, so this does not ask which peers
+            // are printed: that may be unknown.
+            return Bounds::all(vec![
+                unchanged,
+                Bounds::any(vec![Bounds::exact(self.peers.negated()), structural]),
+            ]);
         }
+        let alone = Bounds::all(vec![payload.scalar(), payload.flow_stable()]);
+        if !self.member_splice {
+            return alone;
+        }
+        Bounds::any(vec![
+            Bounds::all(vec![Bounds::exact(self.peers.negated()), alone]),
+            Bounds::all(vec![
+                Bounds::exact(self.peers.clone()),
+                structural,
+                unchanged,
+            ]),
+        ])
     }
 }
 
