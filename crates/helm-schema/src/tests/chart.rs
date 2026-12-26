@@ -231,10 +231,6 @@ fn chart_metadata_becomes_segmented_static_root_strings() -> eyre::Result<()> {
                 vec!["Chart".to_string(), "Version".to_string()],
                 "0.1.0".to_string(),
             ),
-            (
-                vec!["Template".to_string(), "BasePath".to_string()],
-                "root/templates".to_string(),
-            ),
         ])
     );
 
@@ -701,9 +697,7 @@ fn duplicate_installed_chart_names_are_aggregated() -> eyre::Result<()> {
 
 /// Helm's template namespace, verified row by row against `helm template`
 /// v4.2.3: the root chart's name, one `charts/<dependency key>` segment per
-/// dependency edge, the ALIAS for an aliased dependency, and
-/// `<namespace>/templates` as `.Template.BasePath` regardless of which
-/// subdirectory a template lives in.
+/// dependency edge, and the ALIAS for an aliased dependency.
 #[test]
 fn template_namespaces_follow_helms_execution_names() -> eyre::Result<()> {
     let chart_dir = vfs::VfsPath::new(vfs::MemoryFS::new());
@@ -746,40 +740,19 @@ fn template_namespaces_follow_helms_execution_names() -> eyre::Result<()> {
     )?;
 
     let charts = discover_chart_contexts(&chart_dir)?;
-    let namespaces: Vec<(String, String)> = charts
+    let namespaces: Vec<_> = charts
         .iter()
-        .map(|chart| {
-            (
-                chart.template_namespace.clone(),
-                chart
-                    .static_root_strings
-                    .get(&vec!["Template".to_string(), "BasePath".to_string()])
-                    .cloned()
-                    .unwrap_or_default(),
-            )
-        })
+        .map(|chart| chart.template_namespace.as_str())
         .collect();
 
     sim_assert_eq!(
         have: namespaces,
         want: vec![
-            ("d3deep".to_string(), "d3deep/templates".to_string()),
-            (
-                "d3deep/charts/kid".to_string(),
-                "d3deep/charts/kid/templates".to_string(),
-            ),
-            (
-                "d3deep/charts/kid/charts/gkid".to_string(),
-                "d3deep/charts/kid/charts/gkid/templates".to_string(),
-            ),
-            (
-                "d3deep/charts/kidalias".to_string(),
-                "d3deep/charts/kidalias/templates".to_string(),
-            ),
-            (
-                "d3deep/charts/kidalias/charts/gkid".to_string(),
-                "d3deep/charts/kidalias/charts/gkid/templates".to_string(),
-            ),
+            "d3deep",
+            "d3deep/charts/kid",
+            "d3deep/charts/kid/charts/gkid",
+            "d3deep/charts/kidalias",
+            "d3deep/charts/kidalias/charts/gkid",
         ],
     );
     Ok(())

@@ -349,6 +349,7 @@ fn render_roots(
             continue;
         };
         let context = state.heap.map(Remainder::Closed);
+        let context = super::hosts::typed_map(context, MapType::Values, &state.heap.arena);
         let files = file_catalogs
             .get(&chart.namespace)
             .cloned()
@@ -365,7 +366,6 @@ fn render_roots(
             ("Release", release.clone()),
             ("Capabilities", capabilities.clone()),
             ("Files", files),
-            ("Template", Value::unknown()),
         ] {
             state.heap.write(&target, key, Field::Present(value));
         }
@@ -458,10 +458,16 @@ fn install_subcharts(
                     child.enabled.negated(),
                     super::Coverage::Exact,
                 );
+                // The map holds plain maps; only the root a template executes with is `common.Values`.
+                let child_context = super::hosts::typed_map(
+                    child_context.clone(),
+                    MapType::Interface,
+                    &state.heap.arena,
+                );
                 state.heap.write(
                     &target,
                     key,
-                    Field::select(test, Field::Present(child_context.clone()), Field::Absent),
+                    Field::select(test, Field::Present(child_context), Field::Absent),
                 );
             }
         }
@@ -486,7 +492,10 @@ fn install_strings(state: &mut State, root: &Value, strings: &BTreeMap<Vec<Strin
             if state.map_target(&next).is_some() {
                 parent = next;
             } else {
-                let next = state.heap.map(Remainder::Open);
+                let mut next = state.heap.map(Remainder::Open);
+                if key == "Annotations" {
+                    next = super::hosts::typed_map(next, MapType::String, &state.heap.arena);
+                }
                 if let Some(target) = state.map_target(&parent) {
                     state.heap.write(&target, key, Field::Present(next.clone()));
                 }
@@ -756,6 +765,7 @@ fn initial_state(db: &IrAnalysisDb, render_graph: bool) -> State {
         let _ = state.heap.arena.default_programs.set(programs);
     }
     let root = state.heap.map(Remainder::Closed);
+    let root = super::hosts::typed_map(root, MapType::Values, &state.heap.arena);
     let Some(id) = state.map_target(&root) else {
         return state;
     };

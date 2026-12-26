@@ -985,8 +985,15 @@ impl<'a> Query<'a> {
             }
             ValueOperation::Numeric(_)
             | ValueOperation::DecodedNumber
-            | ValueOperation::Descriptor { kind_only: _ } => {
+            | ValueOperation::Descriptor { kind_only: true } => {
                 return Some(TextShape::literal("number"));
+            }
+            // A type is named with single braces, inside: `map[string]interface {}`.
+            ValueOperation::Descriptor { kind_only: false } => {
+                return Some(TextShape {
+                    brace: TruthCondition::Unknown,
+                    ..TextShape::literal("type")
+                });
             }
             ValueOperation::Join { separator } => {
                 if self.prefix_only || separator.contains('{') || separator.is_empty() {
@@ -2831,6 +2838,33 @@ impl<'a> Query<'a> {
         }
     }
 
+    /// A number or the name of a type: a word that Go prints without looking at any text.
+    fn scalar_check_printed_word(
+        check: ScalarTextCheck,
+        operation: &ValueOperation,
+    ) -> Option<TruthCondition> {
+        use super::ScalarType::{Complex128, Float64};
+        match (operation, check) {
+            // The type of nil is `<nil>`.
+            (
+                ValueOperation::Descriptor { kind_only: false },
+                ScalarTextCheck::DecodedScalar { allow_bang: _ },
+            ) => Some(TruthCondition::Unknown),
+            (ValueOperation::Numeric(Float64 | Complex128), ScalarTextCheck::Contained)
+            | (
+                ValueOperation::Numeric(Complex128),
+                ScalarTextCheck::DecodedScalar { allow_bang: _ },
+            ) => None,
+            (
+                ValueOperation::Numeric(_)
+                | ValueOperation::DecodedNumber
+                | ValueOperation::Descriptor { kind_only: _ },
+                _,
+            ) => Some(truth(false)),
+            _ => None,
+        }
+    }
+
     fn scalar_check_derivation(
         &mut self,
         check: ScalarTextCheck,
@@ -2882,25 +2916,10 @@ impl<'a> Query<'a> {
                 }
                 Some(TruthCondition::Unknown)
             }
-            ValueOperation::Numeric(go_type) => match check {
-                ScalarTextCheck::Marker => Some(truth(false)),
-                ScalarTextCheck::Contained
-                    if !matches!(
-                        go_type,
-                        super::ScalarType::Float64 | super::ScalarType::Complex128
-                    ) =>
-                {
-                    Some(truth(false))
-                }
-                ScalarTextCheck::DecodedScalar { .. }
-                    if !matches!(go_type, super::ScalarType::Complex128) =>
-                {
-                    Some(truth(false))
-                }
-                _ => None,
-            },
-            ValueOperation::DecodedNumber | ValueOperation::Descriptor { kind_only: _ } => {
-                Some(truth(false))
+            operation @ (ValueOperation::Numeric(_)
+            | ValueOperation::DecodedNumber
+            | ValueOperation::Descriptor { kind_only: _ }) => {
+                Self::scalar_check_printed_word(check, operation)
             }
             ValueOperation::DecodedMember(decoder) if check == ScalarTextCheck::Contained => {
                 if matches!(

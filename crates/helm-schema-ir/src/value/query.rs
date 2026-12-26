@@ -1858,7 +1858,6 @@ impl State {
         target: Option<&super::ObjectId>,
         enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
     ) -> Value {
-        let influences = self.heap.freeze(value).inputs();
         let datum = match key {
             "YAML" => Datum::Scalar {
                 go_type: ScalarType::String,
@@ -1876,6 +1875,7 @@ impl State {
                 }),
             },
             "Table" | "Encode" => {
+                let influences = self.heap.freeze(value).inputs();
                 return Value::influenced(influences, lost!(flat FieldAccess));
             }
             _ => return self.field_under(value, key, enclosing),
@@ -1888,7 +1888,7 @@ impl State {
                     read: None,
                     derivation: None,
                     identity: None,
-                    influences,
+                    influences: self.heap.freeze(value).inputs(),
                 },
             })),
         }

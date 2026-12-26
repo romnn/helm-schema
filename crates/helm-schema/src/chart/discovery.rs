@@ -70,16 +70,6 @@ fn discover_chart_contexts_inner(
 ) {
     let metadata = chart.files.metadata();
     let is_library = text(metadata, "type") == "library";
-    let mut static_root_strings = chart_static_root_strings(metadata);
-    // `.Template.BasePath` is per chart, not per file: Helm reports the
-    // executing chart's own `templates` directory for every file it owns,
-    // whatever subdirectory that file lives in. Binding it here lets the
-    // ordinary constant folding resolve `include (print $.Template.BasePath
-    // "/x.yaml")` to that chart's own template.
-    static_root_strings.insert(
-        vec!["Template".to_string(), "BasePath".to_string()],
-        format!("{template_namespace}/templates"),
-    );
 
     let dependency_metadata_by_name = dependency_metadata_map(metadata, parent_prefix);
     out.push(ChartContext {
@@ -87,7 +77,7 @@ fn discover_chart_contexts_inner(
         values_prefix: parent_prefix.to_vec(),
         template_namespace: template_namespace.to_string(),
         is_library,
-        static_root_strings,
+        static_root_strings: chart_static_root_strings(metadata),
         dependency_activation_chain: dependency_activation_chain.to_vec(),
         declared_dependency_activation: dependency_metadata_by_name
             .values()

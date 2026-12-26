@@ -1063,11 +1063,11 @@ fn transfer_write_map(input: TransferInput<'_>, state: &mut State) -> Result<Val
     else {
         if let Some(target) = state.map_target(&first) {
             widen_map(&target, &influences, arguments.get(2), state);
-            return Ok(Value::with_influences(
-                first,
-                influences,
-                lost!(flat SetUnset),
-            ));
+            let returned = Value::leaf(Datum::Map {
+                view: MapType::Interface,
+                target: Some(target),
+            });
+            return Ok(returned.with_influences(influences, lost!(flat SetUnset)));
         }
         // `set` and `unset` write only their receiver: an unresolved one widens what it reaches.
         let lost = lost!(flat SetUnset);
@@ -1307,7 +1307,7 @@ fn transfer_int_index(
                             return Err(AbortReason::Type);
                         };
                         Ok(Value::scalar(
-                            super::ScalarType::Uint64,
+                            super::ScalarType::Uint8,
                             Some(super::scalar_value::ScalarContent::Literal(
                                 GuardValue::Int(i64::from(byte)),
                             )),
