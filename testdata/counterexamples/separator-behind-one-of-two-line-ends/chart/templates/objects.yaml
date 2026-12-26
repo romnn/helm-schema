@@ -1,0 +1,12 @@
+{{ .Values.head }}
+  - b{{ if .Values.apart }}
+{{ else }} {{ end }}---
+apiVersion: v1
+kind: Service
+metadata:
+  name: x
+spec:
+  publishNotReadyAddresses: {{ .Values.other }}
+  ports:
+    - port: 80
+# "

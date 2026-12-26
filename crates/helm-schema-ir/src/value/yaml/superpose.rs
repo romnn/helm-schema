@@ -883,17 +883,30 @@ impl LayoutBuilder<'_> {
         });
         for (region, in_block, selection) in regions {
             let span = selection.range;
-            if span.start >= span.end || parsed.refused(span) {
+            // Nothing in a refused document is placed. Its last line break still decides whether
+            // the separator behind it begins a line.
+            let refused = parsed.refused(span);
+            let ends_document =
+                span.end < text.len() && parsed.errors.iter().any(|err| err.scope.end == span.end);
+            if span.start >= span.end || refused && !ends_document {
                 continue;
             }
             let repeatable = matches!(region.kind, LocalRegionKind::Repeat(_));
             let line_anchor_ok = region.line_anchor.is_none_or(|(_, select_end_seg)| {
                 line_anchor_satisfied(&sup.context.skeleton, &chunks, span, select_end_seg)
             });
-            let is_neutral = in_block
-                || line_anchor_ok
-                    && text_is_safe
-                    && region_is_neutral(text, owned_docs, &chunks, is_manifest, span, repeatable);
+            let is_neutral = !refused
+                && (in_block
+                    || line_anchor_ok
+                        && text_is_safe
+                        && region_is_neutral(
+                            text,
+                            owned_docs,
+                            &chunks,
+                            is_manifest,
+                            span,
+                            repeatable,
+                        ));
             let group_ok = match region.kind {
                 LocalRegionKind::Repeat(group) if in_block => {
                     repeat_parents.entry(group).or_insert(None).is_none()
@@ -1835,16 +1848,15 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
                 + text
                     .get(left.end..right.start)
                     .map_or(0, |separator| separator.trim_end().len());
-            Span::new(end.saturating_sub("---".len()), end)
+            // It separates only at the start of a line, so the break before it belongs to it.
+            Span::new(end.saturating_sub("\n---".len()), end)
         })
         .collect();
     let kept = |separator: &Span, document: Span| {
-        // It separates only at the start of a line, so the break before it has to stay as well.
-        let line = Span::new(separator.start.saturating_sub(1), separator.end);
         sup.local_regions
             .iter()
             .filter_map(|region| sup.context.selections.get(region.selection_idx))
-            .filter(|selection| selection.overlaps(line))
+            .filter(|selection| selection.overlaps(*separator))
             .all(|selection| selection.covers(printed) || selection.covers(document))
     };
     // The last document runs to the end of the file, blank lines included.
@@ -1858,7 +1870,7 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
                 && !separators.iter().any(|separator| {
                     let between = (printed.end <= separator.start
                         && separator.end <= document.start)
-                        || (document.end <= separator.start && separator.end <= printed.start);
+                        || (document.end <= separator.end && separator.end <= printed.start);
                     between && kept(separator, *document)
                 })
         })
