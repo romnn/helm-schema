@@ -1842,6 +1842,14 @@ fn superposed_arms(sup: &Superposed) -> impl Iterator<Item = LaidArm> {
     arms.chain(inlines)
 }
 
+/// The text that `region` prints. An anchored arm also claims the start of its line, which is
+/// printed without it.
+fn text_of_region(sup: &Superposed, region: &LocalRegion) -> Option<Span> {
+    let lead_back = region.line_anchor.map_or(0, |(lead_back, _)| lead_back);
+    let claimed = sup.context.selections.get(region.selection_idx)?.range;
+    Some(Span::new(claimed.start + lead_back, claimed.end))
+}
+
 /// The documents that text at `printed` can change. Helm splits a file at its separator lines
 /// before it reads any YAML, so a document is safe behind a separator that is printed whenever
 /// the document or that text is.
@@ -1862,21 +1870,32 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
         // Text in front of the one that begins the file would stand in its line.
         .filter(|separator| text.get(separator.start..separator.end) == Some("\n---"))
         .collect();
+    let regions: Vec<Span> = sup
+        .local_regions
+        .iter()
+        .filter_map(|region| text_of_region(sup, region))
+        .collect();
+    let holds = |region: &Span, span: Span| region.start <= span.start && span.end <= region.end;
     // Text laid out empty touches its neighbours, but only what reaches beyond it on both sides
     // holds it.
-    let holds_printed = |selection: &SelectedSpan| {
+    let holds_printed = |region: &Span| {
         if printed.start < printed.end {
-            selection.covers(printed)
+            holds(region, printed)
         } else {
-            selection.range.start < printed.start && printed.end < selection.range.end
+            region.start < printed.start && printed.end < region.end
         }
     };
+    let without_blanks = |document: Span| {
+        let blanks = text
+            .get(document.start..document.end)
+            .map_or(0, |text| text.len() - text.trim_start().len());
+        Span::new(document.start + blanks, document.end)
+    };
     let kept = |separator: &Span, document: Span| {
-        sup.local_regions
+        regions
             .iter()
-            .filter_map(|region| sup.context.selections.get(region.selection_idx))
-            .filter(|selection| selection.overlaps(*separator))
-            .all(|selection| holds_printed(selection) || selection.covers(document))
+            .filter(|region| region.start < separator.end && separator.start < region.end)
+            .all(|region| holds_printed(region) || holds(region, without_blanks(document)))
     };
     // The last document runs to the end of the file, blank lines included.
     if let Some(last) = documents.last_mut() {
@@ -1901,16 +1920,7 @@ fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<
     let ranges: Vec<Span> = sup
         .local_regions
         .iter()
-        .map(|region| {
-            // An anchored arm also claims the start of its line, which is printed without it.
-            let lead_back = region.line_anchor.map_or(0, |(lead_back, _)| lead_back);
-            sup.context
-                .selections
-                .get(region.selection_idx)
-                .map_or(Span::new(0, 0), |selection| {
-                    Span::new(selection.range.start + lead_back, selection.range.end)
-                })
-        })
+        .map(|region| text_of_region(sup, region).unwrap_or(Span::new(0, 0)))
         .collect();
     let mut inside = vec![false; ranges.len()];
     for document in documents {

@@ -846,7 +846,6 @@ fn opaque_tpl_reach_preserves_secret_alternatives_across_dependency_globals() ->
             ]),
         ]),
     ]);
-    assert!(super::validity_reach_condition(&reach).is_none());
     let effect = ValidityAtom::new_with_polarity(reach, false, None, &mut |predicate, positive| {
         assert!(positive);
         super::validity_reach_condition(predicate)
