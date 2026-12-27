@@ -177,7 +177,7 @@ impl Projection<'_> {
                 Guarded::unconditional(AbstractFragment::Sequence(Sequence { items }))
             }
             YamlNodeKind::Scalar(style) => self.scalar(index, style, false),
-            YamlNodeKind::BlockScalar => self.scalar(index, ScalarStyle::Plain, true),
+            YamlNodeKind::BlockScalar { indent: _ } => self.scalar(index, ScalarStyle::Plain, true),
             YamlNodeKind::Pair
             | YamlNodeKind::FlowPair
             | YamlNodeKind::Comment

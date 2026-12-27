@@ -189,7 +189,7 @@ fn d5_witness_arms_decode_to_their_rendered_values() -> eyre::Result<()> {
                 Mapping[1..2]
                   Pair[1..2]
                     Scalar(Plain) key[1..1]
-                    BlockScalar[1..2]
+                    BlockScalar { indent: 6 }[1..2]
           block n7 BlockHeader { folded: false, chomping: Clip, indentation: None }
           decoded {"data":{"note":"\ntail\n"}}
         arm [p0 p2 p3] "data:\n\n    note: plain\n\n      tail\n"
@@ -216,7 +216,7 @@ fn d5_witness_arms_decode_to_their_rendered_values() -> eyre::Result<()> {
             Mapping[0..2]
               Pair[0..2]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..2]
+                BlockScalar { indent: 2 }[0..2]
           block n4 BlockHeader { folded: false, chomping: Clip, indentation: None }
           decoded {"conf":"a=1\nsuffix\n"}
         arm [p0 p2] "conf: |\n  suffix\n"
@@ -224,7 +224,7 @@ fn d5_witness_arms_decode_to_their_rendered_values() -> eyre::Result<()> {
             Mapping[0..1]
               Pair[0..1]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..1]
+                BlockScalar { indent: 2 }[0..1]
           block n4 BlockHeader { folded: false, chomping: Clip, indentation: None }
           decoded {"conf":"suffix\n"}
     "#});
@@ -244,7 +244,7 @@ fn d5_witness_arms_decode_to_their_rendered_values() -> eyre::Result<()> {
                 Scalar(Plain) key[0..0]
                 Sequence[0..2]
                   Item[0..2]
-                    BlockScalar[0..2]
+                    BlockScalar { indent: 2 }[0..2]
           block n6 BlockHeader { folded: false, chomping: Clip, indentation: None }
           decoded {"items":["a=1\nsuffix\n"]}
         arm [p0 p2] "items:\n- |\n  suffix\n"
@@ -254,7 +254,7 @@ fn d5_witness_arms_decode_to_their_rendered_values() -> eyre::Result<()> {
                 Scalar(Plain) key[0..0]
                 Sequence[0..1]
                   Item[0..1]
-                    BlockScalar[0..1]
+                    BlockScalar { indent: 2 }[0..1]
           block n6 BlockHeader { folded: false, chomping: Clip, indentation: None }
           decoded {"items":["suffix\n"]}
     "#});
@@ -544,16 +544,16 @@ fn block_headers_decode_style_chomping_and_indentation() -> eyre::Result<()> {
             Mapping[0..0]
               Pair[0..0]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..0]
+                BlockScalar { indent: 2 }[0..0]
               Pair[0..0]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..0]
+                BlockScalar { indent: 2 }[0..0]
               Pair[0..0]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..0]
+                BlockScalar { indent: 2 }[0..0]
               Pair[0..0]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..0]
+                BlockScalar { indent: 1 }[0..0]
           block n4 BlockHeader { folded: false, chomping: Strip, indentation: Some(2) }
           block n7 BlockHeader { folded: true, chomping: Keep, indentation: None }
           block n10 BlockHeader { folded: false, chomping: Clip, indentation: None }
@@ -1015,7 +1015,7 @@ fn document_markers_split_only_at_column_zero() -> eyre::Result<()> {
             Mapping[0..0]
               Pair[0..0]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..0]
+                BlockScalar { indent: 2 }[0..0]
           Document[0..0]
             Mapping[0..0]
               Pair[0..0]
@@ -1233,7 +1233,7 @@ fn literal_decoding_matches_helm_where_the_dialects_agree() -> eyre::Result<()> 
                 Scalar(SingleQuoted)[0..0]
               Pair[0..0]
                 Scalar(Plain) key[0..0]
-                BlockScalar[0..0]
+                BlockScalar { indent: 2 }[0..0]
               Pair[0..0]
                 Scalar(DoubleQuoted) key[0..0]
                 Scalar(Plain)[0..0]

@@ -458,7 +458,7 @@ impl<'a> DecodeCtx<'a> {
                 self.decode_sequence(node, false, state, depth + 1)
             }
             YamlNodeKind::Scalar(style) => self.decode_scalar(node, style, state),
-            YamlNodeKind::BlockScalar => self.decode_block_scalar(node, state),
+            YamlNodeKind::BlockScalar { indent: _ } => self.decode_block_scalar(node, state),
             YamlNodeKind::Document
             | YamlNodeKind::Pair
             | YamlNodeKind::FlowPair

@@ -57,8 +57,8 @@ pub(crate) fn event_json(event: &Event) -> Value {
                     ScalarStyle::Plain => "plain",
                     ScalarStyle::SingleQuoted => "single_quoted",
                     ScalarStyle::DoubleQuoted => "double_quoted",
-                    ScalarStyle::Literal => "literal",
-                    ScalarStyle::Folded => "folded",
+                    ScalarStyle::Literal { indent: _ } => "literal",
+                    ScalarStyle::Folded { indent: _ } => "folded",
                 }),
             );
             ("scalar", *implicit)

@@ -562,8 +562,8 @@ impl Parser {
             };
             return Ok(Progress::Event(event(
                 EventKind::Scalar {
-                    anchor,
-                    tag,
+                    anchor: anchor.into_boxed_str(),
+                    tag: tag.into_boxed_str(),
                     value,
                     style,
                     implicit: plain_implicit,
@@ -632,8 +632,8 @@ impl Parser {
                     self.return_state(start)?;
                     event(
                         EventKind::Scalar {
-                            anchor,
-                            tag,
+                            anchor: anchor.into_boxed_str(),
+                            tag: tag.into_boxed_str(),
                             value: String::new(),
                             style: ScalarStyle::Plain,
                             implicit,
@@ -683,8 +683,8 @@ impl Parser {
                 };
                 Ok(Progress::Event(event(
                     EventKind::Scalar {
-                        anchor: String::new(),
-                        tag: String::new(),
+                        anchor: Box::default(),
+                        tag: Box::default(),
                         value,
                         style,
                         implicit: style == ScalarStyle::Plain,
@@ -1151,8 +1151,8 @@ fn event(kind: EventKind, start: Mark, end: Mark) -> Event {
 fn empty_scalar(mark: Mark) -> Event {
     event(
         EventKind::Scalar {
-            anchor: String::new(),
-            tag: String::new(),
+            anchor: Box::default(),
+            tag: Box::default(),
             value: String::new(),
             style: ScalarStyle::Plain,
             implicit: true,

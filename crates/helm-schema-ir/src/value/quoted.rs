@@ -63,6 +63,8 @@ pub(super) enum LexicalState {
     FlowPlainDashes,
     DoubleSafe,
     SingleSafe,
+    /// Text after the indentation of a block scalar, up to the next line break.
+    BlockLine,
     TruncatableStart,
     TruncatableWord,
     FlowTruncatableStart,
@@ -132,6 +134,7 @@ impl LexicalState {
                     && !matches!(character, '\'' | '<'))
                 .then_some(Self::SingleSafe);
             }
+            Self::BlockLine => return matches!(character, '\t' | ' '..='~').then_some(self),
             Self::TruncatableStart | Self::TruncatableWord => {
                 // Every nonempty byte prefix must leave the same plain-word state.
                 let plain = if self == Self::TruncatableStart {
@@ -321,6 +324,7 @@ impl LexicalState {
             | FlowPlainDashes
             | Self::DoubleSafe
             | Self::SingleSafe
+            | Self::BlockLine
             | Self::TruncatableStart
             | Self::TruncatableWord
             | Self::FlowTruncatableStart
@@ -401,6 +405,7 @@ impl LexicalState {
             self,
             Self::DoubleSafe
                 | Self::SingleSafe
+                | Self::BlockLine
                 | Self::TruncatableStart
                 | Self::TruncatableWord
                 | Self::FlowTruncatableStart
@@ -552,6 +557,7 @@ impl LexicalState {
             Self::DoubleSafe => Some((Self::DoubleSafe, Self::DoubleSafe)),
             Self::Single => Some((Self::SingleSafe, Self::Single)),
             Self::SingleSafe => Some((Self::SingleSafe, Self::SingleSafe)),
+            Self::BlockLine => Some((Self::BlockLine, Self::BlockLine)),
             Self::Plain => Some((Self::TruncatableWord, Self::Plain)),
             Self::TruncatableWord => Some((Self::TruncatableWord, Self::TruncatableWord)),
             Self::FlowPlain => Some((Self::FlowTruncatableWord, Self::FlowPlain)),
@@ -859,6 +865,7 @@ impl LexicalState {
             | Self::Invalid
             | Self::DoubleSafe
             | Self::SingleSafe
+            | Self::BlockLine
             | Self::TruncatableStart
             | Self::TruncatableWord
             | Self::FlowTruncatableStart
@@ -981,6 +988,7 @@ fn lexical_states(start: LexicalState) -> &'static [LexicalState] {
     match start {
         LexicalState::DoubleSafe => &[LexicalState::DoubleSafe],
         LexicalState::SingleSafe => &[LexicalState::SingleSafe],
+        LexicalState::BlockLine => &[LexicalState::BlockLine],
         LexicalState::TruncatableStart => &[
             LexicalState::TruncatableStart,
             LexicalState::TruncatableWord,
@@ -1347,6 +1355,7 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         LexicalState::TrimInlineStart | LexicalState::TrimInline => Some(LexicalState::TrimInline),
         LexicalState::DoubleSafe
         | LexicalState::SingleSafe
+        | LexicalState::BlockLine
         | LexicalState::TruncatableWord
         | LexicalState::FlowTruncatableWord
         | LexicalState::Inline
@@ -1654,6 +1663,7 @@ static CLOSED_TRANSITIONS: std::sync::LazyLock<
     [
         LexicalState::DoubleSafe,
         LexicalState::SingleSafe,
+        LexicalState::BlockLine,
         LexicalState::TruncatableStart,
         LexicalState::TruncatableWord,
         LexicalState::FlowTruncatableStart,

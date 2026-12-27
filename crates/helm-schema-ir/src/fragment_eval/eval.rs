@@ -276,7 +276,7 @@ impl<'a> Projection<'a, '_> {
             YamlNodeKind::Scalar(style) => {
                 self.scalar(index, style, false, path, &guard, contract);
             }
-            YamlNodeKind::BlockScalar => {
+            YamlNodeKind::BlockScalar { indent: _ } => {
                 self.scalar(index, ScalarStyle::Plain, true, path, &guard, contract);
             }
             YamlNodeKind::Pair

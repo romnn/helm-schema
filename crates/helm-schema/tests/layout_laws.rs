@@ -4829,3 +4829,270 @@ fn a_list_that_goes_on_the_list_before_it_keeps_the_field_behind_it() -> eyre::R
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
     Ok(())
 }
+
+/// A script may contain YAML punctuation and indented separators. A newline can
+/// end it and open a quote that swallows the next field, even in a folded block.
+#[test]
+fn text_on_a_block_line_keeps_the_following_number_placed() -> eyre::Result<()> {
+    for style in ["|-", ">2-"] {
+        let template = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              containers:
+                - name: c
+                  image: nginx
+                  args:
+                    - {style}
+                      wait {{{{ int .Values.seconds }}}} {{{{ .Values.name | quote }}}}
+                      run {{{{ printf "%s-%s" .Release.Name .Values.name | trunc 63 | trimSuffix "-" }}}}
+                      {{{{ .Values.host }}}}
+              terminationGracePeriodSeconds: {{{{ .Values.grace }}}}
+        "#};
+        let defaults = json!({"host":"db", "name":"app", "seconds":5, "grace":30, "flag":false});
+        let cases = [
+            ("defaults".to_owned(), json!({}), true),
+            ("number".to_owned(), json!({"grace":"soon"}), false),
+            (
+                "separator".to_owned(),
+                json!({"host":"---", "grace":"soon"}),
+                false,
+            ),
+            (
+                "punctuation".to_owned(),
+                json!({"host":"a: b # c", "name":"d 'e'", "grace":"soon"}),
+                false,
+            ),
+            (
+                "two lines".to_owned(),
+                json!({"host":"a\n          b","grace":"soon"}),
+                false,
+            ),
+        ];
+        check_law(style, &template, &defaults, &cases)?;
+
+        // Helm 4.3.3 preserves these breaks in escaped JSON. A literal NEL in a
+        // values file folds to a space, so check the escaped inputs directly.
+        let escapes = ["\n", "\r", "\r\n", "\u{85}", "\u{2028}", "\u{2029}"].map(|newline| {
+            let host = format!("a{newline}  subdomain: \"");
+            (newline, json!({"host":host,"grace":"soon\""}), true)
+        });
+        let (have, want) = verdicts(&template, &defaults, &escapes)?;
+        sim_assert_eq!(have: have, want: want, "{style}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_optional_margin_can_end_a_block_before_single_line_text() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          containers:
+            - name: c
+              image: nginx
+              args:
+                - |
+                  first
+        {{ if .Values.wide }}          then {{ end }}{{ .Values.host }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "};
+    check_law(
+        "optional margin",
+        template,
+        &json!({"wide":true,"host":"db","grace":30}),
+        &[
+            ("defaults".to_owned(), json!({}), true),
+            ("number".to_owned(), json!({"grace":"soon"}), false),
+            (
+                "no margin".to_owned(),
+                json!({"wide":false,"host":"status: {message: \"","grace":"soon\"}"}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_padded_block_can_end_at_an_unpadded_break() -> eyre::Result<()> {
+    for expression in [
+        r"run {{ .Values.name | quote }}{{ .Values.body | nindent 6 }}",
+        "run {{ .Values.name | quote }}\n{{ .Values.body | indent 6 }}",
+        r#"run {{ .Values.name | quote }}{{ include "body" . | nindent 6 }}"#,
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- define "body" -}}}}{{{{ .Values.body }}}}{{{{- end -}}}}
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+              - name: main
+                image: busybox
+                args:
+                - |-
+                  {expression}
+                stdin: {{{{ .Values.flag }}}}
+        "#};
+        let defaults = json!({"name":"app", "body":"safe", "flag":false});
+        // Only LF and CRLF get Sprig's spaces. With every other break, stdin
+        // belongs to nodeSelector, which accepts a string.
+        let cases = ["\n", "\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"].map(|newline| {
+            let body = format!("ok{newline}  nodeSelector:");
+            (
+                newline,
+                json!({"body":body, "flag":"oops"}),
+                !newline.ends_with('\n'),
+            )
+        });
+        let (have, want) = verdicts(&template, &defaults, &cases)?;
+        sim_assert_eq!(have: have, want: want, "{expression}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_block_cannot_cross_an_unchecked_comment() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          # {{ .Values.body }}
+          script: |-
+            run {{ .Values.name }}
+        immutable: {{ .Values.flag }}
+    "};
+    let defaults = json!({"name":"app", "body":"safe", "flag":false});
+    let cases = ["\n", "\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"].map(|newline| {
+        let body = format!("end{newline}  note: \"");
+        (newline, json!({"body":body,"flag":"later\""}), true)
+    });
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn a_block_uses_its_resolved_margin_on_every_line() -> eyre::Result<()> {
+    let defaults = json!({"name":"app","body":"safe","items":[],"flag":false});
+    for (script, inputs) in [
+        (
+            "|2-\n      nested\n    run {{ .Values.name | quote }}",
+            vec![json!({})],
+        ),
+        (
+            "|-\n    run {{ range .Values.items }} --arg={{ . | quote }}{{ end }}",
+            vec![json!({"items":["abc", "def"]}), json!({"items":["one"]})],
+        ),
+        (
+            "|-\n    run {{ .Values.body }} end",
+            vec![
+                json!({"body":"café"}),
+                json!({"body":{}}),
+                json!({"body":[]}),
+                json!({"body":"a\n    b"}),
+            ],
+        ),
+    ] {
+        let template = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              script: {script}
+            immutable: {{{{ .Values.flag }}}}
+        "};
+        let cases = inputs
+            .into_iter()
+            .map(|mut overlay| {
+                overlay["flag"] = json!("oops");
+                (overlay.to_string(), overlay, false)
+            })
+            .collect::<Vec<_>>();
+        check_law(script, &template, &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_quoted_print_stays_in_its_comment() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          # {{ .Values.name | quote }}
+          script: |-
+            hello
+        immutable: {{ .Values.flag }}
+    "};
+    check_law(
+        "quoted comment",
+        template,
+        &json!({"name":"app","flag":false}),
+        &[
+            ("plain".to_owned(), json!({"flag":"oops"}), false),
+            (
+                "escaped break".to_owned(),
+                json!({"name":"app\n  note: \"","flag":"oops"}),
+                false,
+            ),
+            (
+                "good flag".to_owned(),
+                json!({"name":"app\n  note: \""}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn indented_collections_keep_the_following_field() -> eyre::Result<()> {
+    let defaults = json!({"body":{"x":"abc"},"flag":false});
+    for print in ["toJson", "toPrettyJson", "toString"] {
+        let template = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              script: |-
+                start
+            {{{{ .Values.body | {print} | indent 4 }}}}
+            immutable: {{{{ .Values.flag }}}}
+        "};
+        check_law(
+            print,
+            &template,
+            &defaults,
+            &[
+                ("good flag".to_owned(), json!({}), true),
+                ("map".to_owned(), json!({"flag":"oops"}), false),
+                (
+                    "list".to_owned(),
+                    json!({"body":["a"],"flag":"oops"}),
+                    false,
+                ),
+                (
+                    "two lines".to_owned(),
+                    json!({"body":{"x":"hello\nworld"},"flag":"oops"}),
+                    false,
+                ),
+            ],
+        )?;
+        if print == "toString" {
+            let cases = ["\r", "\u{85}", "\u{2028}", "\u{2029}"].map(|end| {
+                let text = format!("app{end}  note: \"");
+                (end, json!({"body":{"x":text},"flag":"later\""}), true)
+            });
+            let (have, want) = verdicts(&template, &defaults, &cases)?;
+            sim_assert_eq!(have: have, want: want);
+        }
+    }
+    Ok(())
+}

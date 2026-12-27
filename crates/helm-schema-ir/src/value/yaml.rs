@@ -1497,7 +1497,7 @@ impl OutputPlacement {
                         continue;
                     }
                     if !owned.nodes.iter().any(|node| {
-                        node.kind == YamlNodeKind::BlockScalar
+                        matches!(node.kind, YamlNodeKind::BlockScalar { indent: _ })
                             && node.span.start <= segment.range.start
                             && segment.range.end <= node.span.end
                     }) {
@@ -3284,6 +3284,7 @@ impl<'a> LexicalTransfers<'a> {
                         | LexicalState::DoubleSafe
                         | LexicalState::Single
                         | LexicalState::SingleSafe
+                        | LexicalState::BlockLine
                         | LexicalState::PlainStart
                         | LexicalState::Plain
                         | LexicalState::PlainColon
@@ -3810,6 +3811,10 @@ impl<'a> LexicalTransfers<'a> {
     }
 
     fn quote_text(value: &FrozenValue, state: LexicalState, memo: &PredicateMemo) -> States {
+        // Go's %q escapes line breaks, and a skipped nil prints nothing.
+        if state == LexicalState::BlockLine {
+            return States::from([(state, Predicate::True)]);
+        }
         // Sprig skips nil interfaces; typed nil maps and slices still print.
         if value.go_type() == super::kinds::GoType::Unknown
             && let Some(states) = value
@@ -3847,6 +3852,7 @@ impl<'a> LexicalTransfers<'a> {
                         | LexicalState::DoubleSafe
                         | LexicalState::Single
                         | LexicalState::SingleSafe
+                        | LexicalState::BlockLine
                         | LexicalState::PlainStart
                         | LexicalState::Plain
                         | LexicalState::PlainColon
@@ -3879,6 +3885,7 @@ impl<'a> LexicalTransfers<'a> {
                 | LexicalState::DoubleSafe
                 | LexicalState::Single
                 | LexicalState::SingleSafe
+                | LexicalState::BlockLine
                 | LexicalState::TruncatableWord
                 | LexicalState::FlowTruncatableWord
                 | LexicalState::Inline
@@ -4032,7 +4039,7 @@ impl<'a> LexicalTransfers<'a> {
             | YamlNodeKind::FlowMapping
             | YamlNodeKind::FlowPair
             | YamlNodeKind::FlowSequence
-            | YamlNodeKind::BlockScalar
+            | YamlNodeKind::BlockScalar { indent: _ }
             | YamlNodeKind::Comment => return States::new(),
         };
         let (state, skip) = match style {
@@ -4367,6 +4374,7 @@ fn scalar_type_states(
                 | LexicalState::DoubleSafe
                 | LexicalState::Single
                 | LexicalState::SingleSafe
+                | LexicalState::BlockLine
                 | LexicalState::PlainStart
                 | LexicalState::Plain
                 | LexicalState::PlainColon
@@ -4395,6 +4403,7 @@ fn scalar_type_states(
                 | LexicalState::DoubleSafe
                 | LexicalState::Single
                 | LexicalState::SingleSafe
+                | LexicalState::BlockLine
                 | LexicalState::PlainStart
                 | LexicalState::Plain
                 | LexicalState::PlainColon
@@ -4720,23 +4729,7 @@ fn process_quoted_scalar(
         states.remove(&LexicalState::Inline);
     }
     let preserved = token_preservation(&mut states, style, closed);
-    if crate::losses::enabled()
-        && active != Predicate::False
-        && memo.normalize(preserved.clone()) == Predicate::False
-    {
-        crate::losses::record_with(lost!(UnpreservedScalar), || {
-            let mut inputs = BTreeSet::new();
-            for segment in segments_in(&owned.skeleton, node.span) {
-                if segment.placeholder
-                    && let Some(term) = terms.get(segment.piece)
-                    && let Some(output_node) = term.node()
-                {
-                    inputs.extend(output_node.inputs());
-                }
-            }
-            inputs
-        });
-    }
+    record_unpreserved_scalar(owned, node.span, terms, &active, &preserved, memo);
     close_quoted_boundary(
         (owned, selections, doc_bound_ranges, memo),
         node.span,
@@ -4876,6 +4869,13 @@ fn quoted_tokens(
         if node.span.end <= consumed {
             continue;
         }
+        let token_start = segments_in(&owned.skeleton, node.span)
+            .next()
+            .map_or(node.span.start, |seg| seg.range.start)
+            .min(node.span.start);
+        if has_placeholder_start(&owned.skeleton, Span::new(consumed, token_start)) {
+            break;
+        }
         if let Some(site) = serializations
             .binary_search_by_key(&index, |site| site.node)
             .ok()
@@ -4897,14 +4897,22 @@ fn quoted_tokens(
         {
             continue;
         }
-        if node.kind == YamlNodeKind::BlockScalar {
-            process_block_scalar_boundary(
-                owned,
-                node,
-                terms,
-                lexical,
-                (selections, doc_bound_ranges, memo),
-                (&mut consumed, &mut state),
+        if matches!(
+            node.kind,
+            YamlNodeKind::BlockScalar { .. } | YamlNodeKind::Comment
+        ) {
+            let guard = token_query(lexical, owned, terms, node.span.start, |lexical| {
+                line_boundary(owned, node, terms, (selections, memo), lexical)
+            });
+            let active = selection_guard(selections, node.span);
+            record_unpreserved_scalar(owned, node.span, terms, &active, &guard, memo);
+            close_quoted_boundary(
+                (owned, selections, doc_bound_ranges, memo),
+                node.span,
+                &active,
+                &guard,
+                &mut consumed,
+                &mut state,
             );
             continue;
         }
@@ -4913,13 +4921,6 @@ fn quoted_tokens(
         };
         if !symbolic_token(owned, node, style) {
             continue;
-        }
-        let token_start = segments_in(&owned.skeleton, node.span)
-            .next()
-            .map_or(node.span.start, |seg| seg.range.start)
-            .min(node.span.start);
-        if has_placeholder_start(&owned.skeleton, Span::new(consumed, token_start)) {
-            break;
         }
         process_quoted_scalar(
             owned,
@@ -4945,34 +4946,31 @@ fn quoted_tokens(
     }
 }
 
-fn process_block_scalar_boundary(
+fn record_unpreserved_scalar(
     owned: &YamlOwnership,
-    node: &helm_schema_syntax::YamlNode,
+    span: Span,
     terms: &[NodeRef],
-    lexical: &mut LexicalTransfers,
-    context: (&[SelectedSpan], &BTreeSet<ValuesPath>, &PredicateMemo),
-    progress: (&mut usize, &mut QuotedState<'_>),
+    active: &Predicate,
+    preserved: &Predicate,
+    memo: &PredicateMemo,
 ) {
-    let (selections, doc_bound_ranges, memo) = context;
-    let (consumed, state) = progress;
-    let guard = token_query(lexical, owned, terms, node.span.start, |lexical| {
-        block_scalar_boundary(
-            owned,
-            node,
-            terms,
-            (selections, memo),
-            &mut lexical.remaining,
-        )
-    });
-    let active = selection_guard(selections, node.span);
-    close_quoted_boundary(
-        (owned, selections, doc_bound_ranges, memo),
-        node.span,
-        &active,
-        &guard,
-        consumed,
-        state,
-    );
+    if crate::losses::enabled()
+        && *active != Predicate::False
+        && memo.normalize(preserved.clone()) == Predicate::False
+    {
+        crate::losses::record_with(lost!(UnpreservedScalar), || {
+            let mut inputs = BTreeSet::new();
+            for segment in segments_in(&owned.skeleton, span) {
+                if segment.placeholder
+                    && let Some(term) = terms.get(segment.piece)
+                    && let Some(output_node) = term.node()
+                {
+                    inputs.extend(output_node.inputs());
+                }
+            }
+            inputs
+        });
+    }
 }
 
 fn token_style(kind: YamlNodeKind) -> Option<ScalarStyle> {
@@ -4987,7 +4985,7 @@ fn token_style(kind: YamlNodeKind) -> Option<ScalarStyle> {
         | YamlNodeKind::FlowMapping
         | YamlNodeKind::FlowPair
         | YamlNodeKind::FlowSequence
-        | YamlNodeKind::BlockScalar
+        | YamlNodeKind::BlockScalar { indent: _ }
         | YamlNodeKind::Comment => None,
     }
 }
@@ -5024,209 +5022,299 @@ fn token_preservation(
     Predicate::Or(preserved)
 }
 
-/// When every value printed inside the block scalar stays inside it. A value in an optional line
-/// matters only where that line is printed.
-fn block_scalar_boundary(
+/// The line must keep its indentation whenever this part prints. A loop
+/// that crosses lines has to print the spaces again for each copy.
+fn behind_block_margin(
+    skeleton: &Skeleton,
+    selections: &[SelectedSpan],
+    piece: Span,
+    indent: usize,
+) -> bool {
+    let Some(before) = skeleton.text.get(..piece.start) else {
+        return false;
+    };
+    let Some((_, line)) = before.rsplit_once(helm_schema_syntax::is_yaml_line_break) else {
+        return false;
+    };
+    let start = before.len() - line.len();
+    let margin = Span::new(start, start + indent);
+    line.as_bytes()
+        .get(..indent)
+        .is_some_and(|spaces| spaces.iter().all(|b| *b == b' '))
+        && !segments_in(skeleton, margin).any(|segment| segment.placeholder)
+        && selections.iter().filter(|s| s.local).all(|selection| {
+            if !selection.covers(piece) {
+                return !selection.overlaps(margin);
+            }
+            !selection.repeat
+                || selection.covers(margin)
+                || skeleton
+                    .text
+                    .get(selection.range.start..selection.range.end)
+                    .is_some_and(|body| !body.contains(helm_schema_syntax::is_yaml_line_break))
+        })
+}
+
+fn line_boundary(
     owned: &YamlOwnership,
-    node: &helm_schema_syntax::YamlNode,
+    token: &helm_schema_syntax::YamlNode,
     terms: &[NodeRef],
     context: (&[SelectedSpan], &PredicateMemo),
-    remaining: &mut usize,
+    lexical: &mut LexicalTransfers<'_>,
 ) -> Predicate {
+    let span = token.span;
     let (selections, memo) = context;
-    let Some(text) = owned.skeleton.text.get(node.span.start..node.span.end) else {
-        return Predicate::False;
-    };
-    let Some(body) = text.split_once('\n').map(|(_, body)| body) else {
-        return Predicate::True;
-    };
-    let Some(line) = body.lines().find(|line| !line.trim().is_empty()) else {
-        return Predicate::True;
-    };
-    let indentation = line.len() - line.trim_start_matches(' ').len();
     let mut guards = Vec::new();
-    for segment in owned.skeleton.segments.iter().filter(|segment| {
-        segment.placeholder
-            && segment.range.start < node.span.end
-            && node.span.start < segment.range.end
-    }) {
+    for segment in segments_in(&owned.skeleton, span).filter(|s| s.placeholder) {
         let Some(reference) = terms.get(segment.piece) else {
             return Predicate::False;
         };
-        if reference.indentation >= indentation {
-            continue;
-        }
-        let Some(output_node) = reference.node() else {
+        let Some(node) = reference.node() else {
             return Predicate::False;
         };
-        let indented = indented_node(
-            output_node,
-            indentation - reference.indentation,
-            memo,
-            remaining,
-        );
+        let stays = if let YamlNodeKind::BlockScalar { indent } = token.kind {
+            let first = if behind_block_margin(&owned.skeleton, selections, segment.range, indent) {
+                0
+            } else {
+                indent
+            };
+            let needed = BlockIndent {
+                first,
+                after_lf: indent.saturating_sub(reference.indentation),
+            };
+            lexical.block_part(node.content(), needed, memo)
+        } else {
+            // A comment ends at the first line break, even if the next line is indented.
+            lexical
+                .part(node.content(), LexicalState::BlockLine, &[], memo)
+                .remove(&LexicalState::BlockLine)
+                .unwrap_or(Predicate::False)
+        };
+        if stays == Predicate::True {
+            continue;
+        }
         let printed = Predicate::all(
             selections
                 .iter()
-                .filter(|selection| {
-                    selection.local
-                        && node.span.start <= selection.range.start
-                        && selection.covers(segment.range)
-                })
-                .map(|selection| selection.condition.clone())
+                .filter(|s| s.local && span.start <= s.range.start && s.covers(segment.range))
+                .map(|s| s.condition.clone())
                 .collect(),
         );
-        guards.push(Predicate::Or(vec![printed.negated(), indented]));
+        guards.push(Predicate::Or(vec![printed.negated(), stays]));
     }
     memo.normalize(Predicate::all(guards))
 }
 
-fn indented_node(
-    node: &OutputNode,
-    required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
-) -> Predicate {
-    let Some(next) = remaining.checked_sub(1) else {
-        return Predicate::False;
-    };
-    *remaining = next;
-    match node.content() {
-        TextPart::Frozen(value) => indented_value(value, required, memo, remaining),
-        TextPart::Bytes(text) => decided(
-            !text.contains('\n')
-                || text
-                    .split('\n')
-                    .skip(1)
-                    .filter(|line| !line.trim().is_empty())
-                    .all(|line| line.bytes().take_while(|byte| *byte == b' ').count() >= required),
-        ),
-        TextPart::Select { decision, yes, no } => {
-            let yes = indented_buffer(yes, required, memo, remaining);
-            let no = indented_buffer(no, required, memo, remaining);
-            memo.normalize(combine_select_guards(decision, yes, no))
-        }
-        TextPart::Unknown(_) | TextPart::Repeat(_) => Predicate::False,
-    }
+/// Spaces still needed on the first line and after each LF. Sprig pads
+/// those positions only. A bare CR, NEL, LS or PS leaves the column unknown.
+#[derive(Clone, Copy)]
+struct BlockIndent {
+    first: usize,
+    after_lf: usize,
 }
 
-fn indented_buffer(
-    buffer: &TextBuffer,
-    required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
-) -> Predicate {
-    let mut guards = Vec::new();
-    for part in &buffer.parts {
-        let guard = indented_node(part, required, memo, remaining);
-        if guard == Predicate::False {
+impl LexicalTransfers<'_> {
+    fn block_part(
+        &mut self,
+        part: &TextPart,
+        indent: BlockIndent,
+        memo: &PredicateMemo,
+    ) -> Predicate {
+        let Some(next) = self.remaining.checked_sub(1) else {
+            return Predicate::False;
+        };
+        self.remaining = next;
+        match part {
+            TextPart::Frozen(value) => self.block_value(value, indent, memo),
+            TextPart::Bytes(text) => decided(
+                text.bytes().take_while(|b| *b == b' ').count() >= indent.first
+                    && text
+                        .match_indices(helm_schema_syntax::is_yaml_line_break)
+                        .all(|(at, end)| {
+                            let Some(tail) = text.get(at + end.len()..) else {
+                                return false;
+                            };
+                            match end {
+                                "\r" => tail.starts_with('\n'),
+                                "\n" => {
+                                    tail.bytes().take_while(|b| *b == b' ').count()
+                                        >= indent.after_lf
+                                }
+                                _ => false,
+                            }
+                        }),
+            ),
+            TextPart::Select { decision, yes, no } => {
+                let yes = self.block_buffer(yes, indent, memo);
+                let no = self.block_buffer(no, indent, memo);
+                memo.normalize(combine_select_guards(decision, yes, no))
+            }
+            TextPart::Repeat(repeat) => decided(
+                indent.first == 0
+                    && repeat
+                        .bodies
+                        .iter()
+                        .chain(&repeat.breaks)
+                        .all(|body| self.block_buffer(body, indent, memo) == Predicate::True),
+            ),
+            TextPart::Unknown(_) => Predicate::False,
+        }
+    }
+
+    fn block_buffer(
+        &mut self,
+        buffer: &TextBuffer,
+        mut indent: BlockIndent,
+        memo: &PredicateMemo,
+    ) -> Predicate {
+        let mut guards = Vec::new();
+        for part in &buffer.parts {
+            let guard = self.block_part(part.content(), indent, memo);
+            if guard == Predicate::False {
+                return Predicate::False;
+            }
+            guards.push(guard);
+            indent.first = 0;
+        }
+        if indent.first > 0 {
             return Predicate::False;
         }
-        guards.push(guard);
+        memo.normalize(Predicate::all(guards))
     }
-    memo.normalize(Predicate::all(guards))
-}
 
-fn indented_value(
-    value: &FrozenValue,
-    required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
-) -> Predicate {
-    let Some(next) = remaining.checked_sub(1) else {
-        return Predicate::False;
-    };
-    *remaining = next;
-    if required == 0 {
-        return Predicate::True;
-    }
-    if let Some(helm_schema_core::GuardValue::String(text)) = value.value.constant() {
-        return if text
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .all(|line| line.bytes().take_while(|byte| *byte == b' ').count() >= required)
-        {
-            Predicate::True
-        } else {
-            Predicate::False
+    fn block_value(
+        &mut self,
+        value: &FrozenValue,
+        indent: BlockIndent,
+        memo: &PredicateMemo,
+    ) -> Predicate {
+        use super::text::TextTerm;
+        let Some(next) = self.remaining.checked_sub(1) else {
+            return Predicate::False;
         };
-    }
-    match value.value.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => {
-            let branches = [yes, no].map(|branch| {
-                indented_value(
-                    &FrozenValue::at(Rc::clone(&value.heap), branch.clone()),
-                    required,
-                    memo,
-                    remaining,
-                )
-            });
-            let [yes, no] = branches;
-            memo.normalize(combine_select_guards(decision, yes, no))
+        self.remaining = next;
+        match value.value.node.as_ref() {
+            ValueNode::Select { decision, yes, no } => {
+                let [yes, no] = [yes, no].map(|branch| {
+                    self.block_value(
+                        &FrozenValue::at(Rc::clone(&value.heap), branch.clone()),
+                        indent,
+                        memo,
+                    )
+                });
+                return memo.normalize(combine_select_guards(decision, yes, no));
+            }
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Text(text),
+                origin: _,
+            }) => match text.term() {
+                TextTerm::Indent {
+                    value,
+                    width,
+                    newline,
+                } => {
+                    let first = if *newline {
+                        indent.after_lf
+                    } else {
+                        indent.first
+                    };
+                    return self.block_value(
+                        value,
+                        BlockIndent {
+                            first: first.saturating_sub(*width),
+                            after_lf: indent.after_lf.saturating_sub(*width),
+                        },
+                        memo,
+                    );
+                }
+                TextTerm::Yaml {
+                    value: source,
+                    pretty: _,
+                }
+                | TextTerm::Json {
+                    value: source,
+                    pretty: _,
+                    escape_html: _,
+                    literal: _,
+                } if indent.first == 0
+                    && indent.after_lf == 0
+                    && source.value.operation_preimage().is_none()
+                    && let Some(path) = source.identity() =>
+                {
+                    return Predicate::all(vec![
+                        self.unchanged_guard(source, memo)
+                            .unwrap_or(Predicate::False),
+                        Predicate::from(Guard::MatchesValue {
+                            path: path.clone(),
+                            pattern: helm_schema_core::ValuePattern::Contained.into(),
+                        }),
+                    ]);
+                }
+                TextTerm::Capture {
+                    graph,
+                    strip_marker: _,
+                } => return self.block_buffer(graph, indent, memo),
+                _ => {}
+            },
+            ValueNode::Leaf(_) => {}
         }
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(text),
-            origin: _,
-        }) => indented_text(&text.0, required, memo, remaining),
-        ValueNode::Leaf(_) => Predicate::False,
+        if indent.first > 0 {
+            return Predicate::False;
+        }
+        if let Some(derivation) = value.value.operation_preimage() {
+            if matches!(
+                derivation.operation,
+                super::relationship::ValueOperation::Format(TextFormat::Value)
+            ) {
+                return self.block_value(&derivation.source, indent, memo);
+            }
+        } else if let Some(path) = value.identity() {
+            let unchanged = self
+                .unchanged_guard(value, memo)
+                .unwrap_or(Predicate::False);
+            return memo.normalize(Predicate::all(vec![
+                unchanged,
+                block_input(path, indent.after_lf),
+            ]));
+        }
+        self.value(value, LexicalState::BlockLine, memo)
+            .remove(&LexicalState::BlockLine)
+            .unwrap_or(Predicate::False)
     }
 }
 
-fn indented_text(
-    term: &super::text::TextTerm,
-    required: usize,
-    memo: &PredicateMemo,
-    remaining: &mut usize,
-) -> Predicate {
-    use super::text::TextTerm;
-    let Some(next) = remaining.checked_sub(1) else {
-        return Predicate::False;
-    };
-    *remaining = next;
-    match term {
-        TextTerm::Resolved { term, literal: _ } => indented_text(term, required, memo, remaining),
-        TextTerm::Indent {
-            value,
-            width,
-            newline: _,
-        } => indented_value(value, required.saturating_sub(*width), memo, remaining),
-        TextTerm::Tpl { source: _, result } => indented_value(result, required, memo, remaining),
-        TextTerm::Capture {
-            graph,
-            strip_marker: _,
-        } => {
-            let mut guards = Vec::new();
-            for node in &graph.parts {
-                match node.content() {
-                    TextPart::Frozen(value) => {
-                        guards.push(indented_value(value, required, memo, remaining));
-                    }
-                    TextPart::Bytes(text) if text.chars().all(char::is_whitespace) => {}
-                    _ => return Predicate::False,
-                }
-            }
-            if guards.is_empty() {
-                Predicate::False
-            } else {
-                memo.normalize(Predicate::all(guards))
-            }
-        }
-        TextTerm::Yaml {
-            value: _,
-            pretty: _,
-        }
-        | TextTerm::Json {
-            value: _,
-            pretty: _,
-            escape_html: _,
-            literal: _,
-        }
-        | TextTerm::Quote { value: _ }
-        | TextTerm::Encoded {
-            value: _,
-            alphabet: _,
-        } => Predicate::False,
-    }
+/// Go prints a map's keys and values and a slice's elements without escaping
+/// line breaks. The last line needs its spaces too, since another print may follow.
+fn block_input(path: &ValuesPath, after_lf: usize) -> Predicate {
+    use helm_schema_core::ValuePattern as Pattern;
+
+    let text = Pattern::AllOf(vec![
+        Pattern::String {
+            pattern: format!("^[^\r\n]*(?:\r?\n {{{after_lf}}}[^\r\n]*)*$"),
+        },
+        Pattern::Not(Box::new(Pattern::String {
+            pattern: "[\u{85}\u{2028}\u{2029}]".to_owned(),
+        })),
+    ]);
+    let member = Pattern::AnyOf(vec![Pattern::Scalar, text.clone()]);
+    let pattern = Pattern::AnyOf(vec![
+        member.clone(),
+        Pattern::Array {
+            prefix: Vec::new(),
+            items: Some(Box::new(member.clone())),
+        },
+        Pattern::Object {
+            keys: Box::new(text),
+            values: Box::new(member),
+        },
+    ]);
+    Predicate::Or(vec![
+        Predicate::from(Guard::Absent { path: path.clone() }),
+        Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: pattern.into(),
+        }),
+    ])
 }
 
 fn token_failures(
@@ -6208,7 +6296,7 @@ fn value_presence(
         | YamlNodeKind::FlowPair
         | YamlNodeKind::FlowSequence
         | YamlNodeKind::Scalar(_)
-        | YamlNodeKind::BlockScalar => {
+        | YamlNodeKind::BlockScalar { indent: _ } => {
             return match mode {
                 ValuePresenceMode::May => Predicate::True,
                 ValuePresenceMode::Must => span_non_whitespace(owned, value.span, terms, guard_at),

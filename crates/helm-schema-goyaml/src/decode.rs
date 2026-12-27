@@ -149,11 +149,11 @@ impl Tree {
                 implicit,
             } => (
                 NodeKind::Scalar {
-                    tag: tag.clone(),
+                    tag: tag.to_string(),
                     value: value.clone(),
                     implicit: *implicit,
                 },
-                anchor.as_str(),
+                anchor.as_ref(),
             ),
             EventKind::SequenceStart {
                 anchor,
@@ -218,11 +218,11 @@ impl Tree {
                 implicit,
             } => (
                 NodeKind::Scalar {
-                    tag,
+                    tag: tag.into_string(),
                     value,
                     implicit,
                 },
-                anchor,
+                anchor.into_string(),
             ),
             EventKind::SequenceStart {
                 anchor,

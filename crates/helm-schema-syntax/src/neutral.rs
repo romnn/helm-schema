@@ -85,7 +85,7 @@ pub fn neutral_in_safe_text(owned: &YamlOwnership, span: Span, repeatable: bool)
                 | YamlNodeKind::FlowPair
                 | YamlNodeKind::FlowSequence
                 | YamlNodeKind::Scalar(_)
-                | YamlNodeKind::BlockScalar
+                | YamlNodeKind::BlockScalar { indent: _ }
                 | YamlNodeKind::Comment => return false,
             }
         } else if node.span.start < b {
@@ -114,7 +114,7 @@ pub fn neutral_in_safe_text(owned: &YamlOwnership, span: Span, repeatable: bool)
                 | YamlNodeKind::FlowPair
                 | YamlNodeKind::FlowSequence
                 | YamlNodeKind::Scalar(_)
-                | YamlNodeKind::BlockScalar
+                | YamlNodeKind::BlockScalar { indent: _ }
                 | YamlNodeKind::Comment => {
                     if node.span.end > effective_b {
                         return false;
@@ -601,8 +601,18 @@ pub fn neutral_block_text(owned: &YamlOwnership, optional: &[OptionalSpan]) -> V
         let Some(node) = owned.nodes.get(block.node).filter(|node| !node.key) else {
             continue;
         };
-        let Some(content) = BlockContent::of(text, node.span) else {
+        let YamlNodeKind::BlockScalar { indent } = node.kind else {
             continue;
+        };
+        let Some(header) = text
+            .get(node.span.start..node.span.end)
+            .and_then(|block| block.find('\n'))
+        else {
+            continue;
+        };
+        let content = BlockContent {
+            span: Span::new(node.span.start + header, node.span.end),
+            indentation: indent,
         };
         let mut inside: Vec<usize> = (0..optional.len())
             .filter(|&index| {
@@ -646,26 +656,10 @@ pub fn neutral_block_text(owned: &YamlOwnership, optional: &[OptionalSpan]) -> V
 struct BlockContent {
     /// From the line break that ends the header line to the end of the last line.
     span: Span,
-    /// The indentation the reader detects on the first line that is not blank.
     indentation: usize,
 }
 
 impl BlockContent {
-    fn of(text: &str, block: Span) -> Option<Self> {
-        let blank = |line: &&str| line.trim_end_matches('\n').bytes().all(|byte| byte == b' ');
-        let header = text.get(block.start..block.end)?.find('\n')?;
-        let start = block.start + header;
-        let indentation = text
-            .get(start + 1..block.end)?
-            .lines()
-            .find(|line| !blank(line))
-            .map(|line| line.len() - line.trim_start_matches(' ').len())?;
-        (indentation > 0).then_some(Self {
-            span: Span::new(start, block.end),
-            indentation,
-        })
-    }
-
     fn holds(&self, text: &str, piece: Span) -> bool {
         let last_break = text.as_bytes().get(self.span.end) == Some(&b'\n');
         piece.start < piece.end
@@ -906,7 +900,7 @@ fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: b
         .rev()
         .find(|(_, node)| node.span.start < a && node.kind != YamlNodeKind::Comment);
     if let Some((prev_idx, prev_node)) = prev_non_comment
-        && prev_node.kind == YamlNodeKind::BlockScalar
+        && matches!(prev_node.kind, YamlNodeKind::BlockScalar { indent: _ })
         && let Ok(pos) = owned.blocks.binary_search_by_key(&prev_idx, |blk| blk.node)
         && let Some(block) = owned.blocks.get(pos)
     {
@@ -950,7 +944,7 @@ fn block_scalar_boundary_hazard(owned: &YamlOwnership, span: Span, repeatable: b
             a <= node.span.start && node.span.start < b && node.kind != YamlNodeKind::Comment
         });
         if let Some((last_idx, last_node)) = last_in_span
-            && last_node.kind == YamlNodeKind::BlockScalar
+            && matches!(last_node.kind, YamlNodeKind::BlockScalar { indent: _ })
             && let Ok(pos) = owned.blocks.binary_search_by_key(&last_idx, |blk| blk.node)
             && let Some(block) = owned.blocks.get(pos)
             && (span_starts_with_comment || block.header.chomping == Chomping::Keep)

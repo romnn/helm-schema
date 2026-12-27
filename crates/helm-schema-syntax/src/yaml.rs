@@ -270,7 +270,10 @@ pub enum YamlNodeKind {
     /// A flow scalar of the given style.
     Scalar(ScalarStyle),
     /// A `|` or `>` block scalar.
-    BlockScalar,
+    BlockScalar {
+        /// The content column resolved from the header and leading lines.
+        indent: usize,
+    },
     /// A `#` comment.
     Comment,
 }
@@ -1028,12 +1031,14 @@ impl Tree {
                 ScalarStyleEvent::Plain => YamlNodeKind::Scalar(ScalarStyle::Plain),
                 ScalarStyleEvent::SingleQuoted => YamlNodeKind::Scalar(ScalarStyle::SingleQuoted),
                 ScalarStyleEvent::DoubleQuoted => YamlNodeKind::Scalar(ScalarStyle::DoubleQuoted),
-                ScalarStyleEvent::Literal | ScalarStyleEvent::Folded => YamlNodeKind::BlockScalar,
+                ScalarStyleEvent::Literal { indent } | ScalarStyleEvent::Folded { indent } => {
+                    YamlNodeKind::BlockScalar { indent }
+                }
             };
             let node = self.push(Some(parent), kind, key, start);
             // A block scalar's token runs through its final line breaks; the node spans its
             // header and content lines only.
-            let end = if kind == YamlNodeKind::BlockScalar {
+            let end = if matches!(kind, YamlNodeKind::BlockScalar { indent: _ }) {
                 start
                     + text
                         .get(start..end)
@@ -1268,7 +1273,7 @@ impl Tree {
                     !matches!(
                         draft.kind,
                         YamlNodeKind::Scalar(_)
-                            | YamlNodeKind::BlockScalar
+                            | YamlNodeKind::BlockScalar { indent: _ }
                             | YamlNodeKind::Comment
                             | YamlNodeKind::DocumentEnd
                             | YamlNodeKind::Document
@@ -1381,7 +1386,7 @@ impl Tree {
                 span,
                 pieces: covered_pieces_hinted(skeleton, span, &mut seg_hint),
             });
-            if *kind == YamlNodeKind::BlockScalar {
+            if matches!(*kind, YamlNodeKind::BlockScalar { indent: _ }) {
                 let text = skeleton.text.get(span.start..span.end).unwrap_or_default();
                 blocks.push(BlockScalarOwnership {
                     node: position,

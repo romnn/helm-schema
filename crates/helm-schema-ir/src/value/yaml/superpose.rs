@@ -1036,8 +1036,10 @@ fn line_anchor_satisfied(
         .is_none_or(|c| {
             let local = span.start - c.offset;
             !c.ownership.nodes.iter().any(|n| {
-                matches!(n.kind, YamlNodeKind::Scalar(_) | YamlNodeKind::BlockScalar)
-                    && n.span.start <= local
+                matches!(
+                    n.kind,
+                    YamlNodeKind::Scalar(_) | YamlNodeKind::BlockScalar { indent: _ }
+                ) && n.span.start <= local
                     && local < n.span.end
             })
         });
@@ -1949,15 +1951,19 @@ fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<
     inside
 }
 
-fn block_scalar_first_line(text: &str, span: Span) -> Option<(usize, usize)> {
-    let nl = text.get(span.start..span.end)?.find('\n')?;
-    let mut offset = span.start + nl + 1;
-    for line in text.get(offset..span.end)?.split_inclusive('\n') {
-        if !line.trim().is_empty() {
-            let indent = line.bytes().take_while(|&b| b == b' ').count();
-            return Some((offset + line.len(), indent));
+fn block_scalar_first_line(text: &str, span: Span) -> Option<usize> {
+    let mut lines = text
+        .get(span.start..span.end)?
+        .split_inclusive(helm_schema_syntax::is_yaml_line_break);
+    let mut end = span.start + lines.next()?.len();
+    for line in lines {
+        end += line.len();
+        if line
+            .chars()
+            .any(|c| c != ' ' && !helm_schema_syntax::is_yaml_line_break(c))
+        {
+            return Some(end);
         }
-        offset += line.len();
     }
     None
 }
@@ -2090,7 +2096,9 @@ fn slot_nested_in_literal_pair(
             };
             if matches!(
                 node.kind,
-                YamlNodeKind::FlowMapping | YamlNodeKind::FlowSequence | YamlNodeKind::BlockScalar
+                YamlNodeKind::FlowMapping
+                    | YamlNodeKind::FlowSequence
+                    | YamlNodeKind::BlockScalar { indent: _ }
             ) {
                 return None;
             }
@@ -2141,13 +2149,10 @@ fn classify_all_payload_slots(sup: &mut Superposed, owned_docs: &[DocumentLayout
                 byte_column(text, pos).saturating_add(full_prefix.len())
             };
             if let Some(block_node) = doc.ownership.nodes.iter().find(|n| {
-                n.kind == YamlNodeKind::BlockScalar
-                    && n.span.start < local_pos
-                    && (local_pos < n.span.end
-                        || (local_pos == n.span.end
-                            && (!starts_new_line
-                                || block_scalar_first_line(&doc.ownership.skeleton.text, n.span)
-                                    .is_some_and(|(_, indent)| indent > 0 && column >= indent))))
+                matches!(n.kind, YamlNodeKind::BlockScalar { indent }
+                    if n.span.start < local_pos
+                        && (local_pos < n.span.end
+                            || (local_pos == n.span.end && (!starts_new_line || column >= indent))))
             }) {
                 // Only exempt `unknown_guard` when the block scalar's indentation is already
                 // fixed by non-whitespace content before `local_pos` (and `!slot.dropped_arm`
@@ -2161,9 +2166,7 @@ fn classify_all_payload_slots(sup: &mut Superposed, owned_docs: &[DocumentLayout
                         block_text.get(body_start..local_pos.min(block_node.span.end))
                     })
                     .is_some_and(|prefix| prefix.bytes().any(|b| !b.is_ascii_whitespace()));
-                slot.in_block_scalar = has_content_before_slot
-                    && block_scalar_first_line(block_text, block_node.span)
-                        .is_some_and(|(_, indent)| indent > 0);
+                slot.in_block_scalar = has_content_before_slot;
                 slot.shape = Some(PayloadShape::Scalar);
                 continue;
             }
@@ -2437,8 +2440,10 @@ fn inline_select_certified(owned: &YamlOwnership, local: Span, inline: &InlineSe
         }
     }
     match node.kind {
-        YamlNodeKind::BlockScalar => block_scalar_first_line(&owned.skeleton.text, node.span)
-            .is_some_and(|(after_first, _)| local.start >= after_first),
+        YamlNodeKind::BlockScalar { indent: _ } => {
+            block_scalar_first_line(&owned.skeleton.text, node.span)
+                .is_some_and(|after_first| local.start >= after_first)
+        }
         YamlNodeKind::Scalar(style) => {
             let choice = token::Choice {
                 piece: inline.piece,

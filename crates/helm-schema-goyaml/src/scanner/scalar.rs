@@ -695,9 +695,13 @@ impl ScannerCore {
                             }
                         }
                         let style = if scalar.literal {
-                            ScalarStyle::Literal
+                            ScalarStyle::Literal {
+                                indent: scalar.indent,
+                            }
                         } else {
-                            ScalarStyle::Folded
+                            ScalarStyle::Folded {
+                                indent: scalar.indent,
+                            }
                         };
                         self.token(
                             TokenKind::Scalar {

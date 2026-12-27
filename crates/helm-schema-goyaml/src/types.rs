@@ -73,9 +73,15 @@ pub enum ScalarStyle {
     /// Double-quoted scalar.
     DoubleQuoted,
     /// Literal block scalar.
-    Literal,
+    Literal {
+        /// The column where the scanner starts reading block content.
+        indent: usize,
+    },
     /// Folded block scalar.
-    Folded,
+    Folded {
+        /// The column where the scanner starts reading block content.
+        indent: usize,
+    },
 }
 
 /// A scanner token (`yamlh.go:183-281`).
@@ -174,9 +180,9 @@ pub enum EventKind {
     /// Scalar node.
     Scalar {
         /// Anchor name, or empty.
-        anchor: String,
+        anchor: Box<str>,
         /// Resolved tag, or empty.
-        tag: String,
+        tag: Box<str>,
         /// Scalar content.
         value: String,
         /// Presentation style.
