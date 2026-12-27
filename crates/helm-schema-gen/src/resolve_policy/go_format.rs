@@ -28,6 +28,39 @@ impl TypeDomain {
     }
 }
 
+/// A literal affix and a raw Go print form a single plain word. Only stable
+/// spellings carry the field’s alphabet and length back to the input.
+pub(super) fn affixed_preimage(
+    schema: &Value,
+    relation: &helm_schema_core::TextPreimage,
+) -> Option<Value> {
+    use serde_json::json;
+
+    let pattern = schema.get("pattern")?.as_str()?;
+    if schema.get("$ref").is_some()
+        || ["boolean", "number", "integer", "array", "object"]
+            .iter()
+            .any(|kind| may_allow_type(schema, kind))
+    {
+        return None;
+    }
+    let word = json!({"anyOf": [schema, {"pattern": super::PLAIN_SCALAR_NULL_TOKEN_PATTERN}]});
+    let mut constraints = vec![json!({
+        "if": {"type": "string", "not": {"pattern": "[^A-Za-z0-9._-]"}},
+        "then": relation.schema_preimage(&word)
+    })];
+    if relation.excludes_prefixes(pattern, &["map["]) {
+        constraints.push(json!({"not": safe_mapping(2)}));
+    }
+    if relation.excludes_prefixes(
+        pattern,
+        &["-", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    ) {
+        constraints.push(json!({"not": {"type": "number"}}));
+    }
+    Some(json!({"allOf": constraints}))
+}
+
 pub(super) fn top_type_preimage(
     schema: &Value,
     kind: helm_schema_core::ValueKind,

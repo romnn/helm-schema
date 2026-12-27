@@ -45,16 +45,6 @@ pub(crate) fn split_segment_rejection_pattern(
     })
 }
 
-/// Texts the decoder reads as another scalar than the token they spell. A newline can rewrite later
-/// keys or fold into the scalar. Helm removes its nil marker from every rendered template. A tag or
-/// an anchor belongs to the node behind it; an anchor with nothing behind it spells null, which the
-/// projection reads.
-const RESPELLED_TEXT_PATTERNS: [&str; 3] = [
-    r"[\r\n]",
-    "<no value>",
-    r"^[ \t]*(!|&[A-Za-z0-9_-]+([ \t]+[^ \t#]|[?:]))",
-];
-
 /// Text that is only a block scalar header: the scalar it opens is the empty string.
 const BLOCK_SCALAR_HEADER_PATTERN: &str = r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$";
 
@@ -65,6 +55,19 @@ struct ScalarPreimage {
 }
 
 pub(super) fn plain_scalar_provider_preimage(schema: Value) -> Value {
+    plain_scalar_readings(schema, "[\\r\\n\u{85}\u{2028}\u{2029}]")
+}
+
+/// `TextPreimage` leaves every non-ASCII input open. Its pattern reader can
+/// prove constraints on ASCII only, including the two ASCII line breaks.
+pub(super) fn transformed_scalar_preimage(
+    schema: Value,
+    relation: &helm_schema_core::TextPreimage,
+) -> Value {
+    relation.schema_preimage(&plain_scalar_readings(schema, r"[\r\n]"))
+}
+
+fn plain_scalar_readings(schema: Value, line_breaks: &str) -> Value {
     let preimage = plain_scalar_provider_preimage_with(schema, None);
     if preimage.numeric_string_unknown {
         // Draft 7 cannot constrain a parsed string's numeric value without losing valid spellings.
@@ -73,9 +76,17 @@ pub(super) fn plain_scalar_provider_preimage(schema: Value) -> Value {
         return serde_json::json!({"anyOf": [preimage.projected, {"type": "string"}]});
     }
     let mut readings = vec![preimage.projected];
+    // Texts the decoder reads as another scalar than the token they spell. A newline can rewrite later
+    // keys or fold into the scalar. Helm removes its nil marker from every rendered template. A tag or
+    // an anchor belongs to the node behind it; an anchor with nothing behind it spells null, which the
+    // projection reads.
     readings.extend(
-        RESPELLED_TEXT_PATTERNS
-            .map(|pattern| serde_json::json!({ "type": "string", "pattern": pattern })),
+        [
+            line_breaks,
+            "<no value>",
+            r"^[ \t]*(!|&[A-Za-z0-9_-]+([ \t]+[^ \t#]|[?:]))",
+        ]
+        .map(|pattern| serde_json::json!({ "type": "string", "pattern": pattern })),
     );
     union_schema_list(readings)
 }

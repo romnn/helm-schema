@@ -11,7 +11,7 @@ use crate::observed_facts::ObservedFacts;
 use crate::resource_identity::PlacedResource;
 use crate::value::yaml::placed_document_support::literal_text;
 use crate::value::yaml::{NodeIx, Piece, PlacedDocument, PlacedTerm};
-use crate::value::{DocumentExecution, ExecutedSite, RenderedContainerUse};
+use crate::value::{DocumentExecution, ExecutedSite};
 use crate::value::{Observation, ObservationId};
 use crate::{ContractProvenance, SourceSpan, ValueKind};
 
@@ -560,20 +560,17 @@ impl Projection<'_> {
             }
         };
         if kind == ValueKind::Scalar {
-            for RenderedContainerUse {
-                condition,
-                path,
-                kind,
-            } in site.formatted_containers()
-            {
-                fragment.arms.push((
-                    condition,
-                    AbstractFragment::Splice(Splice {
-                        values_path: path,
-                        kind,
-                        meta: SpliceMeta::default(),
-                    }),
-                ));
+            for input in site.formatted_inputs() {
+                for kind in [ValueKind::GoFormattedMap, ValueKind::GoFormattedSequence] {
+                    fragment.arms.push((
+                        input.condition.clone(),
+                        AbstractFragment::Splice(Splice {
+                            values_path: input.path.clone(),
+                            kind,
+                            meta: SpliceMeta::default(),
+                        }),
+                    ));
+                }
             }
             super::domain::stamp_plain_scalar_placement(
                 &mut fragment,

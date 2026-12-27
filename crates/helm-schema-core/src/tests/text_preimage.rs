@@ -4,13 +4,17 @@ use test_util::prelude::sim_assert_eq;
 
 use std::collections::BTreeSet;
 
-use super::{AsciiLanguage, TextPreimage, pattern_end_states};
+use super::{TextPreimage, pattern_end_states};
 
 fn language(relation: &TextPreimage, pattern: &str) -> eyre::Result<regress::Regex> {
-    let Some(AsciiLanguage::Pattern(pattern)) = relation.pattern(pattern) else {
-        eyre::bail!("no language for {pattern:?}");
-    };
-    Ok(regress::Regex::new(&pattern)?)
+    let schema = relation
+        .pattern_schema(pattern)
+        .ok_or_else(|| eyre::eyre!("no language for {pattern:?}"))?;
+    let pattern = schema
+        .get("pattern")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| eyre::eyre!("no source reaches {pattern:?}"))?;
+    Ok(regress::Regex::new(pattern)?)
 }
 
 #[test]
@@ -67,7 +71,7 @@ fn a_language_no_source_reaches_is_empty_rather_than_unknown() {
             .collect(),
         ..TextPreimage::default()
     };
-    sim_assert_eq!(have: upper.pattern("^ab$"), want: Some(AsciiLanguage::Empty));
+    sim_assert_eq!(have: upper.pattern_schema("^ab$"), want: Some(serde_json::json!(false)));
     sim_assert_eq!(
         have: upper.schema_preimage(&serde_json::json!({"enum": ["ab"]})),
         want: serde_json::json!({"anyOf": [
@@ -130,7 +134,7 @@ fn pattern_preimages_preserve_dot_line_break_semantics() -> eyre::Result<()> {
     ] {
         sim_assert_eq!(have: pattern.find(text).is_some(), want: want, "{text:?}");
     }
-    sim_assert_eq!(have: relation.pattern("(?m)^x$"), want: None);
+    sim_assert_eq!(have: relation.pattern_schema("(?m)^x$"), want: None);
     Ok(())
 }
 

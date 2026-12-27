@@ -49,6 +49,11 @@ impl K8sVersionChain {
     pub fn primary(&self) -> Option<&str> {
         self.ordered.first().map(String::as_str)
     }
+
+    /// The release whose server will read every document, including fallback schemas.
+    pub(super) fn target(&self) -> Option<(u32, u32)> {
+        self.primary().and_then(parse_minor)
+    }
 }
 
 fn parse_minor(version_dir: &str) -> Option<(u32, u32)> {

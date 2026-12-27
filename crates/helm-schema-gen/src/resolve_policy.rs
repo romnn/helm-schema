@@ -303,6 +303,9 @@ impl ResolvePolicy {
         schema: &Value,
         policy: &ProviderValueUsePolicy,
     ) -> Option<Value> {
+        if policy.kind == ValueKind::PartialScalar {
+            return go_format::affixed_preimage(schema, policy.text_preimage.as_ref()?);
+        }
         // Go-formatted containers and serialized YAML payloads can escape or empty the slot.
         // Their preimage needs the same spelling/containment bound even at a forbidden slot.
         if schema == &Value::Bool(false)
@@ -316,8 +319,10 @@ impl ResolvePolicy {
             return Some(Value::Bool(false));
         }
         if let Some(preimage) = &policy.text_preimage {
-            let spelling = plain_scalar_provider_preimage(schema.clone());
-            return Some(preimage.schema_preimage(&spelling));
+            return Some(scalar_preimage::transformed_scalar_preimage(
+                schema.clone(),
+                preimage,
+            ));
         }
         match policy.kind {
             ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence => Some(

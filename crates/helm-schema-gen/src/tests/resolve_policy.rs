@@ -532,20 +532,16 @@ fn bounded_numeric_preimage_inherits_only_proven_numeric_parent_type() -> eyre::
     ]});
     let actual_string = ResolvePolicy::provider_schema_for_value_use(&string_parent, &policy)
         .ok_or_eyre("string parent preimage")?;
-    sim_assert_eq!(have: actual_string, want: serde_json::json!({
-        "anyOf": [
-            string_parent,
-            {"type": "string", "pattern": "<no value>"},
-            {"type": "string", "pattern": "[\\r\\n]"},
-            {"type": "string", "pattern": r"^[ \t]*(!|&[A-Za-z0-9_-]+([ \t]+[^ \t#]|[?:]))"}
-        ]
-    }));
-    assert!(!jsonschema::validator_for(&actual_string)?.is_valid(&serde_json::json!("4")));
-    // A newline may replace the parent mapping and omit this optional, impossible string leaf.
-    assert!(
-        jsonschema::validator_for(&actual_string)?
-            .is_valid(&serde_json::json!("ignored\ndata:\n  safe: \"ok\""))
-    );
+    let validator = jsonschema::validator_for(&actual_string)?;
+    assert!(!validator.is_valid(&serde_json::json!("4")));
+    // A line break may replace the parent mapping and omit the impossible string leaf.
+    for separator in ["\r", "\n", "\r\n", "\u{85}", "\u{2028}", "\u{2029}"] {
+        let text = format!("ignored{separator}data:{separator}  safe: \"ok\"");
+        assert!(
+            validator.is_valid(&serde_json::json!(text)),
+            "{separator:?}"
+        );
+    }
     Ok(())
 }
 

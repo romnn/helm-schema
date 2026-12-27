@@ -1,6 +1,6 @@
 //! Contract claims lowered directly from the sealed executed YAML owner.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -15,8 +15,8 @@ use crate::contract::ContractIr;
 use crate::resource_identity::PlacedResource;
 use crate::value::yaml::{PLACEMENT_ALLOWANCE, PayloadShape};
 
-use crate::value::yaml::{NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
-use crate::value::{DocumentExecution, Observation, ObservationId, RenderedContainerUse};
+use crate::value::yaml::{EmittedPiece, NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
+use crate::value::{DocumentExecution, Observation, ObservationId};
 use crate::{ContractProvenance, ContractUse, ValueKind, YamlPath};
 
 /// A pathless input read observed during execution.
@@ -31,12 +31,35 @@ pub(crate) struct ValueRead {
     pub(crate) dependency: bool,
 }
 
+struct AffixedPrint<'a> {
+    input: &'a crate::value::FrozenValue,
+    selected: Predicate,
+    text: helm_schema_core::TextPreimage,
+}
+
 #[derive(Clone, Copy)]
-struct ScalarTarget<'a> {
+struct ScalarTarget<'a, 'doc> {
     path: &'a YamlPath,
     kind: ValueKind,
     whole_occ: bool,
+    prints: Option<&'a OnceCell<Vec<AffixedPrint<'doc>>>>,
     mapping_key: bool,
+}
+
+impl ScalarTarget<'_, '_> {
+    fn accepts(
+        self,
+        policy: &crate::value::use_policy::RelationshipUse<'_>,
+        rendered_scalar: impl FnOnce() -> bool,
+    ) -> bool {
+        let known_key_text = !policy.digest
+            && (!policy.stringified || policy.nil_omitting || policy.text_preimage.is_some());
+        policy.capture.is_none()
+            && policy.output_path.is_empty()
+            && (!self.mapping_key || known_key_text)
+            && (policy.split_segment.is_none() || self.whole_occ && !self.mapping_key)
+            && (policy.stringified || policy.digest || rendered_scalar())
+    }
 }
 
 #[tracing::instrument(skip_all, level = "debug", fields(source_path))]
@@ -812,6 +835,7 @@ impl<'a> Projection<'a, '_> {
     ) {
         let terms = self.document.holes(node);
         let symbolic = terms.len();
+        let prints = OnceCell::new();
         let mapping_key = path
             .0
             .last()
@@ -826,7 +850,18 @@ impl<'a> Projection<'a, '_> {
                 continue;
             }
             let (kind, path) = scalar_placement(whole, suppressed, path);
-            self.scalar_rows(node, term, kind, &path, ambient, contract);
+            let target = ScalarTarget {
+                path: &path,
+                kind,
+                whole_occ: whole,
+                prints: (style == ScalarStyle::Plain
+                    && !suppressed
+                    && !mapping_key
+                    && self.document.block_value(node))
+                .then_some(&prints),
+                mapping_key,
+            };
+            self.scalar_rows(node, term, target, ambient, contract);
         }
     }
 
@@ -834,8 +869,7 @@ impl<'a> Projection<'a, '_> {
         &self,
         node: NodeIx,
         term: &PlacedTerm<'_>,
-        kind: ValueKind,
-        path: &YamlPath,
+        target: ScalarTarget<'_, 'a>,
         ambient: &Predicate,
         contract: &mut Vec<ContractUse>,
     ) {
@@ -843,13 +877,8 @@ impl<'a> Projection<'a, '_> {
         if !self.visible(term, &context) {
             return;
         }
-        let whole = kind == ValueKind::Scalar;
-        let mapping_key = path
-            .0
-            .last()
-            .is_some_and(|segment| segment == DYNAMIC_MAPPING_KEY_SEGMENT);
-        if whole && !mapping_key {
-            contract.extend(self.range_key_rows(term, node, path, ambient));
+        if target.whole_occ && !target.mapping_key {
+            contract.extend(self.range_key_rows(term, node, target.path, ambient));
         }
         let mut occurrences = BTreeSet::new();
         for id in term.occurrences().filter(|id| !context.contains(id)) {
@@ -866,7 +895,7 @@ impl<'a> Projection<'a, '_> {
                 if !site.rendered() {
                     continue;
                 }
-                let whole_occ = whole && term.occurrence_is_whole(id);
+                let whole_occ = target.whole_occ && term.occurrence_is_whole(id);
                 let condition =
                     Predicate::all(vec![ambient.clone(), guard.clone(), site.condition()]);
                 self.scalar_site_rows(
@@ -875,10 +904,8 @@ impl<'a> Projection<'a, '_> {
                     id,
                     site,
                     ScalarTarget {
-                        path,
-                        kind,
                         whole_occ,
-                        mapping_key,
+                        ..target
                     },
                     &condition,
                     contract,
@@ -897,7 +924,7 @@ impl<'a> Projection<'a, '_> {
         term: &PlacedTerm<'_>,
         id: ObservationId,
         site: &'a crate::value::ExecutedSite,
-        target: ScalarTarget<'_>,
+        target: ScalarTarget<'_, 'a>,
         condition: &Predicate,
         contract: &mut Vec<ContractUse>,
     ) {
@@ -905,6 +932,7 @@ impl<'a> Projection<'a, '_> {
             path,
             kind,
             whole_occ,
+            prints,
             mapping_key,
         } = target;
         let stamp = |row| {
@@ -917,18 +945,25 @@ impl<'a> Projection<'a, '_> {
                 site.validity(),
             )
         };
-        let scalar = std::cell::OnceCell::new();
+        let row_for = |source, kind, selected, placement| {
+            ContractUse::with_condition_and_provenances(
+                source,
+                path.clone(),
+                kind,
+                self.db.guard_condition(Predicate::all(vec![
+                    condition.clone(),
+                    selected,
+                    placement,
+                ])),
+                None,
+                std::iter::empty(),
+            )
+        };
+        let scalar = OnceCell::new();
         for policy in self.payload(site.value()) {
-            let known_key_text = !policy.digest
-                && (!policy.stringified || policy.nil_omitting || policy.text_preimage.is_some());
-            if policy.capture.is_some()
-                || !policy.output_path.is_empty()
-                || mapping_key && !known_key_text
-                || policy.split_segment.is_some() && (!whole_occ || mapping_key)
-                || !policy.stringified
-                    && !policy.digest
-                    && !scalar.get_or_init(|| site.rendered_scalar().is_some())
-            {
+            if !target.accepts(&policy, || {
+                *scalar.get_or_init(|| site.rendered_scalar().is_some())
+            }) {
                 continue;
             }
             let occ_kind = if whole_occ {
@@ -936,25 +971,19 @@ impl<'a> Projection<'a, '_> {
             } else {
                 ValueKind::PartialScalar
             };
-            let mut row = ContractUse::with_condition_and_provenances(
+            let mut row = row_for(
                 policy.source.into_owned(),
-                path.clone(),
                 if policy.kind == ValueKind::Serialized || policy.digest {
                     ValueKind::Serialized
                 } else {
                     occ_kind
                 },
-                self.db.guard_condition(Predicate::all(vec![
-                    condition.clone(),
-                    policy.condition,
-                    if occ_kind == ValueKind::PartialScalar {
-                        Predicate::True
-                    } else {
-                        self.document.placement_guard(node)
-                    },
-                ])),
-                None,
-                std::iter::empty(),
+                policy.condition,
+                if occ_kind == ValueKind::PartialScalar {
+                    Predicate::True
+                } else {
+                    self.document.placement_guard(node)
+                },
             );
             row.text_preimage = if whole_occ {
                 policy.text_preimage
@@ -967,28 +996,44 @@ impl<'a> Projection<'a, '_> {
             row.nil_omitting = policy.nil_omitting;
             contract.extend(stamp(row));
         }
-        if whole_occ && !mapping_key {
-            for RenderedContainerUse {
-                condition: selected,
-                path: source,
-                kind,
-            } in site.formatted_containers()
-            {
-                let row = ContractUse::with_condition_and_provenances(
-                    source,
-                    path.clone(),
+        let Some(prints) = prints else { return };
+        for input in site.formatted_inputs() {
+            let mut emit = |kind, selection, text: Option<helm_schema_core::TextPreimage>| {
+                let mut row = row_for(
+                    input.path.clone(),
                     kind,
-                    self.db.guard_condition(Predicate::all(vec![
-                        condition.clone(),
-                        selected,
-                        self.document.placement_guard(node),
-                    ])),
-                    None,
-                    std::iter::empty(),
+                    Predicate::all(vec![input.condition.clone(), selection]),
+                    self.document.placement_guard(node),
                 );
+                row.stringified = text.is_some();
+                row.text_preimage = text;
                 contract.extend(stamp(row));
+            };
+            if whole_occ {
+                for kind in [ValueKind::GoFormattedMap, ValueKind::GoFormattedSequence] {
+                    emit(kind, Predicate::True, None);
+                }
+            } else {
+                for print in prints.get_or_init(|| self.literal_neighbours(node)) {
+                    if print.input == site.value() {
+                        emit(
+                            ValueKind::PartialScalar,
+                            print.selected.clone(),
+                            Some(print.text.clone()),
+                        );
+                    }
+                }
             }
         }
+    }
+
+    fn literal_neighbours(&self, node: NodeIx) -> Vec<AffixedPrint<'a>> {
+        self.document
+            .expanded_pieces(node, self.db.predicate_memo())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(selected, pieces)| literal_affixes(selected, &pieces))
+            .collect()
     }
 
     fn range_key_rows(
@@ -1262,6 +1307,38 @@ fn apply_capture_omissions(row: &mut ContractUse, omitted: &BTreeSet<String>) ->
     } else {
         false
     }
+}
+
+fn literal_affixes<'a>(
+    selected: Predicate,
+    pieces: &[EmittedPiece<'a>],
+) -> Option<AffixedPrint<'a>> {
+    let mut relation = helm_schema_core::TextPreimage::default();
+    let mut input = None;
+    for piece in pieces {
+        match piece {
+            EmittedPiece::Frozen(value) if input.is_none() => input = Some(*value),
+            EmittedPiece::Frozen(_) => return None,
+            EmittedPiece::Bytes(text) => {
+                if !text
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+                {
+                    return None;
+                }
+                if input.is_some() {
+                    relation.after.push_str(text);
+                } else {
+                    relation.before.push_str(text);
+                }
+            }
+        }
+    }
+    (!relation.before.is_empty() || !relation.after.is_empty()).then_some(AffixedPrint {
+        input: input?,
+        selected,
+        text: relation,
+    })
 }
 
 fn scalar_placement(whole: bool, suppressed: bool, path: &YamlPath) -> (ValueKind, YamlPath) {

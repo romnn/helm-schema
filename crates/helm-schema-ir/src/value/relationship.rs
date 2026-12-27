@@ -670,7 +670,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         false
     }
 
-    pub(super) fn raw_format_inputs(&mut self, frozen: &FrozenValue) -> Vec<RawFormatInput> {
+    pub(crate) fn raw_format_inputs(&mut self, frozen: &FrozenValue) -> Vec<RawFormatInput> {
         let FrozenValue { value, heap } = frozen;
         if !self.has_direct_input_path(value) {
             return Vec::new();

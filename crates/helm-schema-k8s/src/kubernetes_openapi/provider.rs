@@ -32,16 +32,8 @@ use crate::mirror_chain::{MirrorChain, SchemaSource};
 const K8S_DEFAULT_BASE_URL: &str =
     "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master";
 
-/// In-memory doc cache key: `(source_id, version_dir, filename)`.
-type MemKey = (String, String, String);
-
-fn mem_key(source_id: &str, version: &str, filename: &str) -> MemKey {
-    (
-        source_id.to_string(),
-        version.to_string(),
-        filename.to_string(),
-    )
-}
+/// The in-memory document depends on the target server as well as the published file.
+type MemKey = (Option<(u32, u32)>, String, String, String);
 
 /// Composer of fetch + cache + lookup primitives for upstream K8s
 /// `OpenAPI` schemas. Carries a [`K8sVersionChain`] and a
@@ -304,6 +296,15 @@ impl KubernetesJsonSchemaProvider {
         None
     }
 
+    fn mem_key(&self, source_id: &str, version: &str, filename: &str) -> MemKey {
+        (
+            self.versions.target(),
+            source_id.to_string(),
+            version.to_string(),
+            filename.to_string(),
+        )
+    }
+
     fn doc_request<'a>(
         &'a self,
         source: &'a SchemaSource,
@@ -318,6 +319,7 @@ impl KubernetesJsonSchemaProvider {
             cache_key: filename,
             allow_download: self.allow_download,
             cache_policy: SchemaCachePolicy::Kubernetes {
+                target: self.versions.target(),
                 use_cache: self.use_cache,
             },
             fetcher: self.fetcher.as_ref(),
@@ -335,7 +337,7 @@ impl KubernetesJsonSchemaProvider {
         load_source_schema_doc(
             &self.doc_request(source, version, filename),
             &self.mem,
-            mem_key(&source.source_id, version, filename),
+            self.mem_key(&source.source_id, version, filename),
         )
     }
 
@@ -408,7 +410,7 @@ impl KubernetesJsonSchemaProvider {
         probe_source_schema_doc(
             &self.doc_request(source, version, filename),
             &self.mem,
-            mem_key(&source.source_id, version, filename),
+            self.mem_key(&source.source_id, version, filename),
         )
     }
 

@@ -233,6 +233,9 @@ field:fragment_eval/domain.rs:Splice.values_path	O	output fragment	O buffer	keep
 field:fragment_eval/domain.rs:SpliceMeta.omitted_members	O	derived payload member exclusions	fragment-to-contract projection	keep		C06b frozen query transfers member exclusions; no independent origin producer, 2026-10-30	
 field:fragment_eval/domain.rs:TaintPart.paths	O	output fragment	O buffer	keep		rework2	
 field:fragment_eval/domain.rs:TaintPart.structured_value	O	output fragment	O buffer	keep		rework2	
+field:fragment_eval/eval.rs:AffixedPrint.input	D	single frozen value borrowed from an emitted spelling	link literal neighbours to the selected input	keep		Service name projection	""
+field:fragment_eval/eval.rs:AffixedPrint.selected	G	condition on that spelling	conjoin with placement and the unchanged input guard	keep		Service name projection	""
+field:fragment_eval/eval.rs:AffixedPrint.text	D	literal neighbours of a frozen print	derive the constraint on the completed scalar	keep		Service name projection	""
 field:fragment_eval/eval.rs:Contributions.entries	O	output contributions	O buffer	keep		rework3	
 field:fragment_eval/eval.rs:Contributions.floating	O	output contributions	O buffer	keep		rework3	
 field:fragment_eval/eval.rs:Contributions.items	O	output contributions	O buffer	keep		rework3	
@@ -284,6 +287,7 @@ field:fragment_eval/eval.rs:Projection.execution	D	borrowed phase projection Pro
 field:fragment_eval/eval.rs:Projection.guarded_rows	K	conjoined row and placement conditions	row stamping and mapping	keep		validity-s1	
 field:fragment_eval/eval.rs:Projection.query	K	shared borrowed relationship request	one query memo per placed document; local captured placements own their scoped requests	keep		C06b5 placement and query performance audit, 2026-10-30	
 field:fragment_eval/eval.rs:Projection.resources	D	derived resource locations for the placed document	resource headers and List envelopes projected from executed ownership	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:fragment_eval/eval.rs:ScalarTarget.prints	K	lazy expansion shared by the sites of one scalar	discard when its placement has been projected	keep		Service name projection	""
 field:fragment_eval/eval.rs:ValueRead.values_path	O	read observation	ObservedFacts	keep		rework2	
 field:fragment_eval/files.rs:ResolvedTemplateProgram.selection_predicate	G	program selection predicate	frozen guard	keep		rework2	
 field:fragment_eval/holes.rs:ArmClaims.double_quoted	O	quote-context claims	ObservedFacts	keep		rework2	
@@ -705,8 +709,6 @@ field:value/mod.rs:Origin.lost	X	typed loss report (diagnostic only; equality an
 field:value/mod.rs:Origin.read	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 field:value/mod.rs:OutputNode.part	R	output graph node with occurrence attribution	canonical TextPart algebra annotated with executed provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/mod.rs:ReachSet.inputs	R	input subtree prefixes that may alias the runtime value	canonical bounded heap reach	keep		set/unset lane inventory, 2026-12-01	
-field:value/mod.rs:RenderedContainerUse.condition	G	guard context RenderedContainerUse.condition	canonical correlated runtime guard DAG	keep		R3b construction root audit, 2026-10-26	
-field:value/mod.rs:RenderedContainerUse.path	V	canonical runtime value/control owner RenderedContainerUse.path	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
 field:value/mod.rs:RepeatedOutput.bodies	R	executed body outputs for repeating iterations in the text DAG	canonical text DAG representation	keep		range-output continuation landing, 2026-11-24	
 field:value/mod.rs:RepeatedOutput.breaks	R	executed body outputs for the final break iteration in the text DAG	canonical text DAG representation	keep		range-output continuation landing, 2026-11-24	
 field:value/mod.rs:RepeatedOutput.inputs	R	dependencies of the opaque representation of the text DAG term	canonical text DAG representation	keep		range-output continuation landing, 2026-11-24	

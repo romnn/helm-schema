@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::rc::Rc;
 
 use regex_automata::{
     Anchored, Input,
@@ -31,14 +32,24 @@ struct PatternContext {
 }
 
 thread_local! {
-    static PATTERN_PREIMAGES: RefCell<BTreeMap<PatternContext, Option<AsciiLanguage>>> = RefCell::default();
+    static PATTERN_PREIMAGES: RefCell<BTreeMap<PatternContext, Option<Rc<AsciiLanguage>>>> = RefCell::default();
 }
 
 /// The ASCII sources a relation maps into a pattern's language.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum AsciiLanguage {
-    Empty,
-    Pattern(String),
+struct AsciiLanguage {
+    schema: Value,
+    transitions: Vec<[u8; 128]>,
+    live: BTreeSet<usize>,
+}
+
+impl AsciiLanguage {
+    fn excludes(&self, prefix: &str) -> bool {
+        let state = prefix.bytes().try_fold(0, |state, byte| {
+            let row = self.transitions.get(state)?;
+            Some(usize::from(*row.get(usize::from(byte))?))
+        });
+        state.is_some_and(|state| !self.live.contains(&state))
+    }
 }
 
 struct SchemaBound {
@@ -124,6 +135,13 @@ impl TextPreimage {
         json!({"anyOf": [bound.value, {"type": "string", "pattern": r"[^\x00-\x7f]"}, {"not": {"type": "string"}}]})
     }
 
+    /// Whether every proposed start rules out all ASCII continuations.
+    #[must_use]
+    pub fn excludes_prefixes(&self, pattern: &str, prefixes: &[&str]) -> bool {
+        self.pattern(pattern)
+            .is_some_and(|language| prefixes.iter().all(|prefix| language.excludes(prefix)))
+    }
+
     fn schema(&self, schema: &Value, remaining: &mut usize) -> SchemaBound {
         let Some(rest) = remaining.checked_sub(1) else {
             return SchemaBound::unknown();
@@ -165,6 +183,13 @@ impl TextPreimage {
                 "const" => self.finite(std::iter::once(value)),
                 "enum" => value.as_array().and_then(|values|self.finite(values.iter())),
                 "minLength" | "maxLength" => value.as_u64().and_then(|width| {
+                    if self.characters.is_empty() {
+                        let fixed = u64::try_from(self.before.chars().count() + self.after.chars().count()).ok()?;
+                        if keyword == "maxLength" && fixed > width {
+                            return Some(Value::Bool(false));
+                        }
+                        return Some(json!({(keyword): width.saturating_sub(fixed)}));
+                    }
                     let pattern = if keyword == "minLength" { format!(r"^[\s\S]{{{width},}}$") } else { format!(r"^[\s\S]{{0,{width}}}$") };
                     self.pattern_schema(&pattern)
                 }),
@@ -210,13 +235,10 @@ impl TextPreimage {
     }
 
     fn pattern_schema(&self, pattern: &str) -> Option<Value> {
-        Some(match self.pattern(pattern)? {
-            AsciiLanguage::Empty => Value::Bool(false),
-            AsciiLanguage::Pattern(pattern) => json!({"pattern": pattern}),
-        })
+        Some(self.pattern(pattern)?.schema.clone())
     }
 
-    fn pattern(&self, pattern: &str) -> Option<AsciiLanguage> {
+    fn pattern(&self, pattern: &str) -> Option<Rc<AsciiLanguage>> {
         if pattern.len() > 16 * 1024
             || self.before.len() + self.after.len() > 4096
             || self.characters.len() > 128
@@ -236,7 +258,7 @@ impl TextPreimage {
         if let Some(result) = PATTERN_PREIMAGES.with_borrow(|cache| cache.get(&key).cloned()) {
             return result;
         }
-        let result = self.compile_pattern(pattern);
+        let result = self.compile_pattern(pattern).map(Rc::new);
         PATTERN_PREIMAGES.with_borrow_mut(|cache| {
             if cache.len() >= 128 {
                 cache.clear();
@@ -256,12 +278,14 @@ impl TextPreimage {
             start = dfa.next_state(start, byte);
         }
         let mut states = vec![start];
+        let mut transitions = Vec::new();
         let mut edges = Vec::new();
         let mut index = 0;
         while let Some(state) = states.get(index).copied() {
             if states.len() > 64 || dfa.is_quit_state(state) {
                 return None;
             }
+            let mut row = [0; 128];
             let mut targets = BTreeMap::<usize, Vec<u8>>::new();
             for byte in 0..=127 {
                 let mut next = state;
@@ -278,8 +302,10 @@ impl TextPreimage {
                     states.push(next);
                     states.len() - 1
                 };
+                *row.get_mut(usize::from(byte))? = u8::try_from(target).ok()?;
                 targets.entry(target).or_default().push(byte);
             }
+            transitions.push(row);
             for (target, bytes) in targets {
                 let class = regex_character_class(bytes.into_iter().map(char::from))?;
                 edges.push(RegularTransition {
@@ -297,13 +323,11 @@ impl TextPreimage {
             to: 0,
             pattern: String::new(),
         });
-        let mut empty = true;
         for (index, mut state) in states.iter().copied().enumerate() {
             for byte in self.after.bytes() {
                 state = dfa.next_state(state, byte);
             }
             if dfa.is_match_state(dfa.next_eoi_state(state)) {
-                empty = false;
                 edges.push(RegularTransition {
                     from: index,
                     to: exit,
@@ -311,19 +335,36 @@ impl TextPreimage {
                 });
             }
         }
-        if empty {
-            return Some(AsciiLanguage::Empty);
+        // Follow edges backwards from the exit. It already accounts for the suffix.
+        let mut live = BTreeSet::from([exit]);
+        loop {
+            let previous = live.len();
+            for edge in edges.iter().rev() {
+                if live.contains(&edge.to) {
+                    live.insert(edge.from);
+                }
+            }
+            if live.len() == previous {
+                break;
+            }
         }
-        Some(AsciiLanguage::Pattern(format!(
-            "^(?:{})$",
-            RegularLanguage {
+        let schema = if live.contains(&entry) {
+            let pattern = RegularLanguage {
                 transitions: edges,
                 start: entry,
                 end: exit,
-                states: states.len()
+                states: states.len(),
             }
-            .eliminate()?
-        )))
+            .eliminate()?;
+            json!({"pattern": format!("^(?:{pattern})$")})
+        } else {
+            Value::Bool(false)
+        };
+        Some(AsciiLanguage {
+            schema,
+            transitions,
+            live,
+        })
     }
 }
 

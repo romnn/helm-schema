@@ -30,6 +30,14 @@ pub(crate) struct CachedSchemaDocRequest<'a> {
 }
 
 impl CachedSchemaDocRequest<'_> {
+    /// The document every lookup sees. The cache file keeps the bytes upstream published.
+    fn schema_doc(&self, document: Value) -> SchemaDoc {
+        SchemaDoc::new(match self.cache_policy {
+            SchemaCachePolicy::Kubernetes { target, .. } => read_as_api_server(document, target),
+            SchemaCachePolicy::CrdCatalog { record_source: _ } => document,
+        })
+    }
+
     /// Best effort: a write the entry's name rules out is skipped with one
     /// warning per entry, and the lookup goes on exactly as on a cache miss.
     fn warn_skipped_write(&self) {
@@ -41,14 +49,19 @@ impl CachedSchemaDocRequest<'_> {
 
 #[derive(Clone, Copy)]
 pub(crate) enum SchemaCachePolicy {
-    Kubernetes { use_cache: bool },
-    CrdCatalog { record_source: bool },
+    Kubernetes {
+        target: Option<(u32, u32)>,
+        use_cache: bool,
+    },
+    CrdCatalog {
+        record_source: bool,
+    },
 }
 
 impl SchemaCachePolicy {
     fn use_cache(self) -> bool {
         match self {
-            Self::Kubernetes { use_cache } => use_cache,
+            Self::Kubernetes { use_cache, .. } => use_cache,
             Self::CrdCatalog { .. } => true,
         }
     }
@@ -62,14 +75,6 @@ impl SchemaCachePolicy {
 
     fn use_not_found_marker(self) -> bool {
         matches!(self, Self::Kubernetes { .. })
-    }
-
-    /// The document every lookup sees. The cache file keeps the bytes upstream published.
-    fn schema_doc(self, document: Value) -> SchemaDoc {
-        SchemaDoc::new(match self {
-            Self::Kubernetes { use_cache: _ } => read_as_api_server(document),
-            Self::CrdCatalog { record_source: _ } => document,
-        })
     }
 }
 
@@ -112,7 +117,7 @@ where
             && local.path().exists()
             && let Some(doc) = read_cached_json_doc(local.path())
         {
-            let doc = request.cache_policy.schema_doc(doc);
+            let doc = request.schema_doc(doc);
             mem.write(mem_key, doc.clone());
             return SourceDocOutcome::Found(doc);
         }
@@ -171,7 +176,7 @@ where
                 // cache miss.
                 return SourceDocOutcome::Uncertain;
             };
-            let doc = request.cache_policy.schema_doc(doc);
+            let doc = request.schema_doc(doc);
             mem.write(mem_key, doc.clone());
             SourceDocOutcome::Found(doc)
         }

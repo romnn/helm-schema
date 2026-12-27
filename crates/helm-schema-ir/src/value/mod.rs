@@ -1025,11 +1025,6 @@ pub(crate) struct ExecutedText {
     condition: output::RuntimeCondition,
 }
 
-pub(crate) struct RenderedContainerUse {
-    pub(crate) condition: Predicate,
-    pub(crate) path: ValuesPath,
-    pub(crate) kind: crate::ValueKind,
-}
 #[derive(Debug)]
 pub(crate) struct DocumentExecution {
     exits: Vec<Exit>,

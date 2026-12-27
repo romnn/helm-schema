@@ -89,17 +89,21 @@ pub(super) fn provider_schema_use(
         && (mapping_key
             || contract_use.plain_scalar_placement
                 == helm_schema_core::PlainScalarPlacement::BlockValue);
+    let affixed =
+        contract_use.kind == ValueKind::PartialScalar && contract_use.text_preimage.is_some();
     if contract_use.source_expr.segments().next().is_none()
         || (matches!(
             contract_use.kind,
             ValueKind::PartialScalar | ValueKind::Serialized
-        ) && !quoted_whole_scalar)
+        ) && !quoted_whole_scalar
+            && !affixed)
         || (contract_use.stringified
             && !matches!(
                 contract_use.kind,
                 ValueKind::Scalar | ValueKind::YamlSerialized
             )
-            && !quoted_whole_scalar)
+            && !quoted_whole_scalar
+            && !affixed)
         || contract_use.path.0.is_empty()
     {
         return None;

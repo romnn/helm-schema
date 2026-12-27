@@ -36,15 +36,30 @@ const SIZED_DEFINITIONS: [&str; 2] = [
 /// Ends the name of the copy of such a definition that asks for the size.
 const SIZED_DEFINITION_SUFFIX: &str = "@sized";
 
-/// `document`, a resource schema or a release's `_definitions.json`, with both rules spelled
-/// out.
-pub(crate) fn read_as_api_server(mut document: Value) -> Value {
+const METADATA: &str = "io.k8s.apimachinery.pkg.apis.meta.v1.ObjectMeta";
+const SERVICE_SUFFIX: &str = "@service";
+
+/// Reads a resource schema or a release’s `_definitions.json`.
+pub(crate) fn read_as_api_server(mut document: Value, target: Option<(u32, u32)>) -> Value {
+    // From 1.34, RelaxedServiceNameValidation can allow a leading digit.
+    // The target version alone proves only what both settings require.
+    let service_pattern = match target {
+        Some((1, 28..=33)) => Some("^([a-z]([-a-z0-9]*[a-z0-9])?)?$"),
+        Some((1, 34..=35)) => Some("^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"),
+        _ => None,
+    };
     require_sizes(&mut document);
     let mut required = BTreeSet::new();
-    read_subschemas(&mut document, &mut required);
+    read_subschemas(&mut document, &mut required, service_pattern);
     if let Some(Value::Object(definitions)) = document.get_mut("definitions") {
+        if let Some(pattern) = service_pattern
+            && let Some(mut metadata) = definitions.get(METADATA).cloned()
+        {
+            constrain_service_name(&mut metadata, pattern);
+            definitions.insert(format!("{METADATA}{SERVICE_SUFFIX}"), metadata);
+        }
         for definition in definitions.values_mut() {
-            read_subschemas(definition, &mut required);
+            read_subschemas(definition, &mut required, service_pattern);
         }
         let mut copies = Vec::new();
         for name in required {
@@ -61,6 +76,37 @@ pub(crate) fn read_as_api_server(mut document: Value) -> Value {
         definitions.extend(copies);
     }
     document
+}
+
+/// A generated name can start from an empty name and a separate generated prefix.
+fn constrain_service_name(metadata: &mut Value, pattern: &str) {
+    if let Some(Value::Object(name)) = metadata.pointer_mut("/properties/name") {
+        name.entry("pattern").or_insert(json!(pattern));
+        name.entry("maxLength").or_insert(json!(63));
+    }
+}
+
+/// A Service can occur inline or in a definition. Only its own metadata
+/// uses the constrained copy of the definition shared by many kinds.
+fn service_name(resource: &mut Value, pattern: &str) {
+    let Some(identity) = resource.get("x-kubernetes-group-version-kind") else {
+        return;
+    };
+    if identity != &json!([{"group": "", "version": "v1", "kind": "Service"}]) {
+        return;
+    }
+    let Some(metadata) = resource.pointer_mut("/properties/metadata") else {
+        return;
+    };
+    if let Some(Value::String(reference)) = metadata.get_mut("$ref")
+        && reference
+            .rsplit_once(DEFINITIONS_PREFIX)
+            .is_some_and(|(_, name)| name == METADATA)
+    {
+        reference.push_str(SERVICE_SUFFIX);
+    } else {
+        constrain_service_name(metadata, pattern);
+    }
 }
 
 /// Asks a volume and a claim for a size, as `ValidatePersistentVolumeSpec` and
@@ -112,14 +158,21 @@ fn require_size(spec: &mut Value) {
 /// Collects into `required` the local definitions that required properties refer to.
 ///
 /// These are all the keywords with subschemas that upstream writes.
-fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
+fn read_subschemas(
+    schema: &mut Value,
+    required: &mut BTreeSet<String>,
+    service_pattern: Option<&str>,
+) {
+    if let Some(pattern) = service_pattern {
+        service_name(schema, pattern);
+    }
     let Value::Object(schema) = schema else {
         return;
     };
     let required_properties = schema.get("required").cloned().unwrap_or_default();
     if let Some(Value::Object(properties)) = schema.get_mut("properties") {
         for (name, property) in properties {
-            read_subschemas(property, required);
+            read_subschemas(property, required, service_pattern);
             // Upstream gives an `enum` to `apiVersion` and `kind` alone, which name the type.
             if property.get("enum").is_some() {
                 continue;
@@ -139,7 +192,7 @@ fn read_subschemas(schema: &mut Value, required: &mut BTreeSet<String>) {
     }
     for keyword in ["items", "additionalProperties"] {
         if let Some(member) = schema.get_mut(keyword) {
-            read_subschemas(member, required);
+            read_subschemas(member, required, service_pattern);
             admit_null(member);
         }
     }

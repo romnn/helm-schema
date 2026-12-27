@@ -1208,3 +1208,90 @@ fn trimmed_to_yaml_range_member_keeps_later_terminal_failures_live() {
         );
     }
 }
+
+/// A raw print with a literal suffix has to satisfy the destination as a complete word.
+/// Only the selected branch contributes to the name.
+#[test]
+fn service_name_checks_the_selected_word() {
+    use serde_json::json;
+
+    let src = indoc! {r#"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: {{ template "label" . }}
+    "#};
+    let helpers = indoc! {r#"
+        {{- define "label" -}}
+        {{- if .Values.replace -}}
+        {{ .Values.replacement }}
+        {{- else -}}
+        {{ .Values.word }}-end
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let signals = schema_signals_for(super::parse_ir_with_helpers(src, helpers));
+    let provider = super::Chain::new(vec![Box::new(
+        super::KubernetesJsonSchemaProvider::new("v1.29.0-standalone-strict")
+            .with_cache_dir(super::bundle_cache_dir())
+            .with_allow_download(false),
+    )]);
+    let schema = super::generate_values_schema(super::ValuesSchemaInput::new(&signals, &provider));
+    for (word, replace, replacement, expected) in [
+        (json!("a".repeat(59)), false, json!("9"), true),
+        (json!("a".repeat(60)), false, json!("9"), false),
+        (json!("a-"), false, json!({}), true),
+        (json!(false), false, json!("9"), true),
+        (json!(0), false, json!("ok"), false),
+        (json!(1.5), false, json!("ok"), false),
+        (json!({}), false, json!("ok"), false),
+        (json!({"k": true}), false, json!("ok"), false),
+        (json!(0), true, json!("a".repeat(63)), true),
+        (json!("a"), true, json!("a".repeat(64)), false),
+        (json!("a"), true, json!("a.b"), false),
+        (json!("a"), true, json!({"k": true}), false),
+    ] {
+        let doc = json!({"word": word, "replace": replace, "replacement": replacement});
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &doc), want: expected, "{doc} against {schema}");
+    }
+    for separator in ['\n', '\r', '\u{85}', '\u{2028}', '\u{2029}'] {
+        let replacement = format!("{}{separator}", "a".repeat(63));
+        let doc = json!({"word":"ok", "replace":true, "replacement":replacement});
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &doc), want: true, "{doc}");
+    }
+}
+
+#[test]
+fn yaml_line_breaks_keep_the_ascii_check_on_a_transformed_name() {
+    use serde_json::json;
+
+    let src = indoc! {r"
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: {{ .Values.word | lower }}
+    "};
+    let signals = schema_signals_for(super::parse_ir(src));
+    let provider = super::Chain::new(vec![Box::new(
+        super::KubernetesJsonSchemaProvider::new("v1.29.0-standalone-strict")
+            .with_cache_dir(super::bundle_cache_dir())
+            .with_allow_download(false),
+    )]);
+    let schema = super::generate_values_schema(super::ValuesSchemaInput::new(&signals, &provider));
+    for (word, expected) in [
+        ("API", true),
+        ("a.b", false),
+        ("0", false),
+        ("x-", false),
+        ("0x", false),
+        ("9-foo", false),
+        ("API\r", true),
+        ("API\n", true),
+        ("API\u{85}", true),
+        ("API\u{2028}", true),
+        ("API\u{2029}", true),
+    ] {
+        let doc = json!({"word":word});
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &doc), want: expected, "{doc}");
+    }
+}

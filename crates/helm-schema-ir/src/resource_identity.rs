@@ -11,7 +11,7 @@ use helm_schema_syntax::YamlNodeKind;
 
 use crate::analysis_db::IrAnalysisDb;
 use crate::value::DocumentExecution;
-use crate::value::yaml::{EmittedPiece, NodeIx, PLACEMENT_ALLOWANCE, Piece, PlacedDocument};
+use crate::value::yaml::{EmittedPiece, NodeIx, PLACEMENT_ALLOWANCE, PlacedDocument};
 
 pub(crate) struct PlacedResource {
     pub(crate) node: NodeIx,
@@ -393,7 +393,7 @@ fn scalar_names(
     db: &IrAnalysisDb,
 ) -> Option<Vec<NamedValue>> {
     let memo = db.predicate_memo();
-    let alternatives = expand_scalar_pieces(document, node, memo)?;
+    let alternatives = document.expanded_pieces(node, memo)?;
     let mut names = Vec::new();
     for (guard, seq) in alternatives {
         let ambient = memo.normalize(Predicate::all(vec![document.condition.clone(), guard]));
@@ -403,53 +403,6 @@ fn scalar_names(
         names.extend(named_values_for_sequence(seq, ambient, execution, db)?);
     }
     Some(names)
-}
-
-fn expand_scalar_pieces<'a>(
-    document: &PlacedDocument<'a>,
-    node: NodeIx,
-    memo: &PredicateMemo,
-) -> Option<Vec<(Predicate, Vec<EmittedPiece<'a>>)>> {
-    let mut alternatives = vec![(Predicate::True, Vec::<EmittedPiece<'a>>::new())];
-    for piece in document.pieces(node)? {
-        match piece {
-            Piece::Literal(text) => {
-                if !text.is_empty() {
-                    for (_, seq) in &mut alternatives {
-                        seq.push(EmittedPiece::Bytes(text));
-                    }
-                }
-            }
-            Piece::Hole(term) => {
-                let expanded = term.emitted_text_alternatives()?;
-                let mut combined = Vec::new();
-                for (left_guard, left_seq) in &alternatives {
-                    for (right_guard, right_seq) in &expanded {
-                        let guard = memo.normalize(Predicate::all(vec![
-                            left_guard.clone(),
-                            right_guard.clone(),
-                        ]));
-                        if guard == Predicate::False {
-                            continue;
-                        }
-                        if combined.len() >= 32 {
-                            return None;
-                        }
-                        let mut seq = Vec::with_capacity(left_seq.len() + right_seq.len());
-                        for item in left_seq.iter().chain(right_seq) {
-                            seq.push(match item {
-                                EmittedPiece::Bytes(bytes) => EmittedPiece::Bytes(bytes),
-                                EmittedPiece::Frozen(value) => EmittedPiece::Frozen(value),
-                            });
-                        }
-                        combined.push((guard, seq));
-                    }
-                }
-                alternatives = combined;
-            }
-        }
-    }
-    Some(alternatives)
 }
 
 struct MultiHole<'a> {

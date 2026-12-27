@@ -854,31 +854,18 @@ impl ExecutedSite {
         (!arms.is_empty()).then(|| super::ScalarValueDispatch::bind_content(arms, false))
     }
 
-    pub(crate) fn formatted_containers(&self) -> Vec<super::RenderedContainerUse> {
-        let mut uses = Vec::new();
+    /// Original values the site prints unchanged, each under its own selection guard.
+    pub(crate) fn formatted_inputs(&self) -> Vec<super::RawFormatInput> {
         if !self.rendered || !self.coverage_exact() {
-            return uses;
+            return Vec::new();
         }
         let inputs = self.condition.arena.input_objects.borrow();
-        let raw_inputs = super::relationship::RelationshipQuery::new(
+        super::relationship::RelationshipQuery::new(
             &inputs,
             &self.condition.arena.predicate_memo,
             1024,
         )
-        .raw_format_inputs(&self.value);
-        for super::RawFormatInput { condition, path } in &raw_inputs {
-            for kind in [
-                crate::ValueKind::GoFormattedMap,
-                crate::ValueKind::GoFormattedSequence,
-            ] {
-                uses.push(super::RenderedContainerUse {
-                    condition: condition.clone(),
-                    path: path.clone(),
-                    kind,
-                });
-            }
-        }
-        uses
+        .raw_format_inputs(&self.value)
     }
 }
 
