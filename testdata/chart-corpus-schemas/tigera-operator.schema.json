@@ -209,1267 +209,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "properties": {
-              "certs": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "certs"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "kubernetesServiceEndpoint": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "kubernetesServiceEndpoint"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "goldmane": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "goldmane"
-            ],
-            "type": "object"
-          },
-          {
-            "properties": {
-              "whisker": {
-                "enum": [
-                  null
-                ]
-              }
-            },
-            "required": [
-              "whisker"
-            ],
-            "type": "object"
-          },
-          {
-            "not": {
-              "properties": {
-                "whisker": {}
-              },
-              "required": [
-                "whisker"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "goldmane": {}
-              },
-              "required": [
-                "goldmane"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1installation=null"
-          },
-          {
-            "not": {
-              "properties": {
-                "apiServer": {}
-              },
-              "required": [
-                "apiServer"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "kubernetesServiceEndpoint": {}
-              },
-              "required": [
-                "kubernetesServiceEndpoint"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "not": {
-              "properties": {
-                "certs": {}
-              },
-              "required": [
-                "certs"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "$ref": "#/definitions/constrains~1defaultFelixConfiguration=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1apiServer=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1installation"
-          },
-          {
-            "$ref": "#/definitions/constrains~1defaultFelixConfiguration"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator"
-          },
-          {
-            "not": {
-              "properties": {
-                "installation": {
-                  "properties": {
-                    "kubernetesProvider": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "kubernetesProvider"
-                  ],
-                  "type": "object"
-                }
-              },
-              "required": [
-                "installation"
-              ],
-              "type": "object"
-            }
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1certs+certs=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "certs": {
-                        "properties": {
-                          "node": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "node"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "certs"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "certs": {
-                          "properties": {
-                            "node": {}
-                          },
-                          "required": [
-                            "node"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "certs"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1certs+certs=null"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "certs": {
-                        "properties": {
-                          "typha": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "typha"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "certs"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "certs": {
-                          "properties": {
-                            "typha": {}
-                          },
-                          "required": [
-                            "typha"
-                          ],
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "certs"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "whisker": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "whisker"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "whisker": {}
-                      },
-                      "required": [
-                        "whisker"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1whisker.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1installation=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1installation"
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "installation": {
-                        "$ref": "#/definitions/constrains~1kubernetesProvider=null"
-                      }
-                    },
-                    "required": [
-                      "installation"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "installation": {
-                          "$ref": "#/definitions/constrains~1kubernetesProvider"
-                        }
-                      },
-                      "required": [
-                        "installation"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "goldmane": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "goldmane"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "goldmane": {}
-                      },
-                      "required": [
-                        "goldmane"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1goldmane.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "properties": {
-                        "apiServer": {}
-                      },
-                      "required": [
-                        "apiServer"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1apiServer=null"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1apiServer.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1installation=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1installation"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1installation.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1defaultFelixConfiguration=null"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1defaultFelixConfiguration"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1defaultFelixConfiguration.enabled:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "properties": {
-                    "tigeraOperator": {
-                      "properties": {
-                        "registry": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "registry"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "tigeraOperator"
-                  ],
-                  "type": "object"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tigeraOperator.registry:t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1imagePullSecrets"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1manageCRDs"
-                      },
-                      {
-                        "properties": {
-                          "manageCRDs": {
-                            "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
-                          }
-                        },
-                        "required": [
-                          "manageCRDs"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "manageCRDs": {
-                        "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@2"
-                      }
-                    },
-                    "required": [
-                      "manageCRDs"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "manageCRDs": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array@2"
-                      }
-                    },
-                    "required": [
-                      "manageCRDs"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+39more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dnsPolicy:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1dnsPolicy@2"
-                      },
-                      {
-                        "properties": {
-                          "dnsPolicy": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image~1allOf~1not~1object+object"
-                          }
-                        },
-                        "required": [
-                          "dnsPolicy"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator.image~1allOf~1not~1object+object@2"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
-              },
-              {
-                "not": {
-                  "anyOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels:t"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "$ref": "#/definitions/constrains~1imagePullSecrets"
-                  },
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1string;pattern-x20@3"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1string;pattern-x20"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "imagePullSecrets": {
-                        "propertyNames": {
-                          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1string;pattern-x20@2"
-                        },
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "imagePullSecrets"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1priorityClassName:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1priorityClassName"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1priorityClassName@4"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dnsPolicy:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-              },
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1tigeraOperator.env"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "not": {
-                  "allOf": [
-                    {
-                      "properties": {
-                        "podLabels": {
-                          "minProperties": 1,
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "podLabels"
-                      ],
-                      "type": "object"
-                    },
-                    {
-                      "properties": {
-                        "podLabels": {
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "podLabels"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1podLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1podLabels=null"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "podLabels": {}
-                      },
-                      "required": [
-                        "podLabels"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1podLabels:helm-yaml-contained"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.version@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.version@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.version"
-                  },
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "tigeraOperator": {
-                        "properties": {
-                          "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
-                          }
-                        },
-                        "required": [
-                          "version"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "tigeraOperator"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator.version@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator.version@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator.version@2"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1priorityClassName:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1priorityClassName"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1priorityClassName@2"
-                      },
-                      {
-                        "properties": {
-                          "priorityClassName": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image~1allOf~1not~1object+object"
-                          }
-                        },
-                        "required": [
-                          "priorityClassName"
-                        ],
-                        "type": "object"
-                      }
-                    ]
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1priorityClassName@4"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator.image~1allOf~1not~1object+object@2"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": false
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more"
       },
       "then": {
@@ -1557,90 +296,6 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "priorityClassName": {
-            "anyOf": [
-              {
-                "type": "object"
-              },
-              {
-                "pattern": "[\\r\\n]",
-                "type": "string"
-              },
-              {
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "null"
-              },
-              {
-                "pattern": "<no value>",
-                "type": "string"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                    }
-                  },
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  }
-                ],
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "string"
-              }
-            ],
-            "description": "PriorityClassName for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "properties": {
@@ -1686,103 +341,12 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity:helm-yaml-contained+affinity:t+affinity=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+9more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tolerations": {
-            "anyOf": [
-              {
-                "description": "If specified, the pod's tolerations.",
-                "items": {
-                  "additionalProperties": false,
-                  "description": "The pod this Toleration is attached to tolerates any taint that matches the triple <key,value,effect> using the matching operator <operator>.",
-                  "properties": {
-                    "effect": {
-                      "description": "Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "key": {
-                      "description": "Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "operator": {
-                      "description": "Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "tolerationSeconds": {
-                      "description": "TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "value": {
-                      "description": "Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    }
-                  },
-                  "type": [
-                    "object",
-                    "null"
-                  ]
-                },
-                "type": [
-                  "array",
-                  "null"
-                ]
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-              }
-            ],
-            "description": "Tolerations for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env"
+            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
           },
           {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
           }
         ]
       },
@@ -1793,107 +357,77 @@
             "additionalProperties": {},
             "description": "Image and registry configuration for the tigera/operator pod.",
             "properties": {
-              "env": {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                },
-                "items": {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "nodeSelector": {
+              "version": {
                 "anyOf": [
                   {
-                    "additionalProperties": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "description": "NodeSelector is a selector which must be true for the pod to fit on a node. Selector which must match a node's labels for the pod to be scheduled on that node. More info: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/",
-                    "type": [
-                      "object",
-                      "null"
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "[\\r\\n  ]",
+                    "type": "string"
+                  },
+                  {
+                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
+                    "type": "null"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-1"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      }
                     ],
-                    "x-kubernetes-map-type": "atomic"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
+                    "type": "string"
                   }
-                ],
-                "description": "NodeSelector for the tigera/operator pod."
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "podLabels": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-                  }
-                ],
-                "description": "Custom labels for the tigera/operator pod."
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more@2"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "podAnnotations": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
-                "type": [
-                  "object",
-                  "null"
                 ]
-              },
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
               }
-            ],
-            "description": "Custom annotations for the tigera/operator pod."
+            }
           }
         }
       }
@@ -3323,6 +1857,186 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity:helm-yaml-contained+affinity:t+affinity=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+9more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tolerations": {
+            "anyOf": [
+              {
+                "description": "If specified, the pod's tolerations.",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "The pod this Toleration is attached to tolerates any taint that matches the triple <key,value,effect> using the matching operator <operator>.",
+                  "properties": {
+                    "effect": {
+                      "description": "Effect indicates the taint effect to match. Empty means match all taint effects. When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "key": {
+                      "description": "Key is the taint key that the toleration applies to. Empty means match all taint keys. If the key is empty, operator must be Exists; this combination means to match all values and all keys.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "operator": {
+                      "description": "Operator represents a key's relationship to the value. Valid operators are Exists and Equal. Defaults to Equal. Exists is equivalent to wildcard for value, so that a pod can tolerate all taints of a particular category.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "tolerationSeconds": {
+                      "description": "TolerationSeconds represents the period of time the toleration (which must be of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default, it is not set, which means tolerate the taint forever (do not evict). Zero and negative values will be treated as 0 (evict immediately) by the system.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "value": {
+                      "description": "Value is the taint value the toleration matches to. If the operator is Exists, the value should be empty, otherwise just a regular string.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+              }
+            ],
+            "description": "Tolerations for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "nodeSelector": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "NodeSelector is a selector which must be true for the pod to fit on a node. Selector which must match a node's labels for the pod to be scheduled on that node. More info: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "x-kubernetes-map-type": "atomic"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "NodeSelector for the tigera/operator pod."
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "podLabels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "Custom labels for the tigera/operator pod."
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more@2"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "podAnnotations": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Annotations is an unstructured key value map stored with a resource that may be set by external tools to store and retrieve arbitrary metadata. They are not queryable and should be preserved when modifying objects. More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+              }
+            ],
+            "description": "Custom annotations for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true"
@@ -3453,78 +2167,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "properties": {
-              "dnsPolicy": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "dnsPolicy"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "dnsPolicy": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            ],
-            "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "priorityClassName": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "priorityClassName"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "priorityClassName": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            ],
-            "description": "PriorityClassName for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
       },
       "then": {
@@ -3540,7 +2182,7 @@
                 "type": "null"
               },
               {
-                "pattern": "[\\r\\n]",
+                "pattern": "[\\r\\n  ]",
                 "type": "string"
               },
               {
@@ -3606,6 +2248,1423 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "dnsPolicy": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "dnsPolicy"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "dnsPolicy": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1array"
+              }
+            ],
+            "description": "DNS policy for the tigera/operator pod. Set \"None\" with a dnsConfig listing cluster and node\nresolvers where cluster DNS is not reachable at install time, such as EKS with kube-proxy disabled."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "null"
+              },
+              {
+                "pattern": "[\\r\\n  ]",
+                "type": "string"
+              },
+              {
+                "pattern": "<no value>",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                    }
+                  },
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  }
+                ],
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "string"
+              }
+            ],
+            "description": "PriorityClassName for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "priorityClassName": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "priorityClassName"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1array"
+              }
+            ],
+            "description": "PriorityClassName for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "certs": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "certs"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kubernetesServiceEndpoint": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "kubernetesServiceEndpoint"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "goldmane": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "goldmane"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "whisker": {
+                "enum": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "whisker"
+            ],
+            "type": "object"
+          },
+          {
+            "not": {
+              "properties": {
+                "whisker": {}
+              },
+              "required": [
+                "whisker"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "goldmane": {}
+              },
+              "required": [
+                "goldmane"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1installation=null"
+          },
+          {
+            "not": {
+              "properties": {
+                "apiServer": {}
+              },
+              "required": [
+                "apiServer"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "kubernetesServiceEndpoint": {}
+              },
+              "required": [
+                "kubernetesServiceEndpoint"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "not": {
+              "properties": {
+                "certs": {}
+              },
+              "required": [
+                "certs"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1defaultFelixConfiguration=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1apiServer=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1installation"
+          },
+          {
+            "$ref": "#/definitions/constrains~1defaultFelixConfiguration"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator"
+          },
+          {
+            "not": {
+              "properties": {
+                "installation": {
+                  "properties": {
+                    "kubernetesProvider": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kubernetesProvider"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "installation"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1certs+certs=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "certs": {
+                        "properties": {
+                          "node": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "node"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "certs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "certs": {
+                          "properties": {
+                            "node": {}
+                          },
+                          "required": [
+                            "node"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "certs"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1certs+certs=null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "certs": {
+                        "properties": {
+                          "typha": {
+                            "enum": [
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "typha"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "certs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "certs": {
+                          "properties": {
+                            "typha": {}
+                          },
+                          "required": [
+                            "typha"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "certs"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "whisker": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "whisker"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "whisker": {}
+                      },
+                      "required": [
+                        "whisker"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1whisker.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1installation=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1installation"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "installation": {
+                        "$ref": "#/definitions/constrains~1kubernetesProvider=null"
+                      }
+                    },
+                    "required": [
+                      "installation"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "installation": {
+                          "$ref": "#/definitions/constrains~1kubernetesProvider"
+                        }
+                      },
+                      "required": [
+                        "installation"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "goldmane": {
+                        "enum": [
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "goldmane"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "goldmane": {}
+                      },
+                      "required": [
+                        "goldmane"
+                      ],
+                      "type": "object"
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1goldmane.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "properties": {
+                        "apiServer": {}
+                      },
+                      "required": [
+                        "apiServer"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1apiServer=null"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1apiServer.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1installation=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1installation"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1installation.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1defaultFelixConfiguration=null"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1defaultFelixConfiguration"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1defaultFelixConfiguration.enabled:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "properties": {
+                    "tigeraOperator": {
+                      "properties": {
+                        "registry": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "registry"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "tigeraOperator"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tigeraOperator.registry:t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1imagePullSecrets"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1manageCRDs"
+                      },
+                      {
+                        "properties": {
+                          "manageCRDs": {
+                            "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "manageCRDs"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "manageCRDs": {
+                        "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@2"
+                      }
+                    },
+                    "required": [
+                      "manageCRDs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "manageCRDs": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array@2"
+                      }
+                    },
+                    "required": [
+                      "manageCRDs"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+39more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1dnsPolicy:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1dnsPolicy@2"
+                      },
+                      {
+                        "properties": {
+                          "dnsPolicy": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "dnsPolicy"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator.image~1allOf~1not~1object+object@2"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
+              },
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels:t"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "$ref": "#/definitions/constrains~1imagePullSecrets"
+                  },
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1string;pattern-x20@3"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1string;pattern-x20"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "imagePullSecrets": {
+                        "propertyNames": {
+                          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1string;pattern-x20@2"
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "imagePullSecrets"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1priorityClassName:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName@4"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1dnsPolicy:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+              },
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1tigeraOperator.env"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "not": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "podLabels": {
+                          "minProperties": 1,
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "podLabels"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "podLabels": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "podLabels"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1podLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1podLabels=null"
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "podLabels": {}
+                      },
+                      "required": [
+                        "podLabels"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1podLabels:helm-yaml-contained"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.version@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.version@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.version"
+                  },
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "tigeraOperator": {
+                        "properties": {
+                          "version": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                          }
+                        },
+                        "required": [
+                          "version"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "tigeraOperator"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator.version@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator.version@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1tigeraOperator.version@2"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1priorityClassName:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x5b"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20@2"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1string;pattern-x20-x25"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1priorityClassName@2"
+                      },
+                      {
+                        "properties": {
+                          "priorityClassName": {
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image~1allOf~1not~1object+object"
+                          }
+                        },
+                        "required": [
+                          "priorityClassName"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName@4"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator.image~1allOf~1not~1object+object@2"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": false
     },
     {
       "if": {
@@ -3693,6 +3752,43 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tigeraOperator": {
+            "additionalProperties": {},
+            "description": "Image and registry configuration for the tigera/operator pod.",
+            "properties": {
+              "env": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                },
+                "items": {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "properties": {
               "priorityClassName": {
                 "type": "object"
@@ -3721,99 +3817,6 @@
               }
             ],
             "description": "PriorityClassName for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tigeraOperator": {
-            "additionalProperties": {},
-            "description": "Image and registry configuration for the tigera/operator pod.",
-            "properties": {
-              "version": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "pattern": "[\\r\\n]",
-                    "type": "string"
-                  },
-                  {
-                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
-                    "type": "null"
-                  },
-                  {
-                    "pattern": "<no value>",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-1"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                      }
-                    ],
-                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
-                    "type": "string"
-                  }
-                ]
-              }
-            }
           }
         }
       }
@@ -11467,8 +11470,7 @@
       "properties": {
         "image": {},
         "tag": {}
-      },
-      "type": "object"
+      }
     },
     "certs": {
       "additionalProperties": {},

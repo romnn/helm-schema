@@ -32,10 +32,6 @@
       "condition": [
         [
           {
-            "path": "commonAnnotations",
-            "type": "truthy"
-          },
-          {
             "path": "networkPolicy.enabled",
             "type": "truthy"
           }
@@ -45,26 +41,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "commonAnnotations",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
     },
     {
       "condition": [
@@ -72,6 +49,11 @@
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
           }
         ]
       ],
@@ -79,7 +61,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
     },
     {
       "condition": [
@@ -117,7 +99,27 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "008b243970f6c699"
     },
     {
       "condition": [
@@ -155,7 +157,136 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "commonAnnotations",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "commonAnnotations",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -211,7 +342,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -226,7 +357,290 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.extraEgress",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "59dc78b6f4a01604"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternal",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "59dc78b6f4a01604"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternal",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "59dc78b6f4a01604"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.extraEgress",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.extraEgress",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -245,7 +659,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "9666c21af6a5aa1b"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -255,12 +669,8 @@
             "type": "truthy"
           },
           {
-            "path": "networkPolicy.extraEgress",
+            "path": "networkPolicy.extraIngress",
             "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
           }
         ]
       ],
@@ -268,7 +678,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "a5561e1861781461"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -280,95 +690,6 @@
           {
             "path": "networkPolicy.allowExternal",
             "type": "not"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "a5561e1861781461"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "a5561e1861781461"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.extraEgress",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.extraEgress",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
           },
           {
             "path": "commonLabels",
@@ -381,7 +702,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "db86b5df350d4961"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -391,13 +712,8 @@
             "type": "truthy"
           },
           {
-            "path": "networkPolicy.allowExternalEgress",
+            "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
           },
           {
             "alternatives": [
@@ -428,7 +744,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "db86b5df350d4961"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -438,13 +754,8 @@
             "type": "truthy"
           },
           {
-            "path": "networkPolicy.allowExternalEgress",
+            "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
           }
         ]
       ],
@@ -452,7 +763,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "db86b5df350d4961"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -462,13 +773,8 @@
             "type": "truthy"
           },
           {
-            "path": "networkPolicy.allowExternalEgress",
+            "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
           },
           {
             "path": "commonLabels",
@@ -481,7 +787,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "db86b5df350d4961"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -491,13 +797,8 @@
             "type": "truthy"
           },
           {
-            "path": "networkPolicy.allowExternalEgress",
+            "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
           },
           {
             "alternatives": [
@@ -528,7 +829,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "db86b5df350d4961"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -547,7 +848,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -562,31 +863,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -610,7 +887,31 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -630,7 +931,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -668,7 +969,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -688,7 +989,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -726,7 +1027,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -741,138 +1042,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "dfcc603aca89070f"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -891,7 +1061,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "eb22cd69a26e4354"
+      "validity": "f447c5d8b225990d"
     },
     {
       "condition": [
@@ -899,138 +1069,28 @@
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.extraIngress",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "eb22cd69a26e4354"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
           },
           {
             "path": "commonLabels",
             "schema_type": "string",
             "type": "type_is"
           }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "eb22cd69a26e4354"
-    },
-    {
-      "condition": [
+        ],
         [
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "eb22cd69a26e4354"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "eb22cd69a26e4354"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
           },
           {
             "path": "commonLabels",
             "schema_type": "string",
             "type": "not_type_is"
           }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "eb22cd69a26e4354"
-    },
-    {
-      "condition": [
+        ],
         [
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
           },
           {
             "alternatives": [
@@ -1057,11 +1117,11 @@
           }
         ]
       ],
-      "kind": "WidenedDependency",
+      "kind": "WidenedRegion",
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "eb22cd69a26e4354"
+      "validity": "008b243970f6c699"
     },
     {
       "condition": [
@@ -1076,7 +1136,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1163,127 +1223,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "dfcc603aca89070f"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -1355,7 +1295,67 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ],
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ],
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -1383,7 +1383,7 @@
       "path": [],
       "resource": null,
       "source_expr": "architecture",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -1402,7 +1402,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -1421,7 +1421,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1445,7 +1445,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1469,7 +1469,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1484,7 +1484,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1503,7 +1503,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -1522,7 +1522,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1537,7 +1537,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1561,22 +1561,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "Serialized",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -1595,7 +1580,22 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -1662,7 +1662,88 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "008b243970f6c699"
     },
     {
       "condition": [
@@ -1700,7 +1781,167 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "not_type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "eq",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "not_type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "008b243970f6c699"
     },
     {
       "condition": [
@@ -1738,7 +1979,98 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "05c4811ddd62b4b8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1794,7 +2126,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1809,7 +2141,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -1833,7 +2165,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -1852,7 +2184,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -1876,7 +2208,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -1946,7 +2278,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -1975,7 +2307,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -2022,7 +2354,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -2046,7 +2378,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -2116,7 +2448,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -2204,7 +2536,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -2233,7 +2565,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -2280,793 +2612,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "not_type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "eq",
-                  "value": null
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "not_type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "not_type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "eq",
-                  "value": null
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "not_type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -3131,7 +2677,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3155,7 +2701,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3197,7 +2743,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3216,7 +2762,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3281,7 +2827,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3364,7 +2910,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3388,7 +2934,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3430,7 +2976,461 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "not_type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "eq",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "not_type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -3445,7 +3445,22 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -3464,7 +3479,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -3488,37 +3503,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels",
-      "validity": "dfcc603aca89070f"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -3537,7 +3522,22 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -3570,22 +3570,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "Serialized",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -3604,7 +3589,22 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -3674,7 +3674,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -3698,83 +3698,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -3839,7 +3763,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -3858,7 +3782,83 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -3928,68 +3928,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -4054,7 +3993,68 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/instance",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -4078,22 +4078,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "Serialized",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -4112,7 +4097,22 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -4182,7 +4182,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -4206,83 +4206,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -4347,7 +4271,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -4366,7 +4290,83 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -4436,68 +4436,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -4562,7 +4501,68 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "commonLabels.app\\.kubernetes\\.io/name",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -4595,7 +4595,7 @@
       "path": [],
       "resource": null,
       "source_expr": "fullnameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -4650,7 +4650,7 @@
       "path": [],
       "resource": null,
       "source_expr": "fullnameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -4669,7 +4669,7 @@
       "path": [],
       "resource": null,
       "source_expr": "fullnameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5028,7 +5028,7 @@
       },
       "source_expr": "fullnameOverride",
       "stringified": true,
-      "validity": "9666c21af6a5aa1b"
+      "validity": "f447c5d8b225990d"
     },
     {
       "condition": [
@@ -5043,7 +5043,7 @@
       "path": [],
       "resource": null,
       "source_expr": "master.containerPorts.redis",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5067,7 +5067,7 @@
       "path": [],
       "resource": null,
       "source_expr": "master.containerPorts.redis",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -5082,7 +5082,7 @@
       "path": [],
       "resource": null,
       "source_expr": "master.containerPorts.redis",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5106,7 +5106,7 @@
       "path": [],
       "resource": null,
       "source_expr": "master.containerPorts.redis",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -5121,7 +5121,7 @@
       "path": [],
       "resource": null,
       "source_expr": "master.containerPorts.redis",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5145,7 +5145,7 @@
       "path": [],
       "resource": null,
       "source_expr": "master.containerPorts.redis",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -5164,7 +5164,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.containerPorts.http",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -5183,7 +5183,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.containerPorts.http",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -5202,7 +5202,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.containerPorts.http",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -5217,7 +5217,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.enabled",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -5262,7 +5262,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5290,26 +5290,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "nameOverride",
-            "type": "default"
-          }
-        ]
-      ],
-      "kind": "Scalar",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -5332,7 +5313,26 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "nameOverride",
+            "type": "default"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -5361,7 +5361,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -5380,7 +5380,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5404,22 +5404,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "Serialized",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -5438,7 +5423,22 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -5507,7 +5507,22 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -5545,7 +5560,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -5583,7 +5598,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -5639,7 +5654,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -5654,7 +5669,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -5681,7 +5696,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5704,177 +5719,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "a5561e1861781461"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -5931,6 +5776,176 @@
           {
             "path": "commonLabels",
             "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "602f0bc17bc0f190"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.allowExternalEgress",
+            "type": "not"
+          },
+          {
+            "path": "architecture",
+            "type": "eq",
+            "value": "replication"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
             "type": "not_type_is"
           },
           {
@@ -5944,7 +5959,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -6032,7 +6047,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -6061,7 +6076,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -6108,354 +6123,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "not_type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "eq",
-                  "value": null
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "not_type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "dfcc603aca89070f"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -6520,7 +6188,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6544,7 +6212,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6586,7 +6254,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6605,7 +6273,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6670,7 +6338,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6753,7 +6421,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6777,7 +6445,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -6819,7 +6487,339 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "not_type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "eq",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "yaml_flow_stable",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "object",
+            "type": "not_type_is"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -6834,7 +6834,22 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "3abdfe4a00296327"
+      "validity": "008b243970f6c699"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "05c4811ddd62b4b8"
     },
     {
       "condition": [
@@ -6857,7 +6872,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -6881,37 +6896,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "db86b5df350d4961"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "ded5778236a12972"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "dfcc603aca89070f"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -6930,7 +6915,22 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -7224,7 +7224,7 @@
       },
       "source_expr": "namespaceOverride",
       "stringified": true,
-      "validity": "9666c21af6a5aa1b"
+      "validity": "f447c5d8b225990d"
     },
     {
       "condition": [
@@ -7239,7 +7239,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.allowExternal",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -7254,7 +7254,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.allowExternalEgress",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -7286,7 +7286,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -7309,7 +7309,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -7337,7 +7337,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -7360,7 +7360,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -7388,7 +7388,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -7407,7 +7407,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -7430,7 +7430,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraEgress",
-      "validity": "db86b5df350d4961"
+      "validity": "602f0bc17bc0f190"
     },
     {
       "condition": [
@@ -7449,7 +7449,22 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraIngress",
-      "validity": "9666c21af6a5aa1b"
+      "validity": "f447c5d8b225990d"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "networkPolicy.extraIngress",
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7468,41 +7483,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraIngress",
-      "validity": "9666c21af6a5aa1b"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "networkPolicy.extraIngress",
-      "validity": "eb22cd69a26e4354"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.extraIngress",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "networkPolicy.extraIngress",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7526,7 +7507,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraIngress",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7550,7 +7531,26 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraIngress",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "networkPolicy.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "networkPolicy.extraIngress",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "networkPolicy.extraIngress",
+      "validity": "f447c5d8b225990d"
     },
     {
       "condition": [
@@ -7569,7 +7569,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.extraIngress",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7592,7 +7592,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7611,7 +7611,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7637,7 +7637,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7660,7 +7660,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7687,7 +7687,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7714,7 +7714,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7737,7 +7737,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7760,7 +7760,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7786,7 +7786,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7809,7 +7809,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7836,7 +7836,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSPodMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7863,7 +7863,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.ingressNSPodMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7882,7 +7882,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.allowExternal",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7909,7 +7909,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7932,7 +7932,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7962,7 +7962,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -7989,7 +7989,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8020,7 +8020,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8051,7 +8051,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8078,7 +8078,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8105,7 +8105,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8135,7 +8135,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8162,7 +8162,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSPodMatchLabels",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8193,7 +8193,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSPodMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8224,7 +8224,7 @@
       "path": [],
       "resource": null,
       "source_expr": "networkPolicy.metrics.ingressNSPodMatchLabels.*",
-      "validity": "eb22cd69a26e4354"
+      "validity": "ab320ea516a56e1c"
     },
     {
       "condition": [
@@ -8243,7 +8243,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.containerPorts.sentinel",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -8271,7 +8271,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.containerPorts.sentinel",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -8290,7 +8290,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.containerPorts.sentinel",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -8318,7 +8318,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.containerPorts.sentinel",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -8337,7 +8337,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.containerPorts.sentinel",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -8365,7 +8365,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.containerPorts.sentinel",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     },
     {
       "condition": [
@@ -8380,7 +8380,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.enabled",
-      "validity": "a5561e1861781461"
+      "validity": "59dc78b6f4a01604"
     },
     {
       "condition": [
@@ -8404,7 +8404,7 @@
       "path": [],
       "resource": null,
       "source_expr": "sentinel.enabled",
-      "validity": "ded5778236a12972"
+      "validity": "adcefb7645e294d8"
     }
   ],
   "version": 3
