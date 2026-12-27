@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use helm_schema_core::{Guard, Predicate, PredicateKind, PredicateMemo, Validity, ValuesPath};
 
 use super::super::Arena;
-use super::super::validity::predicate_has_each_member;
+use super::super::validity::predicate_about_one_round;
 
 /// `prefix ∧ survival`, stated in `chain` where one is given.
 pub(super) fn extend(
@@ -23,7 +23,7 @@ pub(super) fn extend(
     let Some(arena) = chain.filter(|_| {
         *prefix != Predicate::False
             && survival != Predicate::False
-            && !predicate_has_each_member(&survival)
+            && !predicate_about_one_round(&survival)
     }) else {
         return memo.normalize(Predicate::all(vec![prefix.clone(), survival]));
     };

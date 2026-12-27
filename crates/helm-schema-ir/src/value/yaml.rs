@@ -1875,7 +1875,7 @@ impl FilePlacement {
 fn pack_invalid_proofs(raw_proofs: Vec<Predicate>, memo: &PredicateMemo) -> Vec<Predicate> {
     let (of_members, of_document) = raw_proofs
         .into_iter()
-        .partition(super::validity::predicate_has_each_member);
+        .partition(super::validity::predicate_about_one_round);
     let mut packed = join_compact_proofs(of_document, memo);
     packed.extend(join_compact_proofs(of_members, memo));
     packed
@@ -3183,13 +3183,6 @@ fn lexical_range_key(node: &ValueNode) -> Option<&ValuesPath> {
     Some(path)
 }
 
-fn guard_has_each_member(predicate: &Predicate) -> bool {
-    predicate.value_paths().iter().any(|path| {
-        path.segments()
-            .any(helm_schema_core::Segment::is_each_member)
-    })
-}
-
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct BufferContext {
     graph: *const TextBuffer,
@@ -3594,7 +3587,7 @@ impl<'a> LexicalTransfers<'a> {
                 self.transformed(value, plan.source_start, &inner, memo)
             };
             if let Some(guard) = sub.get(&plan.source_end)
-                && !guard_has_each_member(guard)
+                && !super::validity::predicate_about_one_round(guard)
             {
                 quoted::merge(&mut states, plan.target_end, guard.clone(), memo);
             }
@@ -4257,7 +4250,7 @@ impl<'a> LexicalTransfers<'a> {
                     }
                     let sub = self.transfer_buffer(buffer, plan.source_start, &inner, memo);
                     if let Some(guard) = sub.get(&plan.source_end)
-                        && !guard_has_each_member(guard)
+                        && !super::validity::predicate_about_one_round(guard)
                     {
                         quoted::merge(&mut states, plan.target_end, guard.clone(), memo);
                     }
@@ -4265,24 +4258,34 @@ impl<'a> LexicalTransfers<'a> {
             }
             states
         } else {
-            let mut states = BTreeMap::from([(state, Predicate::True)]);
-            for node in &buffer.parts {
-                if self.remaining == 0 {
-                    states.retain(|state, _| state.is_absorbing());
-                    break;
-                }
-                self.remaining -= 1;
-                states = quoted::compose(
-                    states,
-                    |start| self.part(node.content(), start, transforms, memo),
-                    memo,
-                );
-            }
-            states
+            self.transfer_parts(buffer, state, transforms, memo)
         };
         if self.remaining > 0 {
             self.buffers
                 .insert(key, (Rc::clone(buffer), states.clone()));
+        }
+        states
+    }
+
+    fn transfer_parts(
+        &mut self,
+        buffer: &TextBuffer,
+        state: LexicalState,
+        transforms: &[super::relationship::TextTransform],
+        memo: &PredicateMemo,
+    ) -> States {
+        let mut states = BTreeMap::from([(state, Predicate::True)]);
+        for node in &buffer.parts {
+            if self.remaining == 0 {
+                states.retain(|state, _| state.is_absorbing());
+                break;
+            }
+            self.remaining -= 1;
+            states = quoted::compose(
+                states,
+                |start| self.part(node.content(), start, transforms, memo),
+                memo,
+            );
         }
         states
     }
@@ -4405,7 +4408,23 @@ impl<'a> LexicalTransfers<'a> {
                     quoted::literal(BTreeMap::from([(state, Predicate::True)]), &text, memo)
                 })
             }
-            TextPart::Unknown(_) | TextPart::Repeat(_) => States::new(),
+            TextPart::Unknown(_) => States::new(),
+            TextPart::Repeat(repeat) => {
+                // Zero copies leave the reader where it started. Each possible
+                // iteration, including one ending in break, must do the same.
+                let mut guards = Vec::new();
+                for body in repeat.bodies.iter().chain(&repeat.breaks) {
+                    let mut ends = self.transfer_parts(body, state, transforms, memo);
+                    let Some(guard) = ends.remove(&state) else {
+                        return States::new();
+                    };
+                    if super::validity::predicate_about_one_round(&guard) {
+                        return States::new();
+                    }
+                    guards.push(guard);
+                }
+                States::from([(state, memo.normalize(Predicate::all(guards)))])
+            }
             TextPart::Select { decision, yes, no } => {
                 let branches =
                     [yes, no].map(|branch| self.transfer_buffer(branch, state, transforms, memo));
@@ -4677,7 +4696,7 @@ fn close_quoted_boundary(
         owned,
         selections,
         span,
-        super::validity::predicate_has_each_member(preserved),
+        super::validity::predicate_about_one_round(preserved),
     );
     let QuotedState {
         prefix: doc_prefix,
@@ -6614,11 +6633,8 @@ fn span_non_whitespace(
     Predicate::Or(guards).normalize_boolean()
 }
 
-fn drop_each_member_predicate(predicate: Predicate) -> Predicate {
-    if predicate.value_paths().iter().any(|path| {
-        path.segments()
-            .any(helm_schema_core::Segment::is_each_member)
-    }) {
+fn drop_one_round_predicate(predicate: Predicate) -> Predicate {
+    if super::validity::predicate_about_one_round(&predicate) {
         Predicate::False
     } else {
         predicate
@@ -6630,9 +6646,9 @@ fn select_non_whitespace(decision: &FrozenTest, yes: Predicate, no: Predicate) -
         return yes;
     }
     let when_true =
-        drop_each_member_predicate(super::validity::under_approximate(&decision.when_true));
+        drop_one_round_predicate(super::validity::under_approximate(&decision.when_true));
     let when_false =
-        drop_each_member_predicate(super::validity::under_approximate(&decision.when_false));
+        drop_one_round_predicate(super::validity::under_approximate(&decision.when_false));
     Predicate::Or(vec![
         Predicate::all(vec![yes.clone(), no.clone()]),
         Predicate::all(vec![when_true, yes]),
@@ -6852,7 +6868,7 @@ fn input_starts_content(path: &ValuesPath, marker_risk: bool) -> Predicate {
             templated: false,
         }));
     }
-    drop_each_member_predicate(Predicate::Or(present))
+    drop_one_round_predicate(Predicate::Or(present))
 }
 
 /// Where `toYaml` certainly prints content: only a string can print nothing but a removed marker.
@@ -6868,7 +6884,7 @@ fn yaml_non_whitespace(value: &super::Value, depth: usize) -> Predicate {
         );
     }
     if let Some(path) = value.identity() {
-        return drop_each_member_predicate(
+        return drop_one_round_predicate(
             Predicate::from(Guard::TypeIs {
                 path: path.clone(),
                 schema_type: "string".to_owned(),

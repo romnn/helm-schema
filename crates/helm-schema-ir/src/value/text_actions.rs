@@ -2295,19 +2295,16 @@ impl<'a> Query<'a> {
                 .chain(break_shapes.iter())
                 .map(|s| s.starts.clone()),
         );
-        // Distinct iterations can read distinct wildcard members, so only form a disjunctive
-        // `!(ends) || !(starts)` boundary check when neither side holds a wildcard; otherwise
-        // require `!(ends) && !(starts)` (unless either side is identically false).
+        // Distinct rounds can read distinct loop members or keys, so only form a disjunctive
+        // `!(ends) || !(starts)` boundary check when neither side speaks about a single round;
+        // otherwise require `!(ends) && !(starts)` (unless either side is identically false).
         let boundary = if body_ends == truth(false) || any_starts == truth(false) {
             truth(false)
         } else {
-            let has_wildcard = |cond: &TruthCondition| {
-                cond.when_false_with_memo(self.memo)
-                    .value_paths()
-                    .iter()
-                    .any(|p| p.segments().any(helm_schema_core::Segment::is_each_member))
+            let about_one_round = |cond: &TruthCondition| {
+                super::validity::predicate_about_one_round(&cond.when_false_with_memo(self.memo))
             };
-            if has_wildcard(&body_ends) || has_wildcard(&any_starts) {
+            if about_one_round(&body_ends) || about_one_round(&any_starts) {
                 self.any([body_ends.clone(), any_starts.clone()])
             } else {
                 self.all([body_ends.clone(), any_starts.clone()])

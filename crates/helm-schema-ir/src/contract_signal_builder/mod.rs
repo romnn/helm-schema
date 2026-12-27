@@ -135,17 +135,10 @@ fn single_trailing_each_member_prefix(path: &ValuesPath) -> Option<ValuesPath> {
     ))
 }
 
-fn predicate_has_each_member(predicate: &Predicate) -> bool {
-    predicate.value_paths().iter().any(|path| {
-        path.segments()
-            .any(helm_schema_core::Segment::is_each_member)
-    })
-}
-
 fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> {
     use helm_schema_core::PredicateKind;
 
-    if !predicate_has_each_member(predicate) {
+    if !crate::value::validity::predicate_about_one_round(predicate) {
         return Some((predicate.clone(), true));
     }
     match predicate.kind() {

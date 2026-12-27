@@ -5601,3 +5601,209 @@ fn optional_lines_in_a_helper_keep_the_next_field() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// A loop can stay inside one argument or start a new document on a later
+/// iteration. In the second document the same line is a string in a map.
+#[test]
+fn the_field_after_a_loop_on_one_line() -> eyre::Result<()> {
+    let defaults = json!({"copies":2, "word":"node"});
+    let moved =
+        "\"\n---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: other}\ndata:\n  label: \"";
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        (
+            "no copies".to_owned(),
+            json!({"copies":0,"third":"later"}),
+            false,
+        ),
+        ("two copies".to_owned(), json!({"third":"later"}), false),
+        (
+            "descending".to_owned(),
+            json!({"copies":-2,"third":"later"}),
+            false,
+        ),
+    ];
+    let argument = |text: &str| pod_with(&format!("      args:\n        - {text}\n"), "");
+    let plain = argument("{{ range $i := until (int .Values.copies) }}node-{{ $i }} {{ end }}end");
+    check_law("plain", &plain, &defaults, &cases)?;
+    cases.push((
+        "second document".to_owned(),
+        json!({"word":moved,"third":"later"}),
+        true,
+    ));
+    for (name, line) in [
+        (
+            "loop",
+            r#""{{ range $i := until (int .Values.copies) }}{{ if $i }}{{ $.Values.word }}{{ end }}node-{{ $i }} {{ end }}""#,
+        ),
+        (
+            "last line",
+            r#""{{ range $i := until (int .Values.copies) }}{{ if $i }}{{ $.Values.word }}{{ break }}{{ end }}node-{{ $i }} {{ end }}""#,
+        ),
+    ] {
+        check_law(name, &argument(line), &defaults, &cases)?;
+    }
+
+    check_map_key_loop_recovery()?;
+    check_map_key_loop_checks_kept(&argument)?;
+    Ok(())
+}
+
+/// A key test speaks about one round of a map loop, not every round: a later sorted key can
+/// restore valid plain or double-quoted text on the same line.
+fn check_map_key_loop_recovery() -> eyre::Result<()> {
+    let empty_items = json!({"items": {}});
+    for (label, test, items) in [
+        (
+            "plain map key eq",
+            r#"eq $k "good""#,
+            json!({"good": 1, "other": 2}),
+        ),
+        (
+            "plain map key prefix",
+            r#"hasPrefix "a" $k"#,
+            json!({"alpha": 1, "zeta": 2}),
+        ),
+    ] {
+        let chart = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+            data:
+              a: foo:{{{{ range $k, $v := .Values.items }}}}{{{{ if {test} }}}}bar:{{{{ else }}}}ok{{{{ end }}}}{{{{ else }}}}ok{{{{ end }}}} end
+        "};
+        check_law(
+            label,
+            &chart,
+            &empty_items,
+            &[
+                ("defaults".to_owned(), json!({}), true),
+                (
+                    "later key restores".to_owned(),
+                    json!({"items": items}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    for (label, test, items) in [
+        (
+            "quoted map key eq",
+            r#"eq $k "good""#,
+            json!({"good": 1, "other": 2}),
+        ),
+        (
+            "quoted map key ne",
+            r#"ne $k "zeta""#,
+            json!({"alpha": 1, "zeta": 2}),
+        ),
+        (
+            "quoted map key prefix",
+            r#"hasPrefix "a" $k"#,
+            json!({"alpha": 1, "zeta": 2}),
+        ),
+        (
+            "quoted map key match",
+            r#"regexMatch "^a" $k"#,
+            json!({"alpha": 1, "zeta": 2}),
+        ),
+    ] {
+        let chart = formatdoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+            data:
+              a: "\{{{{ range $k, $v := .Values.items }}}}{{{{ if {test} }}}}n\{{{{ else }}}}n{{{{ end }}}}{{{{ else }}}}n{{{{ end }}}}"
+        "#};
+        check_law(
+            label,
+            &chart,
+            &empty_items,
+            &[
+                ("defaults".to_owned(), json!({}), true),
+                (
+                    "later key restores".to_owned(),
+                    json!({"items": items}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// A key test inside an inline or multi-line map loop must not erase checks on later fields or
+/// earlier text on the same line when the map uses defaults, is empty, or is null.
+fn check_map_key_loop_checks_kept(argument: &dyn Fn(&str) -> String) -> eyre::Result<()> {
+    let map_defaults = json!({"items": {"good": 1}, "word": "node"});
+    let map_cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        (
+            "default map bad third".to_owned(),
+            json!({"third": "later"}),
+            false,
+        ),
+        (
+            "empty map bad third".to_owned(),
+            json!({"items": {}, "third": "later"}),
+            false,
+        ),
+        (
+            "null map bad third".to_owned(),
+            json!({"items": null, "third": "later"}),
+            false,
+        ),
+    ];
+    for (label, test) in [
+        ("after map loop eq", r#"eq $k "good""#),
+        ("after map loop ne", r#"ne $k "bad""#),
+        ("after map loop prefix", r#"hasPrefix "good" $k"#),
+        ("after map loop match", r#"regexMatch "^good" $k"#),
+    ] {
+        let line = format!(
+            r#""{{{{ range $k, $v := .Values.items }}}}{{{{ if {test} }}}}ok {{{{ else }}}}{{{{ $.Values.word }}}} {{{{ end }}}}{{{{ end }}}}""#
+        );
+        check_law(label, &argument(&line), &map_defaults, &map_cases)?;
+    }
+    let multiline_map = pod_with(
+        concat!(
+            "      env:\n",
+            "        {{- range $k, $v := .Values.items }}\n",
+            "        - name: {{ $k }}\n",
+            "          value: \"{{ if eq $k \"good\" }}ok{{ else }}bad\"{{ end }}\"\n",
+            "        {{- end }}\n",
+        ),
+        "",
+    );
+    check_law(
+        "after multi-line map loop",
+        &multiline_map,
+        &map_defaults,
+        &map_cases,
+    )?;
+
+    let same_line_map = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        data:
+          a: "{{ .Values.x }}{{ range $k, $v := .Values.items }}{{ if eq $k "good" }}"\{{ else }}n{{ end }}{{ end }}"
+    "#};
+    check_law(
+        "same line before map loop",
+        same_line_map,
+        &json!({"x": "ok", "items": {}}),
+        &[
+            ("defaults".to_owned(), json!({}), true),
+            (
+                "trailing backslash with empty map".to_owned(),
+                json!({"x": "a\\", "items": {}}),
+                false,
+            ),
+        ],
+    )?;
+    Ok(())
+}

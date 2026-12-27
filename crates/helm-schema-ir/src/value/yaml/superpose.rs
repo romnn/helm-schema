@@ -1676,8 +1676,8 @@ impl SuperposeWalker<'_, '_> {
         if *unknown_guard == Predicate::False {
             return true;
         }
-        if super::super::validity::predicate_has_each_member(ambient)
-            || super::super::validity::predicate_has_each_member(unknown_guard)
+        if super::super::validity::predicate_about_one_round(ambient)
+            || super::super::validity::predicate_about_one_round(unknown_guard)
         {
             return false;
         }

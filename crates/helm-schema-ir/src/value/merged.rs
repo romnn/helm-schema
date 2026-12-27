@@ -1021,20 +1021,15 @@ fn contexts(
     Some(contexts)
 }
 
-/// Collects the certified decisions that read no member wildcard; false past the bound.
+/// Collects the certified decisions that do not speak about a single loop round; false past the
+/// bound.
 fn context_decisions<'v>(value: &'v Value, found: &mut Vec<&'v FrozenTest>) -> bool {
     let ValueNode::Select { decision, yes, no } = value.node.as_ref() else {
         return true;
     };
     if let Some([on, off]) = decision.certified_guards()
-        && !on
-            .value_paths()
-            .iter()
-            .chain(&off.value_paths())
-            .any(|path| {
-                path.segments()
-                    .any(helm_schema_core::Segment::is_each_member)
-            })
+        && !super::validity::predicate_about_one_round(on)
+        && !super::validity::predicate_about_one_round(off)
         && !found.iter().any(|known| known.id == decision.id)
     {
         if found.len() == MAX_CONTEXT_DECISIONS {

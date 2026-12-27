@@ -1710,14 +1710,15 @@ pub(crate) fn under_approximate(predicate: &Predicate) -> Predicate {
     approx_with_polarity(predicate, false, None, &mut cache)
 }
 
-/// Under-approximation of `predicate` with neither `Approximate` nodes nor `EachMember`
-/// wildcards outside `bound_collections` (`result ⇒ predicate` for every member instantiation).
+/// Under-approximation of `predicate` with neither `Approximate` nodes nor single-round
+/// conditions (`EachMember` paths or `RangeKey*` tests) outside `bound_collections`
+/// (`result ⇒ predicate` for every member instantiation).
 pub(crate) fn under_approximate_unbound_wildcards(
     predicate: &Predicate,
     bound_collections: &BTreeSet<ValuesPath>,
 ) -> Predicate {
     if !predicate.contains_approximation()
-        && !predicate_has_unbound_each_member(predicate, bound_collections)
+        && !predicate_has_unbound_one_round(predicate, Some(bound_collections))
     {
         return predicate.clone();
     }
@@ -1725,11 +1726,10 @@ pub(crate) fn under_approximate_unbound_wildcards(
     approx_with_polarity(predicate, false, Some(bound_collections), &mut cache)
 }
 
-pub(crate) fn predicate_has_each_member(predicate: &Predicate) -> bool {
-    predicate.value_paths().iter().any(|path| {
-        path.segments()
-            .any(helm_schema_core::Segment::is_each_member)
-    })
+/// Whether `predicate` speaks about a single round of a loop: it mentions an each-member path or a
+/// range-key condition anywhere in the formula.
+pub(crate) fn predicate_about_one_round(predicate: &Predicate) -> bool {
+    predicate_has_unbound_one_round(predicate, None)
 }
 
 /// Collects every collection path bound positively by `Guard::Range` in `predicate`.
@@ -1774,8 +1774,13 @@ fn collect_positive_range_collections(
 
 fn path_has_unbound_each_member(
     path: &ValuesPath,
-    bound_collections: &BTreeSet<ValuesPath>,
+    bound_collections: Option<&BTreeSet<ValuesPath>>,
 ) -> bool {
+    let Some(bound_collections) = bound_collections else {
+        return path
+            .segments()
+            .any(helm_schema_core::Segment::is_each_member);
+    };
     let segments = path.segments().collect::<Vec<_>>();
     for (idx, segment) in segments.iter().enumerate() {
         if segment.is_each_member() {
@@ -1795,14 +1800,110 @@ fn path_has_unbound_each_member(
     false
 }
 
-fn predicate_has_unbound_each_member(
-    predicate: &Predicate,
-    bound_collections: &BTreeSet<ValuesPath>,
+fn guard_speaks_about_one_round(
+    guard: &Guard,
+    bound_collections: Option<&BTreeSet<ValuesPath>>,
 ) -> bool {
-    predicate
-        .value_paths()
-        .iter()
-        .any(|path| path_has_unbound_each_member(path, bound_collections))
+    match guard {
+        Guard::RangeKeyPrefix { path, prefix: _ }
+        | Guard::RangeKeyEquals { path, key: _ }
+        | Guard::RangeKeyMatches { path, pattern: _ } => {
+            bound_collections.is_none_or(|bound| !bound.contains(path))
+                || path_has_unbound_each_member(path, bound_collections)
+        }
+        Guard::AnyOf { alternatives } => alternatives.iter().any(|branch| {
+            branch
+                .iter()
+                .any(|inner| guard_speaks_about_one_round(inner, bound_collections))
+        }),
+        Guard::Or { paths } => paths
+            .iter()
+            .any(|path| path_has_unbound_each_member(path, bound_collections)),
+        Guard::Truthy { path }
+        | Guard::Not { path }
+        | Guard::Eq { path, value: _ }
+        | Guard::NotEq { path, value: _ }
+        | Guard::Absent { path }
+        | Guard::MatchesPattern {
+            path,
+            pattern: _,
+            templated: _,
+        }
+        | Guard::MatchesValue { path, pattern: _ }
+        | Guard::CollectionPattern {
+            path,
+            domain: _,
+            quantifier: _,
+            pattern: _,
+        }
+        | Guard::NotMatchesPattern { path, pattern: _ }
+        | Guard::Range { path }
+        | Guard::With { path }
+        | Guard::Default { path }
+        | Guard::TypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::NotTypeIs {
+            path,
+            schema_type: _,
+        }
+        | Guard::IntGt { path, bound: _ }
+        | Guard::IntLt { path, bound: _ }
+        | Guard::AtMostOneMember { path }
+        | Guard::MinMembers { path, bound: _ }
+        | Guard::HasKey { path, key: _ }
+        | Guard::NotHasKey { path, key: _ }
+        | Guard::ContainsEquals { path, value: _ }
+        | Guard::ContainsMemberEquals {
+            path,
+            member: _,
+            value: _,
+        }
+        | Guard::ContainsTruthyMember { path, member: _ } => {
+            path_has_unbound_each_member(path, bound_collections)
+        }
+        Guard::Validity(_) => false,
+    }
+}
+
+fn predicate_has_unbound_one_round(
+    predicate: &Predicate,
+    bound_collections: Option<&BTreeSet<ValuesPath>>,
+) -> bool {
+    fn walk(
+        predicate: &Predicate,
+        bound_collections: Option<&BTreeSet<ValuesPath>>,
+        visited: &mut Option<AHashSet<usize>>,
+    ) -> bool {
+        if let Some(seen) = visited.as_mut()
+            && !seen.insert(predicate.node_id())
+        {
+            return false;
+        }
+        match predicate.kind() {
+            PredicateKind::True | PredicateKind::False => false,
+            PredicateKind::Guard(guard) => guard_speaks_about_one_round(guard, bound_collections),
+            PredicateKind::Approximate {
+                marker: _,
+                paths,
+                role: _,
+                sound_subset,
+            } => {
+                paths
+                    .iter()
+                    .any(|path| path_has_unbound_each_member(path, bound_collections))
+                    || sound_subset.is_some_and(|subset| walk(subset, bound_collections, visited))
+            }
+            PredicateKind::Not(inner) => walk(inner, bound_collections, visited),
+            PredicateKind::And(items) | PredicateKind::Or(items) => items
+                .iter()
+                .any(|item| walk(item, bound_collections, visited)),
+        }
+    }
+
+    let mut visited = (predicate.syntax_size() > 32).then(AHashSet::new);
+    walk(predicate, bound_collections, &mut visited)
 }
 
 fn approx_with_polarity(
@@ -1818,9 +1919,9 @@ fn approx_with_polarity(
     let resolved = match predicate.kind() {
         PredicateKind::True => Predicate::True,
         PredicateKind::False => Predicate::False,
-        PredicateKind::Guard(_) => {
+        PredicateKind::Guard(guard) => {
             if let Some(bound) = bound_collections
-                && predicate_has_unbound_each_member(predicate, bound)
+                && guard_speaks_about_one_round(guard, Some(bound))
             {
                 if over {
                     Predicate::True

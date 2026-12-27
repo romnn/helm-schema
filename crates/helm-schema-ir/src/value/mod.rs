@@ -54,7 +54,7 @@ mod text_dag;
 mod text_prefix;
 mod tpl_memo;
 pub(crate) mod use_policy;
-mod validity;
+pub(crate) mod validity;
 mod window_exits;
 mod work;
 #[cfg(test)]
