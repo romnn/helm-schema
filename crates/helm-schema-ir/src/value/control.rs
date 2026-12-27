@@ -613,6 +613,7 @@ fn described_range_key(state: &State, collection: &Value, key: Value) -> Value {
 }
 
 impl Executor<'_> {
+    #[cfg(test)]
     pub(super) fn body(&self, source: &str, path: Option<&str>, state: State) -> Vec<Exit> {
         let source = self.db.parsed_source(source, path, path.unwrap_or("gotpl"));
         self.parsed_body(&source.root, state)

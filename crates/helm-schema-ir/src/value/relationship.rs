@@ -275,9 +275,6 @@ pub(super) enum ValueOperation {
     Item(Option<usize>),
     Copy,
     Pick(BTreeSet<String>),
-    Merge {
-        overwrite: bool,
-    },
     SequenceParts(SequencePartsPreservation),
     /// Contents of an anonymous value produced by merging `derivation.source` (frozen before
     /// the merge); sound as long as the merged value's reachable subtree is unchanged since
@@ -324,9 +321,7 @@ impl ValueOperation {
             Self::Item(_) => lost!(flat Index),
             Self::Copy => lost!(flat DeepCopy),
             Self::Pick(_) => lost!(flat PickOmit),
-            Self::Merge { overwrite: _ } | Self::MergedParts { post_heap: _ } => {
-                lost!(flat Merge)
-            }
+            Self::MergedParts { post_heap: _ } => lost!(flat Merge),
             Self::JoinedParts {
                 join_id: _,
                 unknown_writes: _,
@@ -1019,14 +1014,6 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         (!self.charge(cost)).then_some(lost!(PlacementBudget, PlacementWork))
     }
 
-    pub(super) fn node_value(
-        &mut self,
-        value: &'a Value,
-        heap: &'a Rc<HeapVersion>,
-        members: &[String],
-    ) -> Relationships<'a> {
-        self.node(value, heap, members, 0)
-    }
     /// An empty member path requests the whole payload, including explicit surviving fields.
     #[tracing::instrument(skip_all, level = "debug", name = "input_relationship")]
     pub(crate) fn value(
@@ -2004,33 +1991,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if let ValueOperation::Member(key) = &derivation.operation {
             requested.insert(0, key.clone());
         }
-        let mut view = if let ValueOperation::Merge { overwrite: _ } = derivation.operation {
-            let mut view = Relationships::lost(lost!(flat Merge));
-            if let ValueNode::Leaf(Leaf {
-                datum: Datum::Sequence(sequence),
-                origin: _,
-            }) = derivation.source.value.node.as_ref()
-                && let Some(arguments) = sequence.items()
-            {
-                for argument in arguments {
-                    if !self.charge(1) {
-                        break;
-                    }
-                    let operand =
-                        self.node(argument, &derivation.source.heap, &requested, depth + 1);
-                    view.known.extend(operand.known);
-                    view.join_lost(operand.lost);
-                }
-            }
-            view
-        } else {
-            self.node(
-                &derivation.source.value,
-                &derivation.source.heap,
-                &requested,
-                depth + 1,
-            )
-        };
+        let mut view = self.node(
+            &derivation.source.value,
+            &derivation.source.heap,
+            &requested,
+            depth + 1,
+        );
         if matches!(derivation.operation, ValueOperation::Member(_))
             || derivation.operation == ValueOperation::Copy && matches!(datum, Datum::Unknown(_))
         {
@@ -3039,7 +3005,7 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
                 types: super::TypeCoverage::Scalar(go_type),
                 aliases: _,
             }) => Some(match go_type {
-                super::ScalarType::Complex128 | super::ScalarType::Invalid => false,
+                super::ScalarType::Invalid => false,
                 super::ScalarType::Float64 => value.constant().is_some(),
                 super::ScalarType::Nil
                 | super::ScalarType::Bool
@@ -3246,7 +3212,6 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::DecodedMember(_)
                 | ValueOperation::SplitSegment(_)
                 | ValueOperation::Pick(_)
-                | ValueOperation::Merge { overwrite: _ }
                 | ValueOperation::SequenceParts(_)
                 | ValueOperation::MergedParts { post_heap: _ }
                 | ValueOperation::JoinedParts {
@@ -3387,6 +3352,7 @@ impl MemberPresence {
     }
 }
 
+#[cfg(test)]
 pub(crate) struct MemberView<'a> {
     pub(crate) relationships: Relationships<'a>,
     pub(crate) presence: MemberPresence,
@@ -3400,6 +3366,7 @@ struct MemberKey {
 }
 
 impl<'a> RelationshipQuery<'a, '_> {
+    #[cfg(test)]
     pub(crate) fn member(&mut self, value: &'a FrozenValue, members: &[String]) -> MemberView<'a> {
         let relationships = self.value(value, members);
         let presence = self.presence_node(&value.value, &value.heap, members, false, false, 0);
@@ -3407,6 +3374,14 @@ impl<'a> RelationshipQuery<'a, '_> {
             relationships,
             presence,
         }
+    }
+
+    pub(crate) fn member_presence(
+        &mut self,
+        value: &'a FrozenValue,
+        members: &[String],
+    ) -> MemberPresence {
+        self.presence_node(&value.value, &value.heap, members, false, false, 0)
     }
 
     fn node_key(&self, value: &Value, heap: &HeapVersion, members: &[String]) -> NodeKey {
@@ -3801,7 +3776,6 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::Join { separator: _ }
         | ValueOperation::DecodedMember(_)
-        | ValueOperation::Merge { overwrite: _ }
         | ValueOperation::SequenceParts(_)
         | ValueOperation::MergedParts { post_heap: _ }
         | ValueOperation::JoinedParts {
@@ -4106,7 +4080,6 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::Item(_)
             | ValueOperation::Copy
             | ValueOperation::Pick(_)
-            | ValueOperation::Merge { overwrite: _ }
             | ValueOperation::MergedParts { post_heap: _ }
             | ValueOperation::JoinedParts {
                 join_id: _,

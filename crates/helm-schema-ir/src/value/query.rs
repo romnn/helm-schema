@@ -3396,7 +3396,7 @@ fn runtime_type(value: &Value, remaining: &mut usize) -> super::kinds::GoType {
                 ScalarType::Int64 => GoType::Int64,
                 ScalarType::Uint64 => GoType::Uint64,
                 ScalarType::Float64 => GoType::Float64,
-                ScalarType::Uint8 | ScalarType::Complex128 => GoType::Unknown,
+                ScalarType::Uint8 => GoType::Unknown,
             },
             Datum::Map { view, target: _ } => super::hosts::go_type(*view),
             Datum::Sequence(_) | Datum::Strings(_) => GoType::Slice,
@@ -3427,7 +3427,7 @@ impl ScalarType {
             Self::Int64 => GoType::Int64,
             Self::Uint64 => GoType::Uint64,
             Self::Float64 => GoType::Float64,
-            Self::Uint8 | Self::Complex128 => GoType::Unknown,
+            Self::Uint8 => GoType::Unknown,
         }
     }
 }
@@ -3859,6 +3859,7 @@ impl State {
         })
     }
 
+    #[cfg(test)]
     pub(super) fn untouched_child_identity(&self, value: &Value, key: &str) -> Option<ValuesPath> {
         let value = self.consumed_for_field(value, key);
         if matches!(

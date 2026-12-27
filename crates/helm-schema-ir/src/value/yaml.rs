@@ -842,8 +842,8 @@ impl<'a> PlacedDocument<'a> {
             alternatives
                 .into_iter()
                 .map(|(condition, value)| {
-                    let view = query.member(value, &[key.to_owned()]);
-                    Predicate::all(vec![condition, view.presence.absent])
+                    let presence = query.member_presence(value, &[key.to_owned()]);
+                    Predicate::all(vec![condition, presence.absent])
                 })
                 .collect()
         });
@@ -3395,7 +3395,6 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Member(_)
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
-            | super::relationship::ValueOperation::Merge { overwrite: _ }
             | super::relationship::ValueOperation::SequenceParts(_)
             | super::relationship::ValueOperation::MergedParts { post_heap: _ }
             | super::relationship::ValueOperation::JoinedParts {
@@ -3745,7 +3744,6 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Member(_)
             | super::relationship::ValueOperation::Copy
             | super::relationship::ValueOperation::Pick(_)
-            | super::relationship::ValueOperation::Merge { overwrite: _ }
             | super::relationship::ValueOperation::SequenceParts(_)
             | super::relationship::ValueOperation::MergedParts { post_heap: _ }
             | super::relationship::ValueOperation::JoinedParts {
@@ -4503,8 +4501,7 @@ fn scalar_type_states(
         super::ScalarType::Invalid
         | super::ScalarType::Nil
         | super::ScalarType::String
-        | super::ScalarType::Float64
-        | super::ScalarType::Complex128 => return None,
+        | super::ScalarType::Float64 => return None,
     };
     safe.then(|| quoted::literal(initial.clone(), "0", memo))
 }
@@ -6191,7 +6188,6 @@ fn serialization_sites(
     memo: &PredicateMemo,
     is_manifest: bool,
 ) -> Vec<SerializationSite> {
-    use PayloadShape;
     let mut result = Vec::new();
     for segment in owned.skeleton.segments.iter().filter(|segment| {
         segment.placeholder
@@ -6209,24 +6205,9 @@ fn serialization_sites(
             .skip(start)
             .take_while(|(_, node)| node.span.start < segment.range.end)
         {
-            let shape = match node.kind {
-                YamlNodeKind::Mapping | YamlNodeKind::Pair | YamlNodeKind::FlowMapping => {
-                    PayloadShape::Mapping
-                }
-                YamlNodeKind::Item => PayloadShape::Sequence,
-                YamlNodeKind::Scalar(ScalarStyle::Plain) if !node.key => PayloadShape::Scalar,
-                _ => continue,
-            };
-            if node.span.end > segment.range.end
-                || owned
-                    .skeleton
-                    .text
-                    .get(segment.range.start..segment.range.end)
-                    .zip(owned.skeleton.text.get(node.span.start..node.span.end))
-                    .is_none_or(|(term, node)| term.trim() != node.trim())
-            {
+            let Some(shape) = serialization_payload_shape(owned, segment.range, node) else {
                 continue;
-            }
+            };
             let target = if node.kind == YamlNodeKind::Pair {
                 node.parent.unwrap_or(index)
             } else {
@@ -6255,29 +6236,9 @@ fn serialization_sites(
             let Some(spelling) = &term.serializer else {
                 continue;
             };
-            let aligned = spelling.flow_node
-                || position.inline
-                || position.flow.is_some()
-                || owned
-                    .skeleton
-                    .text
-                    .get(..node.span.start)
-                    .and_then(|prefix| prefix.rsplit('\n').next())
-                    .is_some_and(|line| {
-                        line.len() == term.indentation.saturating_add(spelling.indent_width)
-                    });
+            let aligned = serializer_is_aligned(owned, node.span.start, term, spelling, &position);
             let scalar_conflicts = if position.sequence {
-                Predicate::Or(
-                    structural_peers(owned, index)
-                        .filter_map(|(other, span)| {
-                            if other < index {
-                                Some(guard_beside(selections, site, span))
-                            } else {
-                                scalar_conflict(owned, other, site, selections)
-                            }
-                        })
-                        .collect(),
-                )
+                serialization_scalar_conflicts(owned, index, site, selections)
             } else {
                 Predicate::False
             };
@@ -6311,6 +6272,71 @@ fn serialization_sites(
         }
     }
     result
+}
+
+fn serialization_payload_shape(
+    owned: &YamlOwnership,
+    segment_range: Span,
+    node: &helm_schema_syntax::YamlNode,
+) -> Option<PayloadShape> {
+    let shape = match node.kind {
+        YamlNodeKind::Mapping | YamlNodeKind::Pair | YamlNodeKind::FlowMapping => {
+            PayloadShape::Mapping
+        }
+        YamlNodeKind::Item => PayloadShape::Sequence,
+        YamlNodeKind::Scalar(ScalarStyle::Plain) if !node.key => PayloadShape::Scalar,
+        _ => return None,
+    };
+    if node.span.end > segment_range.end
+        || owned
+            .skeleton
+            .text
+            .get(segment_range.start..segment_range.end)
+            .zip(owned.skeleton.text.get(node.span.start..node.span.end))
+            .is_none_or(|(term, node)| term.trim() != node.trim())
+    {
+        return None;
+    }
+    Some(shape)
+}
+
+fn serializer_is_aligned(
+    owned: &YamlOwnership,
+    node_start: usize,
+    term: &NodeRef,
+    spelling: &SerializerSpelling,
+    position: &SerializedPosition,
+) -> bool {
+    spelling.flow_node
+        || position.inline
+        || position.flow.is_some()
+        || owned
+            .skeleton
+            .text
+            .get(..node_start)
+            .and_then(|prefix| prefix.rsplit('\n').next())
+            .is_some_and(|line| {
+                line.len() == term.indentation.saturating_add(spelling.indent_width)
+            })
+}
+
+fn serialization_scalar_conflicts(
+    owned: &YamlOwnership,
+    index: usize,
+    site: Span,
+    selections: &[SelectedSpan],
+) -> Predicate {
+    Predicate::Or(
+        structural_peers(owned, index)
+            .filter_map(|(other, span)| {
+                if other < index {
+                    Some(guard_beside(selections, site, span))
+                } else {
+                    scalar_conflict(owned, other, site, selections)
+                }
+            })
+            .collect(),
+    )
 }
 
 /// One input supplying items to the sequence at this site.
@@ -6375,15 +6401,11 @@ fn indentless_mapping_continuation(
     if node.kind != YamlNodeKind::Item {
         return None;
     }
-    let Some(sequence) = node.parent.and_then(|parent| owned.nodes.get(parent)) else {
-        return None;
-    };
+    let sequence = node.parent.and_then(|parent| owned.nodes.get(parent))?;
     if sequence.kind != YamlNodeKind::Sequence {
         return None;
     }
-    let Some(pair) = sequence.parent.and_then(|parent| owned.nodes.get(parent)) else {
-        return None;
-    };
+    let pair = sequence.parent.and_then(|parent| owned.nodes.get(parent))?;
     if pair.kind != YamlNodeKind::Pair {
         return None;
     }
@@ -6773,8 +6795,7 @@ fn leaf_non_whitespace(value: &super::Value, marker_risk: bool, depth: usize) ->
                 | ScalarType::Int64
                 | ScalarType::Uint8
                 | ScalarType::Uint64
-                | ScalarType::Float64
-                | ScalarType::Complex128,
+                | ScalarType::Float64,
             content: _,
         } => Predicate::True,
         Datum::Scalar {
@@ -7413,29 +7434,52 @@ fn serialization_transfer(
         if !aligned {
             continue;
         }
-        if let Some((untemplated_site, extra_guard)) = &untemplated
-            && *extra_guard != Predicate::False
-        {
-            let preserved = untemplated_serializer_preservation(
-                value,
-                *untemplated_site,
-                &mut UntemplatedQuery {
-                    inputs: lexical.input_objects,
-                    memo,
-                    remaining: &mut lexical.remaining,
-                },
-                0,
-            );
-            if preserved != Predicate::False {
-                judged.preserved.push(Predicate::all(vec![
-                    guard.clone(),
-                    extra_guard.clone(),
-                    preserved,
-                ]));
-            }
+        if let Some(untemplated) = &untemplated {
+            judge_untemplated_alternative(value, &guard, untemplated, lexical, memo, &mut judged);
         }
     }
     lexical.remaining = lexical.remaining.saturating_sub(query.work());
+    finish_serialization_transfer(site, span, first, aligned, judged, memo)
+}
+
+fn judge_untemplated_alternative(
+    value: &FrozenValue,
+    guard: &Predicate,
+    (untemplated_site, extra_guard): &(UntemplatedSite, Predicate),
+    lexical: &mut LexicalTransfers,
+    memo: &PredicateMemo,
+    judged: &mut Judged,
+) {
+    if *extra_guard == Predicate::False {
+        return;
+    }
+    let preserved = untemplated_serializer_preservation(
+        value,
+        *untemplated_site,
+        &mut UntemplatedQuery {
+            inputs: lexical.input_objects,
+            memo,
+            remaining: &mut lexical.remaining,
+        },
+        0,
+    );
+    if preserved != Predicate::False {
+        judged.preserved.push(Predicate::all(vec![
+            guard.clone(),
+            extra_guard.clone(),
+            preserved,
+        ]));
+    }
+}
+
+fn finish_serialization_transfer(
+    site: &mut SerializationSite,
+    span: Span,
+    first: Bounds,
+    aligned: bool,
+    judged: Judged,
+    memo: &PredicateMemo,
+) -> Option<SerializationTransfer> {
     let Judged {
         preserved,
         invalid,

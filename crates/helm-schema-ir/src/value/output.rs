@@ -713,6 +713,7 @@ fn same_frozen_value(left: &FrozenValue, right: &FrozenValue) -> bool {
 }
 
 impl ExecutedSite {
+    #[cfg(test)]
     pub(crate) fn plain_scalar_placement(&self) -> helm_schema_core::PlainScalarPlacement {
         self.plain_scalar_placement
     }
@@ -2706,6 +2707,7 @@ impl DocumentExecution {
         observed_type_failures
     }
 
+    #[cfg(test)]
     pub(crate) fn unknown_read_regions(
         &self,
     ) -> impl Iterator<Item = &helm_schema_core::ValuesPath> {
@@ -3337,6 +3339,7 @@ impl super::ExecutedText {
     pub(crate) fn condition(&self) -> Predicate {
         self.condition.predicate()
     }
+    #[cfg(test)]
     pub(crate) fn bytes(&self) -> &str {
         &self.bytes
     }

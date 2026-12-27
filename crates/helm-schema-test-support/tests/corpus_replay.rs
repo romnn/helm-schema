@@ -172,11 +172,7 @@ fn undecided_and_stale_saved_kubernetes_verdicts_are_unknown() -> eyre::Result<(
     Ok(())
 }
 
-/// Opening the root explains a stray key. With an explicit assertion it must leave
-/// the type check on the printed port intact.
-#[test]
-fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Result<()> {
-    let kubernetes = oracle()?;
+fn write_policy_replay_chart() -> eyre::Result<test_util::scratch::ScratchDir> {
     let chart = test_util::scratch::ScratchDir::new("replay-policy-chart")?;
     std::fs::create_dir(chart.path().join("templates"))?;
     std::fs::write(
@@ -206,6 +202,15 @@ fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Res
                 port={{ .Values.port }}
         "#},
     )?;
+    Ok(chart)
+}
+
+/// Opening the root explains a stray key. With an explicit assertion it must leave
+/// the type check on the printed port intact.
+#[test]
+fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Result<()> {
+    let kubernetes = oracle()?;
+    let chart = write_policy_replay_chart()?;
     let recipe =
         registry::ChartRecipe::corpus("demo", helm_schema::generation::SchemaProfile::Full);
     let root = test_util::scratch::ScratchDir::new("replay-policy")?;

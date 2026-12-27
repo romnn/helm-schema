@@ -894,7 +894,6 @@ fn descriptor_name(value: &super::Value, kind_only: bool) -> Option<&'static str
                 ScalarType::Uint8 => "uint8",
                 ScalarType::Uint64 => "uint64",
                 ScalarType::Float64 => "float64",
-                ScalarType::Complex128 => "complex128",
             }),
             Datum::Map { view, target: _ } => Some(match (view, kind_only) {
                 (MapType::Capabilities | MapType::Semver, true) => "ptr",

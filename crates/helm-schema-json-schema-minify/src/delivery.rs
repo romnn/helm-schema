@@ -170,31 +170,7 @@ fn share(mut root: Value) -> Option<ShortenedSchema> {
         let reference = json!({"$ref": format!("#{name}")});
         nodes.get_mut(i)?.body = reference;
     }
-    // A three-letter reference costs 15 bytes and its identifier adds 13.
-    let mut costs: Vec<usize> = Vec::new();
-    let mut shared = Vec::new();
-    for (i, node) in nodes.iter().enumerate() {
-        let mut cost = compact_json_byte_len(&node.body) - 5 * node.edges.len();
-        for &child in &node.edges {
-            cost += *costs.get(child)?;
-        }
-        if node.name.is_some() {
-            cost = 15;
-        } else if !crate::is_pure_ref_object(&node.body)
-            && node.uses.saturating_sub(1) * cost.saturating_sub(15) > 13
-        {
-            shared.push(i);
-            cost = 15;
-        }
-        costs.push(cost);
-    }
-    shared.sort_by_key(|&id| std::cmp::Reverse(nodes.get(id).map(|n| n.uses)));
-    let names = (1..)
-        .map(base62)
-        .filter(|s| s.starts_with(|c: char| c.is_ascii_alphabetic()));
-    for (id, name) in shared.into_iter().zip(names) {
-        nodes.get_mut(id)?.name = Some(name);
-    }
+    name_repeated_nodes(&mut nodes)?;
     let mut readable_names = BTreeMap::new();
     for (label, id) in graph.targets {
         if let Some(name) = &nodes.get(id)?.name {
@@ -222,6 +198,35 @@ fn share(mut root: Value) -> Option<ShortenedSchema> {
         shared: true,
         omitted_descriptions: false,
     })
+}
+
+fn name_repeated_nodes(nodes: &mut [Node]) -> Option<()> {
+    // A three-letter reference costs 15 bytes and its identifier adds 13.
+    let mut costs: Vec<usize> = Vec::new();
+    let mut shared = Vec::new();
+    for (i, node) in nodes.iter().enumerate() {
+        let mut cost = compact_json_byte_len(&node.body) - 5 * node.edges.len();
+        for &child in &node.edges {
+            cost += *costs.get(child)?;
+        }
+        if node.name.is_some() {
+            cost = 15;
+        } else if !crate::is_pure_ref_object(&node.body)
+            && node.uses.saturating_sub(1) * cost.saturating_sub(15) > 13
+        {
+            shared.push(i);
+            cost = 15;
+        }
+        costs.push(cost);
+    }
+    shared.sort_by_key(|&id| std::cmp::Reverse(nodes.get(id).map(|n| n.uses)));
+    let names = (1..)
+        .map(base62)
+        .filter(|s| s.starts_with(|c: char| c.is_ascii_alphabetic()));
+    for (id, name) in shared.into_iter().zip(names) {
+        nodes.get_mut(id)?.name = Some(name);
+    }
+    Some(())
 }
 
 fn emit(

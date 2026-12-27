@@ -2135,10 +2135,6 @@ pub(super) fn fold_activation_pair(
 /// Whether the guard can only hold while `path` is present and non-null,
 /// so a navigation scoped by it never runs on a nil receiver. `Absent`
 /// deliberately counts null as absent, matching the guard encoding.
-pub(super) fn guard_implies_present(guard: &ConditionalGuard, path: &str) -> bool {
-    guard_implies_present_at(guard, &helm_schema_core::ValuesPath::parse(path))
-}
-
 fn guard_implies_present_at(guard: &ConditionalGuard, path: &helm_schema_core::ValuesPath) -> bool {
     if guard.is_self_truthy_for(path) || guard.is_self_presence_for(path) {
         return true;

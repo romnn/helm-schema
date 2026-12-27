@@ -5199,15 +5199,14 @@ fn the_column_of_each_dash_determines_which_list_it_continues() -> eyre::Result<
 #[test]
 fn a_mapping_can_close_one_list_and_start_another() -> eyre::Result<()> {
     let defaults = json!({"extra":[{"name":"EXTRA"}], "more":{}, "resources":{}});
-    let template = format!(
-        r#"{CONTAINER}    env:
-    - name: FIXED
-{{{{- toYaml (concat .Values.extra (list)) | nindent 4 }}}}
-{{{{- toYaml .Values.more | nindent 4 }}}}
-    - two
-    resources: {{{{ .Values.resources | toJson }}}}
-"#
-    );
+    let template = formatdoc! {r"
+        {CONTAINER}    env:
+            - name: FIXED
+        {{{{- toYaml (concat .Values.extra (list)) | nindent 4 }}}}
+        {{{{- toYaml .Values.more | nindent 4 }}}}
+            - two
+            resources: {{{{ .Values.resources | toJson }}}}
+    "};
     let cases = [
         ("open", json!({"more":{"args":["one"]}}), true),
         ("closed", json!({"more":{"args":[]}}), false),
@@ -5262,13 +5261,12 @@ fn a_joined_list_keeps_each_input_at_the_item_destination() -> eyre::Result<()> 
 
 #[test]
 fn a_mapping_can_close_one_list_before_a_serialized_list() -> eyre::Result<()> {
-    let template = format!(
-        r#"{CONTAINER}    env:
-    - name: FIXED
-{{{{- toYaml .Values.first | nindent 4 }}}}
-{{{{- toYaml .Values.second | nindent 4 }}}}
-"#
-    );
+    let template = formatdoc! {r"
+        {CONTAINER}    env:
+            - name: FIXED
+        {{{{- toYaml .Values.first | nindent 4 }}}}
+        {{{{- toYaml .Values.second | nindent 4 }}}}
+    "};
     let defaults = json!({"first":{"args":["one"]},"second":["two"]});
     let cases = [
         ("arguments", json!({}), true),
@@ -5281,15 +5279,14 @@ fn a_mapping_can_close_one_list_before_a_serialized_list() -> eyre::Result<()> {
 
 #[test]
 fn a_joined_list_keeps_each_input_through_an_action_free_template() -> eyre::Result<()> {
-    let template = format!(
-        r#"{CONTAINER}    env:
-    - name: FIXED
-{{{{- with concat .Values.extra .Values.more }}}}
-{{{{- tpl (toYaml .) $ | nindent 4 }}}}
-{{{{- end }}}}
-    resources: {{{{ .Values.resources | toJson }}}}
-"#
-    );
+    let template = formatdoc! {r"
+        {CONTAINER}    env:
+            - name: FIXED
+        {{{{- with concat .Values.extra .Values.more }}}}
+        {{{{- tpl (toYaml .) $ | nindent 4 }}}}
+        {{{{- end }}}}
+            resources: {{{{ .Values.resources | toJson }}}}
+    "};
     let defaults = json!({"extra":[],"more":[],"resources":{}});
     let cases = [
         ("skipped", json!({}), true),
@@ -5406,17 +5403,16 @@ fn either_arm_of_a_disjunction_reaches_a_field_selection_for_each_order() -> eyr
         ("eq", [true, false, true]),
         ("ne", [false, true, false]),
     ] {
-        let template = format!(
-            r#"{{{{- if or .Values.autoscale ({comparison} (int .Values.count) 0) }}}}
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: worker
-  annotations:
-    {{{{- toYaml .Values.service.annotations | nindent 4 }}}}
-{{{{- end }}}}
-"#
-        );
+        let template = formatdoc! {r"
+            {{{{- if or .Values.autoscale ({comparison} (int .Values.count) 0) }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: worker
+              annotations:
+                {{{{- toYaml .Values.service.annotations | nindent 4 }}}}
+            {{{{- end }}}}
+        "};
         let cases = [
             ("negative", json!({"count":-2, "service":"x"}), negative),
             ("zero", json!({"count":0, "service":"x"}), zero),

@@ -2666,6 +2666,7 @@ impl CallOutcome {
         self.execution.exits
     }
 }
+#[cfg(test)]
 impl super::DocumentExecution {
     pub(crate) fn invocations(&self) -> impl Iterator<Item = &super::ExecutedInvocationRecord> {
         self.exits.iter().flat_map(|exit| &exit.state.invocations)
@@ -2676,15 +2677,10 @@ impl super::DocumentExecution {
             .all(|exit| exit.state.invocations_complete())
     }
 }
+#[cfg(test)]
 impl super::ExecutedInvocationRecord {
     pub(crate) fn invocation(&self) -> u64 {
         self.invocation
-    }
-    pub(crate) fn program(&self) -> u64 {
-        self.program
-    }
-    pub(crate) fn site(&self) -> u64 {
-        self.site
     }
     pub(crate) fn function(&self) -> &str {
         &self.function

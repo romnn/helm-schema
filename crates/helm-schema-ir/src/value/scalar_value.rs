@@ -77,10 +77,6 @@ pub(crate) enum TruthCondition {
 }
 
 impl TruthCondition {
-    pub(crate) fn exact(predicate: helm_schema_core::Predicate) -> Self {
-        Self::exact_with_memo(predicate, &PredicateMemo::new())
-    }
-
     pub(crate) fn exact_with_memo(
         predicate: helm_schema_core::Predicate,
         memo: &PredicateMemo,
@@ -138,15 +134,6 @@ impl TruthCondition {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn from_subsets(
-        when_true: helm_schema_core::Predicate,
-        when_false: helm_schema_core::Predicate,
-        complete: bool,
-    ) -> Self {
-        Self::from_subsets_with_memo(when_true, when_false, complete, &PredicateMemo::new())
-    }
-
     pub(crate) fn from_subsets_with_memo(
         when_true: helm_schema_core::Predicate,
         when_false: helm_schema_core::Predicate,
@@ -198,10 +185,6 @@ impl TruthCondition {
             Self::Unknown => helm_schema_core::Predicate::False,
             Self::Partial { when_true, .. } | Self::Exact(when_true) => when_true.clone(),
         }
-    }
-
-    pub(crate) fn when_false(&self) -> helm_schema_core::Predicate {
-        self.when_false_with_memo(&PredicateMemo::new())
     }
 
     pub(crate) fn when_false_with_memo(&self, memo: &PredicateMemo) -> helm_schema_core::Predicate {

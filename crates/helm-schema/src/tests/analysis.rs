@@ -808,10 +808,6 @@ fn cert_manager_webhook_values_root_is_seeded_without_dependency_fragment() -> e
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the dependency guard fixture and all of its semantic assertions form one regression"
-)]
 fn dependency_activation_guards_subchart_contract_uses() -> eyre::Result<()> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
 

@@ -247,6 +247,7 @@ impl Path {
     }
 
     /// Appends branch links.
+    #[cfg(test)]
     pub(super) fn extend(&mut self, edges: impl IntoIterator<Item = DecisionEdge>) {
         for edge in edges {
             self.push_branch(edge);
@@ -254,10 +255,12 @@ impl Path {
     }
 
     /// Drops the last link.
+    #[cfg(test)]
     pub(super) fn pop(&mut self) {
         self.truncate(self.len().saturating_sub(1));
     }
 
+    #[cfg(test)]
     pub(super) fn clear(&mut self) {
         *self = Self::default();
     }

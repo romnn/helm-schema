@@ -38,6 +38,7 @@ impl RangeModes {
         self.modes.get(path).copied().unwrap_or_default()
     }
 
+    #[cfg(test)]
     pub(crate) fn mark_input_identity(&mut self, path: &ValuesPath) {
         self.entry(path, |mode| mode.input_identity = true);
     }

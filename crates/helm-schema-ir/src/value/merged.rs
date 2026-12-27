@@ -584,7 +584,7 @@ impl MergedMember {
             ]));
             must.push(Predicate::all(vec![
                 context.must.clone(),
-                self.lower(table, &truth),
+                self.lower(&truth),
             ]));
         }
         Bounds {
@@ -912,7 +912,7 @@ impl MergedMember {
 
     /// `must`: one layer holds a member of a class that decides the fact over the box of what
     /// every other layer may hold, the box grown in layer order and in reverse.
-    fn lower(&self, table: &MemberTable, truth: &[Option<bool>]) -> Predicate {
+    fn lower(&self, truth: &[Option<bool>]) -> Predicate {
         let width = self.layers.len();
         // The fact is true on every tuple of the box, enumerated as a product of class sets.
         let true_on = |box_: &[Classes]| {

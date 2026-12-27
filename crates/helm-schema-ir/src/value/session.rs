@@ -84,6 +84,7 @@ pub(crate) fn project_chart_documents(
     });
 }
 
+#[cfg(test)]
 pub(super) fn execute_files(
     sources: Vec<Rc<ParsedTemplateSource>>,
     db: &IrAnalysisDb,

@@ -1044,7 +1044,6 @@ impl<'a> Query<'a> {
             | ValueOperation::Item(_)
             | ValueOperation::Member(_)
             | ValueOperation::Pick(_)
-            | ValueOperation::Merge { overwrite: _ }
             | ValueOperation::SequenceParts(_)
             | ValueOperation::MergedParts { post_heap: _ }
             | ValueOperation::JoinedParts {
@@ -2794,18 +2793,15 @@ impl<'a> Query<'a> {
         check: ScalarTextCheck,
         operation: &ValueOperation,
     ) -> Option<TruthCondition> {
-        use super::ScalarType::{Complex128, Float64};
         match (operation, check) {
             // The type of nil is `<nil>`.
             (
                 ValueOperation::Descriptor { kind_only: false },
                 ScalarTextCheck::DecodedScalar { allow_bang: _ },
             ) => Some(TruthCondition::Unknown),
-            (ValueOperation::Numeric(Float64 | Complex128), ScalarTextCheck::Contained)
-            | (
-                ValueOperation::Numeric(Complex128),
-                ScalarTextCheck::DecodedScalar { allow_bang: _ },
-            ) => None,
+            (ValueOperation::Numeric(super::ScalarType::Float64), ScalarTextCheck::Contained) => {
+                None
+            }
             (
                 ValueOperation::Numeric(_)
                 | ValueOperation::DecodedNumber

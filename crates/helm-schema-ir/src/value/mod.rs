@@ -409,7 +409,6 @@ enum ScalarType {
     Uint8,
     Uint64,
     Float64,
-    Complex128,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

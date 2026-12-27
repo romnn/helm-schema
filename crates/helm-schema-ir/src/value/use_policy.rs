@@ -316,8 +316,7 @@ impl<'a> Transfer<'a> {
             }
             ValueOperation::Join { separator: _ } => return Err(lost!(pullback Concat)),
             ValueOperation::DecodedMember(_) => return Err(lost!(pullback Decode)),
-            ValueOperation::Merge { overwrite: _ }
-            | ValueOperation::MergedParts { post_heap: _ } => return Err(lost!(pullback Merge)),
+            ValueOperation::MergedParts { post_heap: _ } => return Err(lost!(pullback Merge)),
             ValueOperation::JoinedParts {
                 join_id: _,
                 unknown_writes: _,
@@ -703,7 +702,6 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | ValueOperation::Member(_)
             | ValueOperation::Item(_)
             | ValueOperation::Pick(_)
-            | ValueOperation::Merge { overwrite: _ }
             | ValueOperation::SequenceParts(_)
             | ValueOperation::MergedParts { post_heap: _ }
             | ValueOperation::JoinedParts {

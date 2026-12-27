@@ -1154,9 +1154,7 @@ fn decode_plain_hole(
                         Value::scalar(ScalarType::Float64, None)
                             .with_influences(value.inputs(), lost!(flat Decode)),
                     ),
-                    ScalarType::String | ScalarType::Complex128 => {
-                        origin.unknown_scalar(state, value.inputs())
-                    }
+                    ScalarType::String => origin.unknown_scalar(state, value.inputs()),
                 },
                 Datum::Unknown(UnknownValue {
                     types: TypeCoverage::Unresolved | TypeCoverage::InputNonMap,

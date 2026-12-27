@@ -615,7 +615,6 @@ impl<'a> Projection<'a, '_> {
                 {
                     continue;
                 }
-                let member = !arm.output_path.is_empty();
                 let mut conditions = vec![
                     ambient.clone(),
                     guard.clone(),
@@ -632,25 +631,7 @@ impl<'a> Projection<'a, '_> {
                     rows.extend(self.merged_rows(&arm, merged, conditions, path, &placement, node));
                     continue;
                 }
-                if !member && self.document.flow_context(node) && !arm.flow_node {
-                    if !arm.omitted_members.is_empty() {
-                        continue;
-                    }
-                    conditions.push(arm.flow_condition());
-                }
-                if !member && placement.shape == PayloadShape::Scalar {
-                    conditions.push(arm.scalar_condition());
-                    if !self.document.block_value(node) {
-                        conditions.push(arm.flow_condition());
-                    }
-                }
-                let row = serialized_row(
-                    &arm,
-                    path,
-                    self.db.guard_condition(Predicate::all(conditions)),
-                    None,
-                );
-                rows.extend(self.stamped_serialized(row, &placement, node));
+                rows.extend(self.serialized_arm_rows(&arm, conditions, path, &placement, node));
             }
         }
         for ((_, target, omitted), (graph, condition)) in captures {
@@ -658,6 +639,36 @@ impl<'a> Projection<'a, '_> {
         }
         rows.retain(|row| !row.condition.is_never());
         rows
+    }
+
+    fn serialized_arm_rows(
+        &self,
+        arm: &crate::value::use_policy::RelationshipUse<'_>,
+        mut conditions: Vec<Predicate>,
+        path: &YamlPath,
+        placement: &PlacedSerialization<'_>,
+        node: NodeIx,
+    ) -> Vec<ContractUse> {
+        let member = !arm.output_path.is_empty();
+        if !member && self.document.flow_context(node) && !arm.flow_node {
+            if !arm.omitted_members.is_empty() {
+                return Vec::new();
+            }
+            conditions.push(arm.flow_condition());
+        }
+        if !member && placement.shape == PayloadShape::Scalar {
+            conditions.push(arm.scalar_condition());
+            if !self.document.block_value(node) {
+                conditions.push(arm.flow_condition());
+            }
+        }
+        let row = serialized_row(
+            arm,
+            path,
+            self.db.guard_condition(Predicate::all(conditions)),
+            None,
+        );
+        self.stamped_serialized(row, placement, node)
     }
 
     fn serialized_containment_guard(
