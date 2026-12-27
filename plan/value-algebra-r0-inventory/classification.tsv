@@ -862,7 +862,7 @@ field:value/relationship.rs:Relationship.capture	D	borrowed composed-text occurr
 field:value/relationship.rs:Relationship.condition	D	proved relationship coverage	query derives guards from canonical frozen alternatives	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/relationship.rs:Relationship.omitted_members	D	overwritten source exclusions	query derives surviving coverage from the frozen heap	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/relationship.rs:Relationship.preimage	D	borrowed operation and text steps	query borrows the canonical frozen derivation graph	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
-field:value/relationship.rs:Relationship.source	D	borrowed or member-projected source path	query derives input correspondence without a provenance store	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
+field:value/relationship.rs:Relationship.source	D	borrowed input region or assembled sequence	query derives input correspondence without a provenance store	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	""
 field:value/relationship.rs:RelationshipQuery.inputs	K	borrowed input-object index	canonical arena provenance indexed for frozen queries	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 field:value/relationship.rs:RelationshipQuery.members	K	bounded member presence memo	same relationship query keys presence by snapshot member and decisions	keep		C06b P+Q relationship and placement join audit, 2026-10-30	
 field:value/relationship.rs:RelationshipQuery.nodes	K	bounded relationship memo	snapshot value requested member and guard decisions key every semantic input	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
@@ -975,6 +975,23 @@ field:value/yaml.rs:DocumentLayout.serializations	D	sealed serializer occurrence
 field:value/yaml.rs:DocumentNodeIndex.nodes	K	sealed YAML node index of a document layout	placement and fragment projection	keep		validity-s1	
 field:value/yaml.rs:FilePlacement.failures	O	independent sealed document abort proofs, each with its own validity	reject only when every feasible frozen file execution aborts	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:FilePlacement.outputs	O	completed file output observations	frozen graph roots retain per-execution shared placement projections	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:BuiltList.contained	D	guard for text to stay within its printed block	serializer containment on the frozen sequence	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:BuiltList.filled	D	nonempty assembled sequence	bounded query over distinct retained slices	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:Judged.lists	D	arms with printed entries	lower bound of the list at this site	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:Judged.not_mapping	D	arms that cannot supply keys	where the whole sequence may be used	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:Judged.other	D	arms that do not print block entries	upper bound of the list at this site	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:PlacedSerialization.entries	D	borrowed item destinations	projection of a sealed serialization site	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:PlacedSerialization.whole_value	D	borrowed whole-value coverage	projection at the sequence parent	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:PrintedEntry.condition	D	coverage of a printed entry	placement and surviving input identity	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:PrintedEntry.path	D	source of an entry or of all items in a slice	item use for the selected host	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.aligned	D	where lines share the required column	site transfer for one-line or aligned payloads	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.entries	D	surviving sources of printed entries	projected directly at the selected host	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.following_dash	D	possible following sequence item	whether a mapping can close the preceding sequence	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.hosts	D	candidate earlier keys and their coverage	sequence ownership in output order	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.list	D	bounds on continuing a block sequence	entry host for later sites	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.scalar_conflicts	D	incompatible neighbouring scalars	rejection proof for this site	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.transfer	D	judgment of the printed part	shared continuation and invalidity proofs	keep		shared sequence placement, 2026-12-26	""
+field:value/yaml.rs:SerializationSite.whole_value	D	where the payload supplies a complete sequence value	placement at the sequence parent	keep		shared sequence placement, 2026-12-26	""
 field:value/yaml.rs:Judged.invalid	D	proved serialization rejection per payload arm	collected into SerializationTransfer.invalid	keep		abortfa D1 placement abort export, 2026-11-19	
 field:value/yaml.rs:Judged.preserved	D	proved continuation coverage per payload arm	collected into SerializationTransfer.preserved	keep		abortfa D1 placement abort export, 2026-11-19	
 field:value/yaml.rs:Layout.condition	D	guarded executed ownership alternative	frozen selection predicates accompany the projected skeleton	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -997,8 +1014,6 @@ field:value/yaml.rs:LexicalTransfers.input_paths	K	borrowed canonical input-obje
 field:value/yaml.rs:LexicalTransfers.transformed_values	K	frozen transformed-value transfer memo	heap snapshot, value node, lexical state, ordered transforms and leading mode key the derived result	keep		textcap-4 lexical transfer memo audit, 2026-12-06	
 field:value/yaml.rs:LexicalTransfers.values	K	frozen value transfer memo	heap snapshot, value node and incoming lexical state key the derived result	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:ManifestChunks.owned	K	immutable syntax parse result	the chunks whose first document the pinned reader owns; shared through the syntax cache like the skeleton parse	keep		abortfa D1 placement abort export, 2026-11-19	
-field:value/yaml.rs:Neighbors.continued_list	D	where a list before a serialized value ends at its column	must and may bounds of the sequence hosts decide whether the items go on there	keep		list-goes-on, 2026-12-25	
-field:value/yaml.rs:Neighbors.scalar_conflicts	D	scalar neighbours that contradict a serialized collection	judged with the payload of each arm in SerializationSite::judge_arm	keep		list-goes-on, 2026-12-25	
 field:value/yaml.rs:NodeRef.buffer	D	shared executed graph reference at a placement position	derived ownership view borrows frozen output through retained Rc roots	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:NodeRef.serializer	D	frozen serializer spelling class	graph-derived placement capability	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:OutputPlacement.graph	O	retained frozen execution output root	sealed output observation survives marker stripping of compatibility views	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -1007,7 +1022,6 @@ field:value/yaml.rs:OutputPlacement.unknown	D	unclassified output coverage	unkno
 field:value/yaml.rs:PlacedDocument.condition	D	borrowed executed document guard	combined file and ownership selection context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:PlacedDocument.document	D	borrowed document ownership and prefix coverage	shared sealed placement supplies structural and lexical context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:PlacedDocument.layout	D	borrowed graph-to-ownership mapping	document queries resolve original frozen terms and provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:value/yaml.rs:PlacedSerialization.peers	D	coexecuting structural contribution guard	borrowed occurrence transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:PlacedSerialization.shape	D	borrowed serialization class	single placed occurrence	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:PlacedSerialization.term	D	frozen serialized occurrence	borrowed occurrence transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:PlacedTerm.node	D	borrowed graph node contributing to a placed range	occurrence identities resolve through the sealed file index	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -1359,6 +1373,8 @@ variant:value/read_set.rs:ReadWitnesses::Single	D	transient witness accumulator 
 variant:value/relationship.rs:Preimage::Operation	D	borrowed operation preimage	canonical origin derivation remains the owner	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 variant:value/relationship.rs:Preimage::Merged	D	the merged map whose layer this relationship reads	the heap layers resolve each member; facts quantify over the member table	keep		merge-facts lane (Fable design), 2026-12-18	
 variant:value/relationship.rs:Preimage::TemplateSource	D	borrowed runtime template program preimage	query distinguishes program-source and executed-result edges in the canonical frozen text graph	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
+variant:value/relationship.rs:Source::Input	D	surviving input region	borrowed or projected input path	keep		shared sequence placement, 2026-12-26	""
+variant:value/relationship.rs:Source::Sequence	D	assembled sequence operand	borrowed from the frozen YAML serializer under its relationship guard	keep		shared sequence placement, 2026-12-26	""
 variant:value/relationship.rs:Preimage::Text	D	borrowed text preimage	canonical frozen text graph remains the owner	keep		C06b borrowed relationship and operation preimage ownership audit, 2026-10-30	
 variant:value/relationship.rs:ValueOperation::Capability	V	capability Boolean relation	one executed host query retained on its canonical result origin	keep		text transfer ownership audit, 2026-11-02	""
 variant:value/relationship.rs:ValueOperation::Format	V	executed formatting verb	canonical result origin owns one frozen formatting source and its verb	keep		text composition ownership audit, 2026-11-02	""
@@ -1477,8 +1493,6 @@ field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object in
 field:value/yaml.rs:SerializationSiteContext.selections	K	borrowed active layout selections during serialization transfer	ephemeral call-site context over owned layout selections	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.doc_bound_ranges	K	borrowed document-level bound range paths during serialization transfer	ephemeral call-site context scoping unbound EachMember under-approximation	keep		layout-s1	""
 variant:value/yaml.rs:EmittedPiece::Frozen	V	borrowed frozen value piece in an exact emitted text alternative	transient view over placed output terms for header-name recovery	keep		layout-s1	""
-field:value/yaml.rs:SerializationSite.mapping_continuation	D	guard under which an indentless block sequence item can close into a sibling mapping pair	sealed occurrence transfer	keep		layout-s1	""
-field:value/yaml.rs:PlacedSerialization.mapping_continuation	D	borrowed guard under which an indentless sequence item can close into a sibling mapping pair	sealed occurrence transfer view	keep		layout-s1	""
 field:resource_identity.rs:MultiHole.value	V	borrowed frozen value paired with its literal suffix during multi-hole header assembly	transient helper inside named_values_for_multi_holes	keep		layout-s1	""
 field:value/yaml.rs:ParsedDocuments.chunks	K	cached parsed manifest chunks and go-yaml parse error lines	syntax-only chunk parse cache; guards stay outside	keep		layout-s1	""
 field:value/yaml.rs:PlacementSource.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	

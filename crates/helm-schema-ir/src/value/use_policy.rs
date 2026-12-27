@@ -50,6 +50,9 @@ impl<'a> Relationship<'a> {
             capture,
             preimage,
         } = self;
+        let super::relationship::Source::Input(source) = source else {
+            return Err(lost!(pullback Concat));
+        };
         // The outer quote skips a nil input. An inner quote may instead leave
         // an empty string for a later operation to render.
         let nil_omitting = matches!(

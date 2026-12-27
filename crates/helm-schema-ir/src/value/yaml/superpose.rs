@@ -1728,10 +1728,7 @@ impl SuperposeWalker<'_, '_> {
             self.state.context.terms.len(),
             self.state.context.skeleton.segments.len(),
         );
-        node.serializer = Some(SerializerSpelling {
-            shape: PayloadShape::Mapping,
-            flow_node: detected.flow_node,
-        });
+        node.serializer = Some(SerializerSpelling::new(PayloadShape::Mapping, &detected));
         if self.state.context.append("", true, node) {
             self.state.payload_slots.push(PayloadSlot {
                 piece,
@@ -2351,10 +2348,7 @@ fn apply_payload_slots(sup: &mut Superposed) -> bool {
         };
         let indented =
             indented_spelling(&slot.detected.render(shape), term.indentation).into_owned();
-        let spelling = SerializerSpelling {
-            shape,
-            flow_node: slot.detected.flow_node,
-        };
+        let spelling = SerializerSpelling::new(shape, &slot.detected);
         replacements.insert(slot.seg_idx, (indented, spelling));
         slot.applied = true;
     }

@@ -146,7 +146,7 @@ fn json_decoder_keeps_its_common_source_preimage() -> eyre::Result<()> {
         .ok_or_eyre("decoded output missing")?;
     let view = execution.relationships(site.value(), &[], 1024);
     sim_assert_eq!(have: view.known.len(), want: 1);
-    sim_assert_eq!(have: view.known.first().ok_or_eyre("decoded source missing")?.source.as_ref(), want: &ValuesPath::parse("payload"));
+    sim_assert_eq!(have: view.known.first().ok_or_eyre("decoded source missing")?.source.path(), want: Some(&ValuesPath::parse("payload")));
     Ok(())
 }
 
@@ -179,10 +179,10 @@ fn relationship_query_projects_surviving_constructed_members() -> eyre::Result<(
     sim_assert_eq!(have: whole.known.len(), want: 1);
     let kept = whole.known.first().ok_or_eyre("surviving member missing")?;
     sim_assert_eq!(have: kept.output_path.clone(), want: vec!["keep".to_owned()]);
-    sim_assert_eq!(have: kept.source.as_ref(), want: &ValuesPath::parse("original"));
+    sim_assert_eq!(have: kept.source.path(), want: Some(&ValuesPath::parse("original")));
     let member = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024)
         .value(&frozen, &["keep".to_owned()]);
-    sim_assert_eq!(have: member.known.first().ok_or_eyre("requested member missing")?.source.as_ref(), want: kept.source.as_ref());
+    sim_assert_eq!(have: member.known.first().ok_or_eyre("requested member missing")?.source.path(), want: kept.source.path());
     Ok(())
 }
 
@@ -198,7 +198,7 @@ fn relationship_query_pick_keeps_only_selected_members() -> eyre::Result<()> {
     let view = execution.relationships(site.value(), &[], 1024);
     sim_assert_eq!(have: view.known.len(), want: 1);
     let arm = view.known.first().ok_or_eyre("selected member missing")?;
-    sim_assert_eq!(have: arm.source.as_ref(), want: &ValuesPath::parse("payload.kept"));
+    sim_assert_eq!(have: arm.source.path(), want: Some(&ValuesPath::parse("payload.kept")));
     sim_assert_eq!(have: &arm.output_path, want: &vec!["kept".to_owned()]);
     Ok(())
 }
@@ -225,7 +225,7 @@ fn omitted_map_keeps_later_alias_exclusions() -> eyre::Result<()> {
         .known
         .first()
         .ok_or_eyre("remaining input region missing")?;
-    sim_assert_eq!(have: arm.source.as_ref(), want: &ValuesPath::parse("payload"));
+    sim_assert_eq!(have: arm.source.path(), want: Some(&ValuesPath::parse("payload")));
     sim_assert_eq!(have: &arm.omitted_members, want: &BTreeSet::from(["copyOnly", "nested", "removed", "unsetMe"].map(str::to_owned)));
     Ok(())
 }
@@ -442,7 +442,7 @@ fn relationship_query_keeps_guard_correlation() {
         RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024).value(&frozen, &[]);
     sim_assert_eq!(have: view.known.len(), want: 1);
     if let Some(arm) = view.known.first() {
-        sim_assert_eq!(have: arm.source.as_ref(), want: &ValuesPath::parse("live"));
+        sim_assert_eq!(have: arm.source.path(), want: Some(&ValuesPath::parse("live")));
         sim_assert_eq!(have: &arm.condition, want: &condition);
     }
 }
@@ -466,7 +466,7 @@ fn relationship_query_traverses_every_capture_part() -> eyre::Result<()> {
         .find(|site| site.rendered())
         .ok_or_eyre("capture output missing")?;
     let view = execution.relationships(site.value(), &[], 1024);
-    sim_assert_eq!(have: view.known.iter().map(|arm| arm.source.as_ref().clone()).collect::<BTreeSet<_>>(), want: BTreeSet::from([ValuesPath::parse("left"), ValuesPath::parse("right")]));
+    sim_assert_eq!(have: view.known.iter().filter_map(|arm| arm.source.path().cloned()).collect::<BTreeSet<_>>(), want: BTreeSet::from([ValuesPath::parse("left"), ValuesPath::parse("right")]));
     assert!(view.known.iter().all(|arm| arm.capture.is_some()));
     sim_assert_eq!(have: view.unknown, want: helm_schema_core::Predicate::True);
     Ok(())
@@ -494,7 +494,7 @@ fn literal_capture_keeps_constructed_member_preimages() -> eyre::Result<()> {
         .known
         .first()
         .ok_or_eyre("constructed member preimage missing")?;
-    sim_assert_eq!(have: arm.source.as_ref(), want: &ValuesPath::parse("input"));
+    sim_assert_eq!(have: arm.source.path(), want: Some(&ValuesPath::parse("input")));
     sim_assert_eq!(have: &arm.output_path, want: &vec!["type".to_owned()]);
     Ok(())
 }
@@ -522,7 +522,7 @@ fn relationship_query_retains_operation_preimages() -> eyre::Result<()> {
             .known
             .first()
             .ok_or_eyre("operation preimage missing")?;
-        sim_assert_eq!(have: arm.source.as_ref(), want: &ValuesPath::parse("input"));
+        sim_assert_eq!(have: arm.source.path(), want: Some(&ValuesPath::parse("input")));
         assert!(
             arm.preimage.iter().any(|step| matches!(
                 step,
@@ -967,7 +967,7 @@ fn placement_visit_cutoff_keeps_visited_arms_and_other_values() {
     let known =
         tracing::subscriber::with_default(subscriber, || query.placed_payload(&bounded, 1024));
     sim_assert_eq!(
-        have: known.iter().map(|arm| arm.source.as_ref()).collect::<Vec<_>>(),
+        have: known.iter().filter_map(|arm| arm.source.path()).collect::<Vec<_>>(),
         want: vec![&ValuesPath::parse("visited")]
     );
     let next = query.placed_payload(&independent, 1024);
@@ -975,7 +975,7 @@ fn placement_visit_cutoff_keeps_visited_arms_and_other_values() {
         .placed_payload(&independent, 1024);
     sim_assert_eq!(have: next, want: fresh);
     sim_assert_eq!(
-        have: fresh.iter().map(|arm| arm.source.as_ref()).collect::<Vec<_>>(),
+        have: fresh.iter().filter_map(|arm| arm.source.path()).collect::<Vec<_>>(),
         want: vec![&ValuesPath::parse("skipped")]
     );
 }
@@ -1067,7 +1067,12 @@ fn exhausted_payload_queries_retain_unknown_coverage() {
                 .map(|index| ValuesPath::parse(&format!("source{index}")))
                 .collect::<BTreeSet<_>>();
             for claim in view.known {
-                assert!(sources.contains(claim.source.as_ref()));
+                assert!(
+                    claim
+                        .source
+                        .path()
+                        .is_some_and(|path| sources.contains(path))
+                );
             }
         }
     }

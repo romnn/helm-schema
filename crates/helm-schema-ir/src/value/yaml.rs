@@ -34,10 +34,21 @@ use super::{
 };
 use crate::losses::lost;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 struct SerializerSpelling {
     shape: PayloadShape,
     flow_node: bool,
+    indent_width: usize,
+}
+
+impl SerializerSpelling {
+    fn new(shape: PayloadShape, detected: &spelling::DetectedSerializer) -> Self {
+        Self {
+            shape,
+            flow_node: detected.flow_node,
+            indent_width: detected.indent_width,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -752,6 +763,7 @@ impl<'a> PlacedDocument<'a> {
         execution: &super::DocumentExecution,
         memo: &PredicateMemo,
     ) -> Option<Predicate> {
+        let slot = self.serialization_site(pair)?;
         let placement = self.serialization(pair)?;
         let executed = placement
             .term
@@ -760,6 +772,7 @@ impl<'a> PlacedDocument<'a> {
             self.condition.clone(),
             self.term_selection_guard(&placement.term),
             executed,
+            super::validity::under_approximate(&slot.list.must).negated(),
         ])))
     }
 
@@ -1069,30 +1082,28 @@ impl<'a> PlacedDocument<'a> {
 
     pub(crate) fn term_placement_guard(&self, node: NodeIx, term: &PlacedTerm<'_>) -> Predicate {
         let ancestors = self.ancestor_selection_guard(node);
+        let ancestors = match self.serialization_site(node) {
+            Some(site) if site.aligned != Predicate::True => {
+                Predicate::all(vec![ancestors, site.aligned.clone()])
+            }
+            _ => ancestors,
+        };
         if term
             .node
             .serializer
+            .as_ref()
             .is_some_and(|spelling| spelling.shape == PayloadShape::Mapping && !spelling.flow_node)
             && let Some(pair) = self.span(node)
         {
-            let host_guard = Predicate::Or(
-                sequence_hosts(
-                    self.ownership,
-                    node.0,
-                    term.range,
-                    &self.layout.terms,
-                    &self.document.selections,
-                    SequenceHostMode::Possible,
-                )
-                .into_iter()
-                .map(|(_, condition)| condition)
-                .collect(),
-            )
-            .normalize_boolean();
+            let slot = self.serialization_site(node);
+            let host_guard = slot
+                .map_or(Predicate::False, |slot| slot.continued_list().may)
+                .normalize_boolean();
             if host_guard != Predicate::False {
                 // Over-approximate `host_guard` (equivalently under-approximate its negation) so
                 // an approximate repeat inside a preceding sibling cannot leak into the mapping
-                // splice's guard when that preceding sibling is provably absent.
+                // splice's guard when that preceding sibling is provably absent. The same holds for
+                // the list the splice prints.
                 let not_host =
                     super::validity::under_approximate(&host_guard.negated()).normalize_boolean();
                 if not_host == Predicate::True {
@@ -1107,10 +1118,14 @@ impl<'a> PlacedDocument<'a> {
                     .iter()
                     .find(|boundary| boundary.span == span)
                     .map_or(Predicate::False, |boundary| boundary.self_preserved.clone());
+                let no_list = slot.map_or(Predicate::True, |slot| {
+                    super::validity::under_approximate(&slot.list.may.negated())
+                });
                 let when_preserved = Predicate::all(vec![
                     ancestors.clone(),
                     self.span_selection_guard(span),
                     preserved,
+                    no_list,
                 ]);
                 if not_host == Predicate::False {
                     return when_preserved;
@@ -1138,21 +1153,17 @@ impl<'a> PlacedDocument<'a> {
             if site.shape != PayloadShape::Mapping || self.parent(node) != Some(mapping) {
                 continue;
             }
-            for (host, condition) in sequence_hosts(
-                self.ownership,
-                site.node,
-                site.range,
-                &self.layout.terms,
-                &self.document.selections,
-                SequenceHostMode::Certain,
-            ) {
+            for (host, hosted) in &site.hosts {
+                if hosted.must == Predicate::False {
+                    continue;
+                }
                 let start = site.range.start;
                 let guard = Predicate::all(vec![
-                    condition,
+                    hosted.must.clone(),
                     self.span_selection_guard(site.range),
                     self.prefix_guard(Span::new(start, start)),
                 ]);
-                sequences.entry(host).or_default().push((node, guard));
+                sequences.entry(*host).or_default().push((node, guard));
             }
         }
         sequences
@@ -2609,8 +2620,14 @@ impl LayoutBuilder<'_> {
             }))
             .filter_map(|span| span.in_document(&document))
             .collect();
-        document.serializations =
-            serialization_sites(&document.ownership, &document.selections, terms);
+        document.serializations = serialization_sites(
+            &document.ownership,
+            &document.selections,
+            terms,
+            &mut self.lexical,
+            self.memo,
+            matches!(self.output, FileOutput::Manifest),
+        );
         let doc_bound_ranges = super::validity::positive_range_collections(&document.condition);
         let result = quoted_tokens(
             &document.ownership,
@@ -4743,7 +4760,7 @@ fn process_quoted_scalar(
 fn process_quoted_transfer(
     owned: &YamlOwnership,
     context: SerializationSiteContext<'_>,
-    transfer: SerializationTransfer,
+    transfer: &SerializationTransfer,
     consumed: &mut usize,
     state: &mut QuotedState<'_>,
 ) {
@@ -4751,12 +4768,17 @@ fn process_quoted_transfer(
         selections,
         doc_bound_ranges,
         memo,
-        is_manifest: _,
     } = context;
     sync_repeat_scope(state, owned, selections, transfer.span, false);
     let active = selection_guard(selections, transfer.span);
     let prefix = active_prefix(state).clone();
-    push_quoted_failure(&mut state.invalid, &prefix, &active, transfer.invalid, memo);
+    push_quoted_failure(
+        &mut state.invalid,
+        &prefix,
+        &active,
+        transfer.invalid.clone(),
+        memo,
+    );
     close_quoted_boundary(
         (owned, selections, doc_bound_ranges, memo),
         transfer.span,
@@ -4772,15 +4794,12 @@ struct SerializationSiteContext<'a> {
     selections: &'a [SelectedSpan],
     doc_bound_ranges: &'a BTreeSet<ValuesPath>,
     memo: &'a PredicateMemo,
-    is_manifest: bool,
 }
 
 fn process_serialization_site(
     owned: &YamlOwnership,
     node: &helm_schema_syntax::YamlNode,
     site: &SerializationSite,
-    terms: &[NodeRef],
-    lexical: &mut LexicalTransfers,
     context: SerializationSiteContext<'_>,
     progress: (&mut usize, &mut QuotedState<'_>),
 ) -> bool {
@@ -4788,12 +4807,9 @@ fn process_serialization_site(
         selections,
         doc_bound_ranges,
         memo,
-        is_manifest: _,
     } = context;
     let (consumed, state) = progress;
-    if let Some(transfer) = token_query(lexical, owned, terms, node.span.start, |lexical| {
-        serialization_transfer(owned, site, terms, context, lexical)
-    }) {
+    if let Some(transfer) = &site.transfer {
         process_quoted_transfer(owned, context, transfer, consumed, state);
         return true;
     }
@@ -4884,13 +4900,10 @@ fn quoted_tokens(
                 owned,
                 node,
                 site,
-                terms,
-                lexical,
                 SerializationSiteContext {
                     selections,
                     doc_bound_ranges,
                     memo,
-                    is_manifest: collect_scalar_failures,
                 },
                 (&mut consumed, &mut state),
             )
@@ -5652,9 +5665,31 @@ trait PayloadFacts {
     fn flow_stable(&self) -> Bounds;
     fn unchanged(&self) -> Bounds;
     fn flow_node(&self) -> bool;
+    /// The last key of a block mapping may open an indentless sequence.
+    fn may_end_in_list(&self) -> Predicate {
+        Predicate::True
+    }
 }
 
 impl PayloadFacts for super::use_policy::RelationshipUse<'_> {
+    fn may_end_in_list(&self) -> Predicate {
+        use helm_schema_core::ValuePattern;
+        let nonempty = ValuePattern::Array {
+            prefix: vec![ValuePattern::Any],
+            items: Some(Box::new(ValuePattern::Any)),
+        };
+        // Any key might sort last. Exclude only maps where no key could host the dash.
+        Predicate::from(Guard::MatchesValue {
+            path: self.source.as_ref().clone(),
+            pattern: ValuePattern::Object {
+                keys: Box::new(ValuePattern::Any),
+                values: Box::new(ValuePattern::Not(Box::new(nonempty))),
+            }
+            .into(),
+        })
+        .negated()
+    }
+
     fn type_is(&self, schema_type: &str) -> Bounds {
         Bounds::exact(Predicate::from(Guard::TypeIs {
             path: self.source.as_ref().clone(),
@@ -5828,6 +5863,60 @@ impl PayloadFacts for ConstantArm {
     }
 }
 
+/// A list that the template built from its arguments (`list`, `concat`, `append`, `prepend`),
+/// printed by `toYaml`.
+struct BuiltList {
+    filled: Bounds,
+    contained: Predicate,
+}
+
+impl PayloadFacts for BuiltList {
+    fn type_is(&self, schema_type: &str) -> Bounds {
+        // An empty join may be a nil slice, which Helm writes as `null`.
+        match schema_type {
+            "array" => Bounds {
+                must: self.filled.must.clone(),
+                may: Predicate::True,
+            },
+            "null" => Bounds {
+                must: Predicate::False,
+                may: self.filled.must.negated(),
+            },
+            _ => Bounds::decided(false),
+        }
+    }
+    fn min_members(&self, _bound: i64) -> Bounds {
+        Bounds::unknown()
+    }
+    fn truthy(&self) -> Bounds {
+        self.filled.clone()
+    }
+    fn absent(&self) -> Bounds {
+        Bounds::decided(false)
+    }
+    fn string_map(&self) -> Bounds {
+        Bounds::decided(false)
+    }
+    fn line_break(&self) -> Bounds {
+        Bounds::unknown()
+    }
+    fn scalar(&self) -> Bounds {
+        Bounds::all(vec![!self.filled.clone(), Bounds::unknown()])
+    }
+    fn flow_stable(&self) -> Bounds {
+        Bounds::unknown()
+    }
+    fn unchanged(&self) -> Bounds {
+        Bounds {
+            must: self.contained.clone(),
+            may: Predicate::True,
+        }
+    }
+    fn flow_node(&self) -> bool {
+        false
+    }
+}
+
 fn decided(holds: bool) -> Predicate {
     if holds {
         Predicate::True
@@ -5993,6 +6082,7 @@ fn collect_exact_arms(
     }
 }
 
+#[derive(Clone, Debug)]
 struct SerializationTransfer {
     span: Span,
     preserved: Predicate,
@@ -6007,18 +6097,32 @@ struct SerializationSite {
     shape: PayloadShape,
     position: SerializedPosition,
     peers: Predicate,
-    /// When an indentless block sequence item sits at its parent pair's column and no later
-    /// sequence item renders, a non-empty block mapping validly closes the sequence and splices
-    /// into the enclosing mapping.
-    mapping_continuation: Predicate,
+    /// At the key's own column a mapping closes the sequence. A following
+    /// dash may belong to a sequence opened by its last key.
+    following_dash: Option<Predicate>,
+    /// Where the payload can be used as the value of the sequence key.
+    whole_value: Predicate,
+    /// The first line's column also holds for every subsequent entry.
+    aligned: Predicate,
+    transfer: Option<SerializationTransfer>,
+    entries: Vec<PrintedEntry>,
     member_splice: bool,
     block_node: bool,
+    /// Earlier keys that can host an indentless list at this column.
+    hosts: Vec<(NodeIx, Bounds)>,
+    /// A block list adds no key and stays open for the next splice.
+    list: Bounds,
+    /// Where an entry beside an item of a list may become a part of it.
+    scalar_conflicts: Predicate,
 }
 
 fn serialization_sites(
     owned: &YamlOwnership,
     selections: &[SelectedSpan],
     terms: &[NodeRef],
+    lexical: &mut LexicalTransfers,
+    memo: &PredicateMemo,
+    is_manifest: bool,
 ) -> Vec<SerializationSite> {
     use PayloadShape;
     let mut result = Vec::new();
@@ -6073,31 +6177,88 @@ fn serialization_sites(
             } else {
                 Predicate::False
             };
-            let mapping_continuation =
+            let following_dash =
                 indentless_mapping_continuation(owned, index, node, site, selections);
             let block_node = block_parent(owned, node).is_some();
-            result.push(SerializationSite {
+            let (hosts, first) =
+                sequence_hosts(owned, &result, (index, segment.range), terms, selections);
+            let Some(term) = terms.get(segment.piece) else {
+                continue;
+            };
+            let Some(spelling) = &term.serializer else {
+                continue;
+            };
+            let aligned = spelling.flow_node
+                || position.inline
+                || position.flow.is_some()
+                || owned
+                    .skeleton
+                    .text
+                    .get(..node.span.start)
+                    .and_then(|prefix| prefix.rsplit('\n').next())
+                    .is_some_and(|line| {
+                        line.len() == term.indentation.saturating_add(spelling.indent_width)
+                    });
+            let scalar_conflicts = if position.sequence {
+                Predicate::Or(
+                    structural_peers(owned, index)
+                        .filter_map(|(other, span)| {
+                            if other < index {
+                                Some(guard_beside(selections, site, span))
+                            } else {
+                                scalar_conflict(owned, other, site, selections)
+                            }
+                        })
+                        .collect(),
+                )
+            } else {
+                Predicate::False
+            };
+            let mut slot = SerializationSite {
                 node: index,
                 range: segment.range,
                 piece: segment.piece,
                 shape,
                 position,
                 peers,
-                mapping_continuation,
+                following_dash,
+                whole_value: Predicate::False,
+                aligned: if aligned {
+                    Predicate::True
+                } else {
+                    Predicate::False
+                },
+                transfer: None,
+                entries: Vec::new(),
                 member_splice,
                 block_node,
+                hosts,
+                list: Bounds::unknown(),
+                scalar_conflicts,
+            };
+            slot.transfer = token_query(lexical, owned, terms, node.span.start, |lexical| {
+                serialization_transfer(owned, &mut slot, term, first, memo, is_manifest, lexical)
             });
+            result.push(slot);
             break;
         }
     }
     result
 }
 
+/// One input supplying items to the sequence at this site.
+#[derive(Clone, Debug)]
+pub(crate) struct PrintedEntry {
+    pub(crate) path: ValuesPath,
+    pub(crate) condition: Predicate,
+}
+
 pub(crate) struct PlacedSerialization<'a> {
     pub(crate) term: PlacedTerm<'a>,
     pub(crate) shape: PayloadShape,
-    pub(crate) peers: &'a Predicate,
-    pub(crate) mapping_continuation: &'a Predicate,
+    pub(crate) whole_value: &'a Predicate,
+    pub(crate) entries: &'a [PrintedEntry],
+    pub(crate) whole: bool,
     pub(crate) sequence: bool,
 }
 
@@ -6108,13 +6269,7 @@ impl<'a> PlacedDocument<'a> {
         target = "helm_schema_ir::value::placement_queries"
     )]
     pub(crate) fn serialization(&self, node: NodeIx) -> Option<PlacedSerialization<'a>> {
-        let span = self.span(node)?;
-        let site = self.document.serializations.iter().find(|site| {
-            self.ownership
-                .nodes
-                .get(site.node)
-                .is_some_and(|node| node.span == span)
-        })?;
+        let site = self.serialization_site(node)?;
         Some(PlacedSerialization {
             term: PlacedTerm {
                 range: site.range,
@@ -6122,9 +6277,23 @@ impl<'a> PlacedDocument<'a> {
                 node: self.layout.terms.get(site.piece)?,
             },
             shape: site.shape,
-            peers: &site.peers,
-            mapping_continuation: &site.mapping_continuation,
+            whole_value: &site.whole_value,
+            entries: &site.entries,
+            whole: !site.member_splice
+                && site.block_node
+                && !site.position.inline
+                && site.position.flow.is_none(),
             sequence: site.position.sequence,
+        })
+    }
+
+    fn serialization_site(&self, node: NodeIx) -> Option<&'a SerializationSite> {
+        let span = self.span(node)?;
+        self.document.serializations.iter().find(|site| {
+            self.ownership
+                .nodes
+                .get(site.node)
+                .is_some_and(|node| node.span == span)
         })
     }
 }
@@ -6135,21 +6304,21 @@ fn indentless_mapping_continuation(
     node: &helm_schema_syntax::YamlNode,
     site: Span,
     selections: &[SelectedSpan],
-) -> Predicate {
+) -> Option<Predicate> {
     if node.kind != YamlNodeKind::Item {
-        return Predicate::False;
+        return None;
     }
     let Some(sequence) = node.parent.and_then(|parent| owned.nodes.get(parent)) else {
-        return Predicate::False;
+        return None;
     };
     if sequence.kind != YamlNodeKind::Sequence {
-        return Predicate::False;
+        return None;
     }
     let Some(pair) = sequence.parent.and_then(|parent| owned.nodes.get(parent)) else {
-        return Predicate::False;
+        return None;
     };
     if pair.kind != YamlNodeKind::Pair {
-        return Predicate::False;
+        return None;
     }
     let column = |start| {
         owned
@@ -6161,23 +6330,15 @@ fn indentless_mapping_continuation(
             .map(str::len)
     };
     if column(pair.span.start) != column(node.span.start) {
-        return Predicate::False;
+        return None;
     }
-    let later_peers = Predicate::Or(
-        structural_peers(owned, index)
-            .filter(|(other, _)| *other > index)
-            .map(|(_, span)| guard_beside(selections, site, span))
-            .collect(),
-    );
-    later_peers.negated()
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum SequenceHostMode {
-    /// Over-approximates which preceding pairs can host the splice as an indentless sequence.
-    Possible,
-    /// Under-approximates which preceding pairs certainly host the splice as an indentless sequence.
-    Certain,
+    let next = structural_peers(owned, index).find(|(other, _)| *other > index);
+    Some(next.map_or(Predicate::False, |(_, dash)| {
+        if has_placeholder_start(&owned.skeleton, Span::new(site.end, dash.start)) {
+            return Predicate::False;
+        }
+        guard_beside(selections, site, dash)
+    }))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -6189,23 +6350,20 @@ enum ValuePresenceMode {
 }
 
 /// The pairs before the splice at `index` that host it, each with its condition beside the
-/// splice's own selection.
+/// splice's own selection, and where no pair stands before it.
 fn sequence_hosts(
     owned: &YamlOwnership,
-    index: usize,
-    slot: Span,
+    slots: &[SerializationSite],
+    (index, slot): (usize, Span),
     terms: &[NodeRef],
     selections: &[SelectedSpan],
-    mode: SequenceHostMode,
-) -> Vec<(NodeIx, Predicate)> {
-    let Some(node) = owned.nodes.get(index) else {
-        return Vec::new();
-    };
-    let Some(preceding) = owned.nodes.get(..index) else {
-        return Vec::new();
+) -> (Vec<(NodeIx, Bounds)>, Bounds) {
+    let nowhere = (Vec::new(), Bounds::decided(false));
+    let Some((node, preceding)) = owned.nodes.get(index).zip(owned.nodes.get(..index)) else {
+        return nowhere;
     };
     if node.kind != YamlNodeKind::Pair {
-        return Vec::new();
+        return nowhere;
     }
     let column = |start| {
         owned
@@ -6217,22 +6375,22 @@ fn sequence_hosts(
             .map(str::len)
     };
     let Some(splice_column) = column(node.span.start) else {
-        return Vec::new();
+        return nowhere;
     };
     let site = site_span(slot, node.span);
     let guard_at = |start| guard_beside(selections, site, Span::new(start, start + 1));
-    let mut skipped = Predicate::True;
-    let mut hosts = Vec::new();
-    let (continue_mode, empty_key_mode) = match mode {
-        SequenceHostMode::Possible => (ValuePresenceMode::May, ValuePresenceMode::Must),
-        SequenceHostMode::Certain => (ValuePresenceMode::Must, ValuePresenceMode::May),
+    let present = |index| Bounds {
+        must: value_presence(owned, index, terms, &guard_at, ValuePresenceMode::Must),
+        may: value_presence(owned, index, terms, &guard_at, ValuePresenceMode::May),
     };
+    let mut skipped = Bounds::decided(true);
+    let mut hosts = Vec::new();
     for (previous, pair) in
         preceding.iter().enumerate().rev().filter(|(_, sibling)| {
             sibling.parent == node.parent && sibling.kind == YamlNodeKind::Pair
         })
     {
-        let active = guard_at(pair.span.start);
+        let active = Bounds::exact(guard_at(pair.span.start));
         let value = owned.pair_value(previous);
         // The splice continues a sequence value at its own column wherever that sequence renders,
         // and becomes the value of a key at its column wherever the key's value renders empty.
@@ -6242,34 +6400,38 @@ fn sequence_hosts(
             && value.kind == YamlNodeKind::Sequence
             && column(value.span.start) == Some(splice_column)
         {
-            host.push(value_presence(
-                owned,
-                value_index,
-                terms,
-                &guard_at,
-                continue_mode,
-            ));
+            host.push(present(value_index));
         }
         if column(pair.span.start) == Some(splice_column) {
-            let present = value_node.map_or(Predicate::False, |(value_index, _)| {
-                value_presence(owned, value_index, terms, &guard_at, empty_key_mode)
-            });
-            host.push(present.negated());
+            host.push(value_node.map_or(Bounds::decided(true), |(value, _)| !present(value)));
         }
-        let host = Predicate::Or(host).normalize_boolean();
-        if host != Predicate::False {
+        let host = normalized(Bounds::any(host));
+        if host.may != Predicate::False {
             hosts.push((
                 NodeIx(previous),
-                Predicate::all(vec![skipped.clone(), active.clone(), host]),
+                Bounds::all(vec![skipped.clone(), active.clone(), host]),
             ));
         }
-        // Only an omitted sibling can expose another preceding pair.
-        if active == Predicate::True {
-            break;
+        // An omitted sibling exposes the pair before it, and so does a list that goes on there.
+        let list = slots
+            .binary_search_by_key(&previous, |slot| slot.node)
+            .ok()
+            .and_then(|slot| slots.get(slot))
+            .map_or(Bounds::decided(false), |slot| slot.list.clone());
+        let exposed = normalized(Bounds::any(vec![!active, list]));
+        if exposed.may == Predicate::False {
+            return (hosts, exposed);
         }
-        skipped = Predicate::all(vec![skipped, active.negated()]);
+        skipped = Bounds::all(vec![skipped, exposed]);
     }
-    hosts
+    (hosts, skipped)
+}
+
+fn normalized(Bounds { must, may }: Bounds) -> Bounds {
+    Bounds {
+        must: must.normalize_boolean(),
+        may: may.normalize_boolean(),
+    }
 }
 
 /// Where the value node at `index` renders non-whitespace bytes, with polarity selected by `mode`:
@@ -7020,56 +7182,6 @@ fn scalar_conflict(
     }
     None
 }
-
-/// What stands beside a serialized value among the entries of its collection.
-struct Neighbors {
-    /// Where a list before the value ends at its column, so that the items of the value go on there.
-    continued_list: Bounds,
-    scalar_conflicts: Predicate,
-}
-
-fn serialization_conflicts(
-    owned: &YamlOwnership,
-    site: &SerializationSite,
-    terms: &[NodeRef],
-    selections: &[SelectedSpan],
-) -> Neighbors {
-    let hosted = |mode| {
-        Predicate::Or(
-            sequence_hosts(owned, site.node, site.range, terms, selections, mode)
-                .into_iter()
-                .map(|(_, condition)| condition)
-                .collect(),
-        )
-    };
-    let scalar_conflicts = if site.position.sequence {
-        let own = owned
-            .nodes
-            .get(site.node)
-            .map_or(site.range, |node| site_span(site.range, node.span));
-        Predicate::Or(
-            structural_peers(owned, site.node)
-                .filter_map(|(other, span)| {
-                    if other < site.node {
-                        Some(guard_beside(selections, own, span))
-                    } else {
-                        scalar_conflict(owned, other, own, selections)
-                    }
-                })
-                .collect(),
-        )
-    } else {
-        Predicate::False
-    };
-    Neighbors {
-        continued_list: Bounds {
-            must: hosted(SequenceHostMode::Certain),
-            may: hosted(SequenceHostMode::Possible),
-        },
-        scalar_conflicts,
-    }
-}
-
 fn untemplated_site_for_transfer(
     owned: &YamlOwnership,
     site: &SerializationSite,
@@ -7125,32 +7237,61 @@ fn untemplated_site_for_transfer(
     None
 }
 
+/// A scalar or a collection written on one line needs no continuation column. A
+/// sequence marker may precede another marker on that same line.
+fn one_line(arm: &super::use_policy::RelationshipUse<'_>) -> Predicate {
+    use helm_schema_core::ValuePattern;
+    let singleton = |item| ValuePattern::Array {
+        prefix: vec![item],
+        items: None,
+    };
+    let scalar = ValuePattern::AnyOf(vec![
+        ValuePattern::Scalar,
+        ValuePattern::String {
+            pattern: String::new(),
+        },
+    ]);
+    let list = ValuePattern::AnyOf(vec![
+        ValuePattern::Array {
+            prefix: Vec::new(),
+            items: None,
+        },
+        singleton(ValuePattern::AnyOf(vec![scalar.clone(), singleton(scalar)])),
+    ]);
+    Predicate::all(vec![
+        arm.flow_condition(),
+        Predicate::Or(vec![
+            arm.scalar_condition(),
+            Bounds::all(vec![arm.string_map(), !arm.min_members(2)]).must,
+            Predicate::from(Guard::MatchesValue {
+                path: arm.source.as_ref().clone(),
+                pattern: list.into(),
+            }),
+        ]),
+    ])
+}
+
 #[tracing::instrument(skip_all)]
 fn serialization_transfer(
     owned: &YamlOwnership,
-    site: &SerializationSite,
-    terms: &[NodeRef],
-    context: SerializationSiteContext<'_>,
+    site: &mut SerializationSite,
+    part: &NodeRef,
+    first: Bounds,
+    memo: &PredicateMemo,
+    is_manifest: bool,
     lexical: &mut LexicalTransfers,
 ) -> Option<SerializationTransfer> {
-    let SerializationSiteContext {
-        selections,
-        doc_bound_ranges: _,
-        memo,
-        is_manifest,
-    } = context;
     let node = owned.nodes.get(site.node)?;
+    let span = Span::new(node.span.start, site.range.end);
+    let aligned = site.aligned == Predicate::True;
     let term = PlacedTerm {
         range: site.range,
         placeholder: true,
-        node: terms.get(site.piece)?,
+        node: part,
     };
     let alternatives = term.frozen_alternatives()?;
-    let neighbors = serialization_conflicts(owned, site, terms, selections);
-    let flow_node = term
-        .node
-        .serializer
-        .is_some_and(|spelling| spelling.flow_node);
+    let spelling = part.serializer.as_ref()?;
+    let flow_node = spelling.flow_node;
     let untemplated = untemplated_site_for_transfer(
         owned,
         site,
@@ -7158,7 +7299,7 @@ fn serialization_transfer(
         term.node.indentation,
         flow_node,
         is_manifest,
-        &neighbors.continued_list.may,
+        &site.continued_list().may,
     );
     let mut query =
         super::relationship::RelationshipQuery::new(lexical.input_objects, memo, lexical.remaining);
@@ -7166,31 +7307,48 @@ fn serialization_transfer(
     let mut arms = super::work::WorkBudget::new(CONSTANT_ARM_WORK);
     let mut judged = Judged::default();
     for (guard, value) in alternatives {
-        for payload in query
-            .value(value, &[])
-            .known
-            .into_iter()
-            .filter_map(|arm| arm.destination().ok())
-        {
-            if payload.capture.is_some()
-                || !payload.output_path.is_empty()
-                || payload.kind != crate::ValueKind::YamlSerialized
-            {
+        let exact = if aligned {
+            judge_constant_arms(site, (value, &guard), flow_node, &mut arms, &mut judged)
+        } else {
+            Predicate::False
+        };
+        for arm in query.value(value, &[]).known {
+            if arm.capture.is_some() || !arm.output_path.is_empty() {
                 continue;
             }
-            let coverage = Predicate::all(vec![guard.clone(), payload.condition.clone()]);
-            site.judge_arm(&payload, coverage, &neighbors, &mut judged);
+            if let super::relationship::Source::Sequence(list) = arm.source {
+                if aligned && !flow_node && arm.omitted_members.is_empty() {
+                    let coverage = memo.normalize(Predicate::all(vec![
+                        guard.clone(),
+                        arm.condition,
+                        exact.negated(),
+                    ]));
+                    if coverage != Predicate::False {
+                        site.judge_list(list, coverage, &mut query, lexical, memo, &mut judged);
+                    }
+                }
+                continue;
+            }
+            let Ok(payload) = arm.destination() else {
+                continue;
+            };
+            if payload.kind != crate::ValueKind::YamlSerialized || payload.capture.is_some() {
+                continue;
+            }
+            let mut coverage = Predicate::all(vec![guard.clone(), payload.condition.clone()]);
+            if !aligned {
+                if payload.merged.is_some() || !payload.omitted_members.is_empty() {
+                    continue;
+                }
+                coverage = Predicate::all(vec![coverage, one_line(&payload)]);
+                site.aligned =
+                    memo.normalize(Predicate::Or(vec![site.aligned.clone(), coverage.clone()]));
+            }
+            site.judge_arm(&payload, coverage, &mut judged);
         }
-        // Payload facts prove lexical preservation; aborts require the completed output
-        // stream, judged before its chunks are split and their syntax is recovered.
-        judge_constant_arms(
-            site,
-            (value, &guard),
-            flow_node,
-            &neighbors,
-            &mut arms,
-            &mut judged,
-        );
+        if !aligned {
+            continue;
+        }
         if let Some((untemplated_site, extra_guard)) = &untemplated
             && *extra_guard != Predicate::False
         {
@@ -7217,13 +7375,31 @@ fn serialization_transfer(
     let Judged {
         preserved,
         invalid,
+        lists,
+        other,
+        not_mapping,
         merged: _,
     } = judged;
-    if preserved.is_empty() {
+    if site.position.sequence {
+        let alone = super::validity::under_approximate(&site.peers.negated());
+        site.whole_value = memo.normalize(if site.following_dash.is_some() {
+            Predicate::all(vec![alone, Predicate::Or(not_mapping)])
+        } else {
+            alone
+        });
+    }
+    site.list = normalized(Bounds::all(vec![
+        Bounds::any(vec![first, site.continued_list()]),
+        Bounds {
+            must: memo.normalize(Predicate::Or(lists)),
+            may: memo.normalize(Predicate::Or(other).negated()),
+        },
+    ]));
+    if aligned && preserved.is_empty() {
         return None;
     }
     Some(SerializationTransfer {
-        span: Span::new(node.span.start, site.range.end),
+        span,
         preserved: memo.normalize(Predicate::Or(preserved)),
         invalid: memo.normalize(Predicate::Or(invalid)),
     })
@@ -7233,10 +7409,10 @@ fn judge_constant_arms(
     site: &SerializationSite,
     (value, guard): (&FrozenValue, &Predicate),
     flow_node: bool,
-    neighbors: &Neighbors,
     arms: &mut super::work::WorkBudget,
     judged: &mut Judged,
-) {
+) -> Predicate {
+    let mut resolved = Vec::new();
     for (arm, text) in exact_arms(value, arms) {
         if text.contains(REMOVED_MARKER)
             || text.contains('\r')
@@ -7250,13 +7426,11 @@ fn judge_constant_arms(
         let Some(value) = helm_schema_syntax::decoded_yaml_value(&text) else {
             continue;
         };
+        resolved.push(arm.clone());
         let coverage = Predicate::all(vec![guard.clone(), arm]);
-        judged.preserved.push(Predicate::all(vec![
-            coverage,
-            site.preservation(&ConstantArm { value, flow_node }, neighbors)
-                .must,
-        ]));
+        site.judge(&ConstantArm { value, flow_node }, coverage, true, judged);
     }
+    Predicate::Or(resolved)
 }
 
 /// Literal text as the YAML reader takes it, at an outer indentation. The decoder reads `\r\n` as
@@ -7343,28 +7517,95 @@ fn constant_arm_failure(
 struct Judged {
     preserved: Vec<Predicate>,
     invalid: Vec<Predicate>,
+    lists: Vec<Predicate>,
+    other: Vec<Predicate>,
+    not_mapping: Vec<Predicate>,
     /// The merged maps already judged, with their coverage.
     merged: Vec<(*const super::merged::MergedMember, Predicate)>,
 }
 
 impl SerializationSite {
+    /// Where a list before the value ends at its column, so that the items of the value go on there.
+    fn continued_list(&self) -> Bounds {
+        Bounds::any(
+            self.hosts
+                .iter()
+                .map(|(_, hosted)| hosted.clone())
+                .collect(),
+        )
+    }
+
+    fn judge_list(
+        &mut self,
+        value: &FrozenValue,
+        coverage: Predicate,
+        query: &mut super::relationship::RelationshipQuery<'_, '_>,
+        lexical: &mut LexicalTransfers,
+        memo: &PredicateMemo,
+        judged: &mut Judged,
+    ) {
+        let mut sources = Vec::new();
+        let Some(nonempty) = query.built_list(value, |path, slice| {
+            sources.push((path.clone(), slice));
+        }) else {
+            return;
+        };
+        let list = BuiltList {
+            filled: Bounds::exact(nonempty),
+            contained: super::text_actions::serialized_contained(
+                value,
+                lexical.input_objects,
+                memo,
+                &mut lexical.remaining,
+            ),
+        };
+        let printed = self.judge(&list, coverage, false, judged);
+        for (mut path, slice) in sources {
+            if let Some(unchanged) = query.original_unchanged_guard(&path, &value.heap) {
+                let mut conditions = vec![printed.clone(), unchanged];
+                if slice {
+                    conditions.push(Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "array".to_owned(),
+                    }));
+                    path.push_each_member();
+                }
+                self.entries.push(PrintedEntry {
+                    path,
+                    condition: Predicate::all(conditions),
+                });
+            }
+        }
+    }
+
     /// Judges one relationship arm. Every layer arm of one merge answers for the same merged map,
     /// which is judged once as a whole.
     fn judge_arm(
-        &self,
+        &mut self,
         payload: &super::use_policy::RelationshipUse<'_>,
         coverage: Predicate,
-        neighbors: &Neighbors,
         judged: &mut Judged,
     ) {
         let Some(merged) = &payload.merged else {
-            self.judge(
+            let printed = self.judge(
                 payload,
                 coverage,
                 !payload.omitted_members.is_empty(),
-                neighbors,
                 judged,
             );
+            if (self.position.sequence || !self.hosts.is_empty())
+                && printed != Predicate::False
+                && payload.omitted_members.is_empty()
+            {
+                let mut path = payload.source.as_ref().clone();
+                path.push_each_member();
+                let condition = if self.position.sequence {
+                    Predicate::all(vec![printed, super::over_approximate(&self.peers)])
+                } else {
+                    printed
+                };
+                self.entries.push(PrintedEntry { path, condition });
+            }
             return;
         };
         let key = (Rc::as_ptr(merged), coverage);
@@ -7380,7 +7621,6 @@ impl SerializationSite {
             },
             coverage,
             false,
-            neighbors,
             judged,
         );
     }
@@ -7392,18 +7632,39 @@ impl SerializationSite {
         payload: &impl PayloadFacts,
         coverage: Predicate,
         omitted_members: bool,
-        neighbors: &Neighbors,
         judged: &mut Judged,
-    ) {
+    ) -> Predicate {
         let unchanged = payload.unchanged();
-        let boundary = self.preservation(payload, neighbors);
+        let sequence = Bounds::all(vec![
+            Bounds::decided(!payload.flow_node()),
+            payload.type_is("array"),
+            payload.truthy(),
+        ]);
+        let mapping = Bounds::all(vec![payload.type_is("object"), payload.min_members(1)]);
+        let hosted = Bounds::all(vec![self.continued_list(), sequence.clone()]);
+        let structural = if self.position.sequence {
+            sequence.clone()
+        } else {
+            Bounds::any(vec![mapping.clone(), hosted.clone()])
+        };
+        let printed = Bounds::all(vec![Bounds::exact(coverage.clone()), unchanged.clone()]);
+        let list = Bounds::all(vec![printed.clone(), sequence.clone()]).must;
+        judged.lists.push(list.clone());
+        if self.following_dash.is_some() {
+            judged
+                .not_mapping
+                .push(Bounds::all(vec![printed.clone(), !mapping.clone()]).must);
+        }
+        judged
+            .other
+            .push(Bounds::all(vec![printed, !sequence]).must);
+        let boundary = self.preservation(payload, structural.clone());
         judged
             .preserved
             .push(Predicate::all(vec![coverage.clone(), boundary.must]));
         if omitted_members {
-            return;
+            return list;
         }
-        let hosted = Self::goes_on_list(payload, neighbors);
         let bad_node = if self.position.decoding.is_some()
             || !payload.flow_node() && (self.position.inline || self.position.flow.is_some())
         {
@@ -7419,7 +7680,7 @@ impl SerializationSite {
             let incompatible_peers = if self.position.sequence {
                 // A following item can fold into a scalar until its bytes force a YAML error.
                 Bounds::any(vec![
-                    Bounds::exact(neighbors.scalar_conflicts.clone()),
+                    Bounds::exact(self.scalar_conflicts.clone()),
                     Bounds::all(vec![Bounds::exact(self.peers.clone()), !payload.scalar()]),
                 ])
             } else {
@@ -7433,59 +7694,32 @@ impl SerializationSite {
                     if payload.flow_node() {
                         Bounds::decided(true)
                     } else {
-                        !Bounds::any(vec![
-                            self.structural(payload),
-                            hosted,
-                            // Conversely, an indentless sequence item at its parent pair's column
-                            // can end in a sibling mapping pair when no later sequence item renders.
-                            Bounds::all(vec![
-                                Bounds::exact(self.mapping_continuation.clone()),
-                                payload.type_is("object"),
-                                payload.min_members(1),
-                            ]),
-                        ])
+                        let closes = self.following_dash.as_ref().map_or_else(
+                            || Bounds::decided(false),
+                            |dash| {
+                                Bounds::all(vec![
+                                    mapping,
+                                    Bounds {
+                                        must: dash.negated(),
+                                        may: Predicate::Or(vec![
+                                            dash.negated(),
+                                            payload.may_end_in_list(),
+                                        ]),
+                                    },
+                                ])
+                            },
+                        );
+                        !Bounds::any(vec![structural, closes])
                     },
                 ])
                 .must,
             ]));
         }
+        list
     }
 
-    fn structural(&self, payload: &impl PayloadFacts) -> Bounds {
-        Bounds::all(vec![
-            payload.type_is(if self.position.sequence {
-                "array"
-            } else {
-                "object"
-            }),
-            if self.position.sequence {
-                payload.truthy()
-            } else {
-                payload.min_members(1)
-            },
-        ])
-    }
-
-    /// Whether the value is a list whose items go on the list before it. A block sequence may start
-    /// at the column of its key, where this mapping spelling starts a sibling key.
-    fn goes_on_list(payload: &impl PayloadFacts, neighbors: &Neighbors) -> Bounds {
-        if payload.flow_node() {
-            return Bounds::decided(false);
-        }
-        Bounds::all(vec![
-            neighbors.continued_list.clone(),
-            payload.type_is("array"),
-            payload.truthy(),
-        ])
-    }
-
-    fn preservation(&self, payload: &impl PayloadFacts, neighbors: &Neighbors) -> Bounds {
+    fn preservation(&self, payload: &impl PayloadFacts, structural: Bounds) -> Bounds {
         let unchanged = payload.unchanged();
-        // Behind either of them the later siblings begin entries of the same collection.
-        let structural = Bounds::any(vec![
-            self.structural(payload),
-            Self::goes_on_list(payload, neighbors),
-        ]);
         if payload.flow_node() || self.block_node && !self.position.inline {
             // Later siblings stay where the skeleton has them only where the payload's text
             // stays inside its block.

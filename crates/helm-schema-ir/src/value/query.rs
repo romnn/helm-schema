@@ -2611,6 +2611,88 @@ impl State {
         }
     }
 }
+impl Value {
+    /// Slices whose entries all survive in this list, followed by any single entries.
+    pub(super) fn joined_parts(&self) -> Option<(&[Self], &[Self])> {
+        use super::relationship::{SequencePartsPreservation, ValueOperation};
+        let derivation = self.operation_preimage()?;
+        let ValueOperation::SequenceParts(preservation) = derivation.operation else {
+            return None;
+        };
+        let ValueNode::Leaf(Leaf {
+            datum: Datum::Sequence(sequence),
+            origin: _,
+        }) = derivation.source.value.node.as_ref()
+        else {
+            return None;
+        };
+        let parts = sequence.items()?;
+        match preservation {
+            SequencePartsPreservation::AllSlices => Some((parts, &[])),
+            SequencePartsPreservation::SliceAndItem => parts.split_at_checked(1),
+            SequencePartsPreservation::SubsetOrTransformed => None,
+        }
+    }
+
+    /// Repeating a slice changes its length, but neither its nonemptiness nor
+    /// the checks on its entries. A single appended entry has a different role.
+    pub(super) fn built_list(
+        &self,
+        remaining: &mut usize,
+        mut visit: impl FnMut(&ValuesPath, bool),
+    ) -> Option<Predicate> {
+        if !matches!(
+            self.node.as_ref(),
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Sequence(_),
+                origin: _
+            })
+        ) && self.joined_parts().is_none()
+        {
+            return None;
+        }
+        let mut pending = vec![self];
+        let mut seen = AHashSet::new();
+        let mut tests = Vec::new();
+        while let Some(value) = pending.pop() {
+            if !seen.insert(Rc::as_ptr(&value.node)) {
+                continue;
+            }
+            *remaining = remaining.checked_sub(1)?;
+            if let Some(path) = value.identity() {
+                visit(path, true);
+                tests.push(Predicate::from(Guard::Truthy { path: path.clone() }));
+            } else if let ValueNode::Leaf(Leaf {
+                datum: Datum::Sequence(list),
+                origin: _,
+            }) = value.node.as_ref()
+            {
+                if list
+                    .storage
+                    .as_ref()
+                    .is_some_and(|storage| storage.is_bytes())
+                {
+                    return None;
+                }
+                if list.length != 0 {
+                    tests.push(Predicate::True);
+                }
+            } else {
+                let (slices, entries) = value.joined_parts()?;
+                pending.extend(slices);
+                for entry in entries {
+                    *remaining = remaining.checked_sub(1)?;
+                    if let Some(path) = entry.identity() {
+                        visit(path, false);
+                    }
+                    tests.push(Predicate::True);
+                }
+            }
+        }
+        Some(Predicate::Or(tests).normalize_boolean())
+    }
+}
+
 struct TruthBudget<'a> {
     visits: usize,
     leaves: usize,
@@ -2652,6 +2734,12 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
             .and_then(super::relationship::Derivation::truth_decision)
     {
         return Rc::clone(decision);
+    }
+    if let Some(filled) = value.built_list(&mut budget.visits, |_, _| {}) {
+        return state
+            .heap
+            .arena
+            .decision(filled.clone(), filled.negated(), Coverage::Exact);
     }
     if let Some(nonzero) = numeric_cast_truth(state, value) {
         return truth_test(state, &nonzero, budget);

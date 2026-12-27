@@ -465,11 +465,39 @@ pub(super) enum Preimage<'a> {
     Merged(Rc<super::merged::MergedMember>),
 }
 
+/// A serializer can print a whole input region or an assembled sequence.
+#[derive(Clone, Debug)]
+pub(crate) enum Source<'a> {
+    Input(Cow<'a, ValuesPath>),
+    Sequence(&'a FrozenValue),
+}
+
+impl PartialEq for Source<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Input(a), Self::Input(b)) => a == b,
+            (Self::Sequence(a), Self::Sequence(b)) => std::ptr::eq(*a, *b),
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Source<'_> {}
+
+impl Source<'_> {
+    pub(crate) fn path(&self) -> Option<&ValuesPath> {
+        match self {
+            Self::Input(path) => Some(path),
+            Self::Sequence(_) => None,
+        }
+    }
+}
+
 /// A surviving input region at a relative output path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Relationship<'a> {
     pub(crate) condition: Predicate,
-    pub(crate) source: Cow<'a, ValuesPath>,
+    pub(crate) source: Source<'a>,
     pub(crate) output_path: Vec<String>,
     pub(crate) omitted_members: BTreeSet<String>,
     /// A source occurrence within composed text; its enclosing placement is not yet proved.
@@ -522,6 +550,17 @@ impl<'a> Relationships<'a> {
     fn lose(&mut self, lost: &'static Lost) {
         self.unknown = Predicate::True;
         crate::losses::join_parts(&mut self.lost, crate::losses::parts(lost, None));
+    }
+
+    /// Re-encoding a printed sequence uses its bytes as a string.
+    /// Its entries no longer occupy the outer serializer's item slots.
+    fn consume_text(&mut self) {
+        let before = self.known.len();
+        self.known
+            .retain(|arm| matches!(arm.source, Source::Input(_)));
+        if self.known.len() != before {
+            self.lose(lost!(flat Concat));
+        }
     }
 
     /// Adds `more`'s losses to this view's.
@@ -901,7 +940,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             if !preserves_slots || !structural_preimage(&arm.preimage) {
                 continue;
             }
-            let source = arm.source.into_owned();
+            let Source::Input(path) = arm.source else {
+                continue;
+            };
+            let source = path.into_owned();
             if matches!(
                 &requirement,
                 FailValueRequirement::AtIndex { index: _, requirement }
@@ -946,6 +988,14 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let result = consume(self);
         self.remaining = saved;
         result
+    }
+
+    pub(super) fn built_list(
+        &mut self,
+        value: &FrozenValue,
+        visit: impl FnMut(&ValuesPath, bool),
+    ) -> Option<Predicate> {
+        value.value.built_list(&mut self.remaining, visit)
     }
 
     pub(super) fn work(&self) -> usize {
@@ -1489,7 +1539,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return Relationships {
                 known: vec![Relationship {
                     condition: Predicate::True,
-                    source,
+                    source: Source::Input(source),
                     output_path: Vec::new(),
                     omitted_members: BTreeSet::new(),
                     preimage: Vec::new(),
@@ -1510,7 +1560,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let mut view = Relationships {
             known: vec![Relationship {
                 condition: condition.clone(),
-                source: Cow::Borrowed(path),
+                source: Source::Input(Cow::Borrowed(path)),
                 output_path: Vec::new(),
                 omitted_members: BTreeSet::new(),
                 preimage: Vec::new(),
@@ -1552,7 +1602,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         for source in merged.sources() {
             view.known.push(Relationship {
-                source: Cow::Owned(source.clone()),
+                source: Source::Input(Cow::Owned(source.clone())),
                 condition: Predicate::True,
                 output_path: Vec::new(),
                 omitted_members: BTreeSet::new(),
@@ -1873,7 +1923,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         self.refresh_aliases(&mut view, |query, arm| {
             query.omissions_at_guarded(
-                &arm.source,
+                arm.source.path()?,
                 heap,
                 members.is_empty() && arm.output_path.is_empty(),
             )
@@ -1985,11 +2035,17 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             || derivation.operation == ValueOperation::Copy && matches!(datum, Datum::Unknown(_))
         {
             self.refresh_aliases(&mut view, |query, arm| {
-                query.omissions_guarded(&arm.source, heap)
+                query.omissions_guarded(arm.source.path()?, heap)
             });
         }
         if !self.charge(Self::copy_work(&view)) {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
+        }
+        if !matches!(
+            derivation.operation,
+            ValueOperation::Trim | ValueOperation::Copy
+        ) {
+            view.consume_text();
         }
         for arm in &mut view.known {
             arm.preimage.insert(0, Preimage::Operation(derivation));
@@ -2041,8 +2097,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
             arm.omitted_members.extend(omitted);
             if !arm.omitted_members.is_empty() {
+                let Some(path) = arm.source.path() else {
+                    lost.push(lost!(AliasOmission));
+                    return false;
+                };
                 let mapping = Predicate::from(helm_schema_core::Guard::TypeIs {
-                    path: arm.source.as_ref().clone(),
+                    path: path.clone(),
                     schema_type: "object".to_owned(),
                 });
                 arm.condition = self
@@ -2191,7 +2251,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 if condition != Predicate::False {
                     view.known.push(Relationship {
                         condition,
-                        source,
+                        source: Source::Input(source),
                         output_path: Vec::new(),
                         omitted_members,
                         preimage: Vec::new(),
@@ -2422,6 +2482,18 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         view
     }
 
+    /// Without an action, tpl returns its source up to marker removal.
+    /// The caller still has to prove containment of the serialized input.
+    fn unchanged_template_source(&mut self, source: &FrozenValue) -> Option<Predicate> {
+        let clean = super::text_actions::action_free(
+            source,
+            self.inputs,
+            self.predicates,
+            &mut self.remaining,
+        );
+        (clean != Predicate::False && !clean.contains_approximation()).then_some(clean)
+    }
+
     fn text(
         &mut self,
         term: &'a super::text::TextTerm,
@@ -2434,6 +2506,36 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         match term {
             TextTerm::Resolved { term, literal: _ } => self.text(term, members, depth + 1),
+            TextTerm::Yaml {
+                value,
+                pretty: false,
+            } if members.is_empty()
+                && (value.value.joined_parts().is_some()
+                    || matches!(
+                        value.value.node.as_ref(),
+                        ValueNode::Leaf(Leaf {
+                            datum: Datum::Sequence(_),
+                            origin: _
+                        })
+                    )) =>
+            {
+                Relationships {
+                    known: vec![Relationship {
+                        condition: Predicate::True,
+                        source: Source::Sequence(value),
+                        output_path: Vec::new(),
+                        omitted_members: BTreeSet::new(),
+                        preimage: Vec::new(),
+                        capture: None,
+                    }],
+                    ..Relationships::none()
+                }
+            }
+            TextTerm::Indent {
+                value,
+                width: _,
+                newline: _,
+            } => self.node(&value.value, &value.heap, members, depth + 1),
             TextTerm::Yaml { value, pretty: _ }
             | TextTerm::Json {
                 value,
@@ -2441,30 +2543,21 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 escape_html: _,
                 literal: _,
             }
-            | TextTerm::Indent {
-                value,
-                width: _,
-                newline: _,
-            }
             | TextTerm::Encoded { value, alphabet: _ }
-            | TextTerm::Quote { value } => self.node(&value.value, &value.heap, members, depth + 1),
+            | TextTerm::Quote { value } => {
+                let mut view = self.node(&value.value, &value.heap, members, depth + 1);
+                view.consume_text();
+                view
+            }
             TextTerm::Capture {
                 graph,
                 strip_marker: _,
             } => self.buffer(graph, members, depth + 1),
             TextTerm::Tpl { source, result } => {
                 let mut view = self.node(&result.value, &result.heap, members, depth + 1);
-                // Without an action `tpl` returns its source, up to the marker it strips, which
-                // the reader of the text accounts for.
-                let action_free = super::text_actions::action_free(
-                    source,
-                    self.inputs,
-                    self.predicates,
-                    &mut self.remaining,
-                );
-                if action_free == Predicate::False || action_free.contains_approximation() {
+                let Some(action_free) = self.unchanged_template_source(source) else {
                     return view;
-                }
+                };
                 let program = self.node(&source.value, &source.heap, &[], depth + 1);
                 if !self.charge(Self::copy_work(&program)) {
                     view.lose(lost!(PlacementBudget, PlacementWork));

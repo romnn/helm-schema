@@ -93,7 +93,7 @@ fn mixed_selection_read_reports_the_proven_arm_and_the_unresolved_remainder() {
         relationships.extend(
             view.known
                 .into_iter()
-                .map(|arm| (arm.source.into_owned(), arm.condition)),
+                .filter_map(|arm| Some((arm.source.path()?.clone(), arm.condition))),
         );
     }
     sim_assert_eq!(have: relationships, want: expected);

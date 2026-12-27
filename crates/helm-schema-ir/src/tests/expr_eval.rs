@@ -1702,7 +1702,9 @@ fn json_roundtrip_preserves_input_identity_with_decoded_representation() {
                 .sites()
                 .filter(|site| site.rendered())
                 .flat_map(|site| execution.relationships(site.value(), &[], 1024).known)
-                .map(|relationship| (relationship.source.into_owned(), relationship.condition))
+                .filter_map(|relationship| {
+                    Some((relationship.source.path()?.clone(), relationship.condition))
+                })
                 .collect();
             sim_assert_eq!(
                 have: relationships,

@@ -702,3 +702,28 @@ fn guarded_tpl_yaml_checks_the_iterated_key_order() {
     assert!(!super::yaml_keys_in_order(["z", "a"].into_iter()));
     assert!(!super::yaml_keys_in_order(["a10", "a2"].into_iter()));
 }
+
+#[test]
+fn shared_joins_visit_each_slice_once() {
+    use crate::value::relationship::{SequencePartsPreservation, ValueOperation};
+    use crate::value::{State, Value};
+    use helm_schema_core::ValuesPath;
+
+    let state = State::new(Value::nil());
+    let mut list = Value::input(ValuesPath::parse("extra"));
+    for depth in 1..=12 {
+        let parts = Value::sequence(vec![list.clone(), list]);
+        list = Value::unknown().derived(
+            state.heap.freeze(&parts),
+            ValueOperation::SequenceParts(SequencePartsPreservation::AllSlices),
+        );
+        let mut visits = 0;
+        let mut remaining = depth + 1;
+        let filled = list.built_list(&mut remaining, |_, _| visits += 1);
+        sim_assert_eq!(have: remaining, want: 0);
+        let mut short = depth;
+        sim_assert_eq!(have: list.built_list(&mut short, |_, _| {}), want: None);
+        sim_assert_eq!(have: visits, want: 1, "depth {depth}");
+        sim_assert_eq!(have: filled, want: Some(helm_schema_core::Predicate::truthy_path("extra")));
+    }
+}

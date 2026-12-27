@@ -4602,7 +4602,10 @@ impl<'a> Query<'a> {
         {
             return TruthCondition::Unknown;
         }
-        self.input_condition(&payload.source, mode)
+        let Some(path) = payload.source.path() else {
+            return TruthCondition::Unknown;
+        };
+        self.input_condition(path, mode)
     }
 }
 

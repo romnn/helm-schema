@@ -4691,15 +4691,13 @@ const CONTAINER: &str = indoc! {"
 /// Lists printed at the column of their key, or below it, with a field behind them. Each comes with
 /// Helm's verdict on the values of the law, for `fixed: true` and for `fixed: false`: `x` is a
 /// render that fails, `-` one that Kubernetes refuses, `+` a valid one.
-///
-/// Not among them: two such lists behind each other. Behind the second one nothing is claimed yet.
 const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
     (
         "behind the entries of its key",
         indoc! {"
-            volumeMounts:
+            env:
             - name: a
-              mountPath: /a
+              value: one
             {{- toYaml .Values.list | nindent 4 }}
         "},
         ["x++--+xxxx", "x++--+xxxx"],
@@ -4707,9 +4705,9 @@ const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
     (
         "in a with",
         indoc! {"
-            volumeMounts:
+            env:
             - name: a
-              mountPath: /a
+              value: one
             {{- with .Values.list }}
             {{- toYaml . | nindent 4 }}
             {{- end }}
@@ -4719,10 +4717,10 @@ const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
     (
         "behind entries that may be missing",
         indoc! {"
-            volumeMounts:
+            env:
             {{- if .Values.fixed }}
             - name: a
-              mountPath: /a
+              value: one
             {{- end }}
             {{- toYaml .Values.list | nindent 4 }}
         "},
@@ -4731,19 +4729,77 @@ const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
     (
         "behind a key alone",
         indoc! {"
-            volumeMounts:
+            env:
             {{- toYaml .Values.list | nindent 4 }}
         "},
         ["x++--+xxxx", "x++--+xxxx"],
+    ),
+    (
+        "behind another list",
+        indoc! {"
+            env:
+            - name: a
+              value: one
+            {{- toYaml .Values.more | nindent 4 }}
+            {{- toYaml .Values.list | nindent 4 }}
+        "},
+        ["x++--+xxxx", "x++--+xxxx"],
+    ),
+    (
+        "behind a list that may be missing",
+        indoc! {"
+            env:
+            - name: a
+              value: one
+            {{- if .Values.fixed }}
+            {{- toYaml .Values.more | nindent 4 }}
+            {{- end }}
+            {{- with .Values.list }}
+            {{- toYaml . | nindent 4 }}
+            {{- end }}
+        "},
+        ["+++--++x++", "+++--++x++"],
+    ),
+    (
+        "joined with another list",
+        indoc! {"
+            env:
+            - name: a
+              value: one
+            {{- toYaml (concat .Values.list .Values.more) | nindent 4 }}
+        "},
+        ["+++--xxxxx", "+++--xxxxx"],
+    ),
+    (
+        "joined with an empty list, in a with",
+        indoc! {"
+            env:
+            - name: a
+              value: one
+            {{- with concat .Values.list (list) }}
+            {{- toYaml . | nindent 4 }}
+            {{- end }}
+        "},
+        ["+++--xxxxx", "+++--xxxxx"],
+    ),
+    (
+        "with an entry of the template",
+        indoc! {"
+            env:
+            - name: a
+              value: one
+            {{- toYaml (append .Values.list (dict `name` `z` `value` `z`)) | nindent 4 }}
+        "},
+        ["+++--xxxxx", "+++--xxxxx"],
     ),
     // Without the key the list has nothing to go on.
     (
         "behind a key that may be missing",
         indoc! {"
             {{- if .Values.fixed }}
-            volumeMounts:
+            env:
             - name: a
-              mountPath: /a
+              value: one
             {{- end }}
             {{- toYaml .Values.list | nindent 4 }}
         "},
@@ -4752,9 +4808,9 @@ const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
     (
         "behind another key",
         indoc! {"
-            volumeMounts:
+            env:
             - name: a
-              mountPath: /a
+              value: one
             tty: true
             {{- toYaml .Values.list | nindent 4 }}
         "},
@@ -4763,9 +4819,9 @@ const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
     (
         "below its key",
         indoc! {"
-            volumeMounts:
+            env:
               - name: a
-                mountPath: /a
+                value: one
               {{- toYaml .Values.list | nindent 6 }}
         "},
         ["x++--xxxxx", "x++--xxxxx"],
@@ -4776,15 +4832,12 @@ const LISTS_BEFORE_A_FIELD: &[(&str, &str, [&str; 2])] = &[
 /// its place and its type.
 #[test]
 fn a_list_that_goes_on_the_list_before_it_keeps_the_field_behind_it() -> eyre::Result<()> {
-    let mount = json!({"name": "b", "mountPath": "/b"});
+    let item = json!({"name": "b", "value": "two"});
     let lists = [
         ("an empty list", json!([])),
-        ("a list", json!([mount])),
-        (
-            "two entries",
-            json!([mount, {"name": "d", "mountPath": "/d"}]),
-        ),
-        ("a list of lists", json!([[mount]])),
+        ("a list", json!([item])),
+        ("two entries", json!([item, {"name": "d", "value": "four"}])),
+        ("a list of lists", json!([[item]])),
         ("a list of texts", json!(["b"])),
         ("a table", json!({"stdin": true})),
         ("an empty table", json!({})),
@@ -4793,7 +4846,9 @@ fn a_list_that_goes_on_the_list_before_it_keeps_the_field_behind_it() -> eyre::R
         ("null", Value::Null),
     ];
     // The root takes only the keys that a template reads or the defaults hold.
-    let defaults = json!({"list": [], "policy": "Always", "fixed": true});
+    let defaults = json!({
+        "list": [], "more": [], "policy": "Always", "fixed": true,
+    });
     let mut wrong = Vec::new();
     for (spelling, lines, verdicts_of_helm) in LISTS_BEFORE_A_FIELD {
         let mut template = CONTAINER.to_owned();
@@ -4806,7 +4861,8 @@ fn a_list_that_goes_on_the_list_before_it_keeps_the_field_behind_it() -> eyre::R
             for ((name, list), verdict) in lists.iter().zip(helm.chars()) {
                 for (policy, valid) in [(json!("Always"), verdict == '+'), (json!(["a"]), false)] {
                     let values = json!({
-                        "list": list, "policy": policy, "fixed": fixed,
+                        "list": list, "more": [{"name": "m", "value": "more"}],
+                        "policy": policy, "fixed": fixed,
                     });
                     cases.push((*name, values, valid, verdict));
                 }
@@ -5109,6 +5165,185 @@ fn indented_collections_keep_the_following_field() -> eyre::Result<()> {
             let (have, want) = verdicts(&template, &defaults, &cases)?;
             sim_assert_eq!(have: have, want: want);
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_column_of_each_dash_determines_which_list_it_continues() -> eyre::Result<()> {
+    let defaults = json!({"extra": [], "resources": {}});
+    let extra = json!([{"name":"log","image":"busybox"}]);
+    for (line, valid) in [
+        (
+            r#"  {{ toYaml (concat (list "end") .Values.extra) | indent 2 }}"#,
+            true,
+        ),
+        (
+            r#"{{ toYaml (concat (list "end") .Values.extra) | indent 4 }}"#,
+            false,
+        ),
+    ] {
+        let template = format!(
+            "{CONTAINER}    args:\n    - fixed\n{line}\n    resources: {{{{ .Values.resources | toJson }}}}\n"
+        );
+        let cases = [
+            ("extra container", json!({"extra":extra}), valid),
+            ("no extra entries", json!({}), true),
+        ];
+        let (have, want) = verdicts(&template, &defaults, &cases)?;
+        sim_assert_eq!(have: have, want: want, "{line}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_mapping_can_close_one_list_and_start_another() -> eyre::Result<()> {
+    let defaults = json!({"extra":[{"name":"EXTRA"}], "more":{}, "resources":{}});
+    let template = format!(
+        r#"{CONTAINER}    env:
+    - name: FIXED
+{{{{- toYaml (concat .Values.extra (list)) | nindent 4 }}}}
+{{{{- toYaml .Values.more | nindent 4 }}}}
+    - two
+    resources: {{{{ .Values.resources | toJson }}}}
+"#
+    );
+    let cases = [
+        ("open", json!({"more":{"args":["one"]}}), true),
+        ("closed", json!({"more":{"args":[]}}), false),
+        ("scalar", json!({"more":{"stdin":true}}), false),
+    ];
+    let (have, want) = verdicts(&template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn a_joined_list_keeps_each_input_at_the_item_destination() -> eyre::Result<()> {
+    let defaults = json!({
+        "extra":[{"name":"FOO"}], "more":[{"name":"BAR"}], "end":[{"name":"THIRD"}],
+        "entry":{"name":"ITEM"}, "resources":{}
+    });
+    let head = format!("{CONTAINER}    env:\n");
+    let started = format!("{head}    - name: FIXED\n");
+    for (before, expr, width, wrong) in [
+        (
+            &head,
+            "concat .Values.extra .Values.more",
+            6,
+            json!({"extra":["plain"]}),
+        ),
+        (
+            &started,
+            "concat (concat .Values.extra .Values.more) .Values.end",
+            4,
+            json!({"more":["plain"]}),
+        ),
+        (
+            &started,
+            "append .Values.extra .Values.entry",
+            4,
+            json!({"entry":["bad"]}),
+        ),
+    ] {
+        let template = format!(
+            "{before}{{{{- toYaml ({expr}) | nindent {width} }}}}\n    resources: {{{{ .Values.resources | toJson }}}}\n"
+        );
+        let cases = [
+            ("defaults", json!({}), true),
+            ("bad item", wrong, false),
+            ("bad sibling", json!({"resources":[]}), false),
+        ];
+        let (have, want) = verdicts(&template, &defaults, &cases)?;
+        sim_assert_eq!(have: have, want: want, "{expr}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_mapping_can_close_one_list_before_a_serialized_list() -> eyre::Result<()> {
+    let template = format!(
+        r#"{CONTAINER}    env:
+    - name: FIXED
+{{{{- toYaml .Values.first | nindent 4 }}}}
+{{{{- toYaml .Values.second | nindent 4 }}}}
+"#
+    );
+    let defaults = json!({"first":{"args":["one"]},"second":["two"]});
+    let cases = [
+        ("arguments", json!({}), true),
+        ("env entries", json!({"first":[{"name":"OTHER"}]}), false),
+    ];
+    let (have, want) = verdicts(&template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn a_joined_list_keeps_each_input_through_an_action_free_template() -> eyre::Result<()> {
+    let template = format!(
+        r#"{CONTAINER}    env:
+    - name: FIXED
+{{{{- with concat .Values.extra .Values.more }}}}
+{{{{- tpl (toYaml .) $ | nindent 4 }}}}
+{{{{- end }}}}
+    resources: {{{{ .Values.resources | toJson }}}}
+"#
+    );
+    let defaults = json!({"extra":[],"more":[],"resources":{}});
+    let cases = [
+        ("skipped", json!({}), true),
+        ("populated", json!({"more":[{"name":"FOO"}]}), true),
+        (
+            "sibling",
+            json!({"more":[{"name":"FOO"}], "resources":[]}),
+            false,
+        ),
+        ("item", json!({"more":["plain"]}), false),
+    ];
+    let (have, want) = verdicts(&template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn reusing_a_join_keeps_the_same_item_and_sibling_checks() -> eyre::Result<()> {
+    let defaults = json!({"more": [], "requests": {}});
+    let cases = [
+        ("empty", json!({}), true),
+        (
+            "valid",
+            json!({"more":[{"name":"FOO","value":"hello"}]}),
+            true,
+        ),
+        ("bad item", json!({"more":["hello"]}), false),
+        (
+            "bad sibling",
+            json!({"more":[{"name":"FOO"}],"requests":[]}),
+            false,
+        ),
+    ];
+    for depth in [1, 3] {
+        let joins = "{{- $items = concat $items $items }}\n".repeat(depth);
+        let template = formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: demo
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                env:
+                - name: FIXED
+            {{{{- $items := .Values.more }}}}
+            {joins}{{{{- with $items }}}}
+            {{{{- toYaml . | nindent 4 }}}}
+            {{{{- end }}}}
+                resources: {{{{ .Values.requests | toJson }}}}
+        "};
+        let (have, want) = verdicts(&template, &defaults, &cases)?;
+        sim_assert_eq!(have: have, want: want, "depth {depth}");
     }
     Ok(())
 }
