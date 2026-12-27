@@ -274,6 +274,7 @@ fn value_pattern_may_match_kind(
                 | JsonValueKind::Integer
                 | JsonValueKind::NonIntegerNumber
         ),
+        ValuePattern::IntegerRange { .. } => kind == JsonValueKind::Integer,
         ValuePattern::StringMap => matches!(kind, JsonValueKind::Null | JsonValueKind::Object),
         ValuePattern::String { .. } | ValuePattern::StringEnum(_) => kind == JsonValueKind::String,
         ValuePattern::Array { .. } | ValuePattern::Contains(_) => kind == JsonValueKind::Array,
@@ -338,7 +339,8 @@ fn value_pattern_covers_entire_kind(
         ValuePattern::AnyOf(parts) => parts
             .iter()
             .any(|part| value_pattern_covers_entire_kind(part, kind)),
-        ValuePattern::Contained
+        ValuePattern::IntegerRange { .. }
+        | ValuePattern::Contained
         | ValuePattern::TemplateActionFree
         | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable

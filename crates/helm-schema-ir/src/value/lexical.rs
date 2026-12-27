@@ -306,6 +306,7 @@ fn unmatched_covers_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
             .any(|part| unmatched_covers_container(part, kind)),
         ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
         | ValuePattern::JsonStringsOnOneLine
@@ -337,6 +338,7 @@ fn pattern_disjoint_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
             .any(|part| pattern_disjoint_container(part, kind)),
         ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::StringMap
         | ValuePattern::Array {
             prefix: _,
@@ -370,6 +372,7 @@ fn unmatched_covers_number(pattern: &ValuePattern) -> NumberDisjoint {
         ValuePattern::String { pattern: _ }
         | ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
         | ValuePattern::JsonStringsOnOneLine
@@ -417,6 +420,7 @@ fn pattern_disjoint_number(pattern: &ValuePattern) -> NumberDisjoint {
             .fold(NumberDisjoint::None, Ord::max),
         ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::StringMap
         | ValuePattern::Array {
             prefix: _,
@@ -1033,6 +1037,7 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
         ),
         ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
         | ValuePattern::JsonStringsOnOneLine
@@ -1056,6 +1061,7 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
         ValuePattern::String { pattern } => searched(pattern.clone()),
         ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::StringMap
         | ValuePattern::Array {
             prefix: _,

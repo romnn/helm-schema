@@ -5347,3 +5347,141 @@ fn reusing_a_join_keeps_the_same_item_and_sibling_checks() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn either_arm_of_a_disjunction_reaches_a_field_selection() -> eyre::Result<()> {
+    let template = indoc! {"
+        {{- if or .Values.autoscale (gt (int .Values.count) 0) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: worker
+          annotations:
+            {{- toYaml .Values.service.annotations | nindent 4 }}
+        {{- end }}
+    "};
+    let defaults = json!({"autoscale": false, "count": 2, "service": {"annotations": {}}});
+    let cases = [
+        ("defaults", json!({}), true),
+        ("positive count", json!({"service":"x"}), false),
+        (
+            "first arm",
+            json!({"autoscale":true, "count":0, "service":"x"}),
+            false,
+        ),
+        ("null", json!({"count":null, "service":"x"}), true),
+        (
+            "fraction below one",
+            json!({"count":0.5,"service":"x"}),
+            true,
+        ),
+        (
+            "overflowing text",
+            json!({"count":"9223372036854775808","service":"x"}),
+            true,
+        ),
+        ("invalid octal", json!({"count":"08","service":"x"}), true),
+        (
+            "first arm with a map",
+            json!({"autoscale":true, "count":{}, "service":"x"}),
+            false,
+        ),
+        ("zero", json!({"count":0, "service":"x"}), true),
+        ("negative", json!({"count":-1, "service":"x"}), true),
+        ("uncastable", json!({"count":"text", "service":"x"}), true),
+    ];
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn either_arm_of_a_disjunction_reaches_a_field_selection_for_each_order() -> eyre::Result<()> {
+    let defaults = json!({"autoscale": false, "count": 0, "service": {"annotations": {}}});
+    for (comparison, [negative, zero, positive]) in [
+        ("gt", [true, true, false]),
+        ("lt", [false, true, true]),
+        ("ge", [true, false, false]),
+        ("le", [false, false, true]),
+        ("eq", [true, false, true]),
+        ("ne", [false, true, false]),
+    ] {
+        let template = format!(
+            r#"{{{{- if or .Values.autoscale ({comparison} (int .Values.count) 0) }}}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: worker
+  annotations:
+    {{{{- toYaml .Values.service.annotations | nindent 4 }}}}
+{{{{- end }}}}
+"#
+        );
+        let cases = [
+            ("negative", json!({"count":-2, "service":"x"}), negative),
+            ("zero", json!({"count":0, "service":"x"}), zero),
+            ("positive", json!({"count":2, "service":"x"}), positive),
+            (
+                "whole number",
+                json!({"count":2.0, "service":"x"}),
+                positive,
+            ),
+        ];
+        let (have, want) = verdicts(&template, &defaults, &cases)?;
+        sim_assert_eq!(have: have, want: want, "{comparison}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_positive_cast_still_checks_fields_beyond_the_exact_integer_interval() -> eyre::Result<()> {
+    for cast in ["int", "int64"] {
+        let template = indoc! {"
+            {{- if or .Values.autoscale (gt (CAST .Values.count) 0) }}
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: worker
+            spec:
+              containers:
+              - name: main
+                image: nginx
+                resources:
+                  {{- toYaml .Values.requests | nindent 10 }}
+            {{- end }}
+        "}
+        .replace("CAST", cast);
+        let defaults = json!({"autoscale": false, "count": 2, "requests": {}});
+        let cases = [
+            ("valid", json!({"count": 9_007_199_254_740_992_i64}), true),
+            (
+                "last exact",
+                json!({"count": 9_007_199_254_740_991_i64, "requests": []}),
+                false,
+            ),
+            (
+                "next",
+                json!({"count": 9_007_199_254_740_992_i64, "requests": []}),
+                false,
+            ),
+            (
+                "signed maximum",
+                json!({"count": i64::MAX, "requests": []}),
+                false,
+            ),
+            (
+                "overflowing text",
+                json!({"count":"9223372036854775808", "requests": []}),
+                true,
+            ),
+            (
+                "negative",
+                json!({"count": -9_007_199_254_740_992_i64, "requests": []}),
+                true,
+            ),
+        ];
+        let (have, want) = verdicts(&template, &defaults, &cases)?;
+        sim_assert_eq!(have: have, want: want, "{cast}");
+    }
+    Ok(())
+}

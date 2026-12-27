@@ -480,6 +480,7 @@ impl AtomInventory<'_> {
             ValuePattern::Any
             | ValuePattern::Null
             | ValuePattern::Scalar
+            | ValuePattern::IntegerRange { .. }
             | ValuePattern::TemplateActionFree
             | ValuePattern::Contained
             | ValuePattern::JsonStringsOnOneLine

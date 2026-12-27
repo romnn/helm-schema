@@ -2172,6 +2172,7 @@ fn value_pattern_exact_encoding_cost(pattern: &ValuePattern, depth: usize) -> Op
     let depth = depth.checked_sub(1)?;
     match pattern {
         ValuePattern::Any | ValuePattern::Null | ValuePattern::Scalar => Some(32),
+        ValuePattern::IntegerRange { .. } => Some(96),
         ValuePattern::Contained
         | ValuePattern::TemplateActionFree
         | ValuePattern::JsonStringsOnOneLine

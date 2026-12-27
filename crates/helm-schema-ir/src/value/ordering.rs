@@ -60,17 +60,43 @@ impl Order {
 
     /// The raw-integer subsets on which `int(value) OP bound` certainly holds and certainly fails.
     fn regions(self, path: &helm_schema_core::ValuesPath, bound: i64) -> Option<[Predicate; 2]> {
+        // The cast is the identity on integers represented exactly in both JSON and Go.
+        // Keep their exact interval separate from the one-sided coercion proof. The
+        // requirement fold cannot negate that proof and has to forget its outcome.
+        const LIMIT: i64 = (1_i64 << 53) - 1;
+        let region = |minimum: i64, maximum: i64, coercion: Guard| {
+            let minimum = minimum.max(-LIMIT);
+            let maximum = maximum.min(LIMIT);
+            let integers = if minimum <= maximum {
+                Predicate::from(Guard::MatchesValue {
+                    path: path.clone(),
+                    pattern: helm_schema_core::ValuePattern::IntegerRange { minimum, maximum }
+                        .into(),
+                })
+            } else {
+                Predicate::False
+            };
+            Predicate::Or(vec![integers, Predicate::from(coercion)])
+        };
         let above = |bound: i64| {
-            Predicate::from(Guard::IntGt {
-                path: path.clone(),
-                bound,
-            })
+            region(
+                bound.saturating_add(1),
+                LIMIT,
+                Guard::IntGt {
+                    path: path.clone(),
+                    bound,
+                },
+            )
         };
         let below = |bound: i64| {
-            Predicate::from(Guard::IntLt {
-                path: path.clone(),
-                bound,
-            })
+            region(
+                -LIMIT,
+                bound.saturating_sub(1),
+                Guard::IntLt {
+                    path: path.clone(),
+                    bound,
+                },
+            )
         };
         let next = bound.checked_add(1)?;
         let previous = bound.checked_sub(1)?;

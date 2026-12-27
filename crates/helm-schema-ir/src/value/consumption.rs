@@ -1413,6 +1413,7 @@ fn value_pattern_read_scope(pattern: &helm_schema_core::ValuePattern) -> Consump
         ValuePattern::Any
         | ValuePattern::Null
         | ValuePattern::Scalar
+        | ValuePattern::IntegerRange { .. }
         | ValuePattern::String { .. }
         | ValuePattern::StringEnum(_)
         | ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(_)) => {

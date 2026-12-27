@@ -65,6 +65,13 @@ pub enum ValuePattern {
     Null,
     /// A null, Boolean, or number.
     Scalar,
+    /// An integer in a closed interval.
+    IntegerRange {
+        /// Inclusive lower bound.
+        minimum: i64,
+        /// Inclusive upper bound.
+        maximum: i64,
+    },
     /// No string or mapping key contains a template action opener.
     TemplateActionFree,
     /// Helm's `toYaml` writes this value as itself, inside the block its call site opens: no
@@ -210,6 +217,13 @@ impl ValuePattern {
         match self {
             Self::Any => Some(true),
             Self::Null => Some(value.is_null()),
+            Self::IntegerRange { minimum, maximum } => {
+                let integer = value.as_i64().or_else(|| {
+                    let number = value.as_f64()?;
+                    number.to_string().parse::<i64>().ok()
+                });
+                Some(integer.is_some_and(|number| *minimum <= number && number <= *maximum))
+            }
             Self::Scalar => Some(matches!(
                 value,
                 Value::Null | Value::Bool(_) | Value::Number(_)

@@ -1393,6 +1393,10 @@ fn hash_value_pattern_tree(pattern: &ValuePattern, hashes: &mut AHashMap<usize, 
         ValuePattern::Any => 1,
         ValuePattern::Null => 2,
         ValuePattern::Scalar => 3,
+        ValuePattern::IntegerRange { minimum, maximum } => {
+            let state = mix_pattern_bytes(19, &minimum.to_le_bytes());
+            mix_pattern_bytes(state, &maximum.to_le_bytes())
+        }
         ValuePattern::TemplateActionFree => 5,
         ValuePattern::Contained => 18,
         ValuePattern::JsonStringsOnOneLine | ValuePattern::YamlFlowStable => 7,
@@ -2769,6 +2773,9 @@ fn value_pattern_schema(
         ValuePattern::Any => Value::Bool(true),
         ValuePattern::Null => serde_json::json!({"type": "null"}),
         ValuePattern::Scalar => serde_json::json!({"type": ["null", "boolean", "number"]}),
+        ValuePattern::IntegerRange { minimum, maximum } => serde_json::json!({
+            "type": "integer", "minimum": minimum, "maximum": maximum,
+        }),
         ValuePattern::TemplateActionFree => {
             serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(crate::resolve_policy::scalar_preimage::NO_TEMPLATE_ACTIONS_DEFINITION_NAME)})
         }
