@@ -463,8 +463,8 @@ fn template_call_stringifies_the_helper_value_before_provider_projection() {
     for (value, want, label) in [
         (
             serde_json::json!({ "safe": "value" }),
-            true,
-            "a safely formatted mapping",
+            false,
+            "a mapping formatted as a non-DNS Service name",
         ),
         (serde_json::json!("custom"), true, "an ordinary string"),
         (
@@ -496,9 +496,32 @@ fn template_call_stringifies_the_helper_value_before_provider_projection() {
         sim_assert_eq!(
             have: schema_accepts_instance(&schema, &instance),
             want: want,
-            "Helm 4.2.3 stringification ({label}): {instance}"
+            "Helm 4.3.3 stringification ({label}): {instance}"
         );
     }
+
+    // An unconstrained string slot still accepts a safely formatted mapping
+    // (`map[safe:value]`), confirming that `template` stringifies before projection.
+    let configmap_src = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cm
+        data:
+          name: {{ template "common.fullname" . }}
+    "#};
+    let configmap_schema = schema_for_values_yaml(
+        parse_ir_with_helpers(configmap_src, helpers),
+        Some(values_yaml),
+    );
+    sim_assert_eq!(
+        have: schema_accepts_instance(
+            &configmap_schema,
+            &serde_json::json!({ "fullnameOverride": { "safe": "value" } }),
+        ),
+        want: true,
+        "an unconstrained string slot accepts a safely formatted mapping"
+    );
 }
 
 #[test]

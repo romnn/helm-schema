@@ -377,14 +377,12 @@ fn every_dependency_alias_reserves_its_global_namespace() {
         "properties": {
             "global": {},
             "kid": {
-                "additionalProperties": {},
                 "properties": {
                     "global": {}
                 },
                 "type": "object"
             },
             "pup": {
-                "additionalProperties": {},
                 "properties": {
                     "global": {}
                 },
@@ -419,7 +417,6 @@ fn nested_dependency_instances_reserve_their_global_namespaces() {
                 "additionalProperties": {},
                 "properties": {
                     "gc": {
-                        "additionalProperties": {},
                         "properties": {
                             "global": {}
                         },

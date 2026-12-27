@@ -451,16 +451,19 @@ fn referenced_empty_string_child_survives_parent_pruning() {
     contract.add_type_hint("signoz.smtpVars.enabled", "boolean");
 
     let schema = generate_values_schema(
-        ValuesSchemaInput::new(&schema_signals_for(contract), &NoopProvider).with_values_documents(
-            &prepared_values_documents(Some(indoc! {r#"
+        ValuesSchemaInput::new(&schema_signals_for(contract), &NoopProvider)
+            .with_values_documents(&prepared_values_documents(Some(indoc! {r#"
                 signoz:
                   smtpVars:
                     enabled: false
                     existingSecret:
                       name: ""
                       fromKey: ""
-            "#})),
-        ),
+            "#})))
+            .with_authoring_policy(crate::AuthoringPolicy {
+                declared_types: crate::DeclaredTypes::Assert,
+                ..Default::default()
+            }),
     );
 
     assert!(

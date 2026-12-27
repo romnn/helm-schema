@@ -42,28 +42,58 @@ fn piped_int_cast_comparison_decodes_like_the_call_spelling() {
             "allOf": [
                 {
                     "if": {
-                        "properties": {
-                            "count": {
-                                "anyOf": [
-                                    {
-                                        "exclusiveMinimum": 1,
-                                        "type": "integer"
-                                    },
-                                    {
-                                        "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7])(\\.0+\\.*)?$",
-                                        "type": "string"
-                                    }
-                                ]
-                            }
-                        },
-                        "required": [
-                            "count"
-                        ],
-                        "type": "object"
+                        "anyOf": [
+                            { "$ref": "#/definitions/helm-condition-1" },
+                            { "$ref": "#/definitions/helm-condition-2" }
+                        ]
                     },
                     "then": false
                 }
             ],
+            "definitions": {
+                "helm-condition-1": {
+                    "else": false,
+                    "if": {
+                        "properties": {
+                            "count": { "$ref": "#/definitions/helm-value-pattern-0" }
+                        },
+                        "required": ["count"],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-condition-2": {
+                    "anyOf": [
+                        {
+                            "properties": {
+                                "count": { "$ref": "#/definitions/helm-value-pattern-0" }
+                            },
+                            "required": ["count"],
+                            "type": "object"
+                        },
+                        {
+                            "properties": {
+                                "count": {
+                                    "anyOf": [
+                                        { "exclusiveMinimum": 1, "type": "integer" },
+                                        {
+                                            "pattern": "^\\+?([1-9][0-9]{1,17}|[2-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[2-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[2-7])(\\.0+\\.*)?$",
+                                            "type": "string"
+                                        }
+                                    ]
+                                }
+                            },
+                            "required": ["count"],
+                            "type": "object"
+                        }
+                    ]
+                },
+                "helm-value-pattern-0": {
+                    "maximum": 9_007_199_254_740_991_i64,
+                    "minimum": 2,
+                    "type": "integer"
+                }
+            },
             "properties": {
                 "count": {},
                 "global": {}
@@ -107,6 +137,95 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
         have: call.clone(),
         want: serde_json::json!({
             "definitions": {
+                "helm-condition-1": {
+                    "anyOf": [
+                        {
+                            "properties": {
+                                "count": {
+                                    "$ref": "#/definitions/helm-value-pattern-0"
+                                }
+                            },
+                            "required": [
+                                "count"
+                            ],
+                            "type": "object"
+                        },
+                        {
+                            "anyOf": [
+                                {
+                                    "not": {
+                                        "properties": {
+                                            "count": {}
+                                        },
+                                        "required": [
+                                            "count"
+                                        ],
+                                        "type": "object"
+                                    }
+                                },
+                                {
+                                    "properties": {
+                                        "count": {
+                                            "anyOf": [
+                                                {
+                                                    "exclusiveMaximum": 1,
+                                                    "type": "integer"
+                                                },
+                                                {
+                                                    "not": {
+                                                        "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
+                                                    },
+                                                    "type": "string"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "count"
+                                    ],
+                                    "type": "object"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "helm-condition-2": {
+                    "else": false,
+                    "if": {
+                        "properties": {
+                            "count": {
+                                "$ref": "#/definitions/helm-value-pattern-0"
+                            }
+                        },
+                        "required": [
+                            "count"
+                        ],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-condition-3": {
+                    "else": false,
+                    "if": {
+                        "properties": {
+                            "count": {
+                                "$ref": "#/definitions/t"
+                            }
+                        },
+                        "required": [
+                            "count"
+                        ],
+                        "type": "object"
+                    },
+                    "then": {
+                        "$ref": "#/definitions/helm-condition-2"
+                    }
+                },
+                "helm-value-pattern-0": {
+                    "maximum": 0,
+                    "minimum": -9_007_199_254_740_991_i64,
+                    "type": "integer"
+                },
                 "t": {
                     "anyOf": [
                         {
@@ -138,54 +257,27 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
             "allOf": [
                 {
                     "if": {
-                        "allOf": [
+                        "anyOf": [
                             {
-                                "properties": {
-                                    "count": {
-                                        "$ref": "#/definitions/t"
-                                    }
-                                },
-                                "required": [
-                                    "count"
-                                ],
-                                "type": "object"
-                            },
-                            {
-                                "anyOf": [
-                                    {
-                                        "not": {
-                                            "properties": {
-                                                "count": {}
-                                            },
-                                            "required": [
-                                                "count"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    },
+                                "allOf": [
                                     {
                                         "properties": {
                                             "count": {
-                                                "anyOf": [
-                                                    {
-                                                        "exclusiveMaximum": 1,
-                                                        "type": "integer"
-                                                    },
-                                                    {
-                                                        "not": {
-                                                            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
-                                                        },
-                                                        "type": "string"
-                                                    }
-                                                ]
+                                                "$ref": "#/definitions/t"
                                             }
                                         },
                                         "required": [
                                             "count"
                                         ],
                                         "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/definitions/helm-condition-1"
                                     }
                                 ]
+                            },
+                            {
+                                "$ref": "#/definitions/helm-condition-3"
                             }
                         ]
                     },

@@ -996,13 +996,16 @@ fn non_boolean_truthy_guard_lowers_to_typed_condition_overlay() {
     }]);
 
     let schema = generate_values_schema(
-        ValuesSchemaInput::new(&schema_signals, &NoopProvider).with_values_documents(
-            &prepared_values_documents(Some(indoc! {"
+        ValuesSchemaInput::new(&schema_signals, &NoopProvider)
+            .with_values_documents(&prepared_values_documents(Some(indoc! {"
             mode: prod
             feature:
               host: example
-        "})),
-        ),
+        "})))
+            .with_authoring_policy(crate::AuthoringPolicy {
+                declared_types: crate::DeclaredTypes::Assert,
+                ..Default::default()
+            }),
     );
 
     // The truthiness condition encoding is type-generic, so a string-valued
