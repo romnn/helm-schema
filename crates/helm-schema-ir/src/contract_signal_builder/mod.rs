@@ -337,6 +337,7 @@ fn is_hereditary_free_pattern(pattern: &helm_schema_core::ValuePattern) -> bool 
         pattern,
         helm_schema_core::ValuePattern::TemplateActionFree
             | helm_schema_core::ValuePattern::Contained
+            | helm_schema_core::ValuePattern::JsonStringsOnOneLine
             | helm_schema_core::ValuePattern::YamlFlowStable
     )
 }

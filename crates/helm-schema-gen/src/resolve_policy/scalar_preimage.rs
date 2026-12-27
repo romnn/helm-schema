@@ -452,6 +452,7 @@ pub(crate) fn is_forbidden_serialized_preimage(schema: &Value) -> bool {
 pub(crate) const CONTAINED_DEFINITION_NAME: &str = "helm-yaml-contained";
 
 pub(crate) const NO_TEMPLATE_ACTIONS_DEFINITION_NAME: &str = "helm-no-template-actions";
+pub(crate) const JSON_STRINGS_ON_ONE_LINE_DEFINITION_NAME: &str = "helm-json-strings-on-one-line";
 pub(crate) const YAML_FLOW_STABLE_DEFINITION_NAME: &str = "helm-yaml-flow-stable";
 
 /// [`helm_schema_core::ValuePattern::Contained`] as a recursive definition.
@@ -566,6 +567,13 @@ pub(crate) fn serialized_definition_bodies() -> std::collections::BTreeMap<Strin
     };
     [
         (CONTAINED_DEFINITION_NAME, contained_serialized_schema()),
+        (
+            JSON_STRINGS_ON_ONE_LINE_DEFINITION_NAME,
+            forbidden_pattern(
+                JSON_STRINGS_ON_ONE_LINE_DEFINITION_NAME,
+                helm_schema_core::ValuePattern::JSON_UNESCAPED_LINE_BREAK,
+            ),
+        ),
         (
             YAML_FLOW_STABLE_DEFINITION_NAME,
             forbidden_pattern(

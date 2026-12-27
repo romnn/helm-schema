@@ -5241,12 +5241,17 @@ impl LexicalTransfers<'_> {
                     && source.value.operation_preimage().is_none()
                     && let Some(path) = source.identity() =>
                 {
+                    let pattern = if matches!(text.term(), TextTerm::Json { .. }) {
+                        helm_schema_core::ValuePattern::JsonStringsOnOneLine
+                    } else {
+                        helm_schema_core::ValuePattern::Contained
+                    };
                     return Predicate::all(vec![
                         self.unchanged_guard(source, memo)
                             .unwrap_or(Predicate::False),
                         Predicate::from(Guard::MatchesValue {
                             path: path.clone(),
-                            pattern: helm_schema_core::ValuePattern::Contained.into(),
+                            pattern: pattern.into(),
                         }),
                     ]);
                 }

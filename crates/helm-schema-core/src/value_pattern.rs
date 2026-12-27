@@ -76,6 +76,8 @@ pub enum ValuePattern {
     /// [`ValuePattern::CONTAINED_KEY_MAX_CHARACTERS`] characters. A sufficient condition, never
     /// a necessary one.
     Contained,
+    /// JSON prints every string and mapping key without a YAML line break.
+    JsonStringsOnOneLine,
     /// Every string and mapping key has a spelling stable in a YAML flow node.
     YamlFlowStable,
     /// A nullable map of nullable strings, as decoded by Helm's metadata reader.
@@ -116,6 +118,9 @@ pub enum ValuePattern {
 }
 
 impl ValuePattern {
+    /// Of the YAML line breaks, Go's JSON encoder leaves only NEL unescaped.
+    pub const JSON_UNESCAPED_LINE_BREAK: &str = "\u{85}";
+
     /// Characters that withdraw a proved YAML flow spelling.
     pub const YAML_FLOW_UNSTABLE_STRING_PATTERN: &str = "[^A-Za-z0-9_ ./-]";
 
@@ -217,6 +222,9 @@ impl ValuePattern {
                 Self::is_contained_key,
                 Self::is_contained_string,
             )),
+            Self::JsonStringsOnOneLine => Some(serialized_texts_match(value, |text| {
+                !text.contains(Self::JSON_UNESCAPED_LINE_BREAK)
+            })),
             Self::YamlFlowStable => {
                 static PATTERN: std::sync::LazyLock<Result<regex::Regex, regex::Error>> =
                     std::sync::LazyLock::new(|| {

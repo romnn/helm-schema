@@ -2174,6 +2174,7 @@ fn value_pattern_exact_encoding_cost(pattern: &ValuePattern, depth: usize) -> Op
         ValuePattern::Any | ValuePattern::Null | ValuePattern::Scalar => Some(32),
         ValuePattern::Contained
         | ValuePattern::TemplateActionFree
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap => None,
         ValuePattern::String { pattern } => {

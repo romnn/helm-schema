@@ -264,6 +264,7 @@ fn value_pattern_may_match_kind(
         ValuePattern::Any
         | ValuePattern::Contained
         | ValuePattern::TemplateActionFree
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable => true,
         ValuePattern::Null => kind == JsonValueKind::Null,
         ValuePattern::Scalar => matches!(
@@ -339,6 +340,7 @@ fn value_pattern_covers_entire_kind(
             .any(|part| value_pattern_covers_entire_kind(part, kind)),
         ValuePattern::Contained
         | ValuePattern::TemplateActionFree
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::StringEnum(_)

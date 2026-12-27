@@ -1426,6 +1426,7 @@ fn value_pattern_read_scope(pattern: &helm_schema_core::ValuePattern) -> Consump
             .unwrap_or(ConsumptionReadScope::Header),
         ValuePattern::Contained
         | ValuePattern::TemplateActionFree
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::Array { .. }

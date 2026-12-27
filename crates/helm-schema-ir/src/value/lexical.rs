@@ -308,6 +308,7 @@ fn unmatched_covers_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
         | ValuePattern::Scalar
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::Array {
@@ -347,6 +348,7 @@ fn pattern_disjoint_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
         | ValuePattern::Not(_)
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::Literal(_) => false,
     }
@@ -370,6 +372,7 @@ fn unmatched_covers_number(pattern: &ValuePattern) -> NumberDisjoint {
         | ValuePattern::Scalar
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::Array {
@@ -425,6 +428,7 @@ fn pattern_disjoint_number(pattern: &ValuePattern) -> NumberDisjoint {
         | ValuePattern::Not(_)
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::Literal(_) => NumberDisjoint::None,
     }
@@ -1031,6 +1035,7 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
         | ValuePattern::Scalar
         | ValuePattern::TemplateActionFree
         | ValuePattern::Contained
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringMap
         | ValuePattern::StringEnum(_)
@@ -1095,6 +1100,7 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
         }
         ValuePattern::TemplateActionFree
         | ValuePattern::Contained
+        | ValuePattern::JsonStringsOnOneLine
         | ValuePattern::YamlFlowStable
         | ValuePattern::StringEnum(_)
         | ValuePattern::Literal(helm_schema_core::ValueLiteral::Scalar(GuardValue::String(_))) => {

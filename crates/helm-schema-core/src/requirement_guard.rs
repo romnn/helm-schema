@@ -482,6 +482,7 @@ impl AtomInventory<'_> {
             | ValuePattern::Scalar
             | ValuePattern::TemplateActionFree
             | ValuePattern::Contained
+            | ValuePattern::JsonStringsOnOneLine
             | ValuePattern::YamlFlowStable
             | ValuePattern::StringMap => Some(()),
             ValuePattern::String { pattern } => self.text(pattern),

@@ -1395,7 +1395,7 @@ fn hash_value_pattern_tree(pattern: &ValuePattern, hashes: &mut AHashMap<usize, 
         ValuePattern::Scalar => 3,
         ValuePattern::TemplateActionFree => 5,
         ValuePattern::Contained => 18,
-        ValuePattern::YamlFlowStable => 7,
+        ValuePattern::JsonStringsOnOneLine | ValuePattern::YamlFlowStable => 7,
         ValuePattern::StringMap => 8,
         ValuePattern::String { pattern } => mix_pattern_bytes(9, pattern.as_bytes()),
         ValuePattern::StringEnum(values) => {
@@ -2777,6 +2777,9 @@ fn value_pattern_schema(
                 crate::resolve_policy::scalar_preimage::CONTAINED_DEFINITION_NAME,
             )
         }),
+        ValuePattern::JsonStringsOnOneLine => {
+            serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(crate::resolve_policy::scalar_preimage::JSON_STRINGS_ON_ONE_LINE_DEFINITION_NAME)})
+        }
         ValuePattern::YamlFlowStable => {
             serde_json::json!({"$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(crate::resolve_policy::scalar_preimage::YAML_FLOW_STABLE_DEFINITION_NAME)})
         }

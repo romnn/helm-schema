@@ -5085,6 +5085,22 @@ fn indented_collections_keep_the_following_field() -> eyre::Result<()> {
                 ),
             ],
         )?;
+        if matches!(print, "toJson" | "toPrettyJson") {
+            let cases = [
+                (
+                    "leading spaces",
+                    json!({"body":{"x":"  one\n  two"},"flag":"oops"}),
+                    false,
+                ),
+                (
+                    "line after NEL",
+                    json!({"body":{"x":"hi\u{85}  note: '"},"flag":"later'"}),
+                    true,
+                ),
+            ];
+            let (have, want) = verdicts(&template, &defaults, &cases)?;
+            sim_assert_eq!(have: have, want: want);
+        }
         if print == "toString" {
             let cases = ["\r", "\u{85}", "\u{2028}", "\u{2029}"].map(|end| {
                 let text = format!("app{end}  note: \"");
