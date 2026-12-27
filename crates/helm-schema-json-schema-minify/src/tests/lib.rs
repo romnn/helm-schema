@@ -5,6 +5,7 @@ use test_util::prelude::sim_assert_eq;
 use super::*;
 
 mod complete_deduplication;
+mod delivery;
 mod naming;
 mod single_use;
 

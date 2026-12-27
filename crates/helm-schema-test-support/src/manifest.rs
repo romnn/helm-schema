@@ -281,7 +281,7 @@ pub fn helm_ready_files(
         return Ok(None);
     }
     let schema: Value = serde_json::from_slice(bytes)?;
-    let shortened = helm_schema_json_schema_minify::shorten_definition_names(&schema);
+    let shortened = helm_schema_json_schema_minify::compact_for_helm(&schema);
     let mut schema_bytes = serde_json::to_vec(&shortened.schema)?;
     schema_bytes.push(b'\n');
     let mut map_bytes = serde_json::to_vec_pretty(&shortened.readable_names)?;

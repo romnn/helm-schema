@@ -88,10 +88,26 @@ pub struct DefinitionOrigin {
 pub struct ShortenedSchema {
     /// The renamed document.
     pub schema: Value,
-    /// The readable name of every short name.
+    /// Original labels for named bodies. Inline sharing can leave this map partial.
     pub readable_names: BTreeMap<String, String>,
     /// Whether any definition name changed.
     pub shortened: bool,
+    /// The file would not fit with descriptions.
+    pub omitted_descriptions: bool,
+    /// The file uses inline identifiers for repeated assertions.
+    pub shared: bool,
+}
+
+impl ShortenedSchema {
+    pub(super) fn unchanged(schema: &Value) -> Self {
+        Self {
+            schema: schema.clone(),
+            readable_names: BTreeMap::new(),
+            shortened: false,
+            omitted_descriptions: false,
+            shared: false,
+        }
+    }
 }
 
 /// Names the anonymous root definitions of `schema` by `policy`.
@@ -143,20 +159,19 @@ pub fn name_definitions(
 /// identifier or anchor keeps the document's names.
 #[must_use]
 pub fn shorten_definition_names(schema: &Value) -> ShortenedSchema {
+    shorten_to_limit(schema, crate::HELM_MAX_CHART_FILE_BYTES - 1)
+}
+
+pub(super) fn shorten_to_limit(schema: &Value, limit: usize) -> ShortenedSchema {
     let ranked = definitions_by_use(schema);
     if ranked.is_empty() {
-        return ShortenedSchema {
-            schema: schema.clone(),
-            readable_names: BTreeMap::new(),
-            shortened: false,
-        };
+        return ShortenedSchema::unchanged(schema);
     }
     let mut short_names = pair_with(&ranked, (1..).map(base62));
     let mut shortened = schema.clone();
     rename_definitions(&mut shortened, &short_names);
     if can_carry_plain_names(schema)
-        && serde_json::to_vec(&shortened)
-            .is_ok_and(|bytes| bytes.len() + 1 > crate::HELM_MAX_CHART_FILE_BYTES)
+        && helm_schema_json_schema_walk::compact_json_byte_len(&shortened) > limit
     {
         // Draft-07 lets a plain name start with a letter only.
         let plain_names = pair_with(
@@ -180,6 +195,8 @@ pub fn shorten_definition_names(schema: &Value) -> ShortenedSchema {
         schema: shortened,
         readable_names,
         shortened: names_changed,
+        omitted_descriptions: false,
+        shared: false,
     }
 }
 
@@ -190,7 +207,7 @@ fn pair_with(readable: &[String], short: impl Iterator<Item = String>) -> BTreeM
 /// Whether `schema` is a Draft-07 document whose root definitions may carry
 /// plain names: no identifier exists yet, and `definitions` is the only
 /// container.
-fn can_carry_plain_names(schema: &Value) -> bool {
+pub(super) fn can_carry_plain_names(schema: &Value) -> bool {
     matches!(
         schema.get("$schema").and_then(Value::as_str),
         Some(
@@ -275,6 +292,25 @@ pub fn expand_short_definition_names(
     keyword: DefinitionsKeyword,
     readable_names: &BTreeMap<String, String>,
 ) -> Vec<u8> {
+    expand(text, keyword, readable_names, true)
+}
+
+/// Expands only URI fragment references. Quoted values paths stay unchanged.
+#[must_use]
+pub fn expand_definition_fragments(
+    text: &[u8],
+    keyword: DefinitionsKeyword,
+    readable_names: &BTreeMap<String, String>,
+) -> Vec<u8> {
+    expand(text, keyword, readable_names, false)
+}
+
+fn expand(
+    text: &[u8],
+    keyword: DefinitionsKeyword,
+    readable_names: &BTreeMap<String, String>,
+    schema_locations: bool,
+) -> Vec<u8> {
     let prefix = keyword.reference("");
     let marker = prefix.trim_start_matches('#').as_bytes();
     let mut expanded = Vec::with_capacity(text.len());
@@ -292,7 +328,7 @@ pub fn expand_short_definition_names(
                     .and_then(|previous| text.get(previous))
                 {
                     Some(b'#') => Some((start, true)),
-                    None | Some(b'\'' | b'"' | b'`') => Some((start, false)),
+                    None | Some(b'\'' | b'"' | b'`') if schema_locations => Some((start, false)),
                     _ => None,
                 }
             })

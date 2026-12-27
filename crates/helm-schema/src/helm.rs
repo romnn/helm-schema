@@ -17,7 +17,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use helm_schema_json_schema_minify::{
-    ShortenedSchema, expand_short_definition_names, shorten_definition_names,
+    ShortenedSchema, compact_for_wrapper, expand_short_definition_names,
 };
 use helm_schema_json_schema_walk::DefinitionsKeyword;
 use serde_json::Value;
@@ -184,13 +184,7 @@ enum Stream {
 pub fn run(options: &HelmRunOptions, interrupt: &AtomicUsize) -> Result<ExitStatus, HelmRunError> {
     let schema_path = options.chart.join(SCHEMA_FILE);
     if !schema_path.is_file() {
-        return run_helm(
-            options,
-            &options.chart,
-            DefinitionsKeyword::Defs,
-            &BTreeMap::new(),
-            interrupt,
-        );
+        return run_helm(options, &options.chart, None, &BTreeMap::new(), interrupt);
     }
     let bytes = std::fs::read(&schema_path).map_err(|source| HelmRunError::ReadSchema {
         path: schema_path.clone(),
@@ -201,7 +195,7 @@ pub fn run(options: &HelmRunOptions, interrupt: &AtomicUsize) -> Result<ExitStat
             path: schema_path.clone(),
             source,
         })?;
-    let shortened = shorten_definition_names(&schema);
+    let shortened = compact_for_wrapper(&schema);
 
     let scratch = tempfile::Builder::new()
         .prefix("helm-schema-")
@@ -258,7 +252,7 @@ fn run_on_copy(
     run_helm(
         options,
         &copy,
-        DefinitionsKeyword::existing_in(&shortened.schema).unwrap_or(DefinitionsKeyword::Defs),
+        DefinitionsKeyword::existing_in(&shortened.schema).filter(|_| !shortened.shared),
         &shortened.readable_names,
         interrupt,
     )
@@ -332,7 +326,7 @@ fn copy_tree(
 fn run_helm(
     options: &HelmRunOptions,
     chart: &Path,
-    keyword: DefinitionsKeyword,
+    keyword: Option<DefinitionsKeyword>,
     readable_names: &BTreeMap<String, String>,
     interrupt: &AtomicUsize,
 ) -> Result<ExitStatus, HelmRunError> {
@@ -401,7 +395,7 @@ fn run_helm(
 fn relay(
     stdout: Option<ChildStdout>,
     stderr: Option<ChildStderr>,
-    keyword: DefinitionsKeyword,
+    keyword: Option<DefinitionsKeyword>,
     stdout_names: BTreeMap<String, String>,
     stderr_names: BTreeMap<String, String>,
 ) -> JoinHandle<io::Result<()>> {
@@ -409,20 +403,48 @@ fn relay(
     read_lines(Stream::Out, stdout, lines.clone());
     read_lines(Stream::Err, stderr, lines);
     thread::spawn(move || {
+        let mut out_schema = false;
+        let mut err_schema = false;
         for line in received {
             match line? {
                 (Stream::Out, line) => write_line(
                     &mut io::stdout().lock(),
-                    &expand_short_definition_names(&line, keyword, &stdout_names),
+                    &translate(line, keyword, &stdout_names, &mut out_schema),
                 )?,
                 (Stream::Err, line) => write_line(
                     &mut io::stderr().lock(),
-                    &expand_short_definition_names(&line, keyword, &stderr_names),
+                    &translate(line, keyword, &stderr_names, &mut err_schema),
                 )?,
             }
         }
         Ok(())
     })
+}
+
+fn translate(
+    line: Vec<u8>,
+    keyword: Option<DefinitionsKeyword>,
+    names: &BTreeMap<String, String>,
+    schema: &mut bool,
+) -> Vec<u8> {
+    let Some(keyword) = keyword else { return line };
+    if names.is_empty() {
+        return line;
+    }
+    // Only the list following a metaschema error uses schema locations.
+    // Other quoted paths name the user's values, even under "definitions".
+    if !line.trim_ascii_start().starts_with(b"- ") {
+        *schema = line
+            .windows(b"is not valid against metaschema".len())
+            .any(|w| w == b"is not valid against metaschema");
+    }
+    if *schema {
+        expand_short_definition_names(&line, keyword, names)
+    } else if line.windows(5).any(|window| window == b"at '/") {
+        line
+    } else {
+        helm_schema_json_schema_minify::expand_definition_fragments(&line, keyword, names)
+    }
 }
 
 /// Sends each line of `pipe` on a thread of its own, then drops `lines`.

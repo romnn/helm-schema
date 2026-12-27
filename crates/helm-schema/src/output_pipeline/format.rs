@@ -19,6 +19,10 @@ pub struct DefaultSchemaOutput {
     pub shortened: bool,
     /// Each short definition key's readable name; empty when shortening abstains.
     pub readable_names: BTreeMap<String, String>,
+    /// Whether descriptions had to be removed to fit.
+    pub omitted_descriptions: bool,
+    /// Whether shared expressions replaced root definitions.
+    pub shared: bool,
 }
 
 /// Serializes pretty JSON when it fits Helm before 4.3.0, otherwise compact JSON with short names when safe.
@@ -31,6 +35,25 @@ pub struct DefaultSchemaOutput {
 ///
 /// Returns an error if JSON serialization fails.
 pub fn serialize_default_schema_json(schema: &Value) -> EngineResult<DefaultSchemaOutput> {
+    serialize(schema, helm_schema_json_schema_minify::compact_for_helm)
+}
+
+/// Chooses whitespace and short names while honoring explicit reference and minimization options.
+///
+/// # Errors
+///
+/// Returns an error if serialization fails.
+pub fn serialize_reversible_schema_json(schema: &Value) -> EngineResult<DefaultSchemaOutput> {
+    serialize(
+        schema,
+        helm_schema_json_schema_minify::shorten_definition_names,
+    )
+}
+
+fn serialize(
+    schema: &Value,
+    compact: fn(&Value) -> helm_schema_json_schema_minify::ShortenedSchema,
+) -> EngineResult<DefaultSchemaOutput> {
     let mut writer = BoundedVecWriter {
         bytes: Vec::new(),
         max_len: HELM_MAX_CHART_FILE_BYTES.saturating_sub(1),
@@ -43,26 +66,28 @@ pub fn serialize_default_schema_json(schema: &Value) -> EngineResult<DefaultSche
         pretty_result?;
         false
     };
-    let mut readable_names = BTreeMap::new();
-    let mut names_changed = false;
-    let bytes = if compacted {
-        drop(writer);
-        let shortened = helm_schema_json_schema_minify::shorten_definition_names(schema);
-        let mut compact = serde_json::to_vec(&shortened.schema)?;
-        compact.push(b'\n');
-        readable_names = shortened.readable_names;
-        names_changed = shortened.shortened;
-        compact
-    } else {
-        let mut pretty = writer.bytes;
-        pretty.push(b'\n');
-        pretty
-    };
+    if !compacted {
+        writer.bytes.push(b'\n');
+        return Ok(DefaultSchemaOutput {
+            bytes: writer.bytes,
+            compacted,
+            shortened: false,
+            readable_names: BTreeMap::new(),
+            omitted_descriptions: false,
+            shared: false,
+        });
+    }
+    drop(writer);
+    let output = compact(schema);
+    let mut bytes = serde_json::to_vec(&output.schema)?;
+    bytes.push(b'\n');
     Ok(DefaultSchemaOutput {
         bytes,
         compacted,
-        shortened: names_changed,
-        readable_names,
+        shortened: output.shortened,
+        readable_names: output.readable_names,
+        omitted_descriptions: output.omitted_descriptions,
+        shared: output.shared,
     })
 }
 

@@ -151,10 +151,22 @@ pub fn format_diagnostic_text(diagnostic: &Diagnostic) -> String {
             bytes,
             limit,
             shortened,
+            omitted_descriptions,
+            shared,
         } => {
             let names = if *shortened { "short" } else { "unchanged" };
+            let descriptions = if *omitted_descriptions {
+                ", descriptions omitted"
+            } else {
+                ""
+            };
+            let map = if *shared {
+                ", shared checks with a partial name map"
+            } else {
+                ""
+            };
             format!(
-                "note: pretty schema exceeds Helm before 4.3.0's {limit}-byte chart-file limit; wrote compact JSON with {names} definition names ({bytes} bytes)"
+                "note: pretty schema exceeds Helm before 4.3.0's {limit}-byte chart-file limit; wrote compact JSON with {names} definition names{descriptions}{map} ({bytes} bytes)"
             )
         }
     }

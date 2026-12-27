@@ -230,6 +230,12 @@ pub enum Diagnostic {
         limit: usize,
         /// Whether definition names were shortened.
         shortened: bool,
+        /// Whether descriptions were omitted to fit.
+        #[serde(default)]
+        omitted_descriptions: bool,
+        /// Whether inline identifiers make the definition map partial.
+        #[serde(default)]
+        shared: bool,
     },
 }
 

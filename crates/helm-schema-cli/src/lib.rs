@@ -17,7 +17,8 @@ use helm_schema::diagnostics::DiagnosticSink;
 use helm_schema::helm::HelmCommand;
 use helm_schema::output::{
     FetchPolicy, HELM_MAX_CHART_FILE_BYTES, JsonOutputFormat, LoadBudget, PolicyInputOptions,
-    serialize_default_schema_json, shorten_definition_names, write_schema_json_without_metrics,
+    serialize_default_schema_json, serialize_reversible_schema_json, shorten_definition_names,
+    write_schema_json_without_metrics,
 };
 use helm_schema::{AnalysisSession, EngineResult};
 use serde_json::Value;
@@ -160,7 +161,11 @@ fn write_generated_schema(
     let output = options.output;
     if options.output_layout == cli::OutputLayout::Auto && !options.compact && !options.shorten_defs
     {
-        let serialized = serialize_default_schema_json(schema)?;
+        let serialized = if options.minimize && !options.keep_refs && !options.inline_refs {
+            serialize_default_schema_json(schema)?
+        } else {
+            serialize_reversible_schema_json(schema)?
+        };
         write_schema_bytes(output.as_deref(), &serialized.bytes)?;
         if let Some(path) = &options.defs_map {
             write_definition_map(path, &serialized.readable_names)?;
@@ -172,6 +177,8 @@ fn write_generated_schema(
                     bytes: serialized.bytes.len(),
                     limit: HELM_MAX_CHART_FILE_BYTES,
                     shortened: serialized.shortened,
+                    omitted_descriptions: serialized.omitted_descriptions,
+                    shared: serialized.shared,
                 },
             );
             diag_emit::emit_to_stderr(&output_diagnostics, diag_format);

@@ -71,6 +71,14 @@ impl Case {
         Ok(())
     }
 
+    fn require_shortening(&self) -> eyre::Result<()> {
+        self.edit_schema(|schema| {
+            schema["$comment"] = json!("");
+            let size = schema.to_string().len();
+            schema["$comment"] = json!("x".repeat(HELM_MAX_CHART_FILE_BYTES + 1 - size));
+        })
+    }
+
     /// Every scratch copy is gone.
     fn assert_clean(&self) -> eyre::Result<()> {
         sim_assert_eq!(have: std::fs::read_dir(self.path("tmp"))?.count(), want: 0);
@@ -210,6 +218,7 @@ fn schema_errors_name_readable_definitions() -> eyre::Result<()> {
     case.edit_schema(|schema| {
         schema["definitions"]["values/message"]["pattern"] = json!("^(?=x)");
     })?;
+    case.require_shortening()?;
     let shortened = case.path("shortened");
     copy_dir(&case.chart(), &shortened)?;
     let shorten = run(Command::new(HELM_SCHEMA_BIN)
@@ -509,6 +518,7 @@ mod unix {
     #[test]
     fn busy_streams_relay_byte_exact() -> eyre::Result<()> {
         let case = Case::new()?;
+        case.require_shortening()?;
         let helm = fake_helm(
             &case,
             "busy-helm",
@@ -747,4 +757,77 @@ mod unix {
         assert!(text(&dangling.stderr)?.contains("Copy"), "{dangling:?}");
         case.assert_clean()
     }
+}
+
+#[test]
+fn helm_reads_shared_names_only_in_draft_seven_schema_positions() -> eyre::Result<()> {
+    let case = Case::new()?;
+    let rule = json!({"type":"string","maxLength":32});
+    let padding = "x".repeat(HELM_MAX_CHART_FILE_BYTES / 2);
+    let schema = json!({
+        "$schema":"http://json-schema.org/draft-07/schema#",
+        "definitions":{
+            "text":rule,
+            "alias":{"$ref":"#/definitions/link"},
+            "link":{"properties":{
+                "data":{"type":"integer"},
+                "next":{"$ref":"#/definitions/link"},
+                "other":{"$ref":"#/definitions/alias"}
+            }}
+        },
+        "properties":{
+            "start":{"$ref":"#/definitions/alias"},
+            "value":{"properties":{"name":{"$ref":"#/definitions/text"},"alias":{"$ref":"#/definitions/text"}}},
+            "first":{"const":padding}, "second":{"const":padding}
+        },
+        "unevaluatedProperties":rule, "dependentSchemas":{"value": rule}, "contentSchema":rule,
+        "unevaluatedItems":rule, "prefixItems":[rule]
+    });
+    let installed = case.chart().join("values.schema.json");
+    let output = helm_schema::output::serialize_default_schema_json(&schema)?;
+    assert!(output.shared && output.bytes.len() <= HELM_MAX_CHART_FILE_BYTES);
+    std::fs::write(&installed, output.bytes)?;
+    for mode in ["lint", "template"] {
+        let good = run(case.helm(mode).args([
+            "--set",
+            "value.name=ok,value.alias=ok,start.next.data=0,start.other.data=1",
+        ]))?;
+        eyre::ensure!(good.status.success(), "{mode}: {good:?}");
+        let bad = run(case.helm(mode).args(["--set", "value.name=1"]))?;
+        assert!(!bad.status.success());
+        assert!((text(&bad.stdout)? + &text(&bad.stderr)?).contains("/value/name"));
+        for key in ["next", "other"] {
+            let nested = run(case
+                .helm(mode)
+                .args(["--set", &format!("start.{key}.data=false")]))?;
+            assert!(!nested.status.success());
+            assert!(
+                (text(&nested.stdout)? + &text(&nested.stderr)?)
+                    .contains(&format!("/start/{key}/data"))
+            );
+        }
+    }
+    case.assert_clean()
+}
+
+#[test]
+fn wrapper_preserves_values_paths_named_like_definitions() -> eyre::Result<()> {
+    let case = Case::new()?;
+    case.edit_schema(|schema| {
+        *schema = json!({
+            "$schema":"http://json-schema.org/draft-07/schema#",
+            "definitions":{"number":{"type":"integer"}},
+            "properties":{"#":{"properties":{"definitions":{"properties":{"1":{"$ref":"#/definitions/number"}}}}}}
+        });
+    })?;
+    case.require_shortening()?;
+    let values = case.path("values.json");
+    std::fs::write(&values, r##"{"#":{"definitions":{"1":"wrong"}}}"##)?;
+    for mode in ["lint", "template"] {
+        let result = run(case.wrapper(mode).arg("-f").arg(&values))?;
+        let message = text(&result.stdout)? + &text(&result.stderr)?;
+        assert!(message.contains("at '/#/definitions/1'"), "{message}");
+        assert!(!message.contains("at '/#/definitions/number'"));
+    }
+    case.assert_clean()
 }

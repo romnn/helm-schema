@@ -281,7 +281,7 @@ impl LintSchemas {
 ///
 /// Returns an error when the schema cannot be serialized.
 pub fn helm_ready(schema: &Value) -> eyre::Result<Vec<u8>> {
-    let shortened = helm_schema_json_schema_minify::shorten_definition_names(schema);
+    let shortened = helm_schema_json_schema_minify::compact_for_helm(schema);
     let mut bytes = serde_json::to_vec(&shortened.schema)?;
     bytes.push(b'\n');
     Ok(bytes)
@@ -300,7 +300,7 @@ pub fn helm_ready(schema: &Value) -> eyre::Result<Vec<u8>> {
 /// Returns an error when `bytes` are not JSON.
 pub fn parse_helm_ready(bytes: &[u8]) -> serde_json::Result<Value> {
     let mut schema = serde_json::from_slice(bytes)?;
-    helm_schema_json_schema_minify::restore_definition_pointers(&mut schema);
+    helm_schema_json_schema_minify::restore_helm_pointers(&mut schema);
     Ok(schema)
 }
 

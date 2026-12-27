@@ -21,9 +21,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use color_eyre::eyre::{self, WrapErr as _};
-use helm_schema::output::{
-    HELM_MAX_CHART_FILE_BYTES, serialize_default_schema_json, shorten_definition_names,
-};
+use helm_schema::output::{HELM_MAX_CHART_FILE_BYTES, serialize_default_schema_json};
 use helm_schema_test_support::helm::kubernetes_version;
 use helm_schema_test_support::{generate, registry};
 use indoc::indoc;
@@ -201,6 +199,7 @@ mod live {
             for obligation in entry.size_obligations {
                 if obligation.output == ShippedOutput::DefaultCli {
                     let size = generate_size(obligation.chart)?;
+                    println!("{} {SIZE_PREFIX}{size}", obligation.chart);
                     live_rows.push(size_row(entry.family, obligation, size));
                 }
             }
@@ -513,19 +512,25 @@ fn read_fixture(path: &Path) -> eyre::Result<Value> {
 /// copy they hand to Helm (`helm_schema::helm`). The fixture's own bytes on
 /// disk are the readable corpus serialization, not what ships.
 fn shipped_bytes(schema: &Value) -> eyre::Result<usize> {
-    Ok(serde_json::to_vec(&shorten_definition_names(schema).schema)?.len())
+    Ok(
+        serde_json::to_vec(&helm_schema_json_schema_minify::compact_for_wrapper(schema).schema)?
+            .len(),
+    )
 }
 
 #[tracing::instrument(target = "helm_schema", skip_all, fields(path = %path.display()))]
 fn load_fixture(path: &Path) -> eyre::Result<Fixture> {
     let schema = read_fixture(path)?;
-    let size = shipped_bytes(&schema)?;
+    let shipped = helm_schema_json_schema_minify::compact_for_wrapper(&schema);
+    let bytes = serde_json::to_vec(&shipped.schema)?;
+    let size = bytes.len();
     if size > HELM_MAX_CHART_FILE_BYTES {
         return Ok(Fixture::Unusable(format!(
             "the shipped schema has {size} bytes, over Helm's {HELM_MAX_CHART_FILE_BYTES}-byte \
              file limit"
         )));
     }
+    let schema = helm_schema_test_support::acceptance::screen::parse_helm_ready(&bytes)?;
     match jsonschema::validator_for(&schema) {
         Ok(validator) => Ok(Fixture::Usable(validator)),
         Err(error) => Ok(Fixture::Unusable(format!(
@@ -1659,8 +1664,8 @@ fn a_family_closes_only_when_every_row_is_fixed_and_nothing_is_unfrozen() -> eyr
 /// compact form sees `size`.
 fn write_schema_shipping_at(path: &Path, size: usize) -> eyre::Result<()> {
     let draft = "http://json-schema.org/draft-07/schema#";
-    let base = serde_json::to_vec(&json!({"$schema": draft, "description": ""}))?.len();
-    let schema = json!({"$schema": draft, "description": " ".repeat(size - base)});
+    let base = serde_json::to_vec(&json!({"$schema": draft, "$comment": ""}))?.len();
+    let schema = json!({"$schema": draft, "$comment": " ".repeat(size - base)});
     std::fs::write(path, serde_json::to_vec_pretty(&schema)?)?;
     sim_assert_eq!(have: shipped_bytes(&schema)?, want: size);
     Ok(())
@@ -1764,8 +1769,8 @@ fn default_output_obligation_counts_final_annotations() -> eyre::Result<()> {
     std::fs::write(
         chart_dir.join("values.yaml"),
         indoc! {"
-            # x
-            value: hello
+            ? x
+            : hello
         "},
     )?;
     let session =
@@ -1775,8 +1780,8 @@ fn default_output_obligation_counts_final_annotations() -> eyre::Result<()> {
     std::fs::write(
         chart_dir.join("values.yaml"),
         indoc::formatdoc! {"
-            # {}
-            value: hello
+            ? {}
+            : hello
         ", "x".repeat(padding)},
     )?;
     let session =

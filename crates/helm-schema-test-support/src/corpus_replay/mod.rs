@@ -639,12 +639,8 @@ fn replay_chart(
     };
     let baseline_sha256 = sha256_hex(&before);
     let mut before_schema = parse(&before, Path::new(fixture))?;
-    let dialect_changed =
-        helm_schema_core::normalize_schema_pattern_dialects_changed(&mut before_schema);
+    helm_schema_core::normalize_schema_pattern_dialects(&mut before_schema);
     let candidate = candidate_schema(&options.candidate, entry)?;
-    // A Helm-ready companion only alpha-renames definitions, so byte-identical full schemas
-    // without pattern-dialect rewrites are semantically identical to the baseline.
-    let equivalent_schemas = baseline_sha256 == entry.sha256 && !dialect_changed;
     // Attribution compares the regeneration with the artifact as generated, not its Helm-ready
     // spelling.
     let policy = chart_recipe(&entry.file).map(|recipe| {
@@ -659,19 +655,16 @@ fn replay_chart(
             }),
         )
     });
-    let mut report = replay_saved_with_equivalence(
-        &SavedInputs {
-            chart,
-            baseline: &before_schema,
-            candidate: &candidate,
-            evidence: &options.evidence,
-            classes,
-            include_unchanged: options.include_unchanged,
-            kubernetes,
-            policy: policy.as_ref(),
-        },
-        equivalent_schemas,
-    )?;
+    let mut report = replay_saved(&SavedInputs {
+        chart,
+        baseline: &before_schema,
+        candidate: &candidate,
+        evidence: &options.evidence,
+        classes,
+        include_unchanged: options.include_unchanged,
+        kubernetes,
+        policy: policy.as_ref(),
+    })?;
     report.baseline_sha256 = baseline_sha256;
     report.candidate_sha256.clone_from(&entry.sha256);
     Ok(report)
@@ -712,13 +705,6 @@ fn compile_fast(schema: &Value, label: &str) -> Result<FastValidator, ReplayErro
 ///
 /// Returns an error for invalid schemas, missing documents, or malformed saved evidence.
 pub fn replay_saved(inputs: &SavedInputs<'_>) -> Result<ChartReport, ReplayError> {
-    replay_saved_with_equivalence(inputs, false)
-}
-
-fn replay_saved_with_equivalence(
-    inputs: &SavedInputs<'_>,
-    known_equivalent: bool,
-) -> Result<ChartReport, ReplayError> {
     let SavedInputs {
         chart,
         baseline,
@@ -730,7 +716,7 @@ fn replay_saved_with_equivalence(
         policy,
     } = inputs;
     let before_validator = compile_fast(baseline, "baseline")?;
-    let identical = known_equivalent || baseline == candidate;
+    let identical = baseline == candidate;
     let candidate_validator = if identical {
         None
     } else {

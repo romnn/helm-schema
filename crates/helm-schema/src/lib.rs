@@ -47,10 +47,12 @@ pub mod output {
     pub use crate::output_pipeline::{
         DefaultSchemaOutput, EmitRequest, FinalOutputMetrics, HELM_MAX_CHART_FILE_BYTES,
         JsonOutputFormat, OutputPipelineOptions, PolicyInputOptions, ReferencePolicy,
-        serialize_default_schema_json, write_schema_json, write_schema_json_without_metrics,
+        serialize_default_schema_json, serialize_reversible_schema_json, write_schema_json,
+        write_schema_json_without_metrics,
     };
     pub use helm_schema_json_schema_minify::{
-        DefinitionNames, ShortenedSchema, expand_short_definition_names, shorten_definition_names,
+        DefinitionNames, ShortenedSchema, compact_for_helm, expand_short_definition_names,
+        shorten_definition_names,
     };
 }
 

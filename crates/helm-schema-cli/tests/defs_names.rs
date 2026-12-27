@@ -6,7 +6,7 @@ use std::process::Command;
 
 use clap::Parser as _;
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
-use helm_schema::output::HELM_MAX_CHART_FILE_BYTES;
+use helm_schema::output::{HELM_MAX_CHART_FILE_BYTES, serialize_default_schema_json};
 use helm_schema_cli::Cli;
 use helm_schema_json_schema_minify::{rename_definitions, shorten_definition_names};
 use serde_json::{Value, json};
@@ -115,10 +115,6 @@ fn unreadable_name_shapes_are_recognized() {
     }
 }
 
-/// Charts whose schemas still have to come under the limit. Helm refuses larger files up to 4.2.
-const KNOWN_LARGER_THAN_THE_LIMIT: [&str; 2] =
-    ["kube-prometheus-stack.schema.json", "oncall.schema.json"];
-
 #[test]
 fn the_five_largest_fixtures_shorten_under_the_helm_limit() -> eyre::Result<()> {
     let paths = if let Some(directory) =
@@ -144,19 +140,14 @@ fn the_five_largest_fixtures_shorten_under_the_helm_limit() -> eyre::Result<()> 
     sized.sort();
     for (readable_bytes, path) in sized.iter().rev().take(5) {
         let readable = read_json(path)?;
-        let shortened = shorten_definition_names(&readable);
-        let mut shipped = serde_json::to_vec(&shortened.schema)?;
-        shipped.push(b'\n');
-        let known_larger = KNOWN_LARGER_THAN_THE_LIMIT
-            .iter()
-            .any(|chart| path.to_string_lossy().ends_with(chart));
-        sim_assert_eq!(
-            have: shipped.len() <= HELM_MAX_CHART_FILE_BYTES,
-            want: !known_larger,
+        let shipped = serialize_default_schema_json(&readable)?.bytes;
+        assert!(
+            shipped.len() <= HELM_MAX_CHART_FILE_BYTES,
             "{} shortens from {readable_bytes} to {} bytes",
             path.display(),
             shipped.len()
         );
+        let shortened = shorten_definition_names(&readable);
         sim_assert_eq!(
             have: shortened.readable_names.len(),
             want: definition_names(&readable).len()

@@ -337,3 +337,42 @@ fn legacy_flags_keep_their_independent_formatting_and_conflict_with_explicit_lay
     sim_assert_eq!(have: parsed.output.output_layout, want: OutputLayout::Auto);
     Ok(())
 }
+
+#[test]
+fn only_automatic_output_can_omit_descriptions_to_fit() -> eyre::Result<()> {
+    let scratch = ScratchDir::new("automatic-delivery")?;
+    let input = scratch.path().join("override.json");
+    let mut schema = named_definition();
+    schema["description"] = json!("x".repeat(HELM_MAX_CHART_FILE_BYTES));
+    std::fs::write(&input, serde_json::to_vec(&schema)?)?;
+    for flags in [
+        &["--output-layout", "compact"][..],
+        &["--compact"],
+        &["--shorten-defs"],
+        &["--no-minimize"],
+        &["--keep-refs"],
+    ] {
+        let output = run(command().arg("--override-schema").arg(&input).args(flags))?;
+        let written: Value = serde_json::from_slice(&output.stdout)?;
+        assert!(output.stdout.len() > HELM_MAX_CHART_FILE_BYTES, "{flags:?}");
+        assert!(written.get("description").is_some(), "{flags:?}");
+        assert!(
+            String::from_utf8(output.stderr)?.contains("will refuse the chart"),
+            "{flags:?}"
+        );
+    }
+    let automatic = run(command()
+        .arg("--override-schema")
+        .arg(&input)
+        .arg("--diag-format=json"))?;
+    assert!(automatic.stdout.len() < HELM_MAX_CHART_FILE_BYTES);
+    let notices = serde_json::Deserializer::from_slice(&automatic.stderr)
+        .into_iter::<Value>()
+        .collect::<Result<Vec<_>, _>>()?;
+    assert!(
+        notices
+            .iter()
+            .any(|d| d["omitted_descriptions"] == true && d["shared"] == false)
+    );
+    Ok(())
+}

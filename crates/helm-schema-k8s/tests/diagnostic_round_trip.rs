@@ -79,11 +79,15 @@ fn sample_variants() -> Vec<Diagnostic> {
             shortened: false,
         },
         Diagnostic::SchemaCompactedForHelm {
+            shared: false,
+            omitted_descriptions: false,
             bytes: 4_000_000,
             limit: 5_242_880,
             shortened: true,
         },
         Diagnostic::SchemaCompactedForHelm {
+            shared: false,
+            omitted_descriptions: false,
             bytes: 4_000_000,
             limit: 5_242_880,
             shortened: false,
@@ -115,6 +119,8 @@ fn diagnostic_text_format_per_variant() {
 fn compaction_note_reports_whether_definition_names_changed() {
     for (shortened, names) in [(true, "short"), (false, "unchanged")] {
         let diagnostic = Diagnostic::SchemaCompactedForHelm {
+            shared: false,
+            omitted_descriptions: false,
             bytes: 4_000_000,
             limit: 5_242_880,
             shortened,

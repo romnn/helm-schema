@@ -6,6 +6,8 @@
 
 mod compact_draft07;
 mod definition_graph;
+mod delivery;
+mod draft7;
 mod junction_groups;
 mod naming;
 mod single_use;
@@ -22,9 +24,12 @@ use helm_schema_json_schema_walk::{
 };
 use serde_json::{Map, Value};
 
+pub use delivery::{compact_for_helm, compact_for_wrapper};
+pub use draft7::{restore_helm_pointers, strip_schema_descriptions};
 pub use naming::{
-    DefinitionNames, DefinitionOrigin, ShortenedSchema, expand_short_definition_names,
-    name_definitions, rename_definitions, restore_definition_pointers, shorten_definition_names,
+    DefinitionNames, DefinitionOrigin, ShortenedSchema, expand_definition_fragments,
+    expand_short_definition_names, name_definitions, rename_definitions,
+    restore_definition_pointers, shorten_definition_names,
 };
 
 /// The maximum size of a chart file, including its final newline, accepted by Helm before 4.3.0.

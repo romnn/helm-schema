@@ -15,7 +15,8 @@ mod transforms;
 pub(crate) use annotation::FinalOutputPolicy;
 pub use format::{
     DefaultSchemaOutput, FinalOutputMetrics, HELM_MAX_CHART_FILE_BYTES,
-    serialize_default_schema_json, write_schema_json, write_schema_json_without_metrics,
+    serialize_default_schema_json, serialize_reversible_schema_json, write_schema_json,
+    write_schema_json_without_metrics,
 };
 pub use options::{
     EmitRequest, JsonOutputFormat, OutputPipelineOptions, PolicyInputOptions, ReferencePolicy,

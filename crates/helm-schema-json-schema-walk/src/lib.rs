@@ -881,8 +881,14 @@ fn format_definition_reference_slow(
     let mut pointer = format!("/{}/", keyword.as_str());
     referencing::write_escaped_str(&mut pointer, name);
     pointer.push_str(suffix);
+    pointer_reference(&pointer)
+}
+
+/// Encodes a JSON Pointer as a same-document URI reference.
+#[must_use]
+pub fn pointer_reference(pointer: &str) -> String {
     let mut fragment = fluent_uri::pct_enc::EString::<Fragment>::new();
-    fragment.encode_str::<Fragment>(&pointer);
+    fragment.encode_str::<Fragment>(pointer);
     format!("#{}", fragment.as_str())
 }
 
