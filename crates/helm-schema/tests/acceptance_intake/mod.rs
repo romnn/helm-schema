@@ -127,8 +127,17 @@ fn read_entry(entry: &Entry, root: &Path) -> eyre::Result<Vec<u8>> {
         .into_iter()
         .find(|spec| spec.target == ArtifactTarget::Fixture(fixture.clone()))
         .ok_or_eyre("intake baseline fixture is not registered")?;
+    // What a chart's own defaults demand is a policy of the release that made the baseline (ADR
+    // 0043), so the baseline keeps the one it records. Everything else has to be today's recipe.
+    let policy = "/chart/authoring/declared-types";
+    let mut expected = spec.recipe.describe();
+    if let (Some(today), Some(recorded)) = (expected.pointer_mut(policy), recipe.pointer(policy))
+        && matches!(recorded.as_str(), Some("assert" | "annotate"))
+    {
+        *today = recorded.clone();
+    }
     eyre::ensure!(
-        spec.recipe.describe() == *recipe,
+        expected == *recipe,
         "stale intake baseline recipe for {fixture}"
     );
     let inputs = InputDigester::new(root.join("testdata")).digest(&spec.recipe)?;

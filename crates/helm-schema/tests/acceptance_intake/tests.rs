@@ -40,6 +40,14 @@ fn changed_intake_inputs_or_bytes_are_rejected() -> eyre::Result<()> {
         changed = entry.clone();
         changed.recipe = serde_json::Value::Null;
         assert!(read_entry(&changed, &root).is_err());
+        changed = entry.clone();
+        if let Some(slot) = changed
+            .recipe
+            .pointer_mut("/chart/authoring/declared-types")
+        {
+            *slot = serde_json::json!("unknown-policy");
+        }
+        assert!(read_entry(&changed, &root).is_err());
         changed = entry;
         changed.file = "../outside.schema.json".into();
         assert!(read_entry(&changed, &root).is_err());

@@ -9,7 +9,7 @@ use helm_schema_core::{
     ContractRequirementTarget, ContractSchemaSignals, FailValueRequirement, ProviderSchemaFragment,
     ProviderSchemaUse, ResourceSchemaOracle, ValuesPath,
 };
-use helm_schema_gen::{ValuesSchemaInput, generate_values_schema};
+use helm_schema_gen::{AuthoringPolicy, DeclaredTypes, ValuesSchemaInput, generate_values_schema};
 use helm_schema_ir::SymbolicIrContext;
 use indoc::indoc;
 use serde_json::{Value, json};
@@ -315,8 +315,14 @@ fn opaque_policy_uses_only_its_own_executed_guard() -> eyre::Result<()> {
         "})?,
         serde_yaml::Value::Null,
     );
+    let assert_types = AuthoringPolicy {
+        declared_types: DeclaredTypes::Assert,
+        ..AuthoringPolicy::default()
+    };
     let observed = generate_values_schema(
-        ValuesSchemaInput::new(&signals, &ReplicaDestination).with_values_documents(&values),
+        ValuesSchemaInput::new(&signals, &ReplicaDestination)
+            .with_values_documents(&values)
+            .with_authoring_policy(assert_types),
     );
     let validator = jsonschema::validator_for(&observed)?;
     assert!(validator.is_valid(&json!({"enabled": false, "value": 7})));
@@ -365,13 +371,19 @@ fn opaque_policy_preserves_unreplaced_object_and_list_item_lanes() -> eyre::Resu
             serde_yaml::to_value(json!({"config": default}))?,
             serde_yaml::Value::Null,
         );
+        let assert_types = AuthoringPolicy {
+            declared_types: DeclaredTypes::Assert,
+            ..AuthoringPolicy::default()
+        };
         let observed = generate_values_schema(
             ValuesSchemaInput::new(&observed_signals, &ReplicaDestination)
-                .with_values_documents(&values),
+                .with_values_documents(&values)
+                .with_authoring_policy(assert_types),
         );
         let expected = generate_values_schema(
             ValuesSchemaInput::new(&expected_signals, &ReplicaDestination)
-                .with_values_documents(&values),
+                .with_values_documents(&values)
+                .with_authoring_policy(assert_types),
         );
         sim_assert_eq!(have: &observed, want: &expected);
         let validator = jsonschema::validator_for(&observed)?;
@@ -401,13 +413,19 @@ fn an_unexported_opaque_guard_keeps_the_declared_scalar_lane() -> eyre::Result<(
         serde_yaml::to_value(json!({"config": "text"}))?,
         serde_yaml::Value::Null,
     );
+    let assert_types = AuthoringPolicy {
+        declared_types: DeclaredTypes::Assert,
+        ..AuthoringPolicy::default()
+    };
     let observed = generate_values_schema(
         ValuesSchemaInput::new(&observed_signals, &ReplicaDestination)
-            .with_values_documents(&values),
+            .with_values_documents(&values)
+            .with_authoring_policy(assert_types),
     );
     let expected = generate_values_schema(
         ValuesSchemaInput::new(&expected_signals, &ReplicaDestination)
-            .with_values_documents(&values),
+            .with_values_documents(&values)
+            .with_authoring_policy(assert_types),
     );
     sim_assert_eq!(have: &observed, want: &expected);
     assert!(!jsonschema::validator_for(&observed)?.is_valid(&json!({"config": 7})));

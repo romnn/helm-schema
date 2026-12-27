@@ -862,40 +862,94 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
         want: serde_json::json!({
             "$schema": "http://json-schema.org/draft-07/schema#",
             "additionalProperties": false,
+            "definitions": {
+                "helm-condition-1": {
+                    "else": false,
+                    "if": {
+                        "properties": {
+                            "cpuCount": {
+                                "$ref": "#/definitions/helm-value-pattern-0"
+                            }
+                        },
+                        "required": [
+                            "cpuCount"
+                        ],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-condition-2": {
+                    "anyOf": [
+                        {
+                            "properties": {
+                                "cpuCount": {
+                                    "$ref": "#/definitions/helm-value-pattern-0"
+                                }
+                            },
+                            "required": [
+                                "cpuCount"
+                            ],
+                            "type": "object"
+                        },
+                        {
+                            "anyOf": [
+                                {
+                                    "not": {
+                                        "properties": {
+                                            "cpuCount": {}
+                                        },
+                                        "required": [
+                                            "cpuCount"
+                                        ],
+                                        "type": "object"
+                                    }
+                                },
+                                {
+                                    "properties": {
+                                        "cpuCount": {
+                                            "anyOf": [
+                                                {
+                                                    "exclusiveMaximum": 1,
+                                                    "type": "integer"
+                                                },
+                                                {
+                                                    "not": {
+                                                        "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
+                                                    },
+                                                    "type": "string"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "cpuCount"
+                                    ],
+                                    "type": "object"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "helm-value-pattern-0": {
+                    "maximum": 0,
+                    "minimum": -9_007_199_254_740_991_i64,
+                    "type": "integer"
+                }
+            },
             "properties": {
                 "global": {},
                 "kid": {
-                    "additionalProperties": {},
                     "allOf": [
                         {
                             "if": {
                                 "anyOf": [
                                     {
-                                        "not": {
-                                            "properties": {
-                                                "cpuCount": {}
-                                            },
-                                            "required": [
-                                                "cpuCount"
-                                            ],
-                                            "type": "object"
-                                        }
+                                        "$ref": "#/definitions/helm-condition-1"
                                     },
                                     {
                                         "properties": {
                                             "cpuCount": {
-                                                "anyOf": [
-                                                    {
-                                                        "exclusiveMaximum": 1,
-                                                        "type": "integer"
-                                                    },
-                                                    {
-                                                        "not": {
-                                                            "pattern": "^\\+?([1-9][0-9]{1,17}|[1-9]|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{1,14}|0[xX]0*[1-9a-fA-F]|0[bB]0*1[0-1]{1,61}|0[bB]0*1|0[oO]?0*[1-7][0-7]{1,19}|0[oO]?0*[1-7]|[0-9_]*[1-9][0-9_]*_[0-9_]*|[0-9_]*_[0-9_]*[1-9][0-9_]*|0[xX][0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*_[0-9a-fA-F_]*|0[xX][0-9a-fA-F_]*_[0-9a-fA-F_]*[1-9a-fA-F][0-9a-fA-F_]*|0[bB][01_]*1[01_]*_[01_]*|0[bB][01_]*_[01_]*1[01_]*|0[oO]?[0-7_]*[1-7][0-7_]*_[0-7_]*|0[oO]?[0-7_]*_[0-7_]*[1-7][0-7_]*|[1-9][0-9]{18}|0[xX]0*[1-9a-fA-F][0-9a-fA-F]{15}|0[bB]0*1[01]{62}|0[oO]?0*[1-7][0-7]{20})(\\.0+\\.*)?$"
-                                                        },
-                                                        "type": "string"
-                                                    }
-                                                ]
+                                                "$ref": "#/definitions/helm-value-pattern-0"
                                             }
                                         },
                                         "required": [
@@ -904,6 +958,12 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
                                         "type": "object"
                                     }
                                 ]
+                            },
+                            "then": false
+                        },
+                        {
+                            "if": {
+                                "$ref": "#/definitions/helm-condition-2"
                             },
                             "then": {
                                 "if": {
@@ -962,6 +1022,11 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
             serde_json::json!({ "kid": { "cpuCount": 0 } }),
             false,
             "`helm template --set kid.cpuCount=0` aborts",
+        ),
+        (
+            serde_json::json!({ "kid": { "cpuCount": -9_007_199_254_740_992_i64 } }),
+            false,
+            "an integer below the exact safe range still coerces into the abort region",
         ),
         (
             serde_json::json!({ "kid": { "cpuCount": "0" } }),

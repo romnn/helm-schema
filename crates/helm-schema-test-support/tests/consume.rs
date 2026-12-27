@@ -111,7 +111,7 @@ fn one_entry_manifest_is_incomplete() -> eyre::Result<()> {
     let ProvenanceError::Incomplete { missing } = error else {
         eyre::bail!("expected an incomplete manifest, got {error}");
     };
-    sim_assert_eq!(have: missing.len(), want: 205);
+    sim_assert_eq!(have: missing.len(), want: 204);
     Ok(())
 }
 
@@ -307,19 +307,39 @@ fn helm_ready_companions_are_the_shortened_artifact_and_its_name_map() -> eyre::
         ]
     );
 
-    let artifact: Value =
-        serde_json::from_slice(&std::fs::read(out.path().join(&schema_entry.file))?)?;
-    let shortened: Value =
-        serde_json::from_slice(&std::fs::read(out.path().join(&helm_ready.schema.file))?)?;
+    let artifact_bytes = std::fs::read(out.path().join(&schema_entry.file))?;
+    let artifact: Value = serde_json::from_slice(&artifact_bytes)?;
+    let compact_bytes = std::fs::read(out.path().join(&helm_ready.schema.file))?;
+    let compact: Value = serde_json::from_slice(&compact_bytes)?;
     let readable_names: std::collections::BTreeMap<String, String> =
         serde_json::from_slice(&std::fs::read(out.path().join(&helm_ready.defs_map.file))?)?;
+    // A compact schema already under Helm's limit keeps its readable definition names untouched.
+    assert!(compact_bytes.len() < artifact_bytes.len());
+    sim_assert_eq!(have: compact, want: artifact.clone());
+    sim_assert_eq!(have: readable_names, want: std::collections::BTreeMap::new());
+
+    // Once compact JSON exceeds Helm's limit, the companions carry short names and their map back.
+    let mut oversized = artifact;
+    oversized
+        .as_object_mut()
+        .ok_or_eyre("schema object expected")?
+        .insert(
+            "$comment".to_string(),
+            Value::String("x".repeat(helm_schema_json_schema_minify::HELM_MAX_CHART_FILE_BYTES)),
+        );
+    let [shortened_file, map_file] =
+        manifest::helm_ready_files(&spec, &serde_json::to_vec(&oversized)?)?
+            .ok_or_eyre("oversized schema artifact gets Helm-ready companions")?;
+    let shortened: Value = serde_json::from_slice(&shortened_file.bytes)?;
+    let shortened_names: std::collections::BTreeMap<String, String> =
+        serde_json::from_slice(&map_file.bytes)?;
     assert!(
-        !readable_names.is_empty(),
-        "the full fixture has definitions"
+        !shortened_names.is_empty(),
+        "the oversized full fixture has shortened definitions"
     );
     let mut restored = shortened.clone();
-    helm_schema_json_schema_minify::rename_definitions(&mut restored, &readable_names);
-    sim_assert_eq!(have: restored, want: artifact);
+    helm_schema_json_schema_minify::rename_definitions(&mut restored, &shortened_names);
+    sim_assert_eq!(have: restored, want: oversized);
     let keyword = helm_schema_json_schema_walk::DefinitionsKeyword::for_schema(&shortened);
     let defs = shortened
         .get(keyword.as_str())
@@ -327,7 +347,7 @@ fn helm_ready_companions_are_the_shortened_artifact_and_its_name_map() -> eyre::
         .ok_or_eyre("shortened definitions expected")?;
     sim_assert_eq!(
         have: defs.keys().cloned().collect::<std::collections::BTreeSet<_>>(),
-        want: readable_names.keys().cloned().collect()
+        want: shortened_names.keys().cloned().collect()
     );
     Ok(())
 }
