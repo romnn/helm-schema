@@ -725,7 +725,10 @@ fn branch_only_type_hint_keeps_declared_shape_until_base_classification() {
     let resolved = ResolvePolicy::resolve_schema_for_value_path(ValuePathSchemaInputs::Complete {
         facts: ValuePathSchemaFacts::new(
             ContractValuePathFacts::default(),
-            ValuesYamlPathFacts::default(),
+            ValuesYamlPathFacts {
+                declared_types: crate::DeclaredTypes::Assert,
+                ..ValuesYamlPathFacts::default()
+            },
         ),
         provider_schema: SchemaNode::empty(),
         values_yaml_schema: SchemaNode::from_value(serde_json::json!({ "type": "boolean" })),

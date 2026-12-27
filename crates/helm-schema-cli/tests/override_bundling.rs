@@ -70,7 +70,7 @@ fn multiple_override_external_refs_use_distinct_bundled_definitions() -> eyre::R
             "annotation-format-version": 1,
             "assumptions": {"release-namespace": {"max-bytes": 63, "min-bytes": 1, "pattern": "^(?:[a-z0-9]([-a-z0-9]*[a-z0-9])?)$"}},
             "authoring": {
-                "declared-types": "assert",
+                "declared-types": "annotate",
                 "root": "closed",
             },
             "modifiers": {
@@ -81,7 +81,7 @@ fn multiple_override_external_refs_use_distinct_bundled_definitions() -> eyre::R
                 "reference-mode": "bundled",
             },
             "narrowing": [],
-            "policy-fingerprint": "0f61f5bbfdba295403c17984ae18b9582391972123c9fe172edfdb1852b949fa",
+            "policy-fingerprint": "1742a677e0b1df89fec0248bcb8a420f2b4b0bfc48ca69bc303bb8d39d22e71c",
             "policy-vocabulary-version": 2,
             "requested-profile": "full",
             "resolved": {

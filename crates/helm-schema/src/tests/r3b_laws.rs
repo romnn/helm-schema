@@ -3358,9 +3358,8 @@ fn a_coalesced_list_rendered_into_a_plain_scalar_is_rejected() -> eyre::Result<(
     )
 }
 
-/// The final schema of corpus chart `chart` under the default (asserting) declared-type
-/// policy, with Kubernetes schemas off so verdicts come from template and authoring policy.
-fn corpus_assert_schema(chart: &str) -> eyre::Result<Value> {
+/// The default corpus schema with Kubernetes schemas off, so only template checks apply.
+fn corpus_template_schema(chart: &str) -> eyre::Result<Value> {
     let chart_dir = test_util::workspace_testdata().join("charts").join(chart);
     let chart_dir = VfsPath::new(vfs::PhysicalFS::new(chart_dir));
     let session = crate::AnalysisSession::new(crate::GenerateOptions {
@@ -3400,10 +3399,9 @@ fn r3b_values(chart: &str, overrides: Value) -> eyre::Result<Value> {
 /// `commonLabels: 1.5` (`agent-services.yaml`: could not find expected ':'). Receipts
 /// `transfer/receipts-6a/s_datadog_common_labels` (5 hashes in `hashes.txt`).
 #[test]
-fn datadog_common_labels_keep_their_declared_type_after_a_lowered_serialization() -> eyre::Result<()>
-{
+fn datadog_common_labels_reject_a_number_in_mapping_entries() -> eyre::Result<()> {
     assert_helm_verdicts(
-        &corpus_assert_schema("datadog")?,
+        &corpus_template_schema("datadog")?,
         &[(
             "c1: number",
             r3b_values("datadog", json!({"commonLabels": 1.5}))?,
@@ -3416,7 +3414,7 @@ fn datadog_common_labels_keep_their_declared_type_after_a_lowered_serialization(
 #[test]
 fn datadog_common_labels_accept_a_labels_map() -> eyre::Result<()> {
     assert_helm_verdicts(
-        &corpus_assert_schema("datadog")?,
+        &corpus_template_schema("datadog")?,
         &[(
             "c2: map",
             r3b_values("datadog", json!({"commonLabels": {"team": "dev"}}))?,

@@ -345,7 +345,10 @@ fn analysis_session_exposes_contract_and_generated_schema() -> eyre::Result<()> 
         values_files: Vec::new(),
         infer_required: false,
         emission: SchemaProfile::default().into(),
-        authoring: helm_schema::generation::AuthoringPolicy::default(),
+        authoring: helm_schema::generation::AuthoringPolicy {
+            declared_types: helm_schema::generation::DeclaredTypes::Assert,
+            ..Default::default()
+        },
         provider: ProviderOptions {
             k8s_versions: vec!["v1.35.0".to_string()],
             allow_net: false,

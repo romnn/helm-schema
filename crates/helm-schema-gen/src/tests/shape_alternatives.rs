@@ -727,7 +727,15 @@ fn foreign_render_guard_does_not_inherit_the_rendered_paths_default_type() {
         enabled: true
         name: example
     "};
-    let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
+    let signals = schema_signals_for(parse_ir(src));
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(&signals, &provider())
+            .with_values_documents(&prepared_values_documents(Some(values_yaml)))
+            .with_authoring_policy(crate::AuthoringPolicy {
+                declared_types: crate::DeclaredTypes::Assert,
+                ..Default::default()
+            }),
+    );
 
     // Red (declared-types): R3b does not enforce `--declared-types=assert` on `name` for an
     // unknown kind when `enabled` is truthy.

@@ -137,7 +137,7 @@ impl<'a> PathSchemaResolver<'a> {
             value_path,
             evidence,
             None,
-            DeclaredTypes::Assert,
+            DeclaredTypes::default(),
             false,
             provider_resolutions,
         )
@@ -202,8 +202,8 @@ fn unobserved_parent_in_unknown_region(
 }
 
 /// What the type of a shipped default may demand of `path`, in every row of it alike: nothing
-/// once some use prints the value as text or replaces it. An opaque use, such as a print into
-/// block text, still demands the type under its own guard (ADR 0043).
+/// once some use prints the value as text or replaces it. Under `assert`, an opaque use
+/// demands the type under its own guard (ADR 0043).
 pub(crate) fn declared_types_at(
     path: &ValuesPath,
     evidence: &ContractPathSchemaEvidence,
@@ -333,8 +333,7 @@ fn resolve_policy_outcomes(
         guarded_type_hint: guarded_type_hint_schema,
         fallback_type_hint: fallback_type_hint_schema,
     } = shared;
-    let mut structural_values_yaml_facts = ValuesYamlPathFacts::absent();
-    structural_values_yaml_facts.declared_types = declared_types;
+    let structural_values_yaml_facts = ValuesYamlPathFacts::absent(declared_types);
     let structural_facts = ValuePathSchemaFacts::new(evidence.facts, structural_values_yaml_facts);
 
     let needs_effective_resolve = values_yaml_info.is_some() || has_runtime_default;
@@ -375,11 +374,10 @@ fn resolve_policy_outcomes(
                 fallback_type_hint_schema: fallback_type_hint_schema.clone(),
             });
         let mut effective_values_yaml_facts = values_yaml_info.map_or_else(
-            ValuesYamlPathFacts::absent,
-            super::values_yaml::ValuesYamlPathInfo::facts,
+            || ValuesYamlPathFacts::absent(declared_types),
+            |info| info.facts(declared_types),
         );
         effective_values_yaml_facts.has_runtime_default = has_runtime_default;
-        effective_values_yaml_facts.declared_types = declared_types;
         let effective_facts =
             ValuePathSchemaFacts::new(evidence.facts, effective_values_yaml_facts);
         let values_yaml_schema = values_yaml_info

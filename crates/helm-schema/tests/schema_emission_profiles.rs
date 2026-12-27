@@ -16,13 +16,13 @@ use helm_schema_test_support::acceptance::pool as helm_pool;
 use helm_schema_test_support::acceptance::screen as lint_probes;
 use helm_schema_test_support::acceptance::{
     AcceptanceComparison, AcceptanceResult, AdjudicatedProbe, AdjudicationFailure, ChartCost,
-    ChartInputs, ComparedChart, ComparisonConfig, DeclaredTypesAnnotation, FailureKind,
-    HelmAdjudicationCoverage, HelmFlipVerdict, LiveChart, LoadedInputs, ObservedFalseAcceptance,
-    ObservedUndecidedAcceptance, PoolReport, Replay, ScreenedChart, compare_charts, fold_results,
+    ChartInputs, ComparedChart, ComparisonConfig, FailureKind, HelmAdjudicationCoverage,
+    HelmFlipVerdict, LiveChart, LoadedInputs, ObservedFalseAcceptance, ObservedUndecidedAcceptance,
+    PolicyComparison, PoolReport, Replay, ScreenedChart, compare_charts, fold_results,
 };
 use lint_adjudication::{
     adjudicate_flip, adjudicate_lint_flip, adjudicate_probe_group, adjudicate_round74_flip,
-    attribute_to_declared_types, chart_recipe, declared_types_attribution,
+    attribute_to_declared_types, chart_recipe, policy_attribution,
 };
 use lint_probes::{LintSchemas, ScreenedProbe, probe_groups, screen_chart};
 
@@ -308,7 +308,6 @@ fn helm_outcome_accounting_problems(coverage: &HelmAdjudicationCoverage) -> Vec<
             + coverage.loosenings_matched_lint_validation
             + coverage.tightenings_matched_helm_abort
             + coverage.tightenings_matched_kubernetes_rejection
-            + coverage.tightenings_attributed_to_declared_types.len()
             + coverage.loosenings_matched_kubernetes_validation
             + coverage.loosenings_matched_defaults_violations
             + coverage.loosenings_with_uncertain_kubernetes.len()
@@ -339,117 +338,6 @@ fn validate_helm_adjudication_coverage_with_contexts(
 }
 
 #[derive(Clone, Copy)]
-struct KnownDeclaredTypesTightening {
-    chart: &'static str,
-    probe: &'static str,
-    owner: &'static str,
-    observed_on: &'static str,
-}
-
-impl KnownDeclaredTypesTightening {
-    fn lists(&self, case: &str) -> bool {
-        case == format!("{}: {}", self.chart, self.probe)
-    }
-}
-
-/// Shrink-only roster of declared-types tightenings observed against `ROSTER_BASELINE` or an
-/// external baseline. Unrostered or over-cap `TighteningMatchedDeclaredTypesPolicy` flips fail
-/// adjudication on both `round74` and `external`.
-const KNOWN_DECLARED_TYPES_TIGHTENINGS: &[KnownDeclaredTypesTightening] = &[
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesOperator <- empty object item",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesOperator <- number",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesOperator <- true",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesOperator <- unknown object member",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- empty array",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- empty object",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- empty object item",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- false",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- integer",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- number",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- true",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "defaultRules.appNamespacesTarget <- unknown object member",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-    KnownDeclaredTypesTightening {
-        chart: "kube-prometheus-stack",
-        probe: "namespaceOverride <- unknown object member",
-        owner: "USER-approved deferral (2026-12-07): a declared string default (ADR 0043) receives a non-string; Helm renders it as text the offline Kubernetes schema accepts. Decide ADR 0043 vs Kubernetes server-side formats (metadata.namespace DNS label) before merge to main",
-        observed_on: "textcap + merge-1 + merge-1-fix on e9389f27",
-    },
-];
-const MAX_DECLARED_TYPES_TIGHTENINGS: usize = KNOWN_DECLARED_TYPES_TIGHTENINGS.len();
-
-#[derive(Clone, Copy)]
-enum DeclaredTypesPolicy<'a> {
-    /// Enforce exact roster membership and cap on `tightenings_attributed_to_declared_types`.
-    Rostered {
-        roster: &'a [KnownDeclaredTypesTightening],
-        cap: usize,
-        check_stale: bool,
-    },
-    /// Used only by synthetic flip-accounting unit helpers without a declared-types roster.
-    UncheckedForAccountingTests,
-}
-
-#[derive(Clone, Copy)]
 struct AdjudicationPolicy<'a> {
     inherited_failures: &'a [KnownInheritedFailure],
     inherited_scope: InheritedFailureScope,
@@ -458,7 +346,6 @@ struct AdjudicationPolicy<'a> {
     context_false_acceptances: &'a [ContextFalseAcceptance],
     context_undecided_acceptances: &'a [ContextUndecidedAcceptance],
     exact: ExactRosters<'a>,
-    declared_types: DeclaredTypesPolicy<'a>,
 }
 
 impl AdjudicationPolicy<'static> {
@@ -474,19 +361,13 @@ impl AdjudicationPolicy<'static> {
                 false_acceptances: KNOWN_EXACT_FALSE_ACCEPTANCES,
                 undecided_acceptances: KNOWN_EXACT_UNDECIDED_ACCEPTANCES,
             },
-            declared_types: DeclaredTypesPolicy::Rostered {
-                roster: KNOWN_DECLARED_TYPES_TIGHTENINGS,
-                cap: MAX_DECLARED_TYPES_TIGHTENINGS,
-                check_stale: true,
-            },
         }
     }
 
     /// An external pair does not compare against `ROSTER_BASELINE`, so the
     /// baseline-relative false/undecided rosters never apply; a registered
     /// corpus chart still shares `KNOWN_INHERITED_FAILURES` for observed
-    /// chart and oracle failures, and declared-types tightenings remain gated
-    /// by the same roster and cap discipline as `round74`.
+    /// chart and oracle failures.
     fn external(registered_corpus_chart: bool) -> Self {
         Self {
             inherited_failures: if registered_corpus_chart {
@@ -500,19 +381,6 @@ impl AdjudicationPolicy<'static> {
             context_false_acceptances: &[],
             context_undecided_acceptances: &[],
             exact: ExactRosters::default(),
-            declared_types: DeclaredTypesPolicy::Rostered {
-                roster: if registered_corpus_chart {
-                    KNOWN_DECLARED_TYPES_TIGHTENINGS
-                } else {
-                    &[]
-                },
-                cap: if registered_corpus_chart {
-                    MAX_DECLARED_TYPES_TIGHTENINGS
-                } else {
-                    0
-                },
-                check_stale: false,
-            },
         }
     }
 }
@@ -569,7 +437,6 @@ fn validate_helm_adjudication_coverage_with_rosters(
             context_false_acceptances: contextual_false,
             context_undecided_acceptances: contextual_undecided,
             exact,
-            declared_types: DeclaredTypesPolicy::UncheckedForAccountingTests,
         },
     )
 }
@@ -590,7 +457,6 @@ fn validate_helm_adjudication_coverage_with_policy(
                 false_acceptances: exact_false,
                 undecided_acceptances: exact_undecided,
             },
-        declared_types,
     } = policy;
     let mut problems = helm_outcome_accounting_problems(coverage);
     for observed in &coverage.loosenings_with_uncertain_kubernetes {
@@ -656,7 +522,6 @@ fn validate_helm_adjudication_coverage_with_policy(
         contextual_false,
         contextual_undecided,
     )?);
-    validate_declared_types_tightenings(coverage, declared_types, &mut problems, &mut fixed);
     if !fixed.is_empty() {
         problems.push(format!(
             "roster entries that no longer fail alike; remove or re-adjudicate them: {fixed:?}"
@@ -664,63 +529,6 @@ fn validate_helm_adjudication_coverage_with_policy(
     }
     eyre::ensure!(problems.is_empty(), "{}", problems.join("\n"));
     Ok(())
-}
-
-fn validate_declared_types_tightenings(
-    coverage: &HelmAdjudicationCoverage,
-    policy: DeclaredTypesPolicy<'_>,
-    problems: &mut Vec<String>,
-    fixed: &mut Vec<String>,
-) {
-    let DeclaredTypesPolicy::Rostered {
-        roster,
-        cap,
-        check_stale,
-    } = policy
-    else {
-        return;
-    };
-    let mut identities = std::collections::BTreeSet::new();
-    for row in roster {
-        if !identities.insert((row.chart, row.probe)) {
-            problems.push(format!(
-                "duplicate declared-types tightening entry: {}: {}",
-                row.chart, row.probe
-            ));
-        }
-        if row.owner.trim().is_empty() || row.observed_on.trim().is_empty() {
-            problems.push(format!(
-                "declared-types tightening entry has no owner or observation: {}: {}",
-                row.chart, row.probe
-            ));
-        }
-    }
-    if coverage.tightenings_attributed_to_declared_types.len() > cap {
-        problems.push(format!(
-            "declared-types tightenings exceed cap ({} > {cap}): {:?}",
-            coverage.tightenings_attributed_to_declared_types.len(),
-            coverage.tightenings_attributed_to_declared_types
-        ));
-    }
-    for case in &coverage.tightenings_attributed_to_declared_types {
-        if !roster.iter().any(|row| row.lists(case)) {
-            problems.push(format!(
-                "declared-types tightening missing from KNOWN_DECLARED_TYPES_TIGHTENINGS: {case}"
-            ));
-        }
-    }
-    if check_stale {
-        for row in roster {
-            if coverage.charts_adjudicated.contains(row.chart)
-                && !coverage
-                    .tightenings_attributed_to_declared_types
-                    .iter()
-                    .any(|case| row.lists(case))
-            {
-                fixed.push(format!("{}: {} (declared types)", row.chart, row.probe));
-            }
-        }
-    }
 }
 
 impl ExactFalseAcceptance {
@@ -851,7 +659,6 @@ fn matched_flip_validation_accepts_confirmed_outcomes() -> eyre::Result<()> {
     for verdict in [
         HelmFlipVerdict::TighteningMatchedHelmAbort,
         HelmFlipVerdict::TighteningMatchedKubernetesRejection,
-        HelmFlipVerdict::TighteningMatchedDeclaredTypesPolicy,
         HelmFlipVerdict::LooseningMatchedKubernetesValidation,
         HelmFlipVerdict::LooseningMatchedDefaultsViolations,
     ] {
@@ -1091,10 +898,6 @@ fn helm_adjudication_records_each_outcome_once() {
             Some(false),
         ),
         (
-            HelmFlipVerdict::TighteningMatchedDeclaredTypesPolicy,
-            Some(false),
-        ),
-        (
             HelmFlipVerdict::LooseningMatchedKubernetesValidation,
             Some(true),
         ),
@@ -1121,12 +924,11 @@ fn helm_adjudication_records_each_outcome_once() {
     sim_assert_eq!(have: json!(coverage), want: json!({
         "adjudication_failures": [],
         "enabled": false, "screening_is_exact": false, "screened_flips": 0,
-        "screened_flips_collapsed": 1, "flips_adjudicated": 9,
+        "screened_flips_collapsed": 1, "flips_adjudicated": 8,
         "tightenings_matched_helm_abort": 1, "tightenings_matched_kubernetes_rejection": 1,
         "tightenings_matched_lint_rejection": 0, "loosenings_matched_lint_validation": 0,
         "loosenings_matched_kubernetes_validation": 1,
         "loosenings_matched_defaults_violations": 1,
-        "tightenings_attributed_to_declared_types": ["case"],
         "loosenings_with_uncertain_kubernetes": [{ "case": "case", "uncertain": ["reason"] }],
         "charts_adjudicated": [],
         "unreachable_cases": [],
@@ -3086,13 +2888,6 @@ fn registered_corpus_chart(chart_dir: &std::path::Path) -> Option<registry::Char
     registry::ChartId::CORPUS.contains(&chart).then_some(chart)
 }
 
-/// Builds the declared-types attribution harness from a registered artifact's
-/// dump name, using the exact recipe that generates that artifact.
-fn declared_types_annotation(dump_name: &str) -> Option<DeclaredTypesAnnotation> {
-    chart_recipe(dump_name)
-        .map(|recipe| DeclaredTypesAnnotation::new(generate::chart_dir(recipe.chart), recipe))
-}
-
 fn external_compared_chart(
     chart_dir: &std::path::Path,
     baseline: serde_json::Value,
@@ -3109,9 +2904,6 @@ fn external_compared_chart(
         || "external".to_string(),
         |id| id.relative_path().to_string(),
     );
-    let annotation = registered.and_then(|id| {
-        declared_types_annotation(&registry::ArtifactId::Chart(id).spec().dump_name)
-    });
     Ok((
         ComparedChart {
             label,
@@ -3123,7 +2915,6 @@ fn external_compared_chart(
                 candidate_bytes,
                 defaults,
             },
-            annotation,
             replay: Replay::default(),
         },
         registered,
@@ -3324,7 +3115,6 @@ fn external_dump_chart(
         label: artifact.id.key(),
         chart_relative_path: chart.to_owned(),
         inputs,
-        annotation: None,
         replay: Replay::default(),
     })
 }
@@ -3402,8 +3192,7 @@ fn corpus_acceptance_comparison() -> eyre::Result<AcceptanceComparison> {
 }
 
 /// The ordinary battery's chart: the committed fixture at `baseline_ref`
-/// against the candidate dump's artifact, attributed to the declared-types
-/// policy by the candidate's registry recipe, which this build generates.
+/// against the candidate dump's artifact.
 fn fixture_chart(
     label: String,
     chart: &str,
@@ -3411,10 +3200,6 @@ fn fixture_chart(
     relative_path: String,
     candidate_path: PathBuf,
 ) -> ComparedChart {
-    let annotation = candidate_path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(declared_types_annotation);
     let (baseline_ref, chart_name, candidate) = (
         baseline_ref.to_string(),
         chart.to_string(),
@@ -3442,7 +3227,6 @@ fn fixture_chart(
             }),
             candidate_path,
         },
-        annotation,
         replay: Replay::default(),
     }
 }
@@ -4329,7 +4113,7 @@ struct NacosWitness {
     _scratch: ScratchDir,
     defaults: serde_json::Value,
     profiles: ProfileSchemas,
-    annotation: DeclaredTypesAnnotation,
+    annotation: PolicyComparison,
     chart: PinnedHelmChart,
     kubernetes: OfflineKubernetesValidator,
 }
@@ -4405,8 +4189,9 @@ fn nacos_witness(isolate_ports: bool) -> eyre::Result<NacosWitness> {
         std::fs::write(&values, lines.join("\n") + "\n")?;
     }
 
-    let recipe = chart_recipe("helm-schema.cli.chart-corpus.nacos.schema.json")
+    let mut recipe = chart_recipe("helm-schema.cli.chart-corpus.nacos.schema.json")
         .ok_or_eyre("the registry has no nacos corpus recipe")?;
+    recipe.authoring.declared_types = helm_schema::generation::DeclaredTypes::Assert;
     let candidate = generate::session_schema(
         &helm_schema::AnalysisSession::new(generate::generate_options_at(&chart_dir, &recipe)),
         &recipe,
@@ -4417,7 +4202,7 @@ fn nacos_witness(isolate_ports: bool) -> eyre::Result<NacosWitness> {
         &candidate,
         defaults.clone(),
     )?;
-    let annotation = DeclaredTypesAnnotation::new(chart_dir.clone(), recipe);
+    let annotation = PolicyComparison::annotating(chart_dir.clone(), recipe);
     let chart = PinnedHelmChart::prepare(helm_invocation::HelmRunner::shared()?, &chart_dir)?;
     let kubernetes = OfflineKubernetesValidator::with_crd_catalog(
         &test_util::workspace_testdata().join("provider-bundle/kubernetes-json-schema-cache"),
@@ -4474,8 +4259,8 @@ fn nacos_ingress_api_version_is_ineligible_for_declared_type_attribution() -> ey
     sim_assert_eq!(
         have: (
             witness.profiles.document_verdicts(&witness.defaults),
-            regenerated.asserted.validator.is_valid(&witness.defaults),
-            regenerated.annotated.is_valid(&witness.defaults),
+            regenerated.candidate.validator.is_valid(&witness.defaults),
+            regenerated.comparison.is_valid(&witness.defaults),
         ),
         want: ((true, true), true, true)
     );
@@ -4518,7 +4303,7 @@ fn nacos_ingress_api_version_rejection_is_declined_while_an_unrelated_rejection_
         .annotation
         .prepared()
         .map_err(|error| eyre::eyre!(error))?;
-    assert!(regenerated.annotated.is_valid(values.as_json()));
+    assert!(regenerated.comparison.is_valid(values.as_json()));
 
     let cluster_ip_only = json!({"properties": {"service": {"properties": {
         "type": {"const": "ClusterIP"}
@@ -4536,7 +4321,7 @@ fn nacos_ingress_api_version_rejection_is_declined_while_an_unrelated_rejection_
     assert!(!constrained.document_verdicts(values.as_json()).1);
     sim_assert_eq!(
         have: attribute_to_declared_types(Some(&witness.annotation), Some(values), &constrained),
-        want: Err("the annotate regeneration rejects it".to_string())
+        want: Err("the comparison policy rejects it".to_string())
     );
     let outcome = adjudicate_flip(
         &witness.chart,
@@ -4619,10 +4404,11 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
               size: {{ .Values.settings.size }}
         "#},
     )?;
-    let recipe = registry::ChartRecipe::corpus(
+    let mut recipe = registry::ChartRecipe::corpus(
         "declared-types",
         helm_schema::generation::SchemaProfile::Full,
     );
+    recipe.authoring.declared_types = helm_schema::generation::DeclaredTypes::Assert;
     let assert_schema = generate::session_schema(
         &helm_schema::AnalysisSession::new(generate::generate_options_at(source.path(), &recipe)),
         &recipe,
@@ -4717,7 +4503,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 document["undeclared"] = json!(1);
                 document
             },
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         // The baseline rejects too, for its own `size: boolean`; the
         // candidate's rejection is still the policy's alone.
@@ -4744,7 +4530,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 document["undeclared"] = json!(1);
                 document
             },
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         // Sol's names: the baseline forbids `a`, the chart `b`.
         (
@@ -4756,7 +4542,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 json!({}),
             )),
             settings("members", json!({"a": 1, "b": 1})),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         (
             at_settings(draft7, "members", forbidden_name("a"), json!({})),
@@ -4767,7 +4553,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 json!({}),
             )),
             settings("members", json!({"b": 1})),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         // The two closed objects: the baseline admits only `a`, the chart
         // only `b`.
@@ -4775,26 +4561,26 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
             at_settings(draft7, "members", only_member("a"), json!({})),
             Some(at_settings(draft7, "members", only_member("b"), json!({}))),
             settings("members", json!({"a": 1, "b": 1})),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         (
             at_settings(draft7, "members", only_member("a"), json!({})),
             Some(at_settings(draft7, "members", only_member("b"), json!({}))),
             settings("members", json!({"a": 1})),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         // Astra's items: the baseline admits two tuple items, the chart one.
         (
             at_settings(draft7, "extra", tuple(2), json!({})),
             Some(at_settings(draft7, "extra", tuple(1), json!({}))),
             settings("extra", json!([1, 2, 3])),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         (
             at_settings(draft7, "extra", tuple(2), json!({})),
             Some(at_settings(draft7, "extra", tuple(1), json!({}))),
             settings("extra", json!([1, 2])),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         // `minContains` (2020-12): two integers against two strings.
         (
@@ -4806,7 +4592,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 json!({}),
             )),
             settings("extra", json!([1, "x"])),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         (
             at_settings(draft2020, "extra", at_least_two("integer"), json!({})),
@@ -4817,7 +4603,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 json!({}),
             )),
             settings("extra", json!([1, 2])),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
         (
             at_settings(draft2020, "extra", at_least_two("integer"), json!({})),
@@ -4857,21 +4643,21 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
                 renamed_chart_defs,
             )),
             settings("extra", json!(1)),
-            Err("the annotate regeneration rejects it"),
+            Err("the comparison policy rejects it"),
         ),
     ];
-    let annotation = DeclaredTypesAnnotation::new(source.path().to_path_buf(), recipe);
+    let annotation = PolicyComparison::annotating(source.path().to_path_buf(), recipe);
     let profiles = ProfileSchemas::compile(&json!({}), &assert_schema, defaults.clone())?;
     let mut dormant = payload(json!(7));
     dormant["settings"]["enabled"] = json!(false);
     sim_assert_eq!(
-        have: declared_types_attribution(&annotation, &profiles, &dormant),
+        have: policy_attribution(&annotation, &profiles, &dormant),
         want: Err("the candidate accepts it".to_owned())
     );
     let mut opaque_list = settings("list", json!([7]));
     opaque_list["settings"]["payload"] = json!("");
     sim_assert_eq!(
-        have: declared_types_attribution(&annotation, &profiles, &opaque_list),
+        have: policy_attribution(&annotation, &profiles, &opaque_list),
         want: Err("the candidate accepts it".to_owned())
     );
     let mut attributions = Vec::new();
@@ -4883,7 +4669,7 @@ fn declared_types_attribution_requires_an_active_opaque_type_rejection() -> eyre
             defaults.clone(),
             constraint.as_ref(),
         )?;
-        attributions.push(declared_types_attribution(&annotation, &profiles, document));
+        attributions.push(policy_attribution(&annotation, &profiles, document));
         adjudications.push(
             adjudicate_flip(&chart, document, &profiles, &kubernetes, Some(&annotation))
                 .map(|(verdict, _)| verdict)
@@ -5075,7 +4861,10 @@ fn declared_types_attribution_reads_declarations_from_the_generation() -> eyre::
         &config_map("child", "enabled: {{ .Values.enabled | quote }}"),
     )?;
     let recipe = |chart: &'static str| {
-        registry::ChartRecipe::corpus(chart, helm_schema::generation::SchemaProfile::Full)
+        let mut recipe =
+            registry::ChartRecipe::corpus(chart, helm_schema::generation::SchemaProfile::Full);
+        recipe.authoring.declared_types = helm_schema::generation::DeclaredTypes::Assert;
+        recipe
     };
 
     // Helm coalesces `import-values` into the parent's settings and prunes
@@ -5092,7 +4881,7 @@ fn declared_types_attribution_reads_declarations_from_the_generation() -> eyre::
         json!({"properties": {"settings": {"properties": {"unread": {"type": "integer"}}}}});
     let imported_profiles =
         ProfileSchemas::compile(&json!({}), &integer_unread, imported_defaults)?;
-    let imported_annotation = DeclaredTypesAnnotation::new(imported.clone(), recipe("imported"));
+    let imported_annotation = PolicyComparison::annotating(imported.clone(), recipe("imported"));
     // Helm renders both documents (rework4/helm-r14.log).
     let imported_document = json!({
         "child": {"exported": {"unread": 7}, "global": {}},
@@ -5107,16 +4896,16 @@ fn declared_types_attribution_reads_declarations_from_the_generation() -> eyre::
         &recipe("pruned"),
     )?;
     let pruned_profiles = ProfileSchemas::compile(&json!({}), &pruned_candidate, pruned_defaults)?;
-    let pruned_annotation = DeclaredTypesAnnotation::new(pruned.clone(), recipe("pruned"));
+    let pruned_annotation = PolicyComparison::annotating(pruned.clone(), recipe("pruned"));
     let pruned_document = json!({"kid": {"unread": 7}, "kidEnabled": false});
 
     sim_assert_eq!(
         have: vec![
-            declared_types_attribution(&imported_annotation, &imported_profiles, &imported_document),
-            declared_types_attribution(&pruned_annotation, &pruned_profiles, &pruned_document),
+            policy_attribution(&imported_annotation, &imported_profiles, &imported_document),
+            policy_attribution(&pruned_annotation, &pruned_profiles, &pruned_document),
         ],
         want: vec![
-            Err("the candidate is not the assert regeneration".to_string()),
+            Err("the candidate differs from the recorded recipe".to_string()),
             Err("the candidate accepts it".to_string()),
         ]
     );

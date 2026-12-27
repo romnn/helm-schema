@@ -14,22 +14,22 @@ use crate::output::{
     ReferencePolicy,
 };
 
-/// A custom kind with no resource schema: only the declared default types `replicas`.
-const WIDGET: &str = indoc! {"
-    apiVersion: example.com/v1
-    kind: Widget
+const CONFIG: &str = indoc! {"
+    apiVersion: v1
+    kind: ConfigMap
     metadata:
       name: lone
-    spec:
-      replicas: {{ .Values.replicas }}
+    data:
+      config: |
+        count={{ .Values.count }}
 "};
 
 fn session(authoring: AuthoringPolicy) -> eyre::Result<crate::AnalysisSession> {
     session_over(
         &[
             ("Chart.yaml", "{apiVersion: v2, name: lone, version: 0.1.0}"),
-            ("values.yaml", "replicas: 1\n"),
-            ("templates/widget.yaml", WIDGET),
+            ("values.yaml", "count: 1\n"),
+            ("templates/config.yaml", CONFIG),
         ],
         authoring,
     )
@@ -68,8 +68,7 @@ const REQUEST: EmitRequest = EmitRequest {
     },
 };
 
-/// Red (declared-types): R3b does not enforce `--declared-types=assert` on `replicas` for an
-/// unknown kind through either session emit path.
+/// Both entry points publish the effective policy, including the default.
 #[test]
 fn both_emit_paths_record_the_policy_generation_used() -> eyre::Result<()> {
     let mut observed = Vec::new();
@@ -77,7 +76,7 @@ fn both_emit_paths_record_the_policy_generation_used() -> eyre::Result<()> {
         AuthoringPolicy::default(),
         AuthoringPolicy {
             root: RootPolicy::Open,
-            declared_types: DeclaredTypes::Annotate,
+            declared_types: DeclaredTypes::Assert,
         },
     ] {
         let session = session(authoring)?;
@@ -95,23 +94,23 @@ fn both_emit_paths_record_the_policy_generation_used() -> eyre::Result<()> {
         observed.push((
             emitted["x-helm-schema-policy"]["authoring"].clone(),
             emitted.get("additionalProperties").cloned(),
-            validator.is_valid(&json!({ "replicas": "three" })),
-            validator.is_valid(&json!({ "unknown": true })),
+            validator.is_valid(&json!({ "count": "1" })),
+            validator.is_valid(&json!({ "count": 1, "unknown": true })),
         ));
     }
     sim_assert_eq!(
         have: observed,
         want: vec![
             (
-                json!({"declared-types": "assert", "root": "closed"}),
+                json!({"declared-types": "annotate", "root": "closed"}),
                 Some(json!(false)),
-                false,
+                true,
                 false,
             ),
             (
-                json!({"declared-types": "annotate", "root": "open"}),
+                json!({"declared-types": "assert", "root": "open"}),
                 None,
-                true,
+                false,
                 true,
             ),
         ]
@@ -120,7 +119,7 @@ fn both_emit_paths_record_the_policy_generation_used() -> eyre::Result<()> {
 }
 
 /// Helm hands a dependency every key of its section, read or not, so nothing says what an unread
-/// one may hold. The type of a default counts where the value is printed.
+/// one may hold. Under `assert`, a declared type counts where the value is printed.
 #[test]
 fn a_default_types_no_key_of_a_dependency_that_nobody_reads() -> eyre::Result<()> {
     let session = session_over(
@@ -148,7 +147,10 @@ fn a_default_types_no_key_of_a_dependency_that_nobody_reads() -> eyre::Result<()
                 "},
             ),
         ],
-        AuthoringPolicy::default(),
+        AuthoringPolicy {
+            declared_types: DeclaredTypes::Assert,
+            ..AuthoringPolicy::default()
+        },
     )?;
     let validator = jsonschema::validator_for(&session.emit(REQUEST)?)?;
     let verdicts = [

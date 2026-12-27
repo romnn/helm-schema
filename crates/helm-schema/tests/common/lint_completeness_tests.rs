@@ -41,7 +41,6 @@ fn screen_external(
                 candidate_bytes: b"{}".to_vec(),
                 defaults: json!({"enabled":false}),
             },
-            annotation: None,
             replay: helm_schema_test_support::acceptance::Replay::default(),
         },
         false,
@@ -163,7 +162,7 @@ fn external_pair_requires_an_actual_lint_lane_and_complete_live_outcomes() -> ey
 }
 
 #[test]
-fn registered_corpus_chart_attaches_recipe_and_rejects_lookalike_paths() -> eyre::Result<()> {
+fn registered_corpus_chart_rejects_lookalike_paths() -> eyre::Result<()> {
     let corpus_dir = test_util::workspace_testdata().join("charts/okteto");
     let (compared, registered) = super::external_compared_chart(
         &corpus_dir,
@@ -175,11 +174,6 @@ fn registered_corpus_chart_attaches_recipe_and_rejects_lookalike_paths() -> eyre
     )?;
     sim_assert_eq!(have: registered, want: Some(super::registry::ChartId::Okteto));
     sim_assert_eq!(have: compared.label.as_str(), want: "okteto");
-    let annotation = compared
-        .annotation
-        .as_ref()
-        .ok_or_eyre("registered corpus chart must carry its declared-types annotation")?;
-    sim_assert_eq!(have: annotation.recipe.chart, want: "okteto");
 
     let scratch = ScratchDir::new("external-lookalike")?;
     let lookalike = scratch.path().join("okteto");
@@ -194,7 +188,6 @@ fn registered_corpus_chart_attaches_recipe_and_rejects_lookalike_paths() -> eyre
     )?;
     sim_assert_eq!(have: registered, want: None);
     sim_assert_eq!(have: external.label.as_str(), want: "external");
-    assert!(external.annotation.is_none());
     Ok(())
 }
 
@@ -539,91 +532,6 @@ fn observed_only_rejects_different_false_rejection_on_same_case() -> eyre::Resul
         )
         .is_err(),
         "ObservedOnly must reject a different false rejection path on the same case"
-    );
-    Ok(())
-}
-
-/// Law (`review-fix-1` #4b): `AdjudicationPolicy::external` must not excuse unrostered or over-cap
-/// `TighteningMatchedDeclaredTypesPolicy` flips without the same roster/cap discipline round74
-/// applies.
-#[test]
-fn external_policy_requires_roster_and_cap_for_declared_types_tightenings() -> eyre::Result<()> {
-    let chart = external_chart()?;
-    let mut comparison = external_comparison(screen_external(&chart, None)?)?;
-    comparison.helm_adjudication.enabled = true;
-    comparison
-        .helm_adjudication
-        .charts_adjudicated
-        .insert("okteto".into());
-    comparison.helm_adjudication.screened_flips = 1;
-    let case = "okteto: registry.port <- coercible string".to_owned();
-    comparison
-        .flips
-        .push(format!("{case}: candidate accepts=false"));
-    comparison.helm_adjudication.record_verdict(
-        super::HelmFlipVerdict::TighteningMatchedDeclaredTypesPolicy,
-        case,
-        None,
-    );
-    assert!(
-        super::validate_external_comparison_for(
-            &comparison,
-            Some(super::registry::ChartId::Okteto)
-        )
-        .is_err(),
-        "external comparison must not excuse an unrostered declared-types tightening"
-    );
-    assert!(
-        super::validate_external_comparison_for(&comparison, None).is_err(),
-        "unregistered external comparison must not excuse a declared-types tightening"
-    );
-    assert!(
-        super::validate_helm_adjudication_coverage_with_policy(
-            &comparison.helm_adjudication,
-            &super::AdjudicationPolicy::round74(),
-        )
-        .is_err(),
-        "round74 policy must also reject an unrostered declared-types tightening"
-    );
-
-    let rostered_row = super::KnownDeclaredTypesTightening {
-        chart: "okteto",
-        probe: "registry.port <- coercible string",
-        owner: "policy: declared-types assert",
-        observed_on: "review-fix-1/e5498ce3",
-    };
-    let rostered_policy = |cap, check_stale| super::AdjudicationPolicy {
-        declared_types: super::DeclaredTypesPolicy::Rostered {
-            roster: std::slice::from_ref(&rostered_row),
-            cap,
-            check_stale,
-        },
-        ..super::AdjudicationPolicy::external(true)
-    };
-    super::validate_helm_adjudication_coverage_with_policy(
-        &comparison.helm_adjudication,
-        &rostered_policy(1, true),
-    )?;
-    assert!(
-        super::validate_helm_adjudication_coverage_with_policy(
-            &comparison.helm_adjudication,
-            &rostered_policy(0, false),
-        )
-        .is_err(),
-        "declared-types tightenings exceeding cap must fail"
-    );
-    let cleared = super::HelmAdjudicationCoverage {
-        enabled: true,
-        charts_adjudicated: ["okteto".into()].into(),
-        ..Default::default()
-    };
-    assert!(
-        super::validate_helm_adjudication_coverage_with_policy(
-            &cleared,
-            &rostered_policy(1, true),
-        )
-        .is_err(),
-        "stale declared-types entry must fail when check_stale is enabled"
     );
     Ok(())
 }

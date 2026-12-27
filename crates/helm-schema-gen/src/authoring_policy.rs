@@ -38,9 +38,9 @@ pub enum RootPolicy {
 pub enum DeclaredTypes {
     /// A declared scalar or list type applies at its own executed opaque
     /// consumption, without object typing or descendant inheritance.
-    #[default]
     Assert,
-    /// A declared default documents its property names and value, but
-    /// asserts nothing on its own. Template and provider constraints remain.
+    /// Keep documented names and descriptions. Helm supplies the values.
+    /// Template and provider constraints remain.
+    #[default]
     Annotate,
 }

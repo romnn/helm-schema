@@ -74,7 +74,7 @@ strategies live in their surviving decisions.
 | [0040](0040-emitted-schemas-self-identify-their-policy.md) | Emitted schemas self-identify their resolved policy | Accepted | 2026-08-02 |
 | [0041](0041-schema-must-accept-chart-defaults-and-lint-document.md) | A generated schema must accept the chart's own defaults and the `helm lint` document | Accepted | 2026-07-12 |
 | [0042](0042-closed-values-root-by-default.md) | The values root is closed by default; `--open-root` opts out | Accepted | 2026-09-26 |
-| [0043](0043-declared-defaults-assert-their-types-by-default.md) | Declared defaults assert their types by default; `--declared-types=annotate` opts out | Accepted | 2026-09-26 |
+| [0043](0043-declared-defaults-assert-their-types-by-default.md) | Declared defaults document values by default | Accepted | 2026-09-26 |
 | [0044](0044-range-domain-takes-the-renderable-transport.md) | Integer `range` operands follow the renderable transport (the F5 transport union) | Accepted | 2026-09-26 |
 | [0045](0045-defs-names-are-readable-source-paths.md) | `definitions` entries are named by readable source paths | Accepted | 2026-09-27 |
 | [0046](0046-helm-wrappers-run-helm-on-a-shortened-copy.md) | `helm-schema lint` / `template` run Helm on a shortened chart copy and translate diagnostics | Accepted | 2026-09-28 |

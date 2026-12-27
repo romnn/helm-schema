@@ -228,8 +228,6 @@ pub(crate) enum SchemaExpectation {
 pub(crate) enum PolicyOption {
     /// `--open-root`: the chart values root admits keys no template reads.
     OpenRoot,
-    /// `--declared-types=annotate`: declared defaults assert no types.
-    DeclaredTypesAnnotate,
 }
 
 impl PolicyOption {
@@ -237,7 +235,6 @@ impl PolicyOption {
     pub(crate) fn fixture_name(self) -> &'static str {
         match self {
             Self::OpenRoot => "open-root",
-            Self::DeclaredTypesAnnotate => "declared-types-annotate",
         }
     }
 
@@ -245,10 +242,7 @@ impl PolicyOption {
     /// record, proving it was generated under this option alone.
     pub(crate) fn authoring_annotation(self) -> Value {
         match self {
-            Self::OpenRoot => serde_json::json!({"declared-types": "assert", "root": "open"}),
-            Self::DeclaredTypesAnnotate => {
-                serde_json::json!({"declared-types": "annotate", "root": "closed"})
-            }
+            Self::OpenRoot => serde_json::json!({"declared-types": "annotate", "root": "open"}),
         }
     }
 }
@@ -3773,9 +3767,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F80/redis-ha-haproxy-check-fall-string.yaml"),
                 oracle: RENDERS,
-                schema: SchemaExpectation::PolicyException {
-                    option: PolicyOption::DeclaredTypesAnnotate,
-                },
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Accepts),
                 adjudicated: "dd20b558fe75737e",
             },
             Witness {
@@ -3784,9 +3776,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 kubernetes_version: "1.29.0",
                 overrides: Overrides::ValuesFile("F80/redis-ha-haproxy-check-interval-int.yaml"),
                 oracle: RENDERS,
-                schema: SchemaExpectation::PolicyException {
-                    option: PolicyOption::DeclaredTypesAnnotate,
-                },
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Accepts),
                 adjudicated: "aefa91b204944273",
             },
         ],

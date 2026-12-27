@@ -173,16 +173,17 @@ pub(crate) struct ValuesYamlPathFacts {
 }
 
 impl ValuesYamlPathFacts {
-    pub(crate) fn absent() -> Self {
+    pub(crate) fn absent(declared_types: DeclaredTypes) -> Self {
         Self {
             has_no_schema_evidence: true,
+            declared_types,
             ..Self::default()
         }
     }
 }
 
 impl ValuesYamlPathInfo {
-    pub(crate) fn facts(&self) -> ValuesYamlPathFacts {
+    pub(crate) fn facts(&self, declared_types: DeclaredTypes) -> ValuesYamlPathFacts {
         ValuesYamlPathFacts {
             has_no_schema_evidence: is_empty_schema(&self.schema),
             is_explicit_null: self.is_explicit_null,
@@ -190,7 +191,7 @@ impl ValuesYamlPathInfo {
             is_empty_map: self.is_empty_map,
             is_mapping: self.is_mapping,
             has_runtime_default: false,
-            declared_types: DeclaredTypes::Assert,
+            declared_types,
         }
     }
 }

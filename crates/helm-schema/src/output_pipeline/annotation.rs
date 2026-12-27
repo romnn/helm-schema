@@ -37,14 +37,11 @@ impl FinalOutputPolicy {
     }
 
     #[cfg(test)]
-    pub(crate) const fn for_profile(profile: SchemaProfile, infer_required: bool) -> Self {
+    pub(crate) fn for_profile(profile: SchemaProfile, infer_required: bool) -> Self {
         Self::new(
             profile.resolved_policy(),
             infer_required,
-            AuthoringPolicy {
-                root: helm_schema_gen::RootPolicy::Closed,
-                declared_types: helm_schema_gen::DeclaredTypes::Assert,
-            },
+            AuthoringPolicy::default(),
         )
     }
 }

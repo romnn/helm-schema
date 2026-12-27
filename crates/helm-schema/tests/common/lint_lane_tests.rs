@@ -77,7 +77,6 @@ fn document_group_chart(source: &Path) -> eyre::Result<super::LiveChart> {
         flips,
         lint_schemas: LintSchemas::compile(&baseline, &candidate, None)?,
         helm: std::sync::Arc::default(),
-        annotation: None,
     })
 }
 
@@ -2273,7 +2272,6 @@ fn schema_only_lint(baseline_bytes: Vec<u8>, candidate: &Value) -> eyre::Result<
                 candidate_bytes: serde_json::to_vec(candidate)?,
                 defaults: json!({"child": {"first": 1, "second": 2}}),
             },
-            annotation: None,
             replay: helm_schema_test_support::acceptance::Replay::default(),
         },
         false,

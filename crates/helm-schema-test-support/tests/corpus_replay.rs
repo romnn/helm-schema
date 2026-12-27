@@ -172,10 +172,8 @@ fn undecided_and_stale_saved_kubernetes_verdicts_are_unknown() -> eyre::Result<(
     Ok(())
 }
 
-/// A candidate rejection of a Helm-valid document that the chart's opt-out regeneration
-/// (`--declared-types annotate --open-root`) accepts is an authoring-policy rejection (ADR 0042,
-/// 0043), counted apart from false-rejection candidates; any other rejection stays a candidate.
-/// The two policy shapes are those of the saved elasticsearch and netbox rows.
+/// Opening the root explains a stray key. With an explicit assertion it must leave
+/// the type check on the printed port intact.
 #[test]
 fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Result<()> {
     let kubernetes = oracle()?;
@@ -210,10 +208,6 @@ fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Res
     )?;
     let recipe =
         registry::ChartRecipe::corpus("demo", helm_schema::generation::SchemaProfile::Full);
-    let candidate = generate::session_schema(
-        &helm_schema::AnalysisSession::new(generate::generate_options_at(chart.path(), &recipe)),
-        &recipe,
-    )?;
     let root = test_util::scratch::ScratchDir::new("replay-policy")?;
     let base = root.path().join("cases/chart-demo/run");
     let cases = [
@@ -235,21 +229,31 @@ fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Res
             &json!({"helm_exit": 0}),
         )?;
     }
-    let policy = PolicyCounterfactual::new(
-        chart.path().to_path_buf(),
-        recipe,
-        Box::new(|| Ok(candidate.clone())),
-    );
-    let report = corpus_replay::replay_saved(&SavedInputs {
-        chart: "demo",
-        baseline: &json!(true),
-        candidate: &candidate,
-        evidence: root.path(),
-        classes: &BTreeMap::new(),
-        include_unchanged: false,
-        kubernetes: &kubernetes,
-        policy: Some(&policy),
-    })?;
+    let replay = |recipe: registry::ChartRecipe| -> eyre::Result<_> {
+        let candidate = generate::session_schema(
+            &helm_schema::AnalysisSession::new(generate::generate_options_at(
+                chart.path(),
+                &recipe,
+            )),
+            &recipe,
+        )?;
+        let policy = PolicyCounterfactual::new(
+            chart.path().to_path_buf(),
+            recipe,
+            Box::new(|| Ok(candidate.clone())),
+        );
+        Ok(corpus_replay::replay_saved(&SavedInputs {
+            chart: "demo",
+            baseline: &json!(true),
+            candidate: &candidate,
+            evidence: root.path(),
+            classes: &BTreeMap::new(),
+            include_unchanged: false,
+            kubernetes: &kubernetes,
+            policy: Some(&policy),
+        })?)
+    };
+    let report = replay(recipe)?;
     let attributions: BTreeMap<_, _> = report
         .changes
         .iter()
@@ -265,15 +269,18 @@ fn authoring_policy_rejections_are_not_false_rejection_candidates() -> eyre::Res
         have: attributions,
         want: BTreeMap::from([
             (Some("both".to_owned()), Some(Attribution::AuthoringPolicy)),
-            (Some("declared-type".to_owned()), Some(Attribution::AuthoringPolicy)),
             (
                 Some("recovered".to_owned()),
-                Some(Attribution::Unexplained("the annotate regeneration rejects it".to_owned())),
+                Some(Attribution::Unexplained("the comparison policy rejects it".to_owned())),
             ),
             (Some("root-key".to_owned()), Some(Attribution::AuthoringPolicy)),
         ])
     );
-    sim_assert_eq!(have: report.counts, want: Counts { documents: 4, new_fr_candidates: 1, new_policy_rejections: 3, open_fr_candidates: 1, open_policy_rejections: 3, ..Counts::default() });
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 4, unchanged: 1, new_fr_candidates: 1, new_policy_rejections: 2, open_fr_candidates: 1, open_policy_rejections: 2, ..Counts::default() });
+    let mut asserting = recipe;
+    asserting.authoring.declared_types = helm_schema::generation::DeclaredTypes::Assert;
+    let report = replay(asserting)?;
+    sim_assert_eq!(have: report.counts, want: Counts { documents: 4, new_fr_candidates: 3, new_policy_rejections: 1, open_fr_candidates: 3, open_policy_rejections: 1, ..Counts::default() });
     Ok(())
 }
 

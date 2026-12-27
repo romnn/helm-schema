@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use color_eyre::eyre;
-use helm_schema::generation::{AuthoringPolicy, DeclaredTypes, RootPolicy, SchemaProfile};
+use helm_schema::generation::{AuthoringPolicy, RootPolicy, SchemaProfile};
 use helm_schema::output::ReferencePolicy;
 use helm_schema::provider::DEFAULT_KUBERNETES_VERSION;
 use indoc::indoc;
@@ -418,16 +418,11 @@ pub const POLICY_CHART: &str = "schema-emission-controls";
 pub enum AuthoringId {
     /// `datadog` with an open values root (`--open-root`).
     DatadogOpenRoot,
-    /// `redis-ha` with annotating declared types (`--declared-types=annotate`).
-    RedisHaDeclaredTypesAnnotate,
 }
 
 impl AuthoringId {
     /// Every authoring-option fixture.
-    pub const ALL: &[AuthoringId] = &[
-        AuthoringId::DatadogOpenRoot,
-        AuthoringId::RedisHaDeclaredTypesAnnotate,
-    ];
+    pub const ALL: &[AuthoringId] = &[AuthoringId::DatadogOpenRoot];
 
     /// The fixture name `{chart}.{option}` under
     /// `testdata/chart-corpus-policy-schemas`.
@@ -435,7 +430,6 @@ impl AuthoringId {
     pub fn name(self) -> &'static str {
         match self {
             AuthoringId::DatadogOpenRoot => "datadog.open-root",
-            AuthoringId::RedisHaDeclaredTypesAnnotate => "redis-ha.declared-types-annotate",
         }
     }
 
@@ -448,14 +442,7 @@ impl AuthoringId {
                 "datadog",
                 AuthoringPolicy {
                     root: RootPolicy::Open,
-                    declared_types: DeclaredTypes::Assert,
-                },
-            ),
-            AuthoringId::RedisHaDeclaredTypesAnnotate => (
-                "redis-ha",
-                AuthoringPolicy {
-                    root: RootPolicy::Closed,
-                    declared_types: DeclaredTypes::Annotate,
+                    ..AuthoringPolicy::default()
                 },
             ),
         };

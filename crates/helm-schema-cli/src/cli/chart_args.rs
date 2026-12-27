@@ -40,22 +40,19 @@ pub struct ChartArgs {
     #[arg(long)]
     pub open_root: bool,
 
-    /// Selects whether a chart-declared default asserts its type.
+    /// Controls whether declared defaults constrain types.
     ///
-    /// `assert` rejects a value whose scalar type or container kind differs
-    /// from the declared default where no other evidence governs the path.
-    /// `annotate` keeps the declared default as documentation (property
-    /// names, descriptions, `default`) and lets only template and resource
-    /// evidence constrain the value.
-    #[arg(long, value_enum, default_value_t = DeclaredTypesArg::Assert)]
-    pub declared_types: DeclaredTypesArg,
+    /// Helm can print a number and its quoted text identically. By default
+    /// `annotate` documents the value and leaves checks to templates and
+    /// resource schemas. Use `assert` to catch type changes in opaque text.
+    #[arg(long, value_enum)]
+    pub declared_types: Option<DeclaredTypesArg>,
 }
 
 /// Roles of a chart-declared default accepted by the command line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum DeclaredTypesArg {
     /// A declared default asserts its type.
-    #[default]
     Assert,
     /// A declared default documents a value without asserting its type.
     Annotate,
@@ -64,7 +61,7 @@ pub enum DeclaredTypesArg {
 impl ChartArgs {
     /// The authoring policy these arguments select.
     #[must_use]
-    pub const fn authoring_policy(&self) -> AuthoringPolicy {
+    pub fn authoring_policy(&self) -> AuthoringPolicy {
         AuthoringPolicy {
             root: if self.open_root {
                 RootPolicy::Open
@@ -72,8 +69,9 @@ impl ChartArgs {
                 RootPolicy::Closed
             },
             declared_types: match self.declared_types {
-                DeclaredTypesArg::Assert => DeclaredTypes::Assert,
-                DeclaredTypesArg::Annotate => DeclaredTypes::Annotate,
+                Some(DeclaredTypesArg::Assert) => DeclaredTypes::Assert,
+                Some(DeclaredTypesArg::Annotate) => DeclaredTypes::Annotate,
+                None => DeclaredTypes::default(),
             },
         }
     }

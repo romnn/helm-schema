@@ -13,8 +13,8 @@ use jsonschema::Validator;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::acceptance::DeclaredTypesAnnotation;
-use crate::acceptance::adjudicate::{chart_recipe, declared_types_attribution};
+use crate::acceptance::PolicyComparison;
+use crate::acceptance::adjudicate::{chart_recipe, policy_attribution};
 use crate::acceptance::dag_validator::FastValidator;
 use crate::acceptance::discovery::ProfileSchemas;
 use crate::acceptance::screen::parse_helm_ready;
@@ -171,17 +171,17 @@ impl Counts {
 /// Why the candidate rejects a document with saved successful Helm evidence.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub enum Attribution {
-    /// The chart regenerated with `--declared-types annotate --open-root` accepts it, and every
-    /// failure is a declared type at an active opaque use or an unexpected root key.
+    /// The chart regenerated with `--open-root` accepts it, and every
+    /// failure is an unexpected root key.
     AuthoringPolicy,
     /// The first condition of the policy attribution that fails.
     Unexplained(String),
 }
 
-/// A chart's opt-out regeneration (ADR 0042, 0043), prepared by the first candidate rejection
+/// A chart's open-root regeneration (ADR 0042), prepared by the first candidate rejection
 /// of a document with saved successful Helm evidence.
 pub struct PolicyCounterfactual<'a> {
-    annotation: DeclaredTypesAnnotation,
+    comparison: PolicyComparison,
     candidate: Box<dyn Fn() -> Result<Value, ReplayError> + 'a>,
     profiles: OnceCell<Result<ProfileSchemas, String>>,
 }
@@ -195,7 +195,7 @@ impl<'a> PolicyCounterfactual<'a> {
         candidate: Box<dyn Fn() -> Result<Value, ReplayError> + 'a>,
     ) -> Self {
         Self {
-            annotation: DeclaredTypesAnnotation::new(chart_dir, recipe).opening_the_root(),
+            comparison: PolicyComparison::opening_the_root(chart_dir, recipe),
             candidate,
             profiles: OnceCell::new(),
         }
@@ -210,7 +210,7 @@ impl<'a> PolicyCounterfactual<'a> {
         match profiles
             .as_ref()
             .map_err(Clone::clone)
-            .and_then(|profiles| declared_types_attribution(&self.annotation, profiles, document))
+            .and_then(|profiles| policy_attribution(&self.comparison, profiles, document))
         {
             Ok(()) => Attribution::AuthoringPolicy,
             Err(reason) => Attribution::Unexplained(reason),

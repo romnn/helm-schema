@@ -315,6 +315,33 @@ fn annotate_drops_assertions_only_declared_defaults_supply() {
     );
 }
 
+/// A number and its decimal text print the same word in a config file.
+#[test]
+fn opaque_text_accepts_the_printed_default_unless_asserted() {
+    let signals = parse_ir(OPAQUE_CONFIG).into_schema_signals();
+    let documents = prepared_values_documents(Some(OPAQUE_VALUES));
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(&signals, &provider()).with_values_documents(&documents),
+    );
+    let strict = schema_with_policy(
+        parse_ir(OPAQUE_CONFIG),
+        OPAQUE_VALUES,
+        STRICT,
+        SchemaProfile::default(),
+    );
+    let instances = [1.into(), Value::from("1")].map(|fall| {
+        serde_json::json!({
+            "haproxy": {"checkInterval": "1s", "checkFall": fall},
+            "settings": {"mode": "fast", "retries": 3},
+            "hosts": ["a"]
+        })
+    });
+    sim_assert_eq!(
+        have: (verdicts(&schema, &instances), verdicts(&strict, &instances)),
+        want: (vec![true, true], vec![true, false])
+    );
+}
+
 /// Template, resource, guard, and terminal constraints are not declared
 /// assertions: a provider-typed replica count, a strict string consumer, a
 /// provider string map, a mixed-origin member, and a `required` terminal

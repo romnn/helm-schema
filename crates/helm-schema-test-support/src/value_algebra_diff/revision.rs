@@ -559,12 +559,11 @@ fn cli_arguments(recipe: &PolicyRecipe) -> Vec<String> {
     flag(chart.infer_required, "--infer-required");
     flag(!chart.minimize, "--no-minimize");
     flag(chart.authoring.root == RootPolicy::Open, "--open-root");
-    match chart.authoring.declared_types {
-        DeclaredTypes::Assert => {}
-        DeclaredTypes::Annotate => {
-            arguments.extend(["--declared-types".to_string(), "annotate".to_string()]);
-        }
-    }
+    let declared_types = match chart.authoring.declared_types {
+        DeclaredTypes::Assert => "assert",
+        DeclaredTypes::Annotate => "annotate",
+    };
+    arguments.extend(["--declared-types".to_string(), declared_types.to_string()]);
     match recipe.reference_policy {
         ReferencePolicy::SelfContained => {}
         ReferencePolicy::PreserveRefs => arguments.push("--keep-refs".to_string()),

@@ -303,11 +303,6 @@ fn policy_datadog_open_root() -> eyre::Result<()> {
     assert_authoring_schema_fixture(AuthoringId::DatadogOpenRoot)
 }
 
-#[test]
-fn policy_redis_ha_declared_types_annotate() -> eyre::Result<()> {
-    assert_authoring_schema_fixture(AuthoringId::RedisHaDeclaredTypesAnnotate)
-}
-
 macro_rules! chart_schema_case {
     (@one $name:ident, $variant:ident) => {
         #[test]

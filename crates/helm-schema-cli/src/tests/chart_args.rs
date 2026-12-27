@@ -10,16 +10,15 @@ fn authoring(arguments: &[&str]) -> eyre::Result<AuthoringPolicy> {
     Ok(cli.chart.authoring_policy())
 }
 
-/// The strict authoring policy is the default; each flag relaxes exactly one
-/// assertion, and the two compose.
+/// The default documents declared values and closes the root. The two choices are independent.
 #[test]
-fn authoring_flags_default_strict_and_parse_independently() -> eyre::Result<()> {
+fn authoring_flags_default_to_closed_and_annotate() -> eyre::Result<()> {
     let have = vec![
         authoring(&[])?,
         authoring(&["--open-root"])?,
         authoring(&["--declared-types", "annotate"])?,
         authoring(&["--declared-types=assert"])?,
-        authoring(&["--open-root", "--declared-types=annotate"])?,
+        authoring(&["--open-root", "--declared-types=assert"])?,
     ];
     let policy = |root, declared_types| AuthoringPolicy {
         root,
@@ -28,11 +27,11 @@ fn authoring_flags_default_strict_and_parse_independently() -> eyre::Result<()> 
     sim_assert_eq!(
         have: have,
         want: vec![
-            policy(RootPolicy::Closed, DeclaredTypes::Assert),
-            policy(RootPolicy::Open, DeclaredTypes::Assert),
+            policy(RootPolicy::Closed, DeclaredTypes::Annotate),
+            policy(RootPolicy::Open, DeclaredTypes::Annotate),
             policy(RootPolicy::Closed, DeclaredTypes::Annotate),
             policy(RootPolicy::Closed, DeclaredTypes::Assert),
-            policy(RootPolicy::Open, DeclaredTypes::Annotate),
+            policy(RootPolicy::Open, DeclaredTypes::Assert),
         ]
     );
     sim_assert_eq!(have: authoring(&[])?, want: AuthoringPolicy::default());

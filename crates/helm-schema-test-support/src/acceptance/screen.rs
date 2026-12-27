@@ -1156,7 +1156,6 @@ pub fn screen_chart_recording(
         label,
         chart_relative_path,
         inputs,
-        annotation,
         replay,
     } = chart;
     let candidate_path = inputs.candidate_path().map(Path::to_path_buf);
@@ -1292,7 +1291,6 @@ pub fn screen_chart_recording(
             runner,
             ..ChartHelm::default()
         }),
-        annotation,
     });
     let screened = ScreenedChart {
         label,

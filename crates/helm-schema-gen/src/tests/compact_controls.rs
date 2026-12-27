@@ -22,7 +22,15 @@ fn compact_control_actions_in_a_block_scalar_stay_block_text() {
         x: hello
     "};
 
-    let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
+    let signals = schema_signals_for(parse_ir(src));
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(&signals, &provider())
+            .with_values_documents(&prepared_values_documents(Some(values_yaml)))
+            .with_authoring_policy(crate::AuthoringPolicy {
+                declared_types: crate::DeclaredTypes::Assert,
+                ..Default::default()
+            }),
+    );
 
     sim_assert_eq!(
         have: schema,
