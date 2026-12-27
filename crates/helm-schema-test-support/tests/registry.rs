@@ -21,7 +21,7 @@ fn registry_holds_every_fixture_family_once() -> eyre::Result<()> {
         have: internal,
         want: vec![ArtifactId::Chart(ChartId::SignozPostgresql)]
     );
-    sim_assert_eq!(have: specs.len(), want: 206);
+    sim_assert_eq!(have: specs.len(), want: 205);
     Ok(())
 }
 

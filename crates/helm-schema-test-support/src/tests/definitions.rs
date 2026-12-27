@@ -175,7 +175,8 @@ fn derived_schemas_equal_the_pinned_ones_of_the_default_release() -> eyre::Resul
     Ok(())
 }
 
-/// The schema that the pinned document of a kind gives when the provider reads it.
+/// The schema that the pinned document of a kind gives when the provider reads it, with the two
+/// volume-size rules that only standalone documents carry stripped back to the catalog's shape.
 fn read_pinned(
     provider: &KubernetesJsonSchemaProvider,
     api_version: &str,
@@ -191,16 +192,59 @@ fn read_pinned(
     let mut schema = document.into_schema();
     // A volume and a claim need a size in an object of their own. The catalog cannot say so: its
     // definition of a claim is that of a claim template, too, which may lack one.
-    for sizes in ["/capacity", "/resources/properties/requests"] {
-        let sizes = format!("/properties/spec/properties{sizes}");
-        if let Some(Value::Object(sizes)) = schema.pointer_mut(&sizes)
-            && sizes.get("required") == Some(&json!(["storage"]))
-        {
-            sizes.remove("required");
-            sizes.remove("properties");
+    let sized_pointer = match (api_version, kind) {
+        ("v1", "PersistentVolume") => Some("/properties/spec/properties/capacity"),
+        ("v1", "PersistentVolumeClaim") => {
+            Some("/properties/spec/properties/resources/properties/requests")
         }
+        _ => None,
+    };
+    if let Some(pointer) = sized_pointer {
+        let sizes = schema
+            .pointer_mut(pointer)
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| eyre::eyre!("{api_version}/{kind} lacks {pointer}"))?;
+        let quantity = sizes.get("additionalProperties").cloned().ok_or_else(|| {
+            eyre::eyre!("{api_version}/{kind} {pointer} lacks additionalProperties")
+        })?;
+        sim_assert_eq!(
+            have: sizes.remove("required"),
+            want: Some(json!(["storage"]))
+        );
+        sim_assert_eq!(
+            have: sizes.remove("properties"),
+            want: Some(json!({ "storage": without_null_at_alternatives(&quantity) }))
+        );
     }
     Ok(schema)
+}
+
+/// Adds to a raw published schema the exact API-server rules that no published document states,
+/// named by kind, release and pointer so no other change can hide behind the comparison.
+fn published_with_server_rules(
+    mut published: Value,
+    release: &str,
+    api_version: &str,
+    kind: &str,
+) -> eyre::Result<Value> {
+    if (api_version, kind) == ("v1", "Service") {
+        let pattern = match release {
+            "v1.29.0-standalone-strict" => "^([a-z]([-a-z0-9]*[a-z0-9])?)?$",
+            "v1.35.0-standalone-strict" => "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",
+            other => eyre::bail!("unlisted pinned release {other} for v1/Service"),
+        };
+        let name = published
+            .pointer_mut("/properties/metadata/properties/name")
+            .and_then(Value::as_object_mut)
+            .ok_or_eyre("published v1/Service lacks /properties/metadata/properties/name")?;
+        eyre::ensure!(
+            !name.contains_key("pattern") && !name.contains_key("maxLength"),
+            "published v1/Service unexpectedly constrains metadata.name"
+        );
+        name.insert("pattern".to_string(), json!(pattern));
+        name.insert("maxLength".to_string(), json!(63));
+    }
+    Ok(published)
 }
 
 /// Derives every kind pinned in `directory`, and counts them.
@@ -244,10 +288,17 @@ fn compare_with_pinned(
         let derived = derived(provider, &api_version, field("kind"))?;
         let pinned = read_pinned(&pinned_provider, &api_version, field("kind"))?;
         let pinned = validating(&pinned);
-        // The reading differs from the published text in nothing else than null at alternatives.
+        let expected_published = published_with_server_rules(
+            validating(&published),
+            release,
+            &api_version,
+            field("kind"),
+        )?;
+        // The reading differs from the published text only in null at alternatives and the named
+        // API-server rules that no published file states.
         sim_assert_eq!(
             have: without_null_at_alternatives(&pinned),
-            want: without_null_at_alternatives(&validating(&published))
+            want: without_null_at_alternatives(&expected_published)
         );
         sim_assert_eq!(have: validating(&derived), want: pinned);
         compared += 1;

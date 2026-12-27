@@ -1508,7 +1508,7 @@ pub const FIXTURE_COUNTS: [(ArtifactKind, usize); 6] = [
     (ArtifactKind::Template, 20),
     (ArtifactKind::Lean, 4),
     (ArtifactKind::FinalPolicy, 4),
-    (ArtifactKind::Authoring, 2),
+    (ArtifactKind::Authoring, 1),
     (ArtifactKind::Ir, 18),
 ];
 

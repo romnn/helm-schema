@@ -138,7 +138,6 @@ fn every_discovered_chart_instance_reserves_global() -> eyre::Result<()> {
                 "properties": {
                     "global": {},
                     "grandchild": {
-                        "additionalProperties": {},
                         "properties": {
                             "global": {}
                         },
@@ -152,7 +151,6 @@ fn every_discovered_chart_instance_reserves_global() -> eyre::Result<()> {
                 "properties": {
                     "global": {},
                     "grandchild": {
-                        "additionalProperties": {},
                         "properties": {
                             "global": {}
                         },
@@ -1776,7 +1774,6 @@ fn disabled_ancestor_preserves_declared_dependency_null() -> eyre::Result<()> {
                     },
                     "global": {},
                     "und": {
-                        "additionalProperties": {},
                         "properties": {
                             "global": {}
                         },
@@ -2566,7 +2563,6 @@ fn an_unlisted_dependency_with_a_null_default_renders() -> eyre::Result<()> {
             "global": {},
             "kid": {},
             "sib": {
-                "additionalProperties": {},
                 "properties": { "global": {} },
                 "type": "object"
             },
@@ -2703,12 +2699,20 @@ fn dependency_enablement_follows_helm_boolean_conditions_and_tags() -> eyre::Res
                 &tags,
                 &[
                     json!({ "tags": { "extra": false } }),
+                    json!({ "tags": { "extra": false, "other": 1 } }),
                     json!({ "tags": { "extra": true } }),
                     json!({ "tags": { "extra": "yes" } }),
+                    json!({ "tags": 5 }),
+                    json!({ "tags": "hello" }),
+                    json!({ "tags": [] }),
+                    json!({ "tags": null }),
                 ],
             )?,
         ),
-        want: (vec![true, false, true, true, true, false], vec![true, false, false])
+        want: (
+            vec![true, false, true, true, true, false],
+            vec![true, true, false, false, false, false, false, false]
+        )
     );
     sim_assert_eq!(have: conditions, want: share_expected_conditions(json!({
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -3487,8 +3491,7 @@ fn dependency_enablement_follows_helm_boolean_conditions_and_tags() -> eyre::Res
                 ],
                 "properties": {
                     "extra": {}
-                },
-                "type": "object"
+                }
             }
         },
         "type": "object"
