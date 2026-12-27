@@ -5485,3 +5485,119 @@ fn a_positive_cast_still_checks_fields_beyond_the_exact_integer_interval() -> ey
     }
     Ok(())
 }
+
+/// A choice of strings on its own line can print a complete field, even when
+/// neither string contains a line break.
+#[test]
+fn a_choice_of_lines_can_print_a_field() -> eyre::Result<()> {
+    let defaults = json!({"show":false, "flag":false});
+    for line in [
+        r#"{{ include "label" . | indent 2 }}"#,
+        r#"{{ $s := "" }}{{ if .Values.show }}{{ $s = "  zone: east" }}{{ end }}{{ $s }}"#,
+        r#"{{ ternary "  zone: east" "  zone: west" .Values.show }}"#,
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- define "label" -}}}}{{{{ if .Values.show }}}}zone: east{{{{ end }}}}{{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              app: worker
+            {line}
+            immutable: {{{{ .Values.flag }}}}
+        "#};
+        check_law(
+            line,
+            &template,
+            &defaults,
+            &[
+                ("hidden".to_owned(), json!({}), true),
+                ("shown".to_owned(), json!({"show":true}), true),
+                ("bad flag".to_owned(), json!({"flag":"oops"}), false),
+                (
+                    "bad flag after label".to_owned(),
+                    json!({"show":true,"flag":"oops"}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          app: worker
+        {{ ternary "  note: \"" "  zone: west" .Values.show }}
+        immutable: {{ .Values.flag }}
+    "#};
+    check_law(
+        "a line that opens a quote",
+        template,
+        &defaults,
+        &[
+            ("plain field".to_owned(), json!({}), true),
+            (
+                "part of the string".to_owned(),
+                json!({"show":true,"flag":"later\""}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Choosing the lines of an included map independently can produce many
+/// strings. The lines still end before the next field.
+#[test]
+fn optional_lines_in_a_helper_keep_the_next_field() -> eyre::Result<()> {
+    let mut defaults = json!({"flag":false, "h":false});
+    let mut all = json!({"h":true});
+    let mut lines = String::new();
+    for key in ["a", "b", "c", "d", "e", "f", "g"] {
+        defaults[key] = json!(false);
+        all[key] = json!(true);
+        writeln!(lines, "{{{{ if .Values.{key} }}}}{key}: word")?;
+        lines.push_str("{{ end }}");
+    }
+    let template = indoc! {r#"
+        {{- define "extra" -}}{{- end -}}
+        {{- define "labels" -}}{{ if .Values.h }}FIRST{{ end }}LINES{{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          app: worker
+        {{ include "labels" . | EDIT nindent 2 }}
+        immutable: {{ .Values.flag }}
+    "#}
+    .replace("LINES", &lines);
+    let mut bad = all.clone();
+    bad["flag"] = json!("oops");
+    let cases = [
+        ("empty".to_owned(), json!({}), true),
+        ("all".to_owned(), all, true),
+        (
+            "bad flag after none".to_owned(),
+            json!({"flag":"oops"}),
+            false,
+        ),
+        ("bad flag after all".to_owned(), bad, false),
+        (
+            "bad flag after two lines".to_owned(),
+            json!({"h":true,"a":true,"d":true,"flag":"oops"}),
+            false,
+        ),
+    ];
+    for (label, first, edit) in [
+        ("eight lines", "h: word\n", ""),
+        (
+            "seven lines after an empty call",
+            r#"{{ include "extra" . }}"#,
+            "trim |",
+        ),
+    ] {
+        let chart = template.replace("FIRST", first).replace("EDIT", edit);
+        check_law(label, &chart, &defaults, &cases)?;
+    }
+    Ok(())
+}

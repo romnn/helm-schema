@@ -381,9 +381,20 @@ impl FrozenText {
                         budget,
                     )
                 };
-                let yes = branch(true)?;
-                let no = branch(false)?;
-                super::heap_select::choice(&decision, yes, no, budget)
+                let value =
+                    super::heap_select::choice(&decision, branch(true)?, branch(false)?, budget)?;
+                // Count equal branches once. If the remaining strings are too many
+                // to join after a call, keep the original lines and their conditions.
+                if let ValueNode::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } = value.node.as_ref()
+                    && !super::state::value_join_fits_with_budget(yes, no, budget)
+                {
+                    return None;
+                }
+                Some(value)
             }
         }
     }

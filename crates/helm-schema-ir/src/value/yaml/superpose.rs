@@ -2791,10 +2791,9 @@ fn expand_structural_value_select(
         }
         ValueNode::Leaf(_) => return None,
     };
-    let expand_at_block_start = indent.is_some_and(|(_, newline)| newline)
-        || (at_block_start
-            && (value_has_text_structure(yes, &mut 64) || value_has_text_structure(no, &mut 64)));
-    if !expand_at_block_start {
+    // A single line can be a whole YAML field. Let the reader see both
+    // alternatives there, as it does for a choice in the output buffer.
+    if !at_block_start && !indent.is_some_and(|(_, newline)| newline) {
         let mut inline = InlineCheck::new(syntax);
         if is_inline_scalar_value(yes, &mut inline) && is_inline_scalar_value(no, &mut inline) {
             return None;
@@ -3064,48 +3063,6 @@ fn single_serializer_target(
         },
         detected,
     ))
-}
-
-fn value_has_text_structure(value: &Value, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return true;
-    };
-    *remaining = next;
-    match value.node.as_ref() {
-        ValueNode::Select {
-            decision: _,
-            yes,
-            no,
-        } => value_has_text_structure(yes, remaining) || value_has_text_structure(no, remaining),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(text),
-            origin: _,
-        }) => term_has_text_structure(text.term(), remaining),
-        ValueNode::Leaf(Leaf { datum: _, origin }) => origin.derivation.as_ref().is_some_and(|d| {
-            d.operation == super::super::relationship::ValueOperation::Trim
-                && value_has_text_structure(&d.source.value, remaining)
-        }),
-    }
-}
-
-fn term_has_text_structure(term: &TextTerm, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return true;
-    };
-    *remaining = next;
-    match term {
-        TextTerm::Resolved { term, literal: _ } => term_has_text_structure(term, remaining),
-        TextTerm::Capture { .. }
-        | TextTerm::Yaml { .. }
-        | TextTerm::Json { .. }
-        | TextTerm::Indent { .. }
-        | TextTerm::Tpl { .. } => true,
-        TextTerm::Quote { value: _ }
-        | TextTerm::Encoded {
-            value: _,
-            alphabet: _,
-        } => false,
-    }
 }
 
 fn trimmed_non_ws_span(text: &str, range: Span) -> Option<Span> {
