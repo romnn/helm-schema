@@ -63,7 +63,7 @@ pub(crate) const PLAIN_SCALAR_BOOL_TOKEN_PATTERN: &str = plain_scalar_token!(
 
 macro_rules! radix_number {
     () => {
-        r"([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})"
+        r"([+-]_*)?0_*([xX][0_]*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB][0_]*[01][01_]{0,61}|[oO][0_]*[0-7][0-7_]{0,19})"
     };
 }
 
@@ -103,6 +103,7 @@ pub(crate) const PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN: &str =
 /// every exponent form ("1e3" is 1000).
 const PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN: &str = plain_scalar_token!(concat!(
     radix_number!(),
+    r"|[+-]_*\._*0[0_]*|\.0+",
     r"|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?",
     stripped_exponent!(),
     r")?|[+-]_*\._*[0-9][0-9_]{0,50}",

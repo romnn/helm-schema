@@ -1484,3 +1484,66 @@ fn bare_cr_and_explicit_block_scalar_are_not_preserved_by_untemplated_serializer
         );
     }
 }
+
+#[test]
+fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
+    use crate::value::text::TextTerm;
+    use crate::value::{Datum, Field, Leaf, Remainder, ValueNode};
+
+    let mut state = State::new(Value::nil());
+    let map = state.heap.map(Remainder::Closed);
+    let id = state.map_target(&map).ok_or_eyre("missing map")?;
+    for suffix in 'a'..='g' {
+        let condition = Predicate::truthy_path(format!("include{suffix}"));
+        let test =
+            state
+                .heap
+                .arena
+                .decision(condition.clone(), condition.negated(), Coverage::Exact);
+        state.heap.write(
+            &id,
+            &format!("key{suffix}"),
+            Field::select(test, Field::Present(Value::string("value")), Field::Absent),
+        );
+    }
+    let printed = Value::frozen_text(
+        TextTerm::Yaml {
+            value: state.heap.freeze(&map),
+            pretty: false,
+        },
+        BTreeSet::new(),
+    );
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Text(text),
+        origin: _,
+    }) = printed.node.as_ref()
+    else {
+        eyre::bail!("missing print");
+    };
+    let projected = text.projected(&printed, &|_| None);
+    sim_assert_eq!(have: state.heap.freeze(&projected).alternatives().len(), want: 128);
+    let inputs = state.heap.arena.input_objects.borrow();
+    let work = |value: &Value| {
+        let mut remaining = super::TOKEN_WORK;
+        let guard = super::untemplated_serializer_preservation(
+            &state.heap.freeze(value),
+            super::UntemplatedSite {
+                flow_node: false,
+                starts_line: true,
+                required: 0,
+                exact_column: None,
+                indentation: 0,
+            },
+            &mut super::UntemplatedQuery {
+                inputs: &inputs,
+                memo: &state.heap.arena.predicate_memo,
+                remaining: &mut remaining,
+            },
+            0,
+        );
+        sim_assert_eq!(have: guard, want: Predicate::True);
+        super::TOKEN_WORK - remaining
+    };
+    sim_assert_eq!(have: work(&projected), want: work(&printed));
+    Ok(())
+}

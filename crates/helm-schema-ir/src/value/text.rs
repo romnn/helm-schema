@@ -400,29 +400,29 @@ impl FrozenText {
     }
 }
 
-/// Shared serializer provenance for projections of a decoded capture.
-pub(super) fn shared_capture_serialization(value: &Value) -> Option<&FrozenText> {
-    fn underlying(mut term: &TextTerm) -> &TextTerm {
-        while let TextTerm::Resolved {
-            term: inner,
-            literal: _,
-        } = term
-        {
-            term = inner;
-        }
-        term
-    }
+/// The same operation carries the same choices and heap snapshot at every use.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TextOperation<'a> {
+    pub(super) term: &'a TextTerm,
+}
 
+impl PartialEq for TextOperation<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.term, other.term)
+    }
+}
+impl Eq for TextOperation<'_> {}
+
+/// Only queries that ignore the selected literal may share a read across projections.
+pub(super) fn shared_projection(value: &Value) -> Option<TextOperation<'_>> {
     let mut pending = vec![value];
     let mut seen = std::collections::HashSet::new();
     let mut common = None;
-    let mut representative = None;
-    let mut unresolved = None;
     while let Some(value) = pending.pop() {
         if !seen.insert(Rc::as_ptr(&value.node)) {
             continue;
         }
-        if seen.len() > 64 {
+        if seen.len() >= 2 * super::state::MAX_JOIN_LEAVES {
             return None;
         }
         match value.node.as_ref() {
@@ -435,13 +435,17 @@ pub(super) fn shared_capture_serialization(value: &Value) -> Option<&FrozenText>
                 datum: Datum::Text(text),
                 origin: _,
             }) => {
-                let term = underlying(text.term());
-                if !std::ptr::eq(*common.get_or_insert(term), term) {
-                    return None;
+                let mut term = text.term();
+                while let TextTerm::Resolved {
+                    term: inner,
+                    literal: _,
+                } = term
+                {
+                    term = inner;
                 }
-                representative = Some(text);
-                if std::ptr::eq(term, text.term()) {
-                    unresolved = Some(text);
+                let operation = TextOperation { term };
+                if *common.get_or_insert(operation) != operation {
+                    return None;
                 }
             }
             ValueNode::Leaf(Leaf {
@@ -450,10 +454,7 @@ pub(super) fn shared_capture_serialization(value: &Value) -> Option<&FrozenText>
             }) => return None,
         }
     }
-    if !serializes_decoded_capture(common?) {
-        return None;
-    }
-    unresolved.or(representative)
+    common
 }
 
 pub(super) fn serializes_decoded_capture(term: &TextTerm) -> bool {

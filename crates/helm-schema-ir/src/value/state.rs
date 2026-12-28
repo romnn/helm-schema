@@ -897,6 +897,8 @@ impl State {
     }
 }
 
+pub(super) const MAX_JOIN_LEAVES: usize = 128;
+
 pub(super) fn value_join_fits(yes: &Value, no: &Value) -> bool {
     value_join_fits_with_budget(yes, no, &mut super::work::WorkBudget::new(usize::MAX))
 }
@@ -921,7 +923,7 @@ pub(super) fn value_join_fits_with_budget(
                 origin: _,
             }) => {
                 leaves += 1;
-                if leaves > 128 {
+                if leaves > MAX_JOIN_LEAVES {
                     return false;
                 }
             }

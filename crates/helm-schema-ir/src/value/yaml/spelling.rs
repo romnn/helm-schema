@@ -9,7 +9,7 @@ use ahash::AHashMap;
 use helm_schema_core::{Guard, Predicate, ValuePattern};
 
 use super::super::relationship::ValueOperation;
-use super::super::text::{TextTerm, shared_capture_serialization};
+use super::super::text::{TextTerm, shared_projection};
 use super::super::{Datum, FrozenTest, FrozenValue, Leaf, TextBuffer, TextPart, Value, ValueNode};
 use super::possible_layout_guard;
 
@@ -223,8 +223,8 @@ fn detect_value_uncached(
             if std::rc::Rc::ptr_eq(&yes.node, &no.node) {
                 return detect_value(yes, templated, cache);
             }
-            if let Some(text) = shared_capture_serialization(value) {
-                return detect_term(text.term(), templated, cache);
+            if let Some(text) = shared_projection(value) {
+                return detect_term(text.term, templated, cache);
             }
             let left = detect_value(yes, templated, cache);
             let right = detect_value(no, templated, cache);

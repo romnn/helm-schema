@@ -8044,8 +8044,8 @@ fn untemplated_serializer_preservation(
             decision: _,
             yes: _,
             no: _,
-        } if let Some(text) = super::text::shared_capture_serialization(&value.value) => {
-            untemplated_serializer_term_preservation(text.term(), site, query, depth + 1)
+        } if let Some(text) = super::text::shared_projection(&value.value) => {
+            untemplated_serializer_term_preservation(text.term, site, query, depth + 1)
         }
         ValueNode::Select { decision, yes, no } => {
             let yes_val = FrozenValue::at(Rc::clone(&value.heap), yes.clone());

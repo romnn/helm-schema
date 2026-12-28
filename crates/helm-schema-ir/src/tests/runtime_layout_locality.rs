@@ -1588,3 +1588,67 @@ fn sol3_printf_with_format_verb_is_not_treated_as_identity() -> eyre::Result<()>
     );
     Ok(())
 }
+
+#[test]
+fn one_printed_map_keeps_the_following_field_under_its_guard() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc! {r#"
+            {{- define "options" -}}
+            {{- $options := dict -}}
+            {{- if .Values.enabled -}}
+              {{- if eq .Values.mode "one" -}}
+                {{- $_ := set $options "runAsNonRoot" true -}}
+              {{- end -}}
+              {{- if eq .Values.mode "two" -}}
+                {{- if .Values.extra -}}
+                  {{- $_ := set $options "supplementalGroups" (list 42) -}}
+                {{- else -}}
+                  {{- $_ := set $options "runAsNonRoot" true -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if .Values.custom -}}
+              {{- toYaml .Values.custom -}}
+            {{- else -}}
+              {{- toYaml $options -}}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+    let source = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          template:
+            spec:
+              securityContext:
+                {{- include "options" . | nindent 8 }}
+              tolerations:
+                {{- toYaml .Values.items | nindent 8 }}
+    "#};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let rows = deployment_rows(
+        ir.uses(),
+        "items",
+        &["spec", "template", "spec", "tolerations"],
+    );
+    for (enabled, mode, custom, expected) in [
+        (true, "one", json!({}), true),
+        (true, "two", json!({}), true),
+        (false, "one", json!({}), true),
+        (true, "one", json!({"runAsNonRoot":false}), true),
+        (true, "one", json!({"key":"v\u{2028}spec:"}), false),
+    ] {
+        let doc = json!({"enabled":enabled,"mode":mode,"extra":true,"custom":custom,"items":[{"key":"v"}]});
+        sim_assert_eq!(have: any_row_holds(&rows, &doc)?, want: expected, "following field under {doc}");
+    }
+    Ok(())
+}

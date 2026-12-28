@@ -333,7 +333,7 @@ fn expected_plain_string_preimage() -> Value {
             {"not": {"pattern": r"^[ \t]*(|~|null|Null|NULL|#.*)([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*(([+-]_*)?[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \t]+(#.*)?)?$"}},
-            {"not": {"pattern": r"^[ \t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \t]+(#.*)?)?$"}},
+            {"not": {"pattern": r"^[ \t]*(([+-]_*)?0_*([xX][0_]*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB][0_]*[01][01_]{0,61}|[oO][0_]*[0-7][0-7_]{0,19})|[+-]_*\._*0[0_]*|\.0+|([+-]_*)?[0-9][0-9_]{0,50}(\.[0_]{0,50}|(\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*([+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))([ \t]+(#.*)?)?$"}}
         ]},
         // A block scalar header without a body is the empty string.
@@ -568,6 +568,11 @@ fn int_or_string_preimage_partitions_numeric_string_spellings() -> eyre::Result<
 
     for (value, label) in [
         (serde_json::json!("4317"), "an integer-token string"),
+        (serde_json::json!(".0"), "a leading dot zero"),
+        (
+            serde_json::json!("0x00000000000000000000000050"),
+            "a padded radix integer",
+        ),
         (
             serde_json::json!("+_0x1f"),
             "a sign-and-underscore radix integer",

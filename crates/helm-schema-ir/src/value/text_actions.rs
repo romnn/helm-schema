@@ -2562,9 +2562,9 @@ impl<'a> Query<'a> {
                 yes: _,
                 no: _,
             } if matches!(mode, PayloadContainment::Serialized { .. })
-                && let Some(text) = super::text::shared_capture_serialization(&frozen.value) =>
+                && let Some(text) = super::text::shared_projection(&frozen.value) =>
             {
-                self.payload_contained_term(mode, text.term(), depth + 1)
+                self.payload_contained_term(mode, text.term, depth + 1)
             }
             ValueNode::Select { decision, yes, no } => {
                 let mut eval_branch = |branch: &Value| {

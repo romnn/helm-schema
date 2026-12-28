@@ -58,7 +58,7 @@ impl<'a> Relationship<'a> {
         let nil_omitting = matches!(
             preimage.first(),
             Some(Preimage::Text(text)) if matches!(
-                text.term(),
+                text.term,
                 TextTerm::Quote { value }
                     if value.identity() == Some(source.as_ref())
                         && value.go_type() == super::kinds::GoType::Unknown
@@ -193,11 +193,11 @@ impl<'a> Transfer<'a> {
                 if let TextTerm::Capture {
                     graph: _,
                     strip_marker: true,
-                } = text.term()
+                } = text.term
                 {
                     self.strip_nil_marker(inner);
                 }
-                self.text(text.term(), capture)?;
+                self.text(text.term, capture)?;
             }
         }
         Ok(())
@@ -712,7 +712,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             }
             | ValueOperation::Summarized(_) => false,
         },
-        Preimage::Text(text) => match text.term() {
+        Preimage::Text(text) => match text.term {
             TextTerm::Indent {
                 value: _,
                 width: 0,

@@ -5803,3 +5803,61 @@ fn check_map_key_loop_checks_kept(argument: &dyn Fn(&str) -> String) -> eyre::Re
     )?;
     Ok(())
 }
+
+#[test]
+fn printed_map_keeps_the_supplied_branch_and_the_next_field() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "options" -}}
+        {{- $m := dict -}}
+        {{- if .Values.f1 }}{{ $_ := set $m "runAsUser" 1000 }}{{ end -}}
+        {{- if .Values.f2 }}{{ $_ := set $m "runAsGroup" 1000 }}{{ end -}}
+        {{- if .Values.f3 }}{{ $_ := set $m "runAsNonRoot" true }}{{ end -}}
+        {{- if .Values.f4 }}{{ $_ := set $m "fsGroup" 1000 }}{{ end -}}
+        {{- if .Values.f5 }}{{ $_ := set $m "supplementalGroups" (list 1000) }}{{ end -}}
+        {{- if .Values.custom }}{{ toYaml .Values.custom }}{{ else }}{{ toYaml $m }}{{ end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          securityContext:
+            {{- include "options" . | nindent 4 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+          containers:
+            - name: demo
+              image: nginx
+    "#};
+    let defaults = json!({
+        "f1": true, "f2": true, "f3": true, "f4": true, "f5": true,
+        "custom": {}, "grace": 30
+    });
+    let cases = [
+        ("built", json!({}), true),
+        ("supplied", json!({"custom":{"runAsUser":1000}}), true),
+        (
+            "wrong supplied",
+            json!({"custom":{"runAsUser":"bad"}}),
+            false,
+        ),
+        ("wrong next", json!({"grace":"bad"}), false),
+        ("fraction", json!({"grace":"1.5"}), false),
+        (
+            "padded fraction",
+            json!({"grace":"1.5000000000000000000"}),
+            false,
+        ),
+        ("zero", json!({"grace":".0"}), true),
+        ("positive", json!({"grace":"+.0"}), true),
+        ("negative", json!({"grace":"-.0"}), true),
+        ("long fraction", json!({"grace":"3.141592653589793"}), false),
+        (
+            "padded",
+            json!({"grace":"0x00000000000000000000000050"}),
+            true,
+        ),
+    ];
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}

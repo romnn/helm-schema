@@ -455,7 +455,7 @@ impl Value {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Preimage<'a> {
     Operation(&'a Derivation),
-    Text(&'a super::text::FrozenText),
+    Text(super::text::TextOperation<'a>),
     TemplateSource(&'a FrozenValue),
     Merged(Rc<super::merged::MergedMember>),
 }
@@ -927,7 +927,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     _ => false,
                 },
                 Preimage::Text(text) => matches!(
-                    text.term(),
+                    text.term,
                     super::text::TextTerm::Json { .. } | super::text::TextTerm::Yaml { .. }
                 ),
                 Preimage::TemplateSource(_) | Preimage::Merged(_) => false,
@@ -1031,7 +1031,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         allowance: usize,
     ) -> Vec<Relationship<'a>> {
         if !matches!(frozen.value.node.as_ref(), ValueNode::Select { .. })
-            || super::text::shared_capture_serialization(&frozen.value).is_some()
+            || super::text::shared_projection(&frozen.value).is_some()
         {
             let view = self.with_allowance(allowance, |query| query.value(frozen, &[]));
             crate::losses::record_parts(&view.lost, || frozen.inputs());
@@ -1072,7 +1072,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             };
             *remaining_slot = remaining;
             if let ValueNode::Select { decision, yes, no } = value.node.as_ref()
-                && super::text::shared_capture_serialization(value).is_none()
+                && super::text::shared_projection(value).is_none()
             {
                 if Rc::ptr_eq(&yes.node, &no.node) {
                     pending.push((condition, yes));
@@ -1334,7 +1334,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 no,
             } if Rc::ptr_eq(&yes.node, &no.node) => self.node(yes, heap, members, depth + 1),
             ValueNode::Select { decision, yes, no } => {
-                if let Some(text) = super::text::shared_capture_serialization(value) {
+                if let Some(text) = super::text::shared_projection(value) {
                     return self.text_relationships(text, members, depth);
                 }
                 self.choice(
@@ -1617,7 +1617,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return Relationships::lost(loss);
         }
         if let Datum::Text(text) = datum {
-            return self.text_relationships(text, members, depth);
+            return self.text_relationships(
+                super::text::TextOperation { term: text.term() },
+                members,
+                depth,
+            );
         }
         if let Datum::Map {
             target: Some(id),
@@ -2426,20 +2430,20 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
 
     fn text_relationships(
         &mut self,
-        text: &'a super::text::FrozenText,
+        text: super::text::TextOperation<'a>,
         members: &[String],
         depth: usize,
     ) -> Relationships<'a> {
-        let mut view = self.text(text.term(), members, depth + 1);
+        let mut view = self.text(text.term, members, depth + 1);
         if !self.charge(Self::copy_work(&view)) {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         for arm in &mut view.known {
             let repeated_capture = arm.capture.is_none()
                 && matches!(
-                    (text.term(), arm.preimage.first()),
+                    (text.term, arm.preimage.first()),
                     (super::text::TextTerm::Capture { graph: _, strip_marker: outer }, Some(Preimage::Text(inner)))
-                        if matches!(inner.term(), super::text::TextTerm::Capture { graph: _, strip_marker: inner } if outer == inner)
+                        if matches!(inner.term, super::text::TextTerm::Capture { graph: _, strip_marker: inner } if outer == inner)
                 );
             if !repeated_capture {
                 arm.preimage.insert(0, Preimage::Text(text));
@@ -3228,7 +3232,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::Item(_)
                 | ValueOperation::Member(_) => return false,
             },
-            Preimage::Text(text) => match text.term() {
+            Preimage::Text(text) => match text.term {
                 super::text::TextTerm::Yaml {
                     value: _,
                     pretty: _,
@@ -3433,8 +3437,8 @@ impl<'a> RelationshipQuery<'a, '_> {
                 decision: _,
                 yes: _,
                 no: _,
-            } if let Some(text) = super::text::shared_capture_serialization(value) => {
-                self.presence_text(text.term(), members, depth + 1)
+            } if let Some(text) = super::text::shared_projection(value) => {
+                self.presence_text(text.term, members, depth + 1)
             }
 
             ValueNode::Select { decision, yes, no } => self.presence_choice(
