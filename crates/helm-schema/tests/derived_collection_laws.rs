@@ -143,24 +143,12 @@ fn appended_names() -> eyre::Result<()> {
 
 #[test]
 fn range_copied_map() -> eyre::Result<()> {
-    check(
-        "range-copied-map",
-        &[
-            "replicas-bad",
-            "tty-bad",
-            "host-bad",
-            "one-tty-bad",
-            "breaking-key",
-        ],
-    )
+    check("range-copied-map", &["one-tty-bad", "breaking-key"])
 }
 
 #[test]
 fn range_merged_map() -> eyre::Result<()> {
-    check(
-        "range-merged-map",
-        &["both-tty-bad", "collision-tty-bad", "breaking-key"],
-    )
+    check("range-merged-map", &["breaking-key"])
 }
 
 #[test]

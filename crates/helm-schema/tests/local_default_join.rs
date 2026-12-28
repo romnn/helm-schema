@@ -287,23 +287,19 @@ fn expected_default_join_schema() -> eyre::Result<Value> {
 }
 
 /// The schema of `NESTED_RANGE`: as [`expected_default_join_schema`], with `$x` reassigned only
-/// when `nested` is truthy too. The `item` arms recur under both `flag` polarities, so their
-/// two `item` facts become shared definitions.
+/// when `nested` is truthy too: the `item` arms hold unless both conditions do.
 fn expected_nested_default_join_schema() -> eyre::Result<Value> {
     let mut definitions = shared_definitions();
+    definitions.remove("constrains/flag:t@2");
     for (name, schema) in [
-        ("constrains/nested:t@2", member("nested", &definition("t"))),
+        ("constrains/flag:t", member("flag", &definition("t"))),
+        ("constrains/nested:t", member("nested", &definition("t"))),
         (
-            "constrains/nested:t",
-            json!({"not": definition("constrains/nested:t@2")}),
-        ),
-        (
-            "constrains/item",
-            json!({"not": nonempty_map("item", true)}),
-        ),
-        (
-            "constrains/item+item=null",
-            json!({"not": decodes_as_root("item", MAP_THIRD)}),
+            "constrains/flag:t+nested:t",
+            json!({"anyOf": [
+                {"not": definition("constrains/nested:t")},
+                {"not": definition("constrains/flag:t")}
+            ]}),
         ),
     ] {
         definitions.insert(name.to_owned(), schema);
@@ -311,44 +307,32 @@ fn expected_nested_default_join_schema() -> eyre::Result<Value> {
     abort_schema(
         &[
             json!({"allOf": [
-                definition("constrains/nested:t@2"),
-                definition("constrains/flag:t@2"),
+                definition("constrains/nested:t"),
+                definition("constrains/flag:t"),
                 {"not": definition("constrains/other:t")}
             ]}),
             json!({"allOf": [
                 {"not": nonempty_map("other", false)},
-                definition("constrains/nested:t@2"),
-                definition("constrains/flag:t@2"),
+                definition("constrains/nested:t"),
+                definition("constrains/flag:t"),
                 definition("constrains/other:t"),
                 definition("constrains/other+other:helm-yaml-contained+other=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/nested:t@2"),
-                definition("constrains/flag:t@2"),
+                definition("constrains/nested:t"),
+                definition("constrains/flag:t"),
                 definition("constrains/other:t"),
                 {"not": decodes_as_root("other", MAP_SECOND)},
                 definition("constrains/other+other:helm-yaml-contained+other=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/item+item=null"),
-                definition("constrains/flag:t"),
+                {"not": decodes_as_root("item", MAP_THIRD)},
+                definition("constrains/flag:t+nested:t"),
                 definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
             json!({"allOf": [
-                definition("constrains/item"),
-                definition("constrains/flag:t"),
-                definition("constrains/item+item:helm-yaml-contained+item=null")
-            ]}),
-            json!({"allOf": [
-                definition("constrains/item"),
-                definition("constrains/flag:t@2"),
-                definition("constrains/nested:t"),
-                definition("constrains/item+item:helm-yaml-contained+item=null")
-            ]}),
-            json!({"allOf": [
-                definition("constrains/flag:t@2"),
-                definition("constrains/nested:t"),
-                definition("constrains/item+item=null"),
+                {"not": nonempty_map("item", true)},
+                definition("constrains/flag:t+nested:t"),
                 definition("constrains/item+item:helm-yaml-contained+item=null")
             ]}),
         ],
