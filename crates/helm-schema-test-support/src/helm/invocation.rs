@@ -650,6 +650,28 @@ impl HelmRunner {
         self.invoke(request, case, stage, cacheability, HelmOperation::Template)
     }
 
+    /// Renders the named release with schema validation enabled.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same harness errors as [`Self::template`].
+    pub fn template_with_schema(
+        &self,
+        request: &TemplateRequest<'_>,
+        release: &str,
+        case: &Path,
+        stage: &str,
+        cacheability: &Cacheability,
+    ) -> eyre::Result<HelmExecution> {
+        self.invoke(
+            request,
+            case,
+            stage,
+            cacheability,
+            HelmOperation::Validate(release),
+        )
+    }
+
     /// Runs pinned Helm lint with values and template schema rules through the selected engine.
     /// The deadline is [`LINT_TIMEOUT`].
     /// Outputs, evidence and replay identities follow [`Self::template`].
@@ -674,7 +696,7 @@ impl HelmRunner {
         case: &Path,
         stage: &str,
         cacheability: &Cacheability,
-        operation: HelmOperation,
+        operation: HelmOperation<'_>,
     ) -> eyre::Result<HelmExecution> {
         let (values_path, values_sha256) = self.publish_input(request.values)?;
         let chart = utf8(&request.chart.path)?;
@@ -729,7 +751,7 @@ impl HelmRunner {
     fn run(
         &self,
         invocation: &InvocationRequest,
-        call: &HelmCall,
+        call: &HelmCall<'_>,
         input_bytes: u64,
         case: &Path,
         stage: &str,
@@ -768,7 +790,7 @@ impl HelmRunner {
         let lookup_ms = elapsed_ms(lookup);
         let timeout = match call.operation {
             HelmOperation::Lint => LINT_TIMEOUT,
-            HelmOperation::Template => self.timeout,
+            HelmOperation::Template | HelmOperation::Validate(_) => self.timeout,
         };
         let (result, stdout, stderr, outcome, server_max_rss_bytes) =
             if let Some((result, stdout, stderr)) = stored {
@@ -982,44 +1004,42 @@ impl HelmRunner {
 
 /// The Helm operations supported by both engines.
 #[derive(Clone, Copy)]
-enum HelmOperation {
+enum HelmOperation<'a> {
     Template,
+    Validate(&'a str),
     Lint,
 }
 
 /// One local Helm command whose arguments also identify its resident request.
-struct HelmCall {
-    operation: HelmOperation,
+struct HelmCall<'a> {
+    operation: HelmOperation<'a>,
     namespace: String,
     chart: String,
     kubernetes_version: String,
     values: String,
 }
 
-impl HelmCall {
+impl HelmCall<'_> {
+    fn command(&self) -> (&'static str, &str, bool) {
+        match self.operation {
+            HelmOperation::Template => ("template", RELEASE_NAME, true),
+            HelmOperation::Validate(release) => ("template", release, false),
+            HelmOperation::Lint => ("lint", "", false),
+        }
+    }
+
     /// The CLI's arguments, which the key binds for either engine.
     fn arguments(&self) -> Vec<String> {
-        let mut arguments = if matches!(self.operation, HelmOperation::Lint) {
-            vec![
-                "lint",
-                &self.chart,
-                "--kube-version",
-                &self.kubernetes_version,
-                "-f",
-                &self.values,
-            ]
-        } else {
-            vec![
-                "template",
-                RELEASE_NAME,
-                &self.chart,
-                "--kube-version",
-                &self.kubernetes_version,
-                "--skip-schema-validation",
-                "-f",
-                &self.values,
-            ]
-        };
+        let (operation, release, skip_schema) = self.command();
+        let mut arguments = vec![operation];
+        if !matches!(self.operation, HelmOperation::Lint) {
+            arguments.push(release);
+        }
+        arguments.extend([&self.chart, "--kube-version", &self.kubernetes_version]);
+        if skip_schema {
+            arguments.push("--skip-schema-validation");
+        }
+        arguments.extend(["-f", &self.values]);
         // Default requests retain the exact argument vector of the existing replay store.
         if self.namespace != super::adjudication::RENDER_NAMESPACE {
             arguments.extend(["--namespace", &self.namespace]);
@@ -1072,7 +1092,7 @@ impl ResidentPool {
     fn execute(
         &self,
         runner: &HelmRunner,
-        call: &HelmCall,
+        call: &HelmCall<'_>,
         case: &Path,
         stage: &str,
         timeout: Duration,
@@ -1172,17 +1192,14 @@ impl Resident {
 
     fn invoke(
         &mut self,
-        call: &HelmCall,
+        call: &HelmCall<'_>,
         stdout: &Path,
         stderr: &Path,
         timeout: Duration,
     ) -> eyre::Result<ServeAnswer> {
         let id = self.next_id;
         self.next_id += 1;
-        let (operation, release, skip_schema) = match call.operation {
-            HelmOperation::Template => ("template", RELEASE_NAME, true),
-            HelmOperation::Lint => ("lint", "", false),
-        };
+        let (operation, release, skip_schema) = call.command();
         let mut request = serde_json::json!({
             "id": id,
             "op": operation,

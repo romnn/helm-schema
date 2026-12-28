@@ -1074,6 +1074,56 @@ fn the_resident_server_runs_both_operations_exactly_as_the_cli() -> eyre::Result
     Ok(())
 }
 
+#[test]
+fn template_with_schema_checks_the_release_and_validates_on_both_engines() -> eyre::Result<()> {
+    let root = ScratchDir::new("helm_invocation")?;
+    let cli = HelmRunner::with_program(root.path(), false, find_helm()?)?;
+    let resident =
+        HelmRunner::with_helmsweep(root.path(), false, find_helmsweep()?, RENDER_TIMEOUT)?;
+    let staged = cli.staging_dir()?;
+    write_chart(&staged, "value: default\n")?;
+    fs::write(
+        staged.join("templates/configmap.yaml"),
+        indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: {{ .Release.Name }}
+    "},
+    )?;
+    fs::write(
+        staged.join("values.schema.json"),
+        r#"{"properties":{"value":{"type":"string"}}}"#,
+    )?;
+    let chart = cli.publish_tree(&staged)?;
+    let policy = render_cacheability(chart.path())?;
+    for (values, code) in [("", 0), ("value: false", 1)] {
+        let request = TemplateRequest {
+            chart: &chart,
+            values: values.as_bytes(),
+            namespace: "default",
+            kubernetes_version: "1.37.0",
+        };
+        let run = |runner: &HelmRunner| {
+            runner.template_with_schema(&request, "test-release", root.path(), "sample", &policy)
+        };
+        let want = run(&cli)?;
+        let have = run(&resident)?;
+        sim_assert_eq!(have: want.exit_code, want: code);
+        sim_assert_eq!(
+            have: (have.exit_code, &have.stdout, &have.stderr),
+            want: (want.exit_code, &want.stdout, &want.stderr),
+        );
+        if code == 0 {
+            eyre::ensure!(
+                String::from_utf8(have.stdout)?.contains("name: test-release"),
+                "release name changed"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Both lint schema rules and once-per-command URN warnings match a fresh CLI.
 #[test]
 fn resident_lint_schema_rules_and_repeated_warnings_match_the_cli() -> eyre::Result<()> {

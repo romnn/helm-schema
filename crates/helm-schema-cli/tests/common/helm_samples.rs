@@ -1,8 +1,8 @@
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
 use color_eyre::eyre::{self, WrapErr as _};
+use helm_schema_test_support::helm::invocation::{Cacheability, HelmRunner, TemplateRequest};
 use serde_json::Value;
 use test_util::scratch::ScratchDir;
 
@@ -17,86 +17,52 @@ pub fn assert_generated_schema_accepts_helm_samples_for_path(
     schema: &Value,
     samples: &[HelmValidationSample<'_>],
 ) -> eyre::Result<()> {
-    let temp_chart = GeneratedSchemaHelmChart::new(chart_relative_path, schema)?;
-
-    // Each helm invocation re-parses the chart and its generated schema;
-    // samples are independent, so all lint/template runs execute in
-    // parallel and errors are reported after the batch completes.
-    let mut runs = Vec::new();
+    let root = ScratchDir::new("helm_samples")?;
+    let runner = HelmRunner::new(root.path(), false)?;
+    let staged = runner.staging_dir()?;
+    copy_chart_tree(
+        &helm_schema_test_support::generate::chart_dir(chart_relative_path),
+        &staged,
+    )?;
+    let bytes = helm_schema::output::serialize_default_schema_json(schema)?.bytes;
+    fs::write(staged.join("values.schema.json"), bytes)?;
+    // The sample files are also visible through the chart's .Files.
     for sample in samples {
-        let values_file = temp_chart.write_sample_values(sample)?;
-        for kind in ["lint", "template"] {
-            let chart_dir = temp_chart.chart_dir().to_path_buf();
-            let values_file = values_file.clone();
-            let name = sample.name.to_string();
-            runs.push((
-                name,
-                kind,
-                std::thread::spawn(move || match kind {
-                    "lint" => run_helm_lint(&chart_dir, values_file.as_deref()),
-                    _ => run_helm_template(&chart_dir, values_file.as_deref()),
-                }),
-            ));
+        if let Some(yaml) = sample.values_yaml {
+            let name = sanitize_sample_name(sample.name);
+            fs::write(staged.join(format!("{name}.values.yaml")), yaml)?;
         }
     }
-    for (name, kind, handle) in runs {
-        handle
-            .join()
-            .map_err(|_| eyre::eyre!("helm sample thread panicked"))?
-            .wrap_err_with(|| {
-                format!("helm {kind} must accept sample '{name}' for {chart_relative_path}")
-            })?;
-    }
-
-    Ok(())
-}
-
-struct GeneratedSchemaHelmChart {
-    _temp_dir: ScratchDir,
-    chart_dir: PathBuf,
-}
-
-impl GeneratedSchemaHelmChart {
-    fn new(chart_relative_path: &str, schema: &Value) -> eyre::Result<Self> {
-        let temp_dir =
-            ScratchDir::new("helm_samples").wrap_err("create temp dir for helm validation")?;
-        let chart_dir = temp_dir.path().join("chart");
-        copy_chart_tree(
-            &helm_schema_test_support::generate::chart_dir(chart_relative_path),
-            &chart_dir,
-        )
-        .wrap_err("copy chart fixture into temp dir")?;
-        // Mirror the CLI's default output policy (pretty, degrading to
-        // compact past Helm's chart-file limit) so `helm lint` sees the
-        // same file a real generation run would ship.
-        let bytes = helm_schema::output::serialize_default_schema_json(schema)
-            .wrap_err("serialize generated schema")?
-            .bytes;
-        fs::write(chart_dir.join("values.schema.json"), bytes)
-            .wrap_err("write generated values.schema.json")?;
-        Ok(Self {
-            _temp_dir: temp_dir,
-            chart_dir,
-        })
-    }
-
-    fn chart_dir(&self) -> &Path {
-        &self.chart_dir
-    }
-
-    fn write_sample_values(
-        &self,
-        sample: &HelmValidationSample<'_>,
-    ) -> eyre::Result<Option<PathBuf>> {
-        let Some(values_yaml) = sample.values_yaml else {
-            return Ok(None);
+    let chart = runner.publish_tree(&staged)?;
+    let policy = Cacheability::bypass("check every sample".to_string());
+    let mut failures = Vec::new();
+    for (index, sample) in samples.iter().enumerate() {
+        let request = TemplateRequest {
+            chart: &chart,
+            values: sample.values_yaml.unwrap_or_default().as_bytes(),
+            namespace: "default",
+            // Helm 4.3.3 takes its default from client-go v0.37.
+            kubernetes_version: "1.37.0",
         };
-        let path = self
-            .chart_dir
-            .join(format!("{}.values.yaml", sanitize_sample_name(sample.name)));
-        fs::write(&path, values_yaml).wrap_err("write sample values file")?;
-        Ok(Some(path))
+        let case = root.path().join(index.to_string());
+        fs::create_dir(&case)?;
+        let lint = runner.lint(&request, &case, "lint", &policy)?;
+        let render =
+            runner.template_with_schema(&request, "test-release", &case, "template", &policy)?;
+        for (command, output) in [("lint", lint), ("template", render)] {
+            if output.exit_code != 0 {
+                failures.push(format!(
+                    "helm {command} refused sample '{}' for {chart_relative_path} (exit {})\nstdout:\n{}\nstderr:\n{}",
+                    sample.name,
+                    output.exit_code,
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr),
+                ));
+            }
+        }
     }
+    eyre::ensure!(failures.is_empty(), "{}", failures.join("\n"));
+    Ok(())
 }
 
 fn copy_chart_tree(from: &Path, to: &Path) -> eyre::Result<()> {
@@ -128,39 +94,4 @@ fn sanitize_sample_name(name: &str) -> String {
         out = out.replace("--", "-");
     }
     out.trim_matches('-').to_string()
-}
-
-fn run_helm_lint(chart_dir: &Path, values_file: Option<&Path>) -> eyre::Result<()> {
-    let mut command = Command::new("helm");
-    command.envs(test_util::scratch::temp_env()?);
-    command.arg("lint").arg(chart_dir);
-    if let Some(values_file) = values_file {
-        command.arg("-f").arg(values_file);
-    }
-    run_helm_command(command, "helm lint")
-}
-
-fn run_helm_template(chart_dir: &Path, values_file: Option<&Path>) -> eyre::Result<()> {
-    let mut command = Command::new("helm");
-    command.envs(test_util::scratch::temp_env()?);
-    command.arg("template").arg("test-release").arg(chart_dir);
-    if let Some(values_file) = values_file {
-        command.arg("-f").arg(values_file);
-    }
-    run_helm_command(command, "helm template")
-}
-
-fn run_helm_command(mut command: Command, label: &str) -> eyre::Result<()> {
-    let output = command
-        .output()
-        .wrap_err_with(|| format!("spawn {label}"))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    Err(eyre::Report::msg(format!(
-        "{label} failed with status {}:\nstdout:\n{}\nstderr:\n{}",
-        output.status,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    )))
 }
