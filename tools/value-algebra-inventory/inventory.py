@@ -83,11 +83,12 @@ def candidates(source=SRC):
         return scan(rule, source)
 
     items = parsed("  any:\n    - kind: struct_item\n    - kind: enum_item\n    - kind: type_item")
-    named = {re.search(r"\b(?:struct|enum|type)\s+(\w+)", r["text"]).group(1): r["text"] for r in items}
+    # Several modules may use one name; each declaration counts, whatever order the scan returns.
+    named = [(re.search(r"\b(?:struct|enum|type)\s+(\w+)", r["text"]).group(1), r["text"]) for r in items]
     semantic = set(BASE)
     while True:
         rx = re.compile(r"\b(" + "|".join(sorted(semantic)) + r")\b")
-        grown = {n for n, t in named.items() if n not in semantic and rx.search(body(t))}
+        grown = {n for n, t in named if n not in semantic and rx.search(body(t))}
         if not grown:
             break
         semantic |= grown
