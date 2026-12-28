@@ -28,9 +28,6 @@ use super::merged::Bounds;
 use super::output::FailureProof;
 use super::quoted::{self, LexicalState, States};
 use super::relationship::TextFormat;
-use super::text::{
-    REMOVED_MARKER, ends_with_marker_prefix, starts_with_marker_suffix, strip_marker_text,
-};
 use super::{
     Coverage, Datum, Exit, FileOutput, Flow, FrozenTest, FrozenValue, Leaf, ObservationId,
     OutputNode, TextBuffer, TextPart, ValueNode,
@@ -3047,6 +3044,8 @@ fn chunk_skeleton(skeleton: &Skeleton, start: usize, end: usize) -> Option<(usiz
     ))
 }
 
+const REMOVED_MARKER: &str = "<no value>";
+
 fn marker_ranges(text: &str) -> Vec<Span> {
     text.match_indices(REMOVED_MARKER)
         .map(|(start, marker)| Span::new(start, start + marker.len()))
@@ -3138,8 +3137,10 @@ impl MarkerProvenance {
 fn may_be_stripped(text: &str) -> bool {
     text.contains(REMOVED_MARKER)
         || (!text.is_empty() && REMOVED_MARKER.contains(text))
-        || ends_with_marker_prefix(text)
-        || starts_with_marker_suffix(text)
+        || (1..REMOVED_MARKER.len()).any(|length| {
+            text.ends_with(&REMOVED_MARKER[..length])
+                || text.starts_with(&REMOVED_MARKER[REMOVED_MARKER.len() - length..])
+        })
 }
 
 fn segments_in(skeleton: &Skeleton, span: Span) -> impl Iterator<Item = &SkeletonSegment> {
@@ -6592,7 +6593,7 @@ fn value_presence(
 }
 
 fn has_non_whitespace_after_marker(text: &str) -> bool {
-    strip_marker_text(text)
+    text.replace(REMOVED_MARKER, "")
         .bytes()
         .any(|byte| !byte.is_ascii_whitespace())
 }
@@ -7619,7 +7620,7 @@ fn constant_arm_failure(
             let mut completed = prefix.to_owned();
             completed.push_str(&indented_spelling(&text, node.indentation));
             completed.push_str(suffix);
-            let rendered = strip_marker_text(&completed);
+            let rendered = completed.replace(REMOVED_MARKER, "");
             if helm_schema_syntax::split_manifest_ranges(&rendered)
                 .into_iter()
                 .filter_map(|scope| rendered.get(scope.start..scope.end))

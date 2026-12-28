@@ -354,19 +354,6 @@ impl Executor<'_> {
             invocation.callee.function_name(),
             Some("include" | "template" | "tpl")
         ) {
-            if invocation.callee.function_name() == Some("tpl")
-                && let Some(program) = invocation.operands.first()
-                && super::text_actions::renders_verbatim(&program.value, &state)
-            {
-                let text = program.value.clone();
-                return Self::complete_executed(
-                    invocation,
-                    Execution {
-                        exits: normal(state, text),
-                    },
-                    true,
-                );
-            }
             return CallOutcome {
                 execution: Execution {
                     exits: self.helper_alternatives(invocation, state, &mut remaining),
@@ -1097,7 +1084,7 @@ fn transfer_values(
             no: _,
         } = value.node.as_ref()
         {
-            if super::operations::preserves_selected_text(invocation, state) {
+            if super::operations::preserves_choices(invocation, state) {
                 break;
             }
             return lift_value_choice(invocation, state, remaining, queries, decision);

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 
 use super::guard::{GuardWorkBudget, MemberGuards, RuntimeGuard};
 
@@ -225,103 +225,21 @@ enum MemberNode<'a> {
 
 #[derive(Debug, Default)]
 pub(super) struct MemberScratch {
-    paths: AHashMap<MemberChoice, usize>,
+    seen: AHashSet<MemberChoice>,
     guards: AHashMap<u64, Option<RuntimeGuard>>,
     visits: AHashMap<MemberChoice, Regions>,
 }
 
-pub(super) const MAX_JOIN_LEAVES: usize = 128;
-const MAX_JOIN_PATHS: usize = 1024;
-
-impl<'a> MemberNode<'a> {
-    fn key(self) -> MemberChoice {
-        match self {
-            Self::Field(field) => MemberChoice::Field(std::ptr::from_ref(field)),
-            Self::Value(value) => MemberChoice::Value(Rc::as_ptr(&value.node)),
+fn literal_leaf(datum: &super::Datum, origin: &super::Origin) -> bool {
+    matches!(
+        datum,
+        super::Datum::Scalar {
+            go_type: _,
+            content: Some(super::ScalarContent::Literal(_)),
         }
-    }
-
-    fn literal_leaf(self) -> bool {
-        let Self::Value(value) = self else {
-            return !matches!(self, Self::Field(Field::Unknown));
-        };
-        matches!(
-            value.node.as_ref(),
-            ValueNode::Leaf(Leaf {
-                datum: super::Datum::Scalar { content: Some(super::ScalarContent::Literal(_)), .. },
-                origin,
-            }) if origin.identity.is_none() && origin.derivation.is_none() && origin.influences.is_empty()
-        )
-    }
-
-    fn arms(self) -> Option<(&'a Rc<FrozenTest>, Self, Self)> {
-        match self {
-            Self::Field(Field::Select { decision, yes, no }) => {
-                Some((decision, Self::Field(yes), Self::Field(no)))
-            }
-            Self::Value(value) => match value.node.as_ref() {
-                ValueNode::Select { decision, yes, no } => {
-                    Some((decision, Self::Value(yes), Self::Value(no)))
-                }
-                ValueNode::Leaf(_) => None,
-            },
-            Self::Field(_) => None,
-        }
-    }
-}
-
-/// Each distinct node costs storage once. Every path to it costs a reader a visit.
-/// Save the path count added between entering and leaving each node.
-fn paths_fit(
-    [yes, no]: [MemberNode<'_>; 2],
-    paths: &mut AHashMap<MemberChoice, usize>,
-    mut visit: impl FnMut(MemberNode<'_>) -> bool,
-) -> bool {
-    paths.clear();
-    let mut pending = vec![(yes, None), (no, None)];
-    let mut total = 0;
-    while let Some((node, start)) = pending.pop() {
-        let key = node.key();
-        if let Some(before) = start {
-            paths.insert(key, total - before);
-        } else if let Some(&count) = paths.get(&key) {
-            total += count;
-        } else if !visit(node) {
-            return false;
-        } else if let Some((_, yes, no)) = node.arms() {
-            pending.extend([(node, Some(total)), (yes, None), (no, None)]);
-        } else if let MemberNode::Field(Field::Present(value)) = node {
-            pending.extend([(node, Some(total)), (MemberNode::Value(value), None)]);
-        } else {
-            paths.insert(key, 1);
-            total += 1;
-        }
-        if total > MAX_JOIN_PATHS {
-            return false;
-        }
-    }
-    true
-}
-
-pub(super) fn value_join_fits(yes: &Value, no: &Value) -> bool {
-    value_join_fits_with_budget(yes, no, &mut WorkBudget::new(usize::MAX))
-}
-
-pub(super) fn value_join_fits_with_budget(yes: &Value, no: &Value, work: &mut WorkBudget) -> bool {
-    if Rc::ptr_eq(&yes.node, &no.node) {
-        return true;
-    }
-    let mut leaves = 0;
-    paths_fit(
-        [yes, no].map(MemberNode::Value),
-        &mut AHashMap::new(),
-        |node| {
-            if node.arms().is_none() {
-                leaves += 1;
-            }
-            work.charge(4) && leaves <= MAX_JOIN_LEAVES
-        },
-    )
+    ) && origin.identity.is_none()
+        && origin.derivation.is_none()
+        && origin.influences.is_empty()
 }
 
 fn member_fits(
@@ -332,25 +250,81 @@ fn member_fits(
     literals_only: bool,
     scratch: &mut MemberScratch,
 ) -> bool {
-    let MemberScratch { paths, guards, .. } = scratch;
+    if literals_only
+        && [yes, no].into_iter().any(|field| match field {
+            Field::Unknown => true,
+            Field::Present(value) => {
+                matches!(value.node.as_ref(), ValueNode::Leaf(Leaf { datum, origin })
+                    if !literal_leaf(datum, origin))
+            }
+            Field::Absent
+            | Field::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            } => false,
+        })
+    {
+        return false;
+    }
+    let MemberScratch {
+        seen,
+        guards,
+        visits: _,
+    } = scratch;
+    seen.clear();
     guards.clear();
     guards.insert(decision.id, decision.runtime.clone());
-    let fits = paths_fit([yes, no].map(MemberNode::Field), paths, |node| {
-        if !work.charge(1) {
-            return false;
-        }
-        if let Some((test, _, _)) = node.arms() {
-            guards
-                .entry(test.id)
-                .or_insert_with(|| test.runtime.clone());
-        } else if literals_only {
-            return node.literal_leaf();
-        }
-        true
-    });
+    if !visit_member(MemberNode::Field(no), seen, guards, work, literals_only)
+        || !visit_member(MemberNode::Field(yes), seen, guards, work, literals_only)
+    {
+        return false;
+    }
     let mut guard_work = GuardWorkBudget::new(128);
-    fits && guard_work.consume(guards.len()).is_ok()
+    guard_work.consume(guards.len()).is_ok()
         && guard_work.include(guards.values().flatten()).is_ok()
+}
+
+fn visit_member(
+    node: MemberNode<'_>,
+    seen: &mut AHashSet<MemberChoice>,
+    guards: &mut AHashMap<u64, Option<RuntimeGuard>>,
+    work: &mut WorkBudget,
+    literals_only: bool,
+) -> bool {
+    let choice = match node {
+        MemberNode::Field(field) => MemberChoice::Field(std::ptr::from_ref(field)),
+        MemberNode::Value(value) => MemberChoice::Value(Rc::as_ptr(&value.node)),
+    };
+    if !seen.insert(choice) {
+        return true;
+    }
+    if !work.charge(1) {
+        return false;
+    }
+    let (decision, yes, no) = match node {
+        MemberNode::Field(Field::Unknown) => return !literals_only,
+        MemberNode::Field(Field::Absent) => return true,
+        MemberNode::Field(Field::Present(value)) => {
+            return visit_member(MemberNode::Value(value), seen, guards, work, literals_only);
+        }
+        MemberNode::Field(Field::Select { decision, yes, no }) => {
+            (decision, MemberNode::Field(yes), MemberNode::Field(no))
+        }
+        MemberNode::Value(value) => match value.node.as_ref() {
+            ValueNode::Leaf(Leaf { datum, origin }) => {
+                return !literals_only || literal_leaf(datum, origin);
+            }
+            ValueNode::Select { decision, yes, no } => {
+                (decision, MemberNode::Value(yes), MemberNode::Value(no))
+            }
+        },
+    };
+    guards
+        .entry(decision.id)
+        .or_insert_with(|| decision.runtime.clone());
+    visit_member(no, seen, guards, work, literals_only)
+        && visit_member(yes, seen, guards, work, literals_only)
 }
 
 type Regions = [RuntimeGuard; 2];
@@ -364,14 +338,32 @@ struct MemberPartition<'a, 'scratch> {
 
 impl MemberPartition<'_, '_> {
     fn region(&mut self, node: MemberNode<'_>) -> Option<Regions> {
-        let Some((decision, yes, no)) = node.arms() else {
-            return match node {
-                MemberNode::Field(Field::Present(value)) => self.region(MemberNode::Value(value)),
-                MemberNode::Field(field) => self.leaf(field.clone()),
-                MemberNode::Value(value) => self.leaf(Field::Present(value.clone())),
-            };
+        let (choice, decision, yes, no) = match node {
+            MemberNode::Field(field @ Field::Select { decision, yes, no }) => (
+                MemberChoice::Field(std::ptr::from_ref(field)),
+                decision,
+                MemberNode::Field(yes),
+                MemberNode::Field(no),
+            ),
+            MemberNode::Field(Field::Present(value)) => {
+                return self.region(MemberNode::Value(value));
+            }
+            MemberNode::Field(field @ (Field::Absent | Field::Unknown)) => {
+                return self.leaf(field.clone());
+            }
+            MemberNode::Value(value) => match value.node.as_ref() {
+                ValueNode::Select { decision, yes, no } => (
+                    MemberChoice::Value(Rc::as_ptr(&value.node)),
+                    decision,
+                    MemberNode::Value(yes),
+                    MemberNode::Value(no),
+                ),
+                ValueNode::Leaf(Leaf {
+                    datum: _,
+                    origin: _,
+                }) => return self.leaf(Field::Present(value.clone())),
+            },
         };
-        let choice = node.key();
         if let Some(regions) = self.visits.get(&choice) {
             return Some(regions.clone());
         }
@@ -426,13 +418,6 @@ fn bounded_field_with(
     no: &Field,
     scratch: &mut MemberScratch,
 ) -> Option<Field> {
-    // A field both arms left alone needs no join, however many paths it already holds.
-    if yes.shares_storage(no) {
-        return Some(yes.clone());
-    }
-    if let Some(taken) = decision.constant_outcome() {
-        return Some(if taken { yes.clone() } else { no.clone() });
-    }
     let is_choice = |field: &Field| match field {
         Field::Select {
             decision: _,

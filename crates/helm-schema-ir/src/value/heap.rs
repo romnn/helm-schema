@@ -432,10 +432,9 @@ impl Heap {
                     super::Coverage::Partial,
                 );
                 let mut budget = super::work::WorkBudget::new(super::work::OBJECT_WORK);
-                let selected =
-                    super::heap_select::value_join_fits_with_budget(&value, slot, &mut budget)
-                        .then(|| super::heap_select::value(&decision, &value, slot, &mut budget))
-                        .flatten();
+                let selected = super::state::value_join_fits_with_budget(&value, slot, &mut budget)
+                    .then(|| super::heap_select::value(&decision, &value, slot, &mut budget))
+                    .flatten();
                 let Some(selected) = selected else {
                     self.widen_written_object(id, &object, &ObjectData::Strings(vec![value]));
                     return true;
@@ -887,7 +886,7 @@ fn join_slots(
     if yes
         .iter()
         .zip(no)
-        .any(|(yes, no)| !super::heap_select::value_join_fits_with_budget(yes, no, budget))
+        .any(|(yes, no)| !super::state::value_join_fits_with_budget(yes, no, budget))
     {
         return ObjectData::Widened {
             inputs: Rc::default(),

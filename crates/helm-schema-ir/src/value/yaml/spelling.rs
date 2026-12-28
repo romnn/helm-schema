@@ -230,7 +230,8 @@ fn detect_value_uncached(
             let right = detect_value(no, templated, cache);
             merge_detected_arms(decision, left, right, |non_ser_is_yes| {
                 let arm = if non_ser_is_yes { yes } else { no };
-                symbolic_non_capture_safe_guard(arm, templated, 16)
+                is_symbolic_non_capture(arm)
+                    .then(|| symbolic_non_capture_safe_guard(arm, templated, 16))
             })
         }
         ValueNode::Leaf(Leaf {
@@ -252,17 +253,14 @@ fn detect_value_uncached(
     }
 }
 
-/// A serializer can share a slot with an opaque scalar. A capture with
-/// layout of its own must reach the ordinary output walker.
 fn symbolic_non_capture_safe_guard(
     value: &Value,
     templated: bool,
     depth: usize,
-) -> Option<(Predicate, usize, bool)> {
-    let next = depth.checked_sub(1)?;
-    if value.constant().is_some() {
-        return None;
-    }
+) -> (Predicate, usize, bool) {
+    let Some(next) = depth.checked_sub(1) else {
+        return (Predicate::False, 0, false);
+    };
     if let Some(path) = value.identity()
         && value.operation_preimage().is_none()
     {
@@ -289,42 +287,154 @@ fn symbolic_non_capture_safe_guard(
             }));
         }
         let guard = Predicate::all(required);
-        return Some((guard, 0, false));
+        return (guard, 0, false);
     }
-    let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
-        return None;
-    };
-    if let Some(edit) = &origin.derivation
-        && edit.operation == ValueOperation::Trim
-    {
-        symbolic_non_capture_safe_guard(&edit.source.value, templated, next)?;
-        return Some((Predicate::False, 0, false));
+    match value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => match text.term() {
+            TextTerm::Resolved { term, literal: _ } => match term.as_ref() {
+                TextTerm::Indent {
+                    value: inner,
+                    width,
+                    newline,
+                } => {
+                    let (g, indent, nl) =
+                        symbolic_non_capture_safe_guard(&inner.value, templated, next);
+                    (g, indent.saturating_add(*width), nl || *newline)
+                }
+                TextTerm::Tpl { source, result: _ } => {
+                    let (g, _, _) = symbolic_non_capture_safe_guard(&source.value, true, next);
+                    (g, 0, false)
+                }
+                _ => (Predicate::False, 0, false),
+            },
+            TextTerm::Indent {
+                value: inner,
+                width,
+                newline,
+            } => {
+                let (g, indent, nl) =
+                    symbolic_non_capture_safe_guard(&inner.value, templated, next);
+                (g, indent.saturating_add(*width), nl || *newline)
+            }
+            TextTerm::Tpl { source, result: _ } => {
+                let (g, _, _) = symbolic_non_capture_safe_guard(&source.value, true, next);
+                (g, 0, false)
+            }
+            TextTerm::Capture { .. }
+            | TextTerm::Yaml { .. }
+            | TextTerm::Json { .. }
+            | TextTerm::Quote { .. }
+            | TextTerm::Encoded { .. } => (Predicate::False, 0, false),
+        },
+        ValueNode::Leaf(_) | ValueNode::Select { .. } => (Predicate::False, 0, false),
     }
-    let Datum::Text(text) = datum else {
-        return Some((Predicate::False, 0, false));
+}
+
+fn is_symbolic_non_capture(value: &Value) -> bool {
+    if value.constant().is_some() {
+        return false;
+    }
+    !value_contains_structure(value, 16)
+}
+
+fn value_contains_structure(value: &Value, depth: usize) -> bool {
+    let Some(next) = depth.checked_sub(1) else {
+        return true;
     };
-    let term = match text.term() {
-        TextTerm::Resolved { term, .. } => term.as_ref(),
-        term => term,
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => true,
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => term_contains_structure(text.term(), next),
+        ValueNode::Leaf(Leaf { datum: _, origin }) => {
+            origin.derivation.as_ref().is_some_and(|derivation| {
+                derivation.operation == ValueOperation::Trim
+                    && value_contains_structure(&derivation.source.value, next)
+            })
+        }
+    }
+}
+
+fn term_contains_structure(term: &TextTerm, depth: usize) -> bool {
+    let Some(next) = depth.checked_sub(1) else {
+        return true;
     };
     match term {
+        TextTerm::Capture {
+            graph,
+            strip_marker: _,
+        } => buffer_contains_structure(graph, next),
+        TextTerm::Resolved { term, literal: _ } => term_contains_structure(term, next),
         TextTerm::Indent {
             value,
-            width,
-            newline,
-        } => {
-            let (g, indent, nl) = symbolic_non_capture_safe_guard(&value.value, templated, next)?;
-            Some((g, indent.saturating_add(*width), nl || *newline))
+            width: _,
+            newline: _,
+        } => value_contains_structure(&value.value, next),
+        TextTerm::Tpl { source: _, result } => value_contains_structure(&result.value, next),
+        TextTerm::Yaml {
+            value: _,
+            pretty: _,
         }
-        TextTerm::Tpl { source, result } => {
-            symbolic_non_capture_safe_guard(&result.value, true, next)?;
-            let guard = symbolic_non_capture_safe_guard(&source.value, true, next)
-                .map_or(Predicate::False, |(guard, _, _)| guard);
-            Some((guard, 0, false))
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
         }
-        TextTerm::Capture { graph, .. } => buffer_non_capture_safe_guard(graph, templated, next),
-        _ => Some((Predicate::False, 0, false)),
+        | TextTerm::Quote { value: _ }
+        | TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        } => false,
     }
+}
+
+/// Whether `graph` carries literal or branching layout beyond one opaque symbolic text value.
+///
+/// An unexecuted `tpl` call returns a single-part capture around its opaque result; treating that
+/// wrapper as structured would prevent serializer folding on non-string defaults.
+fn buffer_contains_structure(graph: &TextBuffer, depth: usize) -> bool {
+    let Some(next) = depth.checked_sub(1) else {
+        return true;
+    };
+    let mut opaque_parts = 0_usize;
+    for node in &graph.parts {
+        match node.content() {
+            TextPart::Bytes(bytes) if is_yaml_whitespace(bytes) => {}
+            TextPart::Frozen(value)
+                if value.value.constant().is_none()
+                    && !value_contains_structure(&value.value, next) =>
+            {
+                opaque_parts += 1;
+                if opaque_parts > 1 {
+                    return true;
+                }
+            }
+            TextPart::Unknown(_) => {
+                opaque_parts += 1;
+                if opaque_parts > 1 {
+                    return true;
+                }
+            }
+            TextPart::Bytes(_)
+            | TextPart::Frozen(_)
+            | TextPart::Select {
+                decision: _,
+                yes: _,
+                no: _,
+            }
+            | TextPart::Repeat(_) => return true,
+        }
+    }
+    false
 }
 
 fn detect_term(
@@ -422,9 +532,11 @@ pub(crate) fn detect_partial_select_serializer(
         (None, Some(_)) => false,
         _ => return None,
     };
+    let mut remaining = 64_usize;
     let det = merge_detected_arms(decision, left, right, |non_ser_is_yes| {
         let other = if non_ser_is_yes { yes } else { no };
-        buffer_non_capture_safe_guard(other, false, 16)
+        buffer_is_symbolic_non_capture(other, &mut remaining)
+            .then(|| buffer_non_capture_safe_guard(other, false, &mut remaining))
     })?;
     Some((det, ser_is_yes))
 }
@@ -432,23 +544,41 @@ pub(crate) fn detect_partial_select_serializer(
 fn buffer_non_capture_safe_guard(
     graph: &TextBuffer,
     templated: bool,
-    depth: usize,
-) -> Option<(Predicate, usize, bool)> {
+    remaining: &mut usize,
+) -> (Predicate, usize, bool) {
+    let Some(next) = remaining.checked_sub(1) else {
+        return (Predicate::False, 0, false);
+    };
+    *remaining = next;
     let mut found = None;
     for node in &graph.parts {
         match node.content() {
             TextPart::Bytes(bytes) if is_yaml_whitespace(bytes) => {}
             TextPart::Frozen(value) if found.is_none() => {
-                found = Some(symbolic_non_capture_safe_guard(
-                    &value.value,
-                    templated,
-                    depth,
-                )?);
+                found = Some(symbolic_non_capture_safe_guard(&value.value, templated, 16));
             }
-            _ => return None,
+            _ => return (Predicate::False, 0, false),
         }
     }
-    found
+    found.unwrap_or((Predicate::False, 0, false))
+}
+
+fn buffer_is_symbolic_non_capture(graph: &TextBuffer, remaining: &mut usize) -> bool {
+    let Some(next) = remaining.checked_sub(1) else {
+        return false;
+    };
+    *remaining = next;
+    let mut has_symbolic = false;
+    for node in &graph.parts {
+        match node.content() {
+            TextPart::Bytes(bytes) if is_yaml_whitespace(bytes) => {}
+            TextPart::Frozen(value) if !has_symbolic && is_symbolic_non_capture(&value.value) => {
+                has_symbolic = true;
+            }
+            _ => return false,
+        }
+    }
+    has_symbolic
 }
 
 fn detect_buffer(
@@ -515,13 +645,16 @@ fn detect_buffer_uncached(
                 } else {
                     let left = detect_buffer(yes, templated, cache);
                     let right = detect_buffer(no, templated, cache);
+                    let mut remaining = 64_usize;
                     found = Some(merge_detected_arms(
                         decision,
                         left,
                         right,
                         |non_ser_is_yes| {
                             let arm = if non_ser_is_yes { yes } else { no };
-                            buffer_non_capture_safe_guard(arm, templated, 16)
+                            buffer_is_symbolic_non_capture(arm, &mut remaining).then(|| {
+                                buffer_non_capture_safe_guard(arm, templated, &mut remaining)
+                            })
                         },
                     )?);
                 }
