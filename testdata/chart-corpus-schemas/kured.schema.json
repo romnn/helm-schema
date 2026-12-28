@@ -771,7 +771,7 @@
             "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+2more"
           },
           {
-            "$ref": "#/definitions/constrains~1group-8"
+            "$ref": "#/definitions/constrains~1group-10"
           }
         ]
       },
@@ -920,9 +920,6 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                       },
                       {
@@ -933,6 +930,9 @@
                       },
                       {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
                       },
                       {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -1006,10 +1006,10 @@
                         "type": "integer"
                       },
                       {
-                        "$ref": "#/definitions/values~1string;pattern-t-0"
+                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
                       },
                       {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                        "$ref": "#/definitions/values~1string;pattern-t-0"
                       },
                       {
                         "$ref": "#/definitions/values~1string;pattern-r-n"
@@ -1303,9 +1303,6 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                   },
                   {
@@ -1316,6 +1313,9 @@
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -1433,13 +1433,13 @@
                 "type": "integer"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-0"
-              },
-              {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-0"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-null-null"
@@ -1545,7 +1545,7 @@
             "additionalProperties": {},
             "properties": {
               "metricsPort": {
-                "$ref": "#/definitions/values~1anyOf~1null+object+6more"
+                "$ref": "#/definitions/values~1anyOf~1null+object+oneOf~1anyOf~1object+string+string;pattern-t-1+integer+6more"
               }
             }
           }
@@ -1657,13 +1657,13 @@
                     "type": "null"
                   },
                   {
-                    "$ref": "#/definitions/values~1string;pattern-t-0"
-                  },
-                  {
                     "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
                   },
                   {
                     "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-0"
                   },
                   {
                     "$ref": "#/definitions/values~1string;pattern-t-null-null"
@@ -2000,7 +2000,7 @@
         "additionalProperties": {},
         "properties": {
           "maxUnavailable": {
-            "$ref": "#/definitions/values~1anyOf~1null+object+6more"
+            "$ref": "#/definitions/values~1anyOf~1null+object+oneOf~1anyOf~1object+string+string;pattern-t-1+integer+6more"
           }
         }
       }
@@ -2064,9 +2064,6 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                   },
                   {
@@ -2077,6 +2074,9 @@
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -2145,378 +2145,7 @@
             "$ref": "#/definitions/constrains~1metrics.create:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1group-10"
-          },
-          {
-            "$ref": "#/definitions/constrains~1metrics+metrics.interval+metrics.interval!=false+metrics.interval!=null+1more"
-          },
-          {
-            "anyOf": [
-              false,
-              {
-                "properties": {
-                  "metrics": {
-                    "properties": {
-                      "scrapeTimeout": false
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "not": {
-                            "type": "null"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "not": {
-                            "type": "number"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "not": {
-                            "enum": [
-                              null
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "not": {
-                            "enum": [
-                              false
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "not": {
-                            "enum": [
-                              true
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "properties": {
-                  "metrics": {
-                    "properties": {
-                      "scrapeTimeout": {
-                        "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                      }
-                    }
-                  }
-                }
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1metrics+metrics.scrapeTimeout@2"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "metrics": {
-                          "properties": {
-                            "scrapeTimeout": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "not": {
-                  "properties": {
-                    "metrics": {
-                      "properties": {
-                        "scrapeTimeout": {
-                          "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            ]
-          },
-          {
             "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.labels+metrics.labels!=null+10more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "anyOf": [
-              {
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1string"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1volumes:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts!=null+volumeMounts:helm-yaml-contained"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+195more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+195more@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts!=null+volumeMounts:helm-yaml-contained"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "volumeMounts": {
-            "anyOf": [
-              {
-                "type": "array"
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-              },
-              {
-                "additionalProperties": false,
-                "description": "A single application container that you want to run within a pod.",
-                "properties": {
-                  "args": {
-                    "$ref": "#/definitions/values~1array,null;arguments-to-the-entrypoint"
-                  },
-                  "command": {
-                    "$ref": "#/definitions/values~1array,null;entrypoint-array-not-executed"
-                  },
-                  "env": {},
-                  "envFrom": {
-                    "$ref": "#/definitions/constrains~1@items.configMapRef.name+@items.configMapRef.optional+@items.prefix+2more"
-                  },
-                  "image": {
-                    "$ref": "#/definitions/values~1string,null;container-image-name-more"
-                  },
-                  "imagePullPolicy": {
-                    "$ref": "#/definitions/values~1string,null;image-pull-policy-one"
-                  },
-                  "lifecycle": {
-                    "$ref": "#/definitions/constrains~1postStart.exec.command+postStart.httpGet.host+9more"
-                  },
-                  "livenessProbe": {},
-                  "name": {
-                    "$ref": "#/definitions/values~1string;name-of-the-container"
-                  },
-                  "ports": {},
-                  "readinessProbe": {},
-                  "resizePolicy": {
-                    "$ref": "#/definitions/constrains~1@items.resourceName+@items.restartPolicy"
-                  },
-                  "resources": {
-                    "$ref": "#/definitions/constrains~1claims@items.name+limits+requests"
-                  },
-                  "restartPolicy": {
-                    "$ref": "#/definitions/values~1string,null;restartpolicy-defines-the-restart"
-                  },
-                  "securityContext": {
-                    "$ref": "#/definitions/constrains~1allowPrivilegeEscalation+capabilities.add+capabilities.drop+privileged+procMount+14more"
-                  },
-                  "startupProbe": {
-                    "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
-                  },
-                  "stdin": {
-                    "$ref": "#/definitions/values~1boolean,null;whether-this-container-should@2"
-                  },
-                  "stdinOnce": {
-                    "$ref": "#/definitions/values~1boolean,null;whether-the-container-runtime"
-                  },
-                  "terminationMessagePath": {
-                    "$ref": "#/definitions/values~1string,null;optional-path-at-which"
-                  },
-                  "terminationMessagePolicy": {
-                    "$ref": "#/definitions/values~1string,null;indicate-how-the-termination"
-                  },
-                  "tty": {
-                    "$ref": "#/definitions/values~1boolean,null;whether-this-container-should"
-                  },
-                  "volumeDevices": {
-                    "$ref": "#/definitions/constrains~1@items.devicePath+@items.name"
-                  },
-                  "volumeMounts": {
-                    "$ref": "#/definitions/constrains~1@items.mountPath+@items.mountPropagation+@items.name+@items.readOnly+2more"
-                  },
-                  "workingDir": {
-                    "$ref": "#/definitions/values~1string,null;container-s-working-directory-if"
-                  }
-                },
-                "type": [
-                  "object",
-                  "null"
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1metrics.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.interval+metrics.interval!=false+14more"
           }
         ]
       },
@@ -2526,13 +2155,24 @@
           "metrics": {
             "additionalProperties": {},
             "properties": {
-              "scrapeTimeout": {
+              "interval": {
                 "anyOf": [
+                  {
+                    "description": "interval at which Prometheus scrapes the metrics from the target.\n\nIf empty, Prometheus uses the global scrape interval.",
+                    "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                  },
                   {
                     "$ref": "#/definitions/values~1string;pattern-t-1"
                   },
                   {
                     "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
                   },
                   {
                     "$ref": "#/definitions/values~1string;pattern-r-n"
@@ -2541,17 +2181,11 @@
                     "$ref": "#/definitions/values~1string;pattern-no-value"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                  },
-                  {
                     "allOf": [
                       {
                         "not": {
                           "pattern": "[\\r\\n]"
                         }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
                       },
                       {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
@@ -2566,6 +2200,9 @@
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
                       },
                       {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
                       },
                       {
@@ -2575,7 +2212,7 @@
                         "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
                       }
                     ],
-                    "description": "scrapeTimeout defines the timeout after which Prometheus considers the scrape to be failed.\n\nIf empty, Prometheus uses the global scrape timeout unless it is less\nthan the target's scrape interval value in which the latter is used.\nThe value cannot be greater than the scrape interval otherwise the operator will reject the resource.",
+                    "description": "interval at which Prometheus scrapes the metrics from the target.\n\nIf empty, Prometheus uses the global scrape interval.",
                     "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
                     "type": "string"
                   },
@@ -2585,6 +2222,90 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+6more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+hostNetwork+hostNetwork!=false+hostNetwork!=null+32more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              },
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  }
+                ],
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "string"
+              }
+            ]
           }
         }
       }
@@ -2675,6 +2396,130 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@5"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumes:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@4"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+3more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+195more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "configuration": {
+                "required": [
+                  "metricsPort"
+                ]
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "configuration": {
+                "additionalProperties": {},
+                "properties": {
+                  "metricsPort": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "configuration": {
+                "additionalProperties": {},
+                "properties": {
+                  "metricsPort": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1integer:int32;number-of-port-to"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-0"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-no-value"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -2900,550 +2745,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1metrics+service.create:t"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@4"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1service.name:t@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1rbac.create:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1metrics+service.create:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+3more"
-              },
-              {
-                "anyOf": [
-                  false,
-                  {
-                    "properties": {
-                      "service": {
-                        "properties": {
-                          "nodePort": false
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "properties": {
-                      "service": {
-                        "properties": {
-                          "type": {
-                            "not": {
-                              "enum": [
-                                "NodePort"
-                              ]
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "type": "null"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "enum": [
-                                  false
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "type": "number"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "not": {
-                                "enum": [
-                                  null
-                                ]
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service+service.nodePort@2"
-                      },
-                      {
-                        "not": {
-                          "properties": {
-                            "service": {
-                              "properties": {
-                                "nodePort": {
-                                  "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "service": {
-                          "properties": {
-                            "nodePort": {
-                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+22more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-6"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1group-10"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1metrics.create:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.namespace+7more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "not": {
-                      "allOf": [
-                        {
-                          "not": {
-                            "properties": {
-                              "metrics": {
-                                "properties": {
-                                  "labels": {
-                                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1metrics.create:t"
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "properties": {
-                          "metrics": {
-                            "properties": {
-                              "labels": {
-                                "not": {
-                                  "required": [
-                                    "app.kubernetes.io/name"
-                                  ],
-                                  "type": "object"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1metrics.labels:helm-yaml-contained"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1configuration.metricsPort@10"
               },
               {
@@ -3585,112 +2886,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1metrics.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.labels+metrics.labels!=null+10more"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "metrics": {
-                "required": [
-                  "interval"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "metrics": {
-                "additionalProperties": {},
-                "properties": {
-                  "interval": {
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "metrics": {
-                "additionalProperties": {},
-                "properties": {
-                  "interval": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-1"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-no-value"
-                      },
-                      {
-                        "allOf": [
-                          {
-                            "not": {
-                              "pattern": "[\\r\\n]"
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                          }
-                        ],
-                        "description": "interval at which Prometheus scrapes the metrics from the target.\n\nIf empty, Prometheus uses the global scrape interval.",
-                        "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
-                        "type": "string"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1allOf~1keywords~1pattern+string"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "properties": {
               "metrics": {
                 "properties": {
@@ -3725,85 +2920,6 @@
                 "$ref": "#/definitions/values~1not~1object"
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe!=null+livenessProbe:helm-yaml-contained+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe!=null+livenessProbe:helm-yaml-contained+1more"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumes:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe!=null+livenessProbe:helm-yaml-contained+1more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "readinessProbe": {
-            "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more@2"
           }
         }
       }
@@ -4080,6 +3196,92 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1volumes:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1volumes:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "additionalProperties": {},
+            "properties": {
+              "name": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
                     "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
                   },
                   {
@@ -4152,6 +3354,214 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1volumes:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts!=null+volumeMounts:helm-yaml-contained"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+195more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+195more@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts+volumeMounts!=null+volumeMounts:helm-yaml-contained"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "volumeMounts": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+              },
+              {
+                "additionalProperties": false,
+                "description": "A single application container that you want to run within a pod.",
+                "properties": {
+                  "args": {
+                    "$ref": "#/definitions/values~1array,null;arguments-to-the-entrypoint"
+                  },
+                  "command": {
+                    "$ref": "#/definitions/values~1array,null;entrypoint-array-not-executed"
+                  },
+                  "env": {},
+                  "envFrom": {
+                    "$ref": "#/definitions/constrains~1@items.configMapRef.name+@items.configMapRef.optional+@items.prefix+2more"
+                  },
+                  "image": {
+                    "$ref": "#/definitions/values~1string,null;container-image-name-more"
+                  },
+                  "imagePullPolicy": {
+                    "$ref": "#/definitions/values~1string,null;image-pull-policy-one"
+                  },
+                  "lifecycle": {
+                    "$ref": "#/definitions/constrains~1postStart.exec.command+postStart.httpGet.host+9more"
+                  },
+                  "livenessProbe": {},
+                  "name": {
+                    "$ref": "#/definitions/values~1string;name-of-the-container"
+                  },
+                  "ports": {},
+                  "readinessProbe": {},
+                  "resizePolicy": {
+                    "$ref": "#/definitions/constrains~1@items.resourceName+@items.restartPolicy"
+                  },
+                  "resources": {
+                    "$ref": "#/definitions/constrains~1claims@items.name+limits+requests"
+                  },
+                  "restartPolicy": {
+                    "$ref": "#/definitions/values~1string,null;restartpolicy-defines-the-restart"
+                  },
+                  "securityContext": {
+                    "$ref": "#/definitions/constrains~1allowPrivilegeEscalation+capabilities.add+capabilities.drop+privileged+procMount+14more"
+                  },
+                  "startupProbe": {
+                    "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
+                  },
+                  "stdin": {
+                    "$ref": "#/definitions/values~1boolean,null;whether-this-container-should@2"
+                  },
+                  "stdinOnce": {
+                    "$ref": "#/definitions/values~1boolean,null;whether-the-container-runtime"
+                  },
+                  "terminationMessagePath": {
+                    "$ref": "#/definitions/values~1string,null;optional-path-at-which"
+                  },
+                  "terminationMessagePolicy": {
+                    "$ref": "#/definitions/values~1string,null;indicate-how-the-termination"
+                  },
+                  "tty": {
+                    "$ref": "#/definitions/values~1boolean,null;whether-this-container-should"
+                  },
+                  "volumeDevices": {
+                    "$ref": "#/definitions/constrains~1@items.devicePath+@items.name"
+                  },
+                  "volumeMounts": {
+                    "$ref": "#/definitions/constrains~1@items.mountPath+@items.mountPropagation+@items.name+@items.readOnly+2more"
+                  },
+                  "workingDir": {
+                    "$ref": "#/definitions/values~1string,null;container-s-working-directory-if"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-10"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-9"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1volumes:t@3"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-8"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-9"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1volumes:t@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-8"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-9"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
           }
         }
       }
@@ -11458,90 +10868,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+6more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+hostNetwork+hostNetwork!=false+hostNetwork!=null+32more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "priorityClassName": {
-            "anyOf": [
-              {
-                "type": "object"
-              },
-              {
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  }
-                ],
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "string"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
             "properties": {
               "metrics": {
                 "properties": {
@@ -11673,472 +10999,6 @@
     },
     {
       "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@5"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts:t@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1volumes:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@4"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+3more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+195more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "configuration": {
-                "required": [
-                  "metricsPort"
-                ]
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "configuration": {
-                "additionalProperties": {},
-                "properties": {
-                  "metricsPort": {
-                    "not": {
-                      "type": "null"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "configuration": {
-                "additionalProperties": {},
-                "properties": {
-                  "metricsPort": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1integer:int32;number-of-port-to"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-no-value"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1volumes:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@2"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more@2"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "livenessProbe": {
-            "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more@2"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
-          },
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1volumes:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1volumes:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "additionalProperties": {},
-            "properties": {
-              "name": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+6more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+hostNetwork+hostNetwork!=false+hostNetwork!=null+35more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "initContainers": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-              },
-              {
-                "description": "List of initialization containers belonging to the pod. Init containers are executed in order prior to containers being started. If any init container fails, the pod is considered to have failed and is handled according to its restartPolicy. The name for an init container or normal container must be unique among all containers. Init containers may not have Lifecycle actions, Readiness probes, Liveness probes, or Startup probes. The resourceRequirements of an init container are taken into account during scheduling by finding the highest request/limit for each resource type, and then using the max of of that value or the sum of the normal containers. Limits are applied to init containers in a similar fashion. Init containers cannot currently be added or removed. Cannot be updated. More info: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/",
-                "items": {
-                  "additionalProperties": false,
-                  "description": "A single application container that you want to run within a pod.",
-                  "properties": {
-                    "args": {
-                      "$ref": "#/definitions/values~1array,null;arguments-to-the-entrypoint"
-                    },
-                    "command": {
-                      "$ref": "#/definitions/values~1array,null;entrypoint-array-not-executed"
-                    },
-                    "env": {
-                      "description": "List of environment variables to set in the container. Cannot be updated.",
-                      "items": {
-                        "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                      },
-                      "type": [
-                        "array",
-                        "null"
-                      ],
-                      "x-kubernetes-patch-merge-key": "name",
-                      "x-kubernetes-patch-strategy": "merge"
-                    },
-                    "envFrom": {
-                      "$ref": "#/definitions/constrains~1@items.configMapRef.name+@items.configMapRef.optional+@items.prefix+2more"
-                    },
-                    "image": {
-                      "$ref": "#/definitions/values~1string,null;container-image-name-more"
-                    },
-                    "imagePullPolicy": {
-                      "$ref": "#/definitions/values~1string,null;image-pull-policy-one"
-                    },
-                    "lifecycle": {
-                      "$ref": "#/definitions/constrains~1postStart.exec.command+postStart.httpGet.host+9more"
-                    },
-                    "livenessProbe": {
-                      "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
-                    },
-                    "name": {
-                      "$ref": "#/definitions/values~1string;name-of-the-container"
-                    },
-                    "ports": {
-                      "description": "List of ports to expose from the container. Not specifying a port here DOES NOT prevent that port from being exposed. Any port which is listening on the default \"0.0.0.0\" address inside a container will be accessible from the network. Modifying this array with strategic merge patch may corrupt the data. For more information See https://github.com/kubernetes/kubernetes/issues/108255. Cannot be updated.",
-                      "items": {
-                        "additionalProperties": false,
-                        "description": "ContainerPort represents a network port in a single container.",
-                        "properties": {
-                          "containerPort": {
-                            "$ref": "#/definitions/values~1integer:int32;number-of-port-to"
-                          },
-                          "hostIP": {
-                            "description": "What host IP to bind the external port to.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "hostPort": {
-                            "description": "Number of port to expose on the host. If specified, this must be a valid port number, 0 < x < 65536. If HostNetwork is specified, this must match ContainerPort. Most containers do not need this.",
-                            "format": "int32",
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          },
-                          "name": {
-                            "description": "If specified, this must be an IANA_SVC_NAME and unique within the pod. Each named port in a pod must have a unique name. Name for the port that can be referred to by services.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "protocol": {
-                            "description": "Protocol for port. Must be UDP, TCP, or SCTP. Defaults to \"TCP\".",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "containerPort"
-                        ],
-                        "type": [
-                          "object",
-                          "null"
-                        ]
-                      },
-                      "type": [
-                        "array",
-                        "null"
-                      ],
-                      "x-kubernetes-list-map-keys": [
-                        "containerPort",
-                        "protocol"
-                      ],
-                      "x-kubernetes-list-type": "map",
-                      "x-kubernetes-patch-merge-key": "containerPort",
-                      "x-kubernetes-patch-strategy": "merge"
-                    },
-                    "readinessProbe": {
-                      "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
-                    },
-                    "resizePolicy": {
-                      "$ref": "#/definitions/constrains~1@items.resourceName+@items.restartPolicy"
-                    },
-                    "resources": {
-                      "$ref": "#/definitions/constrains~1claims@items.name+limits+requests"
-                    },
-                    "restartPolicy": {
-                      "$ref": "#/definitions/values~1string,null;restartpolicy-defines-the-restart"
-                    },
-                    "securityContext": {
-                      "$ref": "#/definitions/constrains~1allowPrivilegeEscalation+capabilities.add+capabilities.drop+privileged+procMount+14more"
-                    },
-                    "startupProbe": {
-                      "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
-                    },
-                    "stdin": {
-                      "$ref": "#/definitions/values~1boolean,null;whether-this-container-should@2"
-                    },
-                    "stdinOnce": {
-                      "$ref": "#/definitions/values~1boolean,null;whether-the-container-runtime"
-                    },
-                    "terminationMessagePath": {
-                      "$ref": "#/definitions/values~1string,null;optional-path-at-which"
-                    },
-                    "terminationMessagePolicy": {
-                      "$ref": "#/definitions/values~1string,null;indicate-how-the-termination"
-                    },
-                    "tty": {
-                      "$ref": "#/definitions/values~1boolean,null;whether-this-container-should"
-                    },
-                    "volumeDevices": {
-                      "$ref": "#/definitions/constrains~1@items.devicePath+@items.name"
-                    },
-                    "volumeMounts": {
-                      "$ref": "#/definitions/constrains~1@items.mountPath+@items.mountPropagation+@items.name+@items.readOnly+2more"
-                    },
-                    "workingDir": {
-                      "$ref": "#/definitions/values~1string,null;container-s-working-directory-if"
-                    }
-                  },
-                  "required": [
-                    "name"
-                  ],
-                  "type": [
-                    "object",
-                    "null"
-                  ]
-                },
-                "type": [
-                  "array",
-                  "null"
-                ],
-                "x-kubernetes-patch-merge-key": "name",
-                "x-kubernetes-patch-strategy": "merge"
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
@@ -12229,56 +11089,60 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
           },
           {
-            "anyOf": [
+            "allOf": [
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-5"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
               },
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1volumes:t@3"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1volumeMounts:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-5"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
               },
               {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1volumes:t@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-4"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1group-5"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more@2"
               }
             ]
           }
@@ -12287,8 +11151,8 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
+          "livenessProbe": {
+            "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more@2"
           }
         }
       }
@@ -12609,6 +11473,76 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1metrics.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.interval+metrics.interval!=false+14more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "metrics": {
+            "additionalProperties": {},
+            "properties": {
+              "scrapeTimeout": {
+                "anyOf": [
+                  {
+                    "description": "scrapeTimeout defines the timeout after which Prometheus considers the scrape to be failed.\n\nIf empty, Prometheus uses the global scrape timeout unless it is less\nthan the target's scrape interval value in which the latter is used.\nThe value cannot be greater than the scrape interval otherwise the operator will reject the resource.",
+                    "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
+                    "type": "null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      }
+                    ],
+                    "description": "scrapeTimeout defines the timeout after which Prometheus considers the scrape to be failed.\n\nIf empty, Prometheus uses the global scrape timeout unless it is less\nthan the target's scrape interval value in which the latter is used.\nThe value cannot be greater than the scrape interval otherwise the operator will reject the resource.",
+                    "pattern": "^(0|(([0-9]+)y)?(([0-9]+)w)?(([0-9]+)d)?(([0-9]+)h)?(([0-9]+)m)?(([0-9]+)s)?(([0-9]+)ms)?)$",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1group-5"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -12703,18 +11637,7 @@
                           "description": "An empty preferred scheduling term matches all objects with implicit weight 0 (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).",
                           "properties": {
                             "preference": {
-                              "additionalProperties": false,
-                              "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
-                              "properties": {
-                                "matchExpressions": {
-                                  "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@2"
-                                },
-                                "matchFields": {
-                                  "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values"
-                                }
-                              },
-                              "type": "object",
-                              "x-kubernetes-map-type": "atomic"
+                              "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more@2"
                             },
                             "weight": {
                               "description": "Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100.",
@@ -12723,8 +11646,7 @@
                             }
                           },
                           "required": [
-                            "weight",
-                            "preference"
+                            "weight"
                           ],
                           "type": [
                             "object",
@@ -12743,21 +11665,7 @@
                           "nodeSelectorTerms": {
                             "description": "Required. A list of node selector terms. The terms are ORed.",
                             "items": {
-                              "additionalProperties": false,
-                              "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
-                              "properties": {
-                                "matchExpressions": {
-                                  "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@2"
-                                },
-                                "matchFields": {
-                                  "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values"
-                                }
-                              },
-                              "type": [
-                                "object",
-                                "null"
-                              ],
-                              "x-kubernetes-map-type": "atomic"
+                              "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more@2"
                             },
                             "type": "array"
                           }
@@ -13047,9 +11955,6 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                       },
                       {
@@ -13060,6 +11965,9 @@
                       },
                       {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
                       },
                       {
                         "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -13155,6 +12063,85 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe!=null+livenessProbe:helm-yaml-contained+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+197more@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe!=null+livenessProbe:helm-yaml-contained+1more"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1volumeMounts:t@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1volumes:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+199more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe!=null+livenessProbe:helm-yaml-contained+1more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "readinessProbe": {
+            "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more@2"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
@@ -13193,6 +12180,744 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics+service.create:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1service.name:t@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+7more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more@3"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1rbac.create:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics+service.create:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+3more"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "nodePort": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "service": {
+                        "properties": {
+                          "type": {
+                            "not": {
+                              "enum": [
+                                "NodePort"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service+service.nodePort@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "service": {
+                              "properties": {
+                                "nodePort": {
+                                  "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "service": {
+                          "properties": {
+                            "nodePort": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+22more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+2more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1volumes:t@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1volumeMounts:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath+volumes:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t+volumeMounts"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1group-4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1dsAnnotations+dsAnnotations:t+fullnameOverride+maxUnavailable+16more"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+metrics+metrics.namespace+7more"
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "allOf": [
+                        {
+                          "not": {
+                            "properties": {
+                              "metrics": {
+                                "properties": {
+                                  "labels": {
+                                    "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1metrics.create:t"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "metrics": {
+                            "properties": {
+                              "labels": {
+                                "not": {
+                                  "required": [
+                                    "app.kubernetes.io/name"
+                                  ],
+                                  "type": "object"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1metrics.labels:helm-yaml-contained"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1metrics.create:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-4"
+              },
+              {
+                "$ref": "#/definitions/constrains~1metrics+metrics.interval+metrics.interval!=false+metrics.interval!=null+1more"
+              },
+              {
+                "anyOf": [
+                  false,
+                  {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "scrapeTimeout": false
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "not": {
+                                "type": "null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "not": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "not": {
+                                "enum": [
+                                  null
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "not": {
+                                "enum": [
+                                  false
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "not": {
+                                "enum": [
+                                  true
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@3"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20@2"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.metricsPort+configuration.metricsPort!=false+2more~1not~1string;pattern-x20"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "metrics": {
+                        "properties": {
+                          "scrapeTimeout": {
+                            "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1metrics+metrics.scrapeTimeout@2"
+                      },
+                      {
+                        "not": {
+                          "properties": {
+                            "metrics": {
+                              "properties": {
+                                "scrapeTimeout": {
+                                  "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object@2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "properties": {
+                        "metrics": {
+                          "properties": {
+                            "scrapeTimeout": {
+                              "$ref": "#/definitions/constrains~1configuration+configuration.alertFilterMatchOnly+13more~1not~1object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+metrics+metrics.labels+metrics.labels!=null+10more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
           }
         }
       }
@@ -13320,6 +13045,192 @@
             "items": {
               "$ref": "#/definitions/constrains~1mountPath+mountPropagation+name+readOnly+subPath+subPathExpr@2"
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1configuration+configuration.slackChannel+configuration.slackHookUrl+6more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+hostNetwork+hostNetwork!=false+hostNetwork!=null+35more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "initContainers": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
+              },
+              {
+                "description": "List of initialization containers belonging to the pod. Init containers are executed in order prior to containers being started. If any init container fails, the pod is considered to have failed and is handled according to its restartPolicy. The name for an init container or normal container must be unique among all containers. Init containers may not have Lifecycle actions, Readiness probes, Liveness probes, or Startup probes. The resourceRequirements of an init container are taken into account during scheduling by finding the highest request/limit for each resource type, and then using the max of of that value or the sum of the normal containers. Limits are applied to init containers in a similar fashion. Init containers cannot currently be added or removed. Cannot be updated. More info: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/",
+                "items": {
+                  "additionalProperties": false,
+                  "description": "A single application container that you want to run within a pod.",
+                  "properties": {
+                    "args": {
+                      "$ref": "#/definitions/values~1array,null;arguments-to-the-entrypoint"
+                    },
+                    "command": {
+                      "$ref": "#/definitions/values~1array,null;entrypoint-array-not-executed"
+                    },
+                    "env": {
+                      "description": "List of environment variables to set in the container. Cannot be updated.",
+                      "items": {
+                        "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                      },
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "x-kubernetes-patch-merge-key": "name",
+                      "x-kubernetes-patch-strategy": "merge"
+                    },
+                    "envFrom": {
+                      "$ref": "#/definitions/constrains~1@items.configMapRef.name+@items.configMapRef.optional+@items.prefix+2more"
+                    },
+                    "image": {
+                      "$ref": "#/definitions/values~1string,null;container-image-name-more"
+                    },
+                    "imagePullPolicy": {
+                      "$ref": "#/definitions/values~1string,null;image-pull-policy-one"
+                    },
+                    "lifecycle": {
+                      "$ref": "#/definitions/constrains~1postStart.exec.command+postStart.httpGet.host+9more"
+                    },
+                    "livenessProbe": {
+                      "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
+                    },
+                    "name": {
+                      "$ref": "#/definitions/values~1string;name-of-the-container"
+                    },
+                    "ports": {
+                      "description": "List of ports to expose from the container. Not specifying a port here DOES NOT prevent that port from being exposed. Any port which is listening on the default \"0.0.0.0\" address inside a container will be accessible from the network. Modifying this array with strategic merge patch may corrupt the data. For more information See https://github.com/kubernetes/kubernetes/issues/108255. Cannot be updated.",
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "ContainerPort represents a network port in a single container.",
+                        "properties": {
+                          "containerPort": {
+                            "$ref": "#/definitions/values~1integer:int32;number-of-port-to"
+                          },
+                          "hostIP": {
+                            "description": "What host IP to bind the external port to.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hostPort": {
+                            "description": "Number of port to expose on the host. If specified, this must be a valid port number, 0 < x < 65536. If HostNetwork is specified, this must match ContainerPort. Most containers do not need this.",
+                            "format": "int32",
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "description": "If specified, this must be an IANA_SVC_NAME and unique within the pod. Each named port in a pod must have a unique name. Name for the port that can be referred to by services.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "protocol": {
+                            "description": "Protocol for port. Must be UDP, TCP, or SCTP. Defaults to \"TCP\".",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "containerPort"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "x-kubernetes-list-map-keys": [
+                        "containerPort",
+                        "protocol"
+                      ],
+                      "x-kubernetes-list-type": "map",
+                      "x-kubernetes-patch-merge-key": "containerPort",
+                      "x-kubernetes-patch-strategy": "merge"
+                    },
+                    "readinessProbe": {
+                      "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
+                    },
+                    "resizePolicy": {
+                      "$ref": "#/definitions/constrains~1@items.resourceName+@items.restartPolicy"
+                    },
+                    "resources": {
+                      "$ref": "#/definitions/constrains~1claims@items.name+limits+requests"
+                    },
+                    "restartPolicy": {
+                      "$ref": "#/definitions/values~1string,null;restartpolicy-defines-the-restart"
+                    },
+                    "securityContext": {
+                      "$ref": "#/definitions/constrains~1allowPrivilegeEscalation+capabilities.add+capabilities.drop+privileged+procMount+14more"
+                    },
+                    "startupProbe": {
+                      "$ref": "#/definitions/constrains~1exec.command+failureThreshold+grpc.port+grpc.service+httpGet.host+12more"
+                    },
+                    "stdin": {
+                      "$ref": "#/definitions/values~1boolean,null;whether-this-container-should@2"
+                    },
+                    "stdinOnce": {
+                      "$ref": "#/definitions/values~1boolean,null;whether-the-container-runtime"
+                    },
+                    "terminationMessagePath": {
+                      "$ref": "#/definitions/values~1string,null;optional-path-at-which"
+                    },
+                    "terminationMessagePolicy": {
+                      "$ref": "#/definitions/values~1string,null;indicate-how-the-termination"
+                    },
+                    "tty": {
+                      "$ref": "#/definitions/values~1boolean,null;whether-this-container-should"
+                    },
+                    "volumeDevices": {
+                      "$ref": "#/definitions/constrains~1@items.devicePath+@items.name"
+                    },
+                    "volumeMounts": {
+                      "$ref": "#/definitions/constrains~1@items.mountPath+@items.mountPropagation+@items.name+@items.readOnly+2more"
+                    },
+                    "workingDir": {
+                      "$ref": "#/definitions/values~1string,null;container-s-working-directory-if"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "x-kubernetes-patch-merge-key": "name",
+                "x-kubernetes-patch-strategy": "merge"
+              },
+              {
+                "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:helm-yaml-contained"
+              }
+            ]
           }
         }
       }
@@ -13678,26 +13589,6 @@
       "description": "items if unspecified, each key-value pair in the Data field of the referenced ConfigMap will be projected into the volume as a file whose name is the key and content is the value. If specified, the listed keys will be projected into the specified paths, and unlisted keys will not be present. If a key is specified which is not present in the ConfigMap, the volume setup will error unless it is marked optional. Paths must be relative and may not contain the '..' path or start with '..'.",
       "items": {
         "$ref": "#/definitions/constrains~1key+mode+path"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "constrains/@items.key+@items.operator+@items.values": {
-      "description": "A list of node selector requirements by node's fields.",
-      "items": {
-        "$ref": "#/definitions/constrains~1key+operator+values"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "constrains/@items.key+@items.operator+@items.values@2": {
-      "description": "A list of node selector requirements by node's labels.",
-      "items": {
-        "$ref": "#/definitions/constrains~1key+operator+values"
       },
       "type": [
         "array",
@@ -14210,7 +14101,10 @@
         "lun": {
           "description": "lun represents iSCSI Target Lun number.",
           "format": "int32",
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "portals": {
           "description": "portals is the iSCSI Target Portal List. The portal is either an IP or ip_addr:port if the port is other than default (typically TCP ports 860 and 3260).",
@@ -14242,8 +14136,7 @@
       },
       "required": [
         "targetPortal",
-        "iqn",
-        "lun"
+        "iqn"
       ],
       "type": [
         "object",
@@ -20447,7 +20340,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1group-3"
+          "$ref": "#/definitions/constrains~1group-2"
         }
       ]
     },
@@ -20507,7 +20400,7 @@
           "$ref": "#/definitions/constrains~1configuration.metricsPort:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-3"
+          "$ref": "#/definitions/constrains~1group-2"
         },
         {
           "not": {
@@ -23132,7 +23025,7 @@
               }
             },
             {
-              "$ref": "#/definitions/constrains~1group-2"
+              "$ref": "#/definitions/constrains~1group-1"
             }
           ]
         }
@@ -23145,7 +23038,7 @@
           "$ref": "#/definitions/constrains~1configuration.rebootSentinel:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-2"
+          "$ref": "#/definitions/constrains~1group-1"
         }
       ]
     },
@@ -28377,15 +28270,7 @@
           "$ref": "#/definitions/constrains~1cachingMode+diskName+diskURI+fsType+kind+readOnly~1boolean,null;readonly-defaults-to-false"
         },
         "secretRef": {
-          "additionalProperties": false,
-          "description": "LocalObjectReference contains enough information to let you locate the referenced object inside the same namespace.",
-          "properties": {
-            "name": {
-              "$ref": "#/definitions/constrains~1@items.configMapRef.name+@items.configMapRef.optional+@items.prefix+2more~1string,null;name-of-the-referent"
-            }
-          },
-          "type": "object",
-          "x-kubernetes-map-type": "atomic"
+          "$ref": "#/definitions/constrains~1name"
         },
         "sslEnabled": {
           "description": "sslEnabled Flag enable/disable SSL communication with Gateway, default false",
@@ -28422,8 +28307,7 @@
       },
       "required": [
         "gateway",
-        "system",
-        "secretRef"
+        "system"
       ],
       "type": [
         "object",
@@ -30066,31 +29950,6 @@
     "constrains/group-0": {
       "anyOf": [
         {
-          "$ref": "#/definitions/values~1string;pattern-no-value"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-r-n"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t-null-null"
-        },
-        {
-          "$ref": "#/definitions/values~1string;pattern-t-1"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
-        }
-      ]
-    },
-    "constrains/group-1": {
-      "anyOf": [
-        {
           "$ref": "#/definitions/constrains~1serviceAccount.name@2"
         },
         {
@@ -30119,33 +29978,7 @@
         }
       ]
     },
-    "constrains/group-10": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@7"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride@8"
-        },
-        {
-          "$ref": "#/definitions/constrains~1nameOverride"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-11"
-        }
-      ]
-    },
-    "constrains/group-11": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-        }
-      ]
-    },
-    "constrains/group-2": {
+    "constrains/group-1": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1configuration.rebootSentinel@8"
@@ -30182,7 +30015,40 @@
         }
       ]
     },
-    "constrains/group-3": {
+    "constrains/group-10": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-11"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-12"
+        }
+      ]
+    },
+    "constrains/group-11": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride@8"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride"
+        }
+      ]
+    },
+    "constrains/group-12": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+        }
+      ]
+    },
+    "constrains/group-2": {
       "anyOf": [
         {
           "$ref": "#/definitions/constrains~1configuration.metricsPort@7"
@@ -30210,33 +30076,7 @@
         }
       ]
     },
-    "constrains/group-4": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-9"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-11"
-        }
-      ]
-    },
-    "constrains/group-5": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
-        }
-      ]
-    },
-    "constrains/group-6": {
+    "constrains/group-3": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1nameOverride@7"
@@ -30251,7 +30091,58 @@
           "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
         },
         {
-          "$ref": "#/definitions/constrains~1group-11"
+          "$ref": "#/definitions/constrains~1group-12"
+        }
+      ]
+    },
+    "constrains/group-4": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@7"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride@8"
+        },
+        {
+          "$ref": "#/definitions/constrains~1nameOverride"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-12"
+        }
+      ]
+    },
+    "constrains/group-5": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-6"
+        },
+        {
+          "$ref": "#/definitions/values~1allOf~1keywords~1pattern+string"
+        }
+      ]
+    },
+    "constrains/group-6": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/values~1string;pattern-no-value"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-r-n"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-null-null"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-1"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity+affinity!=null+affinity:helm-yaml-contained+affinity:t~1not~1:t"
         }
       ]
     },
@@ -30264,30 +30155,33 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1group-8"
+          "$ref": "#/definitions/constrains~1group-10"
         }
       ]
     },
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-9"
+          "$ref": "#/definitions/constrains~1configuration.useRebootSentinelHostPath:t"
         },
         {
           "$ref": "#/definitions/constrains~1group-11"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-12"
         }
       ]
     },
     "constrains/group-9": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@7"
+          "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride@8"
+          "$ref": "#/definitions/constrains~1serviceAccount.name:t"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride"
+          "$ref": "#/definitions/constrains~1dsAnnotations+fullnameOverride+maxUnavailable+maxUnavailable!=false+20more"
         }
       ]
     },
@@ -30314,12 +30208,14 @@
               },
               "value": {
                 "description": "The header field value",
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "name",
-              "value"
+              "name"
             ],
             "type": [
               "object",
@@ -35808,6 +35704,37 @@
       ],
       "x-kubernetes-map-type": "atomic"
     },
+    "constrains/matchExpressions@items.key+matchExpressions@items.operator+2more@2": {
+      "additionalProperties": false,
+      "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
+      "properties": {
+        "matchExpressions": {
+          "description": "A list of node selector requirements by node's labels.",
+          "items": {
+            "$ref": "#/definitions/constrains~1key+operator+values"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "matchFields": {
+          "description": "A list of node selector requirements by node's fields.",
+          "items": {
+            "$ref": "#/definitions/constrains~1key+operator+values"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": [
+        "object",
+        "null"
+      ],
+      "x-kubernetes-map-type": "atomic"
+    },
     "constrains/maxUnavailable": {
       "anyOf": [
         {
@@ -39004,7 +38931,7 @@
           "$ref": "#/definitions/constrains~1serviceAccount.name"
         },
         {
-          "$ref": "#/definitions/constrains~1group-1"
+          "$ref": "#/definitions/constrains~1group-0"
         }
       ]
     },
@@ -39141,7 +39068,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1group-1"
+          "$ref": "#/definitions/constrains~1group-0"
         }
       ]
     },
@@ -40697,17 +40624,11 @@
           "type": "null"
         },
         {
-          "$ref": "#/definitions/constrains~1group-0"
-        },
-        {
           "allOf": [
             {
               "not": {
                 "pattern": "[\\r\\n]"
               }
-            },
-            {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
@@ -40720,6 +40641,9 @@
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -40737,7 +40661,7 @@
           "type": "string"
         },
         {
-          "$ref": "#/definitions/values~1allOf~1keywords~1pattern+string"
+          "$ref": "#/definitions/constrains~1group-5"
         }
       ]
     },
@@ -40833,7 +40757,7 @@
           "type": "null"
         },
         {
-          "$ref": "#/definitions/constrains~1group-0"
+          "$ref": "#/definitions/constrains~1group-6"
         },
         {
           "$ref": "#/definitions/values~1string"
@@ -40878,9 +40802,6 @@
               }
             },
             {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern"
-            },
-            {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
             },
             {
@@ -40891,6 +40812,9 @@
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -40945,9 +40869,6 @@
               }
             },
             {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern"
-            },
-            {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
             },
             {
@@ -40958,6 +40879,9 @@
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -41002,9 +40926,6 @@
               }
             },
             {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern"
-            },
-            {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
             },
             {
@@ -41015,6 +40936,9 @@
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -41031,7 +40955,7 @@
         }
       ]
     },
-    "values/anyOf/null+object+6more": {
+    "values/anyOf/null+object+oneOf/anyOf/object+string+string;pattern-t-1+integer+6more": {
       "anyOf": [
         {
           "type": "object"
@@ -41044,6 +40968,9 @@
         },
         {
           "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+        },
+        {
+          "$ref": "#/definitions/values~1string;pattern-t-0"
         },
         {
           "$ref": "#/definitions/values~1string;pattern-t-null-null"
@@ -41070,14 +40997,7 @@
               ]
             },
             {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "$ref": "#/definitions/values~1string;pattern-t-0"
-                }
-              ]
+              "type": "integer"
             }
           ]
         }
@@ -41145,7 +41065,7 @@
     },
     "values/not/keywords/pattern": {
       "not": {
-        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX][0_]*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB][0_]*[01][01_]{0,61}|[oO][0_]*[0-7][0-7_]{0,19})|[+-]_*\\._*0[0_]*|\\.0+|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/keywords/pattern@2": {
@@ -41241,9 +41161,6 @@
           }
         },
         {
-          "$ref": "#/definitions/values~1not~1keywords~1pattern"
-        },
-        {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
         },
         {
@@ -41254,6 +41171,9 @@
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+        },
+        {
+          "$ref": "#/definitions/values~1not~1keywords~1pattern"
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -41322,7 +41242,7 @@
       "type": "string"
     },
     "values/string;pattern-t-0": {
-      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
+      "pattern": "^[ \\t]*(([+-]_*)?(0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]*|[bB]_*[+-]?_*[01][01_]*|[oO]_*[0-7][0-7_]*)|[0-9][0-9_]*|([0-9][0-9_]*(\\.[0-9_]*)?|\\._*[0-9][0-9_]*)[eE]_*[+-]?_*[0-9][0-9_]*|[0-9][0-9_]*\\.[0_]*|\\._*0[0_]*|(0[0_]*)?[1-9](_*[0-9]){8,}_*\\.[0-9_]*|([0-9][0-9_]*)?\\._*((0_*){8}|(9_*){8})[0-9_]*))([ \\t]+(#.*)?)?$",
       "type": "string"
     },
     "values/string;pattern-t-1": {

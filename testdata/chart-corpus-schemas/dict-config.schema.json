@@ -1950,7 +1950,7 @@
     },
     "values/ingress/not/keywords/pattern": {
       "not": {
-        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX][0_]*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB][0_]*[01][01_]{0,61}|[oO][0_]*[0-7][0-7_]{0,19})|[+-]_*\\._*0[0_]*|\\.0+|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
       }
     },
     "values/ingress/not/keywords/pattern@2": {
@@ -2001,7 +2001,7 @@
       "pattern": "^[ \\t]*(|~|null|Null|NULL|#.*)([ \\t]+(#.*)?)?$",
       "type": "string"
     },
-    "values/podDisruptionBudget/oneOf/anyOf/integer+string;pattern-t-0+anyOf/object+string+string;pattern-t-1": {
+    "values/podDisruptionBudget/oneOf/anyOf/object+string+string;pattern-t-1+integer": {
       "oneOf": [
         {
           "anyOf": [
@@ -2035,10 +2035,10 @@
                   }
                 },
                 {
-                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
+                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@3"
                 },
                 {
-                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@3"
+                  "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
                 },
                 {
                   "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@4"
@@ -2064,17 +2064,13 @@
           ]
         },
         {
-          "anyOf": [
-            {
-              "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
-              "type": "string"
-            },
-            {
-              "type": "integer"
-            }
-          ]
+          "type": "integer"
         }
       ]
+    },
+    "values/podDisruptionBudget/string;pattern-t-0": {
+      "pattern": "^[ \\t]*(([+-]_*)?(0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]*|[bB]_*[+-]?_*[01][01_]*|[oO]_*[0-7][0-7_]*)|[0-9][0-9_]*|([0-9][0-9_]*(\\.[0-9_]*)?|\\._*[0-9][0-9_]*)[eE]_*[+-]?_*[0-9][0-9_]*|[0-9][0-9_]*\\.[0_]*|\\._*0[0_]*|(0[0_]*)?[1-9](_*[0-9]){8,}_*\\.[0-9_]*|([0-9][0-9_]*)?\\._*((0_*){8}|(9_*){8})[0-9_]*))([ \\t]+(#.*)?)?$",
+      "type": "string"
     }
   },
   "properties": {
@@ -2243,10 +2239,10 @@
                         }
                       },
                       {
-                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
+                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@3"
                       },
                       {
-                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@3"
+                        "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern"
                       },
                       {
                         "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@4"
@@ -2370,10 +2366,13 @@
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
                   },
                   {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1string;pattern-t-0"
+                  },
+                  {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
                   },
                   {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+string;pattern-t-0+anyOf~1object+string+string;pattern-t-1"
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1object+string+string;pattern-t-1+integer"
                   }
                 ]
               }
@@ -2497,6 +2496,9 @@
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-a-za-z0"
                   },
                   {
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1string;pattern-t-0"
+                  },
+                  {
                     "$ref": "#/definitions/values~1ingress~1string;pattern-t-null-null"
                   },
                   {
@@ -2505,7 +2507,7 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1integer+string;pattern-t-0+anyOf~1object+string+string;pattern-t-1"
+                    "$ref": "#/definitions/values~1podDisruptionBudget~1oneOf~1anyOf~1object+string+string;pattern-t-1+integer"
                   }
                 ]
               }

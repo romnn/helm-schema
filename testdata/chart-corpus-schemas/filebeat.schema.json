@@ -1126,9 +1126,6 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                   },
                   {
@@ -1139,6 +1136,9 @@
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -1310,9 +1310,6 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                   },
                   {
@@ -1323,6 +1320,9 @@
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -1369,13 +1369,13 @@
                 "type": "null"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-0"
-              },
-              {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-0"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-null-null"
@@ -1593,6 +1593,9 @@
                     "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
                   },
                   {
+                    "$ref": "#/definitions/values~1string;pattern-t-0"
+                  },
+                  {
                     "$ref": "#/definitions/values~1string;pattern-t-null-null"
                   },
                   {
@@ -1619,9 +1622,6 @@
                                 }
                               },
                               {
-                                "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                              },
-                              {
                                 "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                               },
                               {
@@ -1632,6 +1632,9 @@
                               },
                               {
                                 "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1not~1keywords~1pattern"
                               },
                               {
                                 "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -1648,14 +1651,7 @@
                         ]
                       },
                       {
-                        "anyOf": [
-                          {
-                            "type": "integer"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1string;pattern-t-0"
-                          }
-                        ]
+                        "type": "integer"
                       }
                     ]
                   }
@@ -4626,7 +4622,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
             ]
           }
@@ -4642,7 +4638,7 @@
                 "$ref": "#/definitions/constrains~1group-15"
               },
               {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more"
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more@3"
               }
             ]
           },
@@ -4658,23 +4654,26 @@
       "then": {
         "additionalProperties": {},
         "properties": {
-          "priorityClassName": {
+          "terminationGracePeriod": {
             "anyOf": [
               {
-                "type": "object"
+                "description": "Optional duration in seconds the pod needs to terminate gracefully. May be decreased in delete request. Value must be non-negative integer. The value zero indicates stop immediately via the kill signal (no opportunity to shut down). If this value is nil, the default grace period will be used instead. The grace period is the duration in seconds after the processes running in the pod are sent a termination signal and the time when the processes are forcibly halted with a kill signal. Set this value longer than the expected cleanup time for your process. Defaults to 30 seconds.",
+                "format": "int64",
+                "type": "integer"
               },
               {
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "description": "Optional duration in seconds the pod needs to terminate gracefully. May be decreased in delete request. Value must be non-negative integer. The value zero indicates stop immediately via the kill signal (no opportunity to shut down). If this value is nil, the default grace period will be used instead. The grace period is the duration in seconds after the processes running in the pod are sent a termination signal and the time when the processes are forcibly halted with a kill signal. Set this value longer than the expected cleanup time for your process. Defaults to 30 seconds.",
+                "format": "int64",
                 "type": "null"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
               },
               {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                "$ref": "#/definitions/values~1string;pattern-t-0"
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-t-null-null"
@@ -4684,47 +4683,57 @@
               },
               {
                 "$ref": "#/definitions/values~1string;pattern-no-value"
+              }
+            ],
+            "description": "How long to wait for Filebeat pods to stop gracefully"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1group-19"
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1affinity=null"
               },
+              {
+                "not": {
+                  "$ref": "#/definitions/constrains~1affinity"
+                }
+              },
+              {
+                "$ref": "#/definitions/constrains~1affinity:helm-yaml-contained"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+32more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes+7more@4"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "affinity": {
+            "anyOf": [
               {
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               },
               {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  }
-                ],
-                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
-                "type": "string"
+                "$ref": "#/definitions/constrains~1nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+23more"
+              },
+              {
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
-            ],
-            "description": "This is the PriorityClass settings as defined in\nhttps://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/#priorityclass"
+            ]
           }
         }
       }
@@ -4738,7 +4747,7 @@
                 "$ref": "#/definitions/constrains~1terminationGracePeriod@7"
               },
               {
-                "$ref": "#/definitions/constrains~1group-13"
+                "$ref": "#/definitions/constrains~1group-15"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more@3"
@@ -4751,7 +4760,7 @@
                 "$ref": "#/definitions/constrains~1terminationGracePeriod@7"
               },
               {
-                "$ref": "#/definitions/constrains~1group-12"
+                "$ref": "#/definitions/constrains~1group-14"
               }
             ]
           }
@@ -4788,7 +4797,7 @@
                 "$ref": "#/definitions/constrains~1serviceAccount@22"
               },
               {
-                "$ref": "#/definitions/constrains~1group-9"
+                "$ref": "#/definitions/constrains~1group-11"
               }
             ]
           },
@@ -4798,10 +4807,10 @@
                 "$ref": "#/definitions/constrains~1serviceAccount@22"
               },
               {
-                "$ref": "#/definitions/constrains~1group-8"
+                "$ref": "#/definitions/constrains~1group-10"
               },
               {
-                "$ref": "#/definitions/constrains~1group-7"
+                "$ref": "#/definitions/constrains~1group-9"
               }
             ]
           }
@@ -4860,103 +4869,7 @@
         "additionalProperties": {},
         "properties": {
           "daemonset": {
-            "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-9"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-8"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-7"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "serviceAccount": {
-            "anyOf": [
-              {
-                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-                "type": "null"
-              },
-              {
-                "type": "object"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-1"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              },
-              {
-                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
-              },
-              {
-                "allOf": [
-                  {
-                    "not": {
-                      "pattern": "[\\r\\n]"
-                    }
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                  }
-                ],
-                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
-                "type": "string"
-              }
-            ],
-            "description": "Custom service account override that the pod will use"
+            "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more"
           }
         }
       }
@@ -4970,7 +4883,7 @@
                 "$ref": "#/definitions/constrains~1priorityClassName@8"
               },
               {
-                "$ref": "#/definitions/constrains~1group-15"
+                "$ref": "#/definitions/constrains~1group-8"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more"
@@ -4983,7 +4896,7 @@
                 "$ref": "#/definitions/constrains~1priorityClassName@8"
               },
               {
-                "$ref": "#/definitions/constrains~1group-14"
+                "$ref": "#/definitions/constrains~1group-7"
               }
             ]
           }
@@ -5101,7 +5014,7 @@
         "additionalProperties": {},
         "properties": {
           "deployment": {
-            "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more"
+            "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more"
           }
         }
       }
@@ -5276,7 +5189,7 @@
                 "$ref": "#/definitions/constrains~1priorityClassName@7"
               },
               {
-                "$ref": "#/definitions/constrains~1group-15"
+                "$ref": "#/definitions/constrains~1group-8"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more"
@@ -5289,7 +5202,7 @@
                 "$ref": "#/definitions/constrains~1priorityClassName@7"
               },
               {
-                "$ref": "#/definitions/constrains~1group-14"
+                "$ref": "#/definitions/constrains~1group-7"
               }
             ]
           }
@@ -5316,48 +5229,96 @@
     },
     {
       "if": {
-        "allOf": [
+        "anyOf": [
           {
-            "$ref": "#/definitions/constrains~1group-19"
-          },
-          {
-            "anyOf": [
+            "allOf": [
               {
-                "$ref": "#/definitions/constrains~1affinity=null"
-              },
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1affinity"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1group-11"
               }
             ]
           },
           {
-            "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+32more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes+7more@4"
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-10"
+              },
+              {
+                "$ref": "#/definitions/constrains~1group-9"
+              }
+            ]
           }
         ]
       },
       "then": {
         "additionalProperties": {},
         "properties": {
-          "affinity": {
+          "serviceAccount": {
             "anyOf": [
+              {
+                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+                "type": "null"
+              },
+              {
+                "type": "object"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              },
               {
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               },
               {
-                "$ref": "#/definitions/constrains~1nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more"
-              },
-              {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  }
+                ],
+                "description": "ServiceAccountName is the name of the ServiceAccount to use to run this pod. More info: https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/",
+                "type": "string"
               }
-            ]
+            ],
+            "description": "Custom service account override that the pod will use"
           }
         }
       }
@@ -5408,70 +5369,9 @@
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               },
               {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
             ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-13"
-              },
-              {
-                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more@3"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1group-12"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "terminationGracePeriod": {
-            "anyOf": [
-              {
-                "description": "Optional duration in seconds the pod needs to terminate gracefully. May be decreased in delete request. Value must be non-negative integer. The value zero indicates stop immediately via the kill signal (no opportunity to shut down). If this value is nil, the default grace period will be used instead. The grace period is the duration in seconds after the processes running in the pod are sent a termination signal and the time when the processes are forcibly halted with a kill signal. Set this value longer than the expected cleanup time for your process. Defaults to 30 seconds.",
-                "format": "int64",
-                "type": "integer"
-              },
-              {
-                "description": "Optional duration in seconds the pod needs to terminate gracefully. May be decreased in delete request. Value must be non-negative integer. The value zero indicates stop immediately via the kill signal (no opportunity to shut down). If this value is nil, the default grace period will be used instead. The grace period is the duration in seconds after the processes running in the pod are sent a termination signal and the time when the processes are forcibly halted with a kill signal. Set this value longer than the expected cleanup time for your process. Defaults to 30 seconds.",
-                "format": "int64",
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              }
-            ],
-            "description": "How long to wait for Filebeat pods to stop gracefully"
           }
         }
       }
@@ -5517,7 +5417,7 @@
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               },
               {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
             ],
             "description": "options:\n- name: ndots\nvalue: \"2\""
@@ -5558,7 +5458,7 @@
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               },
               {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
             ],
             "description": "Annotations to add to the ServiceAccount that is created if the serviceAccount value isn't set.\neks.amazonaws.com/role-arn: arn:aws:iam::111111111111:role/k8s.clustername.namespace.serviceaccount"
@@ -5729,6 +5629,102 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-8"
+              },
+              {
+                "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1group-7"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-1"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              },
+              {
+                "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
+              },
+              {
+                "allOf": [
+                  {
+                    "not": {
+                      "pattern": "[\\r\\n]"
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                  }
+                ],
+                "description": "If specified, indicates the pod's priority. \"system-node-critical\" and \"system-cluster-critical\" are two special keywords which indicate the highest priorities with the former being the highest priority. Any other name must be defined by creating a PriorityClass object with that name. If not specified, the pod priority will be default or zero if there is no default.",
+                "type": "string"
+              }
+            ],
+            "description": "This is the PriorityClass settings as defined in\nhttps://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/#priorityclass"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "anyOf": [
@@ -5762,7 +5758,7 @@
                 "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
               },
               {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
             ]
           }
@@ -5788,7 +5784,7 @@
                 "$ref": "#/definitions/constrains~1serviceAccount@23"
               },
               {
-                "$ref": "#/definitions/constrains~1group-9"
+                "$ref": "#/definitions/constrains~1group-11"
               }
             ]
           },
@@ -5798,10 +5794,10 @@
                 "$ref": "#/definitions/constrains~1serviceAccount@23"
               },
               {
-                "$ref": "#/definitions/constrains~1group-8"
+                "$ref": "#/definitions/constrains~1group-10"
               },
               {
-                "$ref": "#/definitions/constrains~1group-7"
+                "$ref": "#/definitions/constrains~1group-9"
               }
             ]
           }
@@ -5835,7 +5831,7 @@
                 "$ref": "#/definitions/constrains~1terminationGracePeriod@8"
               },
               {
-                "$ref": "#/definitions/constrains~1group-13"
+                "$ref": "#/definitions/constrains~1group-15"
               },
               {
                 "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more@3"
@@ -5848,7 +5844,7 @@
                 "$ref": "#/definitions/constrains~1terminationGracePeriod@8"
               },
               {
-                "$ref": "#/definitions/constrains~1group-12"
+                "$ref": "#/definitions/constrains~1group-14"
               }
             ]
           }
@@ -5975,7 +5971,7 @@
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+                "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
               }
             ]
           }
@@ -6109,26 +6105,6 @@
       "x-kubernetes-patch-merge-key": "ip",
       "x-kubernetes-patch-strategy": "merge"
     },
-    "constrains/@items.key+@items.operator+@items.values": {
-      "description": "A list of node selector requirements by node's fields.",
-      "items": {
-        "$ref": "#/definitions/constrains~1key+operator+values"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "constrains/@items.key+@items.operator+@items.values@2": {
-      "description": "A list of node selector requirements by node's labels.",
-      "items": {
-        "$ref": "#/definitions/constrains~1key+operator+values"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
     "constrains/affinity": {
       "properties": {
         "affinity": {}
@@ -6246,22 +6222,22 @@
         }
       ]
     },
-    "constrains/affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more": {
+    "constrains/affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more": {
       "additionalProperties": {},
       "properties": {
         "affinity": {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more"
+              "$ref": "#/definitions/constrains~1nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+23more"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
             }
           ]
         }
       }
     },
-    "constrains/affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more/not/:helm-yaml-contained": {
+    "constrains/affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more/not/:helm-yaml-contained": {
       "not": {
         "$ref": "#/definitions/constrains~1affinity+affinity:helm-yaml-contained+affinity:t+affinity=null+daemonset+46more~1:helm-yaml-contained"
       }
@@ -6352,7 +6328,7 @@
     "constrains/annotations": {
       "properties": {
         "annotations": {
-          "$ref": "#/definitions/constrains~1annotations~1object@3"
+          "$ref": "#/definitions/constrains~1annotations~1object@2"
         }
       },
       "required": [
@@ -6404,25 +6380,25 @@
     },
     "constrains/annotations/object": {
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20@3"
+        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20"
       },
       "type": "object"
     },
     "constrains/annotations/object@2": {
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20"
+        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20@4"
       },
       "type": "object"
     },
     "constrains/annotations/object@3": {
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20@4"
+        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20@2"
       },
       "type": "object"
     },
     "constrains/annotations/object@4": {
       "propertyNames": {
-        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20@2"
+        "$ref": "#/definitions/constrains~1annotations~1string;pattern-x20@3"
       },
       "type": "object"
     },
@@ -6478,7 +6454,7 @@
     "constrains/annotations@4": {
       "properties": {
         "annotations": {
-          "$ref": "#/definitions/constrains~1annotations~1object@4"
+          "$ref": "#/definitions/constrains~1annotations~1object@3"
         }
       },
       "required": [
@@ -6489,7 +6465,7 @@
     "constrains/annotations@5": {
       "properties": {
         "annotations": {
-          "$ref": "#/definitions/constrains~1annotations~1object"
+          "$ref": "#/definitions/constrains~1annotations~1object@4"
         }
       },
       "required": [
@@ -6500,7 +6476,7 @@
     "constrains/annotations@6": {
       "properties": {
         "annotations": {
-          "$ref": "#/definitions/constrains~1annotations~1object@2"
+          "$ref": "#/definitions/constrains~1annotations~1object"
         }
       },
       "required": [
@@ -12031,7 +12007,7 @@
     "constrains/filebeatConfig@3": {
       "properties": {
         "filebeatConfig": {
-          "$ref": "#/definitions/constrains~1annotations~1object@3"
+          "$ref": "#/definitions/constrains~1annotations~1object@2"
         }
       },
       "required": [
@@ -12042,7 +12018,7 @@
     "constrains/filebeatConfig@4": {
       "properties": {
         "filebeatConfig": {
-          "$ref": "#/definitions/constrains~1annotations~1object"
+          "$ref": "#/definitions/constrains~1annotations~1object@4"
         }
       },
       "required": [
@@ -12708,6 +12684,50 @@
     "constrains/group-10": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-17"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-13"
+        },
+        {
+          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity=null+deployment.annotations+28more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+deployment.extraVolumes.serviceAccountName?+8more"
+        }
+      ]
+    },
+    "constrains/group-11": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1group-12"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-19"
+        },
+        {
+          "$ref": "#/definitions/constrains~1group-13"
+        },
+        {
+          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity=null+35more@2"
+        },
+        {
+          "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes+7more"
+        }
+      ]
+    },
+    "constrains/group-12": {
+      "allOf": [
+        {
           "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+nameOverride=null+1more@5"
         },
         {
@@ -12718,7 +12738,7 @@
         }
       ]
     },
-    "constrains/group-11": {
+    "constrains/group-13": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1fullnameOverride:t+nameOverride+nameOverride:t+nameOverride=null+1more@3"
@@ -12734,7 +12754,7 @@
         }
       ]
     },
-    "constrains/group-12": {
+    "constrains/group-14": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-18"
@@ -12744,7 +12764,7 @@
         }
       ]
     },
-    "constrains/group-13": {
+    "constrains/group-15": {
       "allOf": [
         {
           "$ref": "#/definitions/constrains~1group-16"
@@ -12754,32 +12774,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+9more"
-        }
-      ]
-    },
-    "constrains/group-14": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-19"
-        },
-        {
-          "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+27more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes+daemonset.extraVolumes=null+6more"
-        }
-      ]
-    },
-    "constrains/group-15": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1group-16"
-        },
-        {
-          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity=null+deployment.annotations+23more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+extraContainers:t+extraInitContainers+7more"
         }
       ]
     },
@@ -13063,54 +13057,36 @@
     "constrains/group-7": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@3"
+          "$ref": "#/definitions/constrains~1group-19"
         },
         {
-          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more@2"
+          "$ref": "#/definitions/constrains~1daemonset+daemonset.annotations+daemonset.annotations:t+daemonset.labels+27more"
+        },
+        {
+          "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes+daemonset.extraVolumes=null+6more"
         }
       ]
     },
     "constrains/group-8": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t@2"
+          "$ref": "#/definitions/constrains~1group-16"
         },
         {
-          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers+extraContainers:t+extraInitContainers+1more"
+          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity=null+deployment.annotations+23more"
         },
         {
-          "$ref": "#/definitions/constrains~1group-17"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-10"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1deployment+deployment.affinity+deployment.affinity=null+deployment.annotations+28more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+deployment.extraVolumes.serviceAccountName?+8more"
+          "$ref": "#/definitions/constrains~1deployment+deployment.enabled:t+extraContainers:t+extraInitContainers+7more"
         }
       ]
     },
     "constrains/group-9": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1group-10"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride:t+3more@3"
         },
         {
-          "$ref": "#/definitions/constrains~1group-19"
-        },
-        {
-          "$ref": "#/definitions/constrains~1group-11"
-        },
-        {
-          "$ref": "#/definitions/constrains~1affinity:t+daemonset+daemonset.affinity+daemonset.affinity=null+35more@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1daemonset+daemonset.enabled:t+daemonset.extraVolumes+7more"
+          "$ref": "#/definitions/constrains~1deployment.enabled:t+extraContainers:t+extraInitContainers+4more@2"
         }
       ]
     },
@@ -13137,7 +13113,7 @@
               "$ref": "#/definitions/constrains~1hostAliases:helm-yaml-contained+hostAliases:t+hostAliases@items.hostnames+1more~1not~1:t"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
             }
           ]
         }
@@ -13346,7 +13322,7 @@
     "constrains/labels@11": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1object@4"
+          "$ref": "#/definitions/constrains~1annotations~1object@3"
         }
       },
       "required": [
@@ -13357,7 +13333,7 @@
     "constrains/labels@12": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1object"
+          "$ref": "#/definitions/constrains~1annotations~1object@4"
         }
       },
       "required": [
@@ -13368,7 +13344,7 @@
     "constrains/labels@13": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1object@2"
+          "$ref": "#/definitions/constrains~1annotations~1object"
         }
       },
       "required": [
@@ -13474,7 +13450,7 @@
     "constrains/labels@8": {
       "properties": {
         "labels": {
-          "$ref": "#/definitions/constrains~1annotations~1object@3"
+          "$ref": "#/definitions/constrains~1annotations~1object@2"
         }
       },
       "required": [
@@ -13611,6 +13587,37 @@
           "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels map is equivalent to an element of matchExpressions, whose key field is \"key\", the operator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
           "type": [
             "object",
+            "null"
+          ]
+        }
+      },
+      "type": [
+        "object",
+        "null"
+      ],
+      "x-kubernetes-map-type": "atomic"
+    },
+    "constrains/matchExpressions@items.key+matchExpressions@items.operator+2more@2": {
+      "additionalProperties": false,
+      "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
+      "properties": {
+        "matchExpressions": {
+          "description": "A list of node selector requirements by node's labels.",
+          "items": {
+            "$ref": "#/definitions/constrains~1key+operator+values"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "matchFields": {
+          "description": "A list of node selector requirements by node's fields.",
+          "items": {
+            "$ref": "#/definitions/constrains~1key+operator+values"
+          },
+          "type": [
+            "array",
             "null"
           ]
         }
@@ -14101,7 +14108,7 @@
       ],
       "type": "object"
     },
-    "constrains/nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more": {
+    "constrains/nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+23more": {
       "additionalProperties": false,
       "description": "Affinity is a group of affinity scheduling rules.",
       "properties": {
@@ -14116,18 +14123,7 @@
                 "description": "An empty preferred scheduling term matches all objects with implicit weight 0 (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).",
                 "properties": {
                   "preference": {
-                    "additionalProperties": false,
-                    "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
-                    "properties": {
-                      "matchExpressions": {
-                        "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@2"
-                      },
-                      "matchFields": {
-                        "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values"
-                      }
-                    },
-                    "type": "object",
-                    "x-kubernetes-map-type": "atomic"
+                    "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more@2"
                   },
                   "weight": {
                     "description": "Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100.",
@@ -14136,8 +14132,7 @@
                   }
                 },
                 "required": [
-                  "weight",
-                  "preference"
+                  "weight"
                 ],
                 "type": [
                   "object",
@@ -14156,21 +14151,7 @@
                 "nodeSelectorTerms": {
                   "description": "Required. A list of node selector terms. The terms are ORed.",
                   "items": {
-                    "additionalProperties": false,
-                    "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
-                    "properties": {
-                      "matchExpressions": {
-                        "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@2"
-                      },
-                      "matchFields": {
-                        "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values"
-                      }
-                    },
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "x-kubernetes-map-type": "atomic"
+                    "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more@2"
                   },
                   "type": "array"
                 }
@@ -14274,7 +14255,7 @@
               "$ref": "#/definitions/constrains~1nodeSelector:helm-yaml-contained~1object,null;nodeselector-is-a-selector"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
             }
           ]
         }
@@ -14499,7 +14480,7 @@
         {
           "properties": {
             "podAnnotations": {
-              "$ref": "#/definitions/constrains~1annotations~1object@4"
+              "$ref": "#/definitions/constrains~1annotations~1object@3"
             }
           },
           "required": [
@@ -14510,7 +14491,7 @@
         {
           "properties": {
             "podAnnotations": {
-              "$ref": "#/definitions/constrains~1annotations~1object@2"
+              "$ref": "#/definitions/constrains~1annotations~1object"
             }
           },
           "required": [
@@ -14543,7 +14524,7 @@
     "constrains/podAnnotations@3": {
       "properties": {
         "podAnnotations": {
-          "$ref": "#/definitions/constrains~1annotations~1object@3"
+          "$ref": "#/definitions/constrains~1annotations~1object@2"
         }
       },
       "required": [
@@ -14554,7 +14535,7 @@
     "constrains/podAnnotations@4": {
       "properties": {
         "podAnnotations": {
-          "$ref": "#/definitions/constrains~1annotations~1object"
+          "$ref": "#/definitions/constrains~1annotations~1object@4"
         }
       },
       "required": [
@@ -16282,7 +16263,7 @@
               "$ref": "#/definitions/constrains~1@items.effect+@items.key+@items.operator+@items.tolerationSeconds+@items.value"
             },
             {
-              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+25more~1not~1:helm-yaml-contained"
+              "$ref": "#/definitions/constrains~1affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution@items.preference.matchExpressions@items.key+24more~1not~1:helm-yaml-contained"
             }
           ]
         }
@@ -16662,7 +16643,7 @@
     },
     "values/not/keywords/pattern": {
       "not": {
-        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX][0_]*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB][0_]*[01][01_]{0,61}|[oO][0_]*[0-7][0-7_]{0,19})|[+-]_*\\._*0[0_]*|\\.0+|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/keywords/pattern@2": {
@@ -16749,9 +16730,6 @@
           }
         },
         {
-          "$ref": "#/definitions/values~1not~1keywords~1pattern"
-        },
-        {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
         },
         {
@@ -16762,6 +16740,9 @@
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+        },
+        {
+          "$ref": "#/definitions/values~1not~1keywords~1pattern"
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -16785,7 +16766,7 @@
       "type": "string"
     },
     "values/string;pattern-t-0": {
-      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
+      "pattern": "^[ \\t]*(([+-]_*)?(0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]*|[bB]_*[+-]?_*[01][01_]*|[oO]_*[0-7][0-7_]*)|[0-9][0-9_]*|([0-9][0-9_]*(\\.[0-9_]*)?|\\._*[0-9][0-9_]*)[eE]_*[+-]?_*[0-9][0-9_]*|[0-9][0-9_]*\\.[0_]*|\\._*0[0_]*|(0[0_]*)?[1-9](_*[0-9]){8,}_*\\.[0-9_]*|([0-9][0-9_]*)?\\._*((0_*){8}|(9_*){8})[0-9_]*))([ \\t]+(#.*)?)?$",
       "type": "string"
     },
     "values/string;pattern-t-1": {

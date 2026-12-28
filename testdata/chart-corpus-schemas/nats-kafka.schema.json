@@ -259,9 +259,6 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                   },
                   {
@@ -272,6 +269,9 @@
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -613,9 +613,6 @@
                     }
                   },
                   {
-                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                  },
-                  {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
                   },
                   {
@@ -626,6 +623,9 @@
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1keywords~1pattern"
                   },
                   {
                     "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -641,96 +641,6 @@
                 "type": "string"
               }
             ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1image@3"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.registry+image.registry!=false+31more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1image+image!=null+image.registry+image.registry!=false+image.registry!=null+10more@11"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "image": {
-            "additionalProperties": {},
-            "properties": {
-              "pullPolicy": {
-                "anyOf": [
-                  {
-                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
-                    "type": "null"
-                  },
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-1"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-r-n"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-no-value"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "[\\r\\n]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                      }
-                    ],
-                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
-                    "type": "string"
-                  }
-                ],
-                "description": "registry: docker.io"
-              }
-            }
           }
         }
       }
@@ -812,65 +722,6 @@
                 },
                 "items": {
                   "$ref": "#/definitions/constrains~1mountPath+mountPropagation+name+readOnly+subPath+subPathExpr"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+39more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "configPath": {
-                "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+56more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "anyOf": [
-                          {
-                            "type": "object"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1null;secretname-is-the-name"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1group-81"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1string;secretname-is-the-name"
-                          }
-                        ]
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -1022,6 +873,86 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "replicaCount": {
+            "anyOf": [
+              {
+                "description": "Number of desired pods. This is a pointer to distinguish between explicit zero and not specified. Defaults to 1.",
+                "format": "int32",
+                "type": "integer"
+              },
+              {
+                "description": "Number of desired pods. This is a pointer to distinguish between explicit zero and not specified. Defaults to 1.",
+                "format": "int32",
+                "type": "null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-0"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-r-n"
+              },
+              {
+                "$ref": "#/definitions/values~1string;pattern-no-value"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@6"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride@5"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+13more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "fullnameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1image+image.pullPolicy+image.pullPolicy!=false+image.pullPolicy!=null+1more"
@@ -1089,149 +1020,6 @@
                 ]
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@5"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@7"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride@3"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride@4"
-                      },
-                      {
-                        "not": {
-                          "$ref": "#/definitions/constrains~1fullnameOverride@3"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+3more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort:t+natskafka.monitoring.httpsPort"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+3more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@7"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride@3"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride"
-              },
-              {
-                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+11more"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "nameOverride": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
           }
         }
       }
@@ -1355,6 +1143,109 @@
                     "properties": {
                       "secret": {
                         "$ref": "#/definitions/values~1anyOf~1not~1:t+not~1object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null"
+          },
+          {
+            "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+61more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "nats": {
+                "additionalProperties": {},
+                "properties": {
+                  "credentials": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "object"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-1"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1null;secretname-is-the-name"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1group-82"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;secretname-is-the-name"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+56more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "tls": {
+                    "additionalProperties": {},
+                    "properties": {
+                      "secret": {
+                        "anyOf": [
+                          {
+                            "type": "object"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1null;secretname-is-the-name"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1group-81"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1string;secretname-is-the-name"
+                          }
+                        ]
                       }
                     }
                   }
@@ -2617,7 +2508,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                                "$ref": "#/definitions/constrains~1image.repository@11"
                                                               },
                                                               {
                                                                 "anyOf": [
@@ -2690,7 +2581,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                                "$ref": "#/definitions/constrains~1image.repository@11"
                                                               },
                                                               {
                                                                 "anyOf": [
@@ -2798,7 +2689,7 @@
                                                           {
                                                             "allOf": [
                                                               {
-                                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                                "$ref": "#/definitions/constrains~1image.repository@11"
                                                               },
                                                               {
                                                                 "anyOf": [
@@ -2928,7 +2819,7 @@
                                           {
                                             "allOf": [
                                               {
-                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                "$ref": "#/definitions/constrains~1image.repository@11"
                                               },
                                               {
                                                 "anyOf": [
@@ -3166,7 +3057,7 @@
                                           {
                                             "allOf": [
                                               {
-                                                "$ref": "#/definitions/constrains~1image.repository@10"
+                                                "$ref": "#/definitions/constrains~1image.repository@11"
                                               },
                                               {
                                                 "anyOf": [
@@ -4589,44 +4480,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@6"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride@5"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.create:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1serviceAccount.name:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+13more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "fullnameOverride": {
-            "$ref": "#/definitions/values~1anyOf~1not~1:t+null;serviceaccountname-is-the-name+object+string;pattern-no-value+6more"
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "anyOf": [
           {
             "allOf": [
@@ -4755,6 +4608,82 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+45more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "monitoring": {
+                "additionalProperties": {},
+                "properties": {
+                  "httpPort": {
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-t-0"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-r-n"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1string;pattern-no-value"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
+                      },
+                      {
+                        "oneOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string;pattern-t-1"
+                              },
+                              {
+                                "$ref": "#/definitions/values~1string"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "allOf": [
           {
             "$ref": "#/definitions/constrains~1natskafka.additionalVolumes"
@@ -4790,128 +4719,6 @@
                       "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more"
                     }
                   ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+7more"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "replicaCount": {
-            "anyOf": [
-              {
-                "description": "Number of desired pods. This is a pointer to distinguish between explicit zero and not specified. Defaults to 1.",
-                "format": "int32",
-                "type": "integer"
-              },
-              {
-                "description": "Number of desired pods. This is a pointer to distinguish between explicit zero and not specified. Defaults to 1.",
-                "format": "int32",
-                "type": "null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-r-n"
-              },
-              {
-                "$ref": "#/definitions/values~1string;pattern-no-value"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "anyOf": [
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1natskafka+natskafka.monitoring+natskafka.monitoring.httpPort+4more@2"
-              },
-              {
-                "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+45more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "monitoring": {
-                "additionalProperties": {},
-                "properties": {
-                  "httpPort": {
-                    "anyOf": [
-                      {
-                        "type": "object"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-r-n"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1string;pattern-no-value"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1create:t~1not~1:t"
-                      },
-                      {
-                        "oneOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "type": "object"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-1"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string"
-                              }
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-0"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
                 }
               }
             }
@@ -4960,68 +4767,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1natskafka.nats.credentials+natskafka.nats.credentials!=null"
-          },
-          {
-            "$ref": "#/definitions/constrains~1natskafka.nats.credentials:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+61more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "natskafka": {
-            "additionalProperties": {},
-            "properties": {
-              "nats": {
-                "additionalProperties": {},
-                "properties": {
-                  "credentials": {
-                    "additionalProperties": {},
-                    "properties": {
-                      "secret": {
-                        "additionalProperties": {},
-                        "properties": {
-                          "name": {
-                            "anyOf": [
-                              {
-                                "type": "object"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;pattern-t-1"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1null;secretname-is-the-name"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1group-82"
-                              },
-                              {
-                                "$ref": "#/definitions/values~1string;secretname-is-the-name"
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+50more"
       },
       "then": {
@@ -5050,18 +4795,7 @@
                               "description": "An empty preferred scheduling term matches all objects with implicit weight 0 (i.e. it's a no-op). A null preferred scheduling term matches no objects (i.e. is also a no-op).",
                               "properties": {
                                 "preference": {
-                                  "additionalProperties": false,
-                                  "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
-                                  "properties": {
-                                    "matchExpressions": {
-                                      "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@2"
-                                    },
-                                    "matchFields": {
-                                      "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values"
-                                    }
-                                  },
-                                  "type": "object",
-                                  "x-kubernetes-map-type": "atomic"
+                                  "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more@2"
                                 },
                                 "weight": {
                                   "description": "Weight associated with matching the corresponding nodeSelectorTerm, in the range 1-100.",
@@ -5070,8 +4804,7 @@
                                 }
                               },
                               "required": [
-                                "weight",
-                                "preference"
+                                "weight"
                               ],
                               "type": [
                                 "object",
@@ -5090,21 +4823,7 @@
                               "nodeSelectorTerms": {
                                 "description": "Required. A list of node selector terms. The terms are ORed.",
                                 "items": {
-                                  "additionalProperties": false,
-                                  "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
-                                  "properties": {
-                                    "matchExpressions": {
-                                      "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values@2"
-                                    },
-                                    "matchFields": {
-                                      "$ref": "#/definitions/constrains~1@items.key+@items.operator+@items.values"
-                                    }
-                                  },
-                                  "type": [
-                                    "object",
-                                    "null"
-                                  ],
-                                  "x-kubernetes-map-type": "atomic"
+                                  "$ref": "#/definitions/constrains~1matchExpressions@items.key+matchExpressions@items.operator+2more@2"
                                 },
                                 "type": "array"
                               }
@@ -5196,6 +4915,239 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1image@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.registry+image.registry!=false+31more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1image+image!=null+image.registry+image.registry!=false+image.registry!=null+10more@11"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "image": {
+            "additionalProperties": {},
+            "properties": {
+              "pullPolicy": {
+                "anyOf": [
+                  {
+                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
+                    "type": "null"
+                  },
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-1"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-r-n"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-no-value"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "[\\r\\n]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@6"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@7"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      }
+                    ],
+                    "description": "Image pull policy. One of Always, Never, IfNotPresent. Defaults to Always if :latest tag is specified, or IfNotPresent otherwise. Cannot be updated. More info: https://kubernetes.io/docs/concepts/containers/images#updating-images",
+                    "type": "string"
+                  }
+                ],
+                "description": "registry: docker.io"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@5"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@7"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride@3"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride@4"
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1fullnameOverride@3"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1nameOverride:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride:t@2"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+3more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1natskafka.monitoring.httpPort:t+natskafka.monitoring.httpsPort"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+3more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@7"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@3"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride"
+              },
+              {
+                "$ref": "#/definitions/constrains~1nameOverride+nameOverride:t@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride!=false+2more@2"
+              },
+              {
+                "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride!=false+nameOverride!=null+11more"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "nameOverride": {
+            "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
           }
         }
       }
@@ -5380,6 +5332,24 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/constrains~1fullnameOverride+image+image!=null+image.pullPolicy+image.pullPolicy!=false+39more"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "natskafka": {
+            "additionalProperties": {},
+            "properties": {
+              "configPath": {
+                "$ref": "#/definitions/values~1anyOf~1not~1:t+null+object+string+string;pattern-no-value+string;pattern-r-n+4more"
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "definitions": {
@@ -5387,26 +5357,6 @@
       "description": "items if unspecified, each key-value pair in the Data field of the referenced ConfigMap will be projected into the volume as a file whose name is the key and content is the value. If specified, the listed keys will be projected into the specified paths, and unlisted keys will not be present. If a key is specified which is not present in the ConfigMap, the volume setup will error unless it is marked optional. Paths must be relative and may not contain the '..' path or start with '..'.",
       "items": {
         "$ref": "#/definitions/constrains~1key+mode+path"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "constrains/@items.key+@items.operator+@items.values": {
-      "description": "A list of node selector requirements by node's fields.",
-      "items": {
-        "$ref": "#/definitions/constrains~1key+operator+values"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "constrains/@items.key+@items.operator+@items.values@2": {
-      "description": "A list of node selector requirements by node's labels.",
-      "items": {
-        "$ref": "#/definitions/constrains~1key+operator+values"
       },
       "type": [
         "array",
@@ -6402,7 +6352,10 @@
                 "lun": {
                   "description": "lun represents iSCSI Target Lun number.",
                   "format": "int32",
-                  "type": "integer"
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "portals": {
                   "description": "portals is the iSCSI Target Portal List. The portal is either an IP or ip_addr:port if the port is other than default (typically TCP ports 860 and 3260).",
@@ -6434,8 +6387,7 @@
               },
               "required": [
                 "targetPortal",
-                "iqn",
-                "lun"
+                "iqn"
               ],
               "type": [
                 "object",
@@ -6865,15 +6817,7 @@
                   "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more~1boolean,null;readonly-defaults-to-false"
                 },
                 "secretRef": {
-                  "additionalProperties": false,
-                  "description": "LocalObjectReference contains enough information to let you locate the referenced object inside the same namespace.",
-                  "properties": {
-                    "name": {
-                      "$ref": "#/definitions/constrains~1awsElasticBlockStore.fsType+awsElasticBlockStore.partition+185more~1string,null;name-of-the-referent"
-                    }
-                  },
-                  "type": "object",
-                  "x-kubernetes-map-type": "atomic"
+                  "$ref": "#/definitions/constrains~1name"
                 },
                 "sslEnabled": {
                   "description": "sslEnabled Flag enable/disable SSL communication with Gateway, default false",
@@ -6910,8 +6854,7 @@
               },
               "required": [
                 "gateway",
-                "system",
-                "secretRef"
+                "system"
               ],
               "type": [
                 "object",
@@ -8487,7 +8430,7 @@
     "constrains/group-11": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@15"
+          "$ref": "#/definitions/constrains~1image.repository@9"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@40"
@@ -8520,7 +8463,7 @@
     "constrains/group-14": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@13"
+          "$ref": "#/definitions/constrains~1image.repository@14"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@23"
@@ -8610,7 +8553,7 @@
     "constrains/group-22": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@10"
+          "$ref": "#/definitions/constrains~1image.repository@11"
         },
         {
           "$ref": "#/definitions/constrains~1group-78"
@@ -8722,6 +8665,9 @@
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@24"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.repository@25"
         }
       ]
     },
@@ -9001,7 +8947,7 @@
           "$ref": "#/definitions/constrains~1image.repository@8"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@12"
         }
       ]
     },
@@ -9090,13 +9036,13 @@
     "constrains/group-60": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@13"
+        },
+        {
+          "$ref": "#/definitions/constrains~1image.repository@15"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@14"
-        },
-        {
-          "$ref": "#/definitions/constrains~1image.repository@13"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@23"
@@ -9106,10 +9052,10 @@
     "constrains/group-61": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@13"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@14"
+          "$ref": "#/definitions/constrains~1image.repository@15"
         }
       ]
     },
@@ -9129,7 +9075,7 @@
           "$ref": "#/definitions/constrains~1image.repository@8"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@12"
         },
         {
           "$ref": "#/definitions/constrains~1image+image.repository@4"
@@ -9188,10 +9134,10 @@
     "constrains/group-68": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@12"
+          "$ref": "#/definitions/constrains~1image.repository@13"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@14"
+          "$ref": "#/definitions/constrains~1image.repository@15"
         },
         {
           "$ref": "#/definitions/constrains~1image+image.repository@8"
@@ -9227,7 +9173,7 @@
           "$ref": "#/definitions/constrains~1image.repository@8"
         },
         {
-          "$ref": "#/definitions/constrains~1image.repository@11"
+          "$ref": "#/definitions/constrains~1image.repository@12"
         }
       ]
     },
@@ -9300,7 +9246,7 @@
     "constrains/group-77": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1image.repository@10"
+          "$ref": "#/definitions/constrains~1image.repository@11"
         },
         {
           "$ref": "#/definitions/constrains~1image.repository@3"
@@ -10412,7 +10358,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -10505,7 +10451,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -10592,7 +10538,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -10715,7 +10661,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@10"
+                              "$ref": "#/definitions/constrains~1image.repository@11"
                             },
                             {
                               "anyOf": [
@@ -10952,7 +10898,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@10"
+                              "$ref": "#/definitions/constrains~1image.repository@11"
                             },
                             {
                               "anyOf": [
@@ -11448,7 +11394,7 @@
                         {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/constrains~1image.repository@10"
+                              "$ref": "#/definitions/constrains~1image.repository@11"
                             },
                             {
                               "anyOf": [
@@ -11664,7 +11610,7 @@
                                       "$ref": "#/definitions/constrains~1image.repository@48"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1image.repository@12"
+                                      "$ref": "#/definitions/constrains~1image.repository@13"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1group-52"
@@ -11738,7 +11684,7 @@
                                       "$ref": "#/definitions/constrains~1image.repository@48"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1image.repository@12"
+                                      "$ref": "#/definitions/constrains~1image.repository@13"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1group-45"
@@ -11796,7 +11742,7 @@
                                       "$ref": "#/definitions/constrains~1image.repository@48"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1image.repository@12"
+                                      "$ref": "#/definitions/constrains~1image.repository@13"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1group-53"
@@ -11889,7 +11835,7 @@
                                       "$ref": "#/definitions/constrains~1image.repository@48"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1image.repository@12"
+                                      "$ref": "#/definitions/constrains~1image.repository@13"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1group-55"
@@ -11941,7 +11887,7 @@
                                       "$ref": "#/definitions/constrains~1image.repository@48"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1image.repository@12"
+                                      "$ref": "#/definitions/constrains~1image.repository@13"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1group-69"
@@ -11970,7 +11916,7 @@
                                       "$ref": "#/definitions/constrains~1image.repository@48"
                                     },
                                     {
-                                      "$ref": "#/definitions/constrains~1image.repository@12"
+                                      "$ref": "#/definitions/constrains~1image.repository@13"
                                     },
                                     {
                                       "$ref": "#/definitions/constrains~1group-70"
@@ -12497,7 +12443,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -12739,7 +12685,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "anyOf": [
@@ -12874,7 +12820,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -12929,7 +12875,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -14037,7 +13983,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@10"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@30"
@@ -14050,7 +13996,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@10"
                     },
                     {
                       "$ref": "#/definitions/constrains~1group-36"
@@ -14063,7 +14009,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@10"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@18"
@@ -14079,7 +14025,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@10"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@33"
@@ -14095,7 +14041,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@9"
+                      "$ref": "#/definitions/constrains~1image.repository@10"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@18"
@@ -14172,7 +14118,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@11"
                                             },
                                             {
                                               "anyOf": [
@@ -14266,7 +14212,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@11"
                                             },
                                             {
                                               "anyOf": [
@@ -14355,7 +14301,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -14442,7 +14388,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -14601,7 +14547,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "anyOf": [
@@ -15311,7 +15257,7 @@
                   "$ref": "#/definitions/constrains~1image"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@3"
@@ -15352,7 +15298,7 @@
                   "$ref": "#/definitions/constrains~1image"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository+image.repository!=null@2"
@@ -15377,7 +15323,7 @@
                   "$ref": "#/definitions/constrains~1image"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image+image.repository@7"
@@ -15387,7 +15333,7 @@
             {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
                 },
                 {
                   "$ref": "#/definitions/constrains~1group-35"
@@ -15403,7 +15349,7 @@
                   "$ref": "#/definitions/constrains~1image.repository@49"
                 },
                 {
-                  "$ref": "#/definitions/constrains~1image.repository@10"
+                  "$ref": "#/definitions/constrains~1image.repository@11"
                 },
                 {
                   "$ref": "#/definitions/constrains~1image.repository@4"
@@ -15465,9 +15411,6 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1group-30"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1image.repository@25"
                 }
               ]
             },
@@ -15481,9 +15424,6 @@
                 },
                 {
                   "$ref": "#/definitions/constrains~1group-30"
-                },
-                {
-                  "$ref": "#/definitions/constrains~1image.repository@25"
                 }
               ]
             }
@@ -15546,7 +15486,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@11"
                                             },
                                             {
                                               "anyOf": [
@@ -15640,7 +15580,7 @@
                                         {
                                           "allOf": [
                                             {
-                                              "$ref": "#/definitions/constrains~1image.repository@10"
+                                              "$ref": "#/definitions/constrains~1image.repository@11"
                                             },
                                             {
                                               "anyOf": [
@@ -16432,7 +16372,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -16515,7 +16455,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -16602,7 +16542,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -18335,7 +18275,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@13"
+              "$ref": "#/definitions/constrains~1image.repository@14"
             },
             {
               "$ref": "#/definitions/constrains~1group-1"
@@ -18367,7 +18307,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@13"
+              "$ref": "#/definitions/constrains~1image.repository@14"
             },
             {
               "$ref": "#/definitions/constrains~1group-7"
@@ -18383,7 +18323,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@13"
+              "$ref": "#/definitions/constrains~1image.repository@14"
             },
             {
               "$ref": "#/definitions/constrains~1group-16"
@@ -18420,7 +18360,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=null@4"
@@ -18503,7 +18443,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -18583,7 +18523,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -18934,7 +18874,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "anyOf": [
@@ -21120,7 +21060,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@47"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21160,7 +21100,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@48"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21200,7 +21140,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@27"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21237,7 +21177,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21287,7 +21227,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21353,7 +21293,7 @@
                       "$ref": "#/definitions/constrains~1image.repository@46"
                     },
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "$ref": "#/definitions/constrains~1image.repository@2"
@@ -21390,7 +21330,7 @@
                 {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/constrains~1image.repository@10"
+                      "$ref": "#/definitions/constrains~1image.repository@11"
                     },
                     {
                       "anyOf": [
@@ -21544,7 +21484,7 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1image.repository@10"
+              "$ref": "#/definitions/constrains~1image.repository@11"
             },
             {
               "$ref": "#/definitions/constrains~1image+image.repository+image.repository!=null@4"
@@ -22449,32 +22389,32 @@
     },
     "constrains/image.repository@10": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@52"
+        "$ref": "#/definitions/constrains~1image.repository@35"
       }
     },
     "constrains/image.repository@11": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@28"
+        "$ref": "#/definitions/constrains~1image.repository@52"
       }
     },
     "constrains/image.repository@12": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@47"
+        "$ref": "#/definitions/constrains~1image.repository@28"
       }
     },
     "constrains/image.repository@13": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@29"
+        "$ref": "#/definitions/constrains~1image.repository@47"
       }
     },
     "constrains/image.repository@14": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@48"
+        "$ref": "#/definitions/constrains~1image.repository@29"
       }
     },
     "constrains/image.repository@15": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@23"
+        "$ref": "#/definitions/constrains~1image.repository@48"
       }
     },
     "constrains/image.repository@16": {
@@ -23186,7 +23126,7 @@
     },
     "constrains/image.repository@9": {
       "not": {
-        "$ref": "#/definitions/constrains~1image.repository@35"
+        "$ref": "#/definitions/constrains~1image.repository@23"
       }
     },
     "constrains/image.tag": {
@@ -23682,6 +23622,37 @@
           "description": "matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels map is equivalent to an element of matchExpressions, whose key field is \"key\", the operator is \"In\", and the values array contains only \"value\". The requirements are ANDed.",
           "type": [
             "object",
+            "null"
+          ]
+        }
+      },
+      "type": [
+        "object",
+        "null"
+      ],
+      "x-kubernetes-map-type": "atomic"
+    },
+    "constrains/matchExpressions@items.key+matchExpressions@items.operator+2more@2": {
+      "additionalProperties": false,
+      "description": "A null or empty node selector term matches no objects. The requirements of them are ANDed. The TopologySelectorTerm type implements a subset of the NodeSelectorTerm.",
+      "properties": {
+        "matchExpressions": {
+          "description": "A list of node selector requirements by node's labels.",
+          "items": {
+            "$ref": "#/definitions/constrains~1key+operator+values"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "matchFields": {
+          "description": "A list of node selector requirements by node's fields.",
+          "items": {
+            "$ref": "#/definitions/constrains~1key+operator+values"
+          },
+          "type": [
+            "array",
             "null"
           ]
         }
@@ -26894,10 +26865,10 @@
           "type": "integer"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-0"
+          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
         },
         {
-          "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+          "$ref": "#/definitions/values~1string;pattern-t-0"
         },
         {
           "$ref": "#/definitions/values~1string;pattern-r-n"
@@ -27011,9 +26982,6 @@
               }
             },
             {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern"
-            },
-            {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
             },
             {
@@ -27024,6 +26992,9 @@
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -27078,9 +27049,6 @@
               }
             },
             {
-              "$ref": "#/definitions/values~1not~1keywords~1pattern"
-            },
-            {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
             },
             {
@@ -27091,6 +27059,9 @@
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+            },
+            {
+              "$ref": "#/definitions/values~1not~1keywords~1pattern"
             },
             {
               "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -27117,7 +27088,7 @@
     },
     "values/not/keywords/pattern": {
       "not": {
-        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
+        "pattern": "^[ \\t]*(([+-]_*)?0_*([xX][0_]*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB][0_]*[01][01_]{0,61}|[oO][0_]*[0-7][0-7_]{0,19})|[+-]_*\\._*0[0_]*|\\.0+|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$"
       }
     },
     "values/not/keywords/pattern@2": {
@@ -27181,9 +27152,6 @@
           }
         },
         {
-          "$ref": "#/definitions/values~1not~1keywords~1pattern"
-        },
-        {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
         },
         {
@@ -27194,6 +27162,9 @@
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+        },
+        {
+          "$ref": "#/definitions/values~1not~1keywords~1pattern"
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
@@ -27216,7 +27187,7 @@
       "type": "string"
     },
     "values/string;pattern-t-0": {
-      "pattern": "^[ \\t]*(([+-]_*)?0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]{0,14}|[bB]_*[01][01_]{0,61}|[oO]_*[0-7][0-7_]{0,19})|([+-]_*)?[0-9][0-9_]{0,50}(\\.[0_]{0,50}|(\\.[0-9_]{0,50})?[eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\\._*[0-9][0-9_]{0,50}[eE]_*[+-]?[0_]*([0-9]_*){1,2}|\\.[0-9]{1,50}[eE][+-]?[0-9]{1,2})([ \\t]+(#.*)?)?$",
+      "pattern": "^[ \\t]*(([+-]_*)?(0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]*|[bB]_*[+-]?_*[01][01_]*|[oO]_*[0-7][0-7_]*)|[0-9][0-9_]*|([0-9][0-9_]*(\\.[0-9_]*)?|\\._*[0-9][0-9_]*)[eE]_*[+-]?_*[0-9][0-9_]*|[0-9][0-9_]*\\.[0_]*|\\._*0[0_]*|(0[0_]*)?[1-9](_*[0-9]){8,}_*\\.[0-9_]*|([0-9][0-9_]*)?\\._*((0_*){8}|(9_*){8})[0-9_]*))([ \\t]+(#.*)?)?$",
       "type": "string"
     },
     "values/string;pattern-t-1": {
@@ -27243,9 +27214,6 @@
           }
         },
         {
-          "$ref": "#/definitions/values~1not~1keywords~1pattern"
-        },
-        {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
         },
         {
@@ -27256,6 +27224,9 @@
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+        },
+        {
+          "$ref": "#/definitions/values~1not~1keywords~1pattern"
         },
         {
           "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
