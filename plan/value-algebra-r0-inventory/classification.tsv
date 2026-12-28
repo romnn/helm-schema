@@ -765,6 +765,10 @@ field:value/operations.rs:MergeCall.sources	D	Borrowed source slice for recursiv
 field:value/operations.rs:ReachContext.guard	D	borrowed path guard threaded through reachability traversal	derived from the canonical active path	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:ReachContext.state	D	borrowed interpreter state threaded through reachability traversal	derived from the executing interpreter state	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:ReachPending.items	D	pending values and object references for a reachability walk	query-local reachability worklist	keep		oncall CPU lane source audit	
+variant:value/operations.rs:ReachItem::Aliases	D	reference set queued for reachability expansion	query-local reachability worklist	keep		q-2-object-references review, 2026-12-27	""
+field:value/operations.rs:ReachPending.aliases	D	next unseen object of each queued reference set	query-local reachability worklist	keep		q-2-object-references review, 2026-12-27	""
+field:value/operations.rs:ReachPending.inputs	D	input prefixes pending in the reachability walk	query-local reachability worklist	keep		q-2-object-references review, 2026-12-27	""
+field:value/operations.rs:AliasCursor.set	D	shared reference set a cursor reads and keeps alive	query-local reachability worklist	keep		q-2-object-references review, 2026-12-27	""
 field:value/operations.rs:Reached.inputs	D	input subtree prefixes found by the alias query	derived from the canonical reachable value and heap	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:Reached.undecided	G	unresolved decisions in the reachable-alias query	frozen decisions selecting references reached by the query	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/operations.rs:TransferInput.arguments	V	canonical runtime value/control owner TransferInput.arguments	private canonical Value/Flow/frame/invocation data	keep		R3b construction root audit, 2026-10-26	
@@ -895,6 +899,10 @@ field:value/text_actions.rs:ActionContents.query	K	borrowed bounded text query	t
 field:value/text_actions.rs:ActionContents.live_heap	K	live heap version for shallow-copy write checks	shared JSON fold checks mutations against the live heap when traversing shallow copies	keep		reclose-batch-2 shallow-copy soundness, 2026-12-07	""
 field:value/text_actions.rs:Query.inputs	K	borrowed canonical input-object index	bounded text query borrows the authoritative arena index	keep		text transfer ownership audit, 2026-11-02	""
 field:value/text_actions.rs:Query.objects	K	per-heap-version object truth memo	bounded text query	keep		validity-s1	
+field:value/text_actions.rs:Query.compared_reaches	K	per-heap-pair reachability comparison memo with its price	bounded text query	keep		q-2-object-references review, 2026-12-27	""
+field:value/text_actions.rs:ReachComparison.initial	K	objects and inputs a heap comparison starts from	key of the bounded text query memo	keep		q-2-object-references review, 2026-12-27	""
+field:value/text_actions.rs:ReachComparison.live	K	later heap version of a comparison	key of the bounded text query memo	keep		q-2-object-references review, 2026-12-27	""
+field:value/text_actions.rs:ReachComparison.old	K	earlier heap version of a comparison	key of the bounded text query memo	keep		q-2-object-references review, 2026-12-27	""
 field:value/text_actions.rs:Query.strings	K	per-node-and-heap text shape memo	bounded text query	keep		reclose-965-v2	
 field:value/text_actions.rs:TextShape.brace	D	derived text brace query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
 field:value/text_actions.rs:TextShape.empty	D	derived text empty query	ephemeral bounded query over canonical frozen values; never retained by execution	keep		template action query ownership audit, 2026-11-01	""
