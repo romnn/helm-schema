@@ -689,25 +689,17 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             }
             match value.node.as_ref() {
                 ValueNode::Select { decision, yes, no } => {
-                    if decision.coverage != super::Coverage::Exact
-                        || decision.when_true.contains_approximation()
-                        || decision.when_false.contains_approximation()
-                    {
-                        return Vec::new();
+                    let Some([when_true, when_false]) = decision.certified_guards() else {
+                        continue;
+                    };
+                    for (value, guard) in [(no, when_false), (yes, when_true)] {
+                        pending.push(RawFormatArm {
+                            condition: self
+                                .predicates
+                                .normalize(Predicate::all(vec![condition.clone(), guard.clone()])),
+                            value,
+                        });
                     }
-                    pending.push(RawFormatArm {
-                        condition: self.predicates.normalize(Predicate::all(vec![
-                            condition.clone(),
-                            decision.when_false.clone(),
-                        ])),
-                        value: no,
-                    });
-                    pending.push(RawFormatArm {
-                        condition: self
-                            .predicates
-                            .normalize(Predicate::all(vec![condition, decision.when_true.clone()])),
-                        value: yes,
-                    });
                 }
                 ValueNode::Leaf(Leaf { datum, origin }) => {
                     if remaining == 0 {

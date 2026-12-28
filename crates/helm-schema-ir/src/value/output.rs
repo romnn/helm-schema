@@ -931,30 +931,24 @@ fn collect_scalar_projection(
     }
     match value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
-            if decision.coverage != super::Coverage::Exact
-                || decision.when_true.contains_approximation()
-                || decision.when_false.contains_approximation()
-            {
+            let Some([when_true, when_false]) = decision.certified_guards() else {
                 return false;
-            }
+            };
             let yes_complete = collect_scalar_projection(
                 yes,
-                memo.normalize(Predicate::all(vec![
-                    condition.clone(),
-                    decision.when_true.clone(),
-                ])),
+                memo.normalize(Predicate::all(vec![condition.clone(), when_true.clone()])),
                 arms,
                 remaining,
                 memo,
             );
             let no_complete = collect_scalar_projection(
                 no,
-                memo.normalize(Predicate::all(vec![condition, decision.when_false.clone()])),
+                memo.normalize(Predicate::all(vec![condition, when_false.clone()])),
                 arms,
                 remaining,
                 memo,
             );
-            yes_complete && no_complete
+            decision.coverage == super::Coverage::Exact && yes_complete && no_complete
         }
         ValueNode::Leaf(Leaf { datum, origin }) => {
             if *remaining == 0 {
