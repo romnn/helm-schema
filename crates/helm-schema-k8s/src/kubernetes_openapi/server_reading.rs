@@ -10,6 +10,10 @@
 //! Only `-standalone-strict` spells out both. Reading every document by them makes a version
 //! name a Kubernetes release, whichever flavour's directory holds the document.
 //!
+//! For verified Kubernetes releases (`1.28` through `1.35`), selected required properties whose
+//! decoded zero is unconditionally accepted or filled by server defaults are relaxed before
+//! nullability is decided.
+//!
 //! No flavour gets the first rule right for an int-or-string or a quantity: null matches both
 //! alternatives of the `oneOf` or neither, so every place refuses it. The server decodes null
 //! there as zero (`Quantity.UnmarshalJSON`, `IntOrString.UnmarshalJSON`) or, behind a pointer, as
@@ -50,7 +54,7 @@ pub(crate) fn read_as_api_server(mut document: Value, target: Option<(u32, u32)>
     };
     require_sizes(&mut document);
     let mut required = BTreeSet::new();
-    read_subschemas(&mut document, &mut required, service_pattern);
+    read_subschemas(&mut document, &mut required, service_pattern, target, None);
     if let Some(Value::Object(definitions)) = document.get_mut("definitions") {
         if let Some(pattern) = service_pattern
             && let Some(mut metadata) = definitions.get(METADATA).cloned()
@@ -58,8 +62,14 @@ pub(crate) fn read_as_api_server(mut document: Value, target: Option<(u32, u32)>
             constrain_service_name(&mut metadata, pattern);
             definitions.insert(format!("{METADATA}{SERVICE_SUFFIX}"), metadata);
         }
-        for definition in definitions.values_mut() {
-            read_subschemas(definition, &mut required, service_pattern);
+        for (name, definition) in &mut *definitions {
+            read_subschemas(
+                definition,
+                &mut required,
+                service_pattern,
+                target,
+                definition_type(name),
+            );
         }
         let mut copies = Vec::new();
         for name in required {
@@ -106,6 +116,162 @@ fn service_name(resource: &mut Value, pattern: &str) {
         reference.push_str(SERVICE_SUFFIX);
     } else {
         constrain_service_name(metadata, pattern);
+    }
+}
+
+/// Strips the built-in Kubernetes package prefix from a catalog definition name.
+fn definition_type(name: &str) -> Option<&str> {
+    name.strip_prefix("io.k8s.api.")
+        .or_else(|| name.strip_prefix("io.k8s.apiextensions-apiserver.pkg.apis."))
+}
+
+/// Identifies a built-in resource declaration in an inline schema so the same walk can follow
+/// its fields to types with an accepted zero or server default.
+fn resource_type(document: &Value) -> Option<&'static str> {
+    let [gvk] = document
+        .get("x-kubernetes-group-version-kind")?
+        .as_array()?
+        .as_slice()
+    else {
+        return None;
+    };
+    if gvk.get("version")? != "v1" {
+        return None;
+    }
+    Some(
+        match (gvk.get("group")?.as_str()?, gvk.get("kind")?.as_str()?) {
+            ("", "Pod") => "core.v1.Pod",
+            ("", "PodTemplate") => "core.v1.PodTemplate",
+            ("", "ReplicationController") => "core.v1.ReplicationController",
+            ("", "LimitRange") => "core.v1.LimitRange",
+            ("", "PersistentVolume") => "core.v1.PersistentVolume",
+            ("apps", "Deployment") => "apps.v1.Deployment",
+            ("apps", "DaemonSet") => "apps.v1.DaemonSet",
+            ("apps", "ReplicaSet") => "apps.v1.ReplicaSet",
+            ("apps", "StatefulSet") => "apps.v1.StatefulSet",
+            ("apps", "ControllerRevision") => "apps.v1.ControllerRevision",
+            ("batch", "Job") => "batch.v1.Job",
+            ("batch", "CronJob") => "batch.v1.CronJob",
+            ("discovery.k8s.io", "EndpointSlice") => "discovery.v1.EndpointSlice",
+            ("networking.k8s.io", "NetworkPolicy") => "networking.v1.NetworkPolicy",
+            ("rbac.authorization.k8s.io", "RoleBinding") => "rbac.v1.RoleBinding",
+            ("rbac.authorization.k8s.io", "ClusterRoleBinding") => "rbac.v1.ClusterRoleBinding",
+            ("storage.k8s.io", "CSIDriver") => "storage.v1.CSIDriver",
+            ("storage.k8s.io", "CSINode") => "storage.v1.CSINode",
+            ("storage.k8s.io", "VolumeAttachment") => "storage.v1.VolumeAttachment",
+            ("apiextensions.k8s.io", "CustomResourceDefinition") => {
+                "apiextensions.v1.CustomResourceDefinition"
+            }
+            _ => return None,
+        },
+    )
+}
+
+/// Maps a known enclosing type and property name to the child type, or element type for a list.
+fn field_type(owner: &str, field: &str) -> Option<&'static str> {
+    Some(match (owner, field) {
+        ("core.v1.Pod" | "core.v1.PodTemplateSpec", "spec") => "core.v1.PodSpec",
+        ("core.v1.ReplicationController", "spec") => "core.v1.ReplicationControllerSpec",
+        ("core.v1.LimitRange", "spec") => "core.v1.LimitRangeSpec",
+        ("core.v1.PersistentVolume", "spec")
+        | ("storage.v1.VolumeAttachmentSource", "inlineVolumeSpec") => {
+            "core.v1.PersistentVolumeSpec"
+        }
+        ("core.v1.PersistentVolumeSpec", "iscsi") => "core.v1.ISCSIPersistentVolumeSource",
+        ("core.v1.PersistentVolumeSpec", "scaleIO") => "core.v1.ScaleIOPersistentVolumeSource",
+        ("apps.v1.Deployment", "spec") => "apps.v1.DeploymentSpec",
+        ("apps.v1.DaemonSet", "spec") => "apps.v1.DaemonSetSpec",
+        ("apps.v1.ReplicaSet", "spec") => "apps.v1.ReplicaSetSpec",
+        ("apps.v1.StatefulSet", "spec") => "apps.v1.StatefulSetSpec",
+        ("batch.v1.CronJob", "spec") => "batch.v1.CronJobSpec",
+        ("batch.v1.CronJobSpec", "jobTemplate") => "batch.v1.JobTemplateSpec",
+        ("batch.v1.Job" | "batch.v1.JobTemplateSpec", "spec") => "batch.v1.JobSpec",
+        ("batch.v1.JobSpec", "podFailurePolicy") => "batch.v1.PodFailurePolicy",
+        (
+            "core.v1.PodTemplate"
+            | "core.v1.ReplicationControllerSpec"
+            | "apps.v1.DeploymentSpec"
+            | "apps.v1.DaemonSetSpec"
+            | "apps.v1.ReplicaSetSpec"
+            | "apps.v1.StatefulSetSpec"
+            | "batch.v1.JobSpec",
+            "template",
+        ) => "core.v1.PodTemplateSpec",
+        ("core.v1.PodSpec", "securityContext") => "core.v1.PodSecurityContext",
+        ("core.v1.PodSecurityContext", "sysctls") => "core.v1.Sysctl",
+        ("core.v1.PodSpec", "volumes") => "core.v1.Volume",
+        ("core.v1.Volume", "iscsi") => "core.v1.ISCSIVolumeSource",
+        ("core.v1.Volume", "scaleIO") => "core.v1.ScaleIOVolumeSource",
+        ("core.v1.PodSpec", "affinity") => "core.v1.Affinity",
+        ("core.v1.Affinity", "nodeAffinity") => "core.v1.NodeAffinity",
+        ("core.v1.NodeAffinity", "preferredDuringSchedulingIgnoredDuringExecution") => {
+            "core.v1.PreferredSchedulingTerm"
+        }
+        ("core.v1.PodSpec", "containers" | "initContainers") => "core.v1.Container",
+        ("core.v1.PodSpec", "ephemeralContainers") => "core.v1.EphemeralContainer",
+        (
+            "core.v1.Container" | "core.v1.EphemeralContainer",
+            "livenessProbe" | "readinessProbe" | "startupProbe",
+        ) => "core.v1.Probe",
+        ("core.v1.Container" | "core.v1.EphemeralContainer", "lifecycle") => "core.v1.Lifecycle",
+        ("core.v1.Lifecycle", "preStop" | "postStart") => "core.v1.LifecycleHandler",
+        ("core.v1.Probe" | "core.v1.LifecycleHandler", "httpGet") => "core.v1.HTTPGetAction",
+        ("core.v1.HTTPGetAction", "httpHeaders") => "core.v1.HTTPHeader",
+        ("networking.v1.NetworkPolicy", "spec") => "networking.v1.NetworkPolicySpec",
+        ("rbac.v1.RoleBinding" | "rbac.v1.ClusterRoleBinding", "roleRef") => "rbac.v1.RoleRef",
+        ("storage.v1.CSINode", "spec") => "storage.v1.CSINodeSpec",
+        ("storage.v1.VolumeAttachment", "spec") => "storage.v1.VolumeAttachmentSpec",
+        ("storage.v1.VolumeAttachmentSpec", "source") => "storage.v1.VolumeAttachmentSource",
+        ("apiextensions.v1.CustomResourceDefinition", "spec") => {
+            "apiextensions.v1.CustomResourceDefinitionSpec"
+        }
+        ("apiextensions.v1.CustomResourceDefinitionSpec", "versions") => {
+            "apiextensions.v1.CustomResourceDefinitionVersion"
+        }
+        _ => return None,
+    })
+}
+
+/// Returns the required property whose zero value Kubernetes 1.28 through 1.35 unconditionally
+/// accepts or fills by defaulting whenever the enclosing object is otherwise valid.
+fn valid_zero_field(owner: &str, target: Option<(u32, u32)>) -> Option<&'static str> {
+    if !matches!(target, Some((1, 28..=35))) {
+        return None;
+    }
+    Some(match owner {
+        "core.v1.HTTPHeader" | "core.v1.Sysctl" => "value",
+        "core.v1.ISCSIVolumeSource" | "core.v1.ISCSIPersistentVolumeSource" => "lun",
+        "core.v1.ScaleIOVolumeSource" | "core.v1.ScaleIOPersistentVolumeSource" => "secretRef",
+        "core.v1.PreferredSchedulingTerm" => "preference",
+        "core.v1.LimitRangeSpec" => "limits",
+        "apps.v1.StatefulSetSpec" => "serviceName",
+        "apps.v1.ControllerRevision" => "revision",
+        "batch.v1.PodFailurePolicy" => "rules",
+        "discovery.v1.EndpointSlice" => "endpoints",
+        "networking.v1.NetworkPolicySpec" => "podSelector",
+        "rbac.v1.RoleRef" => "apiGroup",
+        "storage.v1.CSIDriver" | "storage.v1.CSINode" => "spec",
+        "storage.v1.CSINodeSpec" => "drivers",
+        "apiextensions.v1.CustomResourceDefinitionVersion" => "served",
+        _ => return None,
+    })
+}
+
+/// Removes the presence requirement before nullability decides which references need a required
+/// copy.
+fn accept_valid_zero(
+    schema: &mut serde_json::Map<String, Value>,
+    owner: &str,
+    target: Option<(u32, u32)>,
+) {
+    let Some(optional) = valid_zero_field(owner, target) else {
+        return;
+    };
+    if let Some(Value::Array(required)) = schema.get_mut("required") {
+        required.retain(|name| name != optional);
+        if required.is_empty() {
+            schema.remove("required");
+        }
     }
 }
 
@@ -162,17 +328,29 @@ fn read_subschemas(
     schema: &mut Value,
     required: &mut BTreeSet<String>,
     service_pattern: Option<&str>,
+    target: Option<(u32, u32)>,
+    owner: Option<&str>,
 ) {
     if let Some(pattern) = service_pattern {
         service_name(schema, pattern);
     }
+    let owner = resource_type(schema).or(owner);
     let Value::Object(schema) = schema else {
         return;
     };
+    if let Some(owner) = owner {
+        accept_valid_zero(schema, owner, target);
+    }
     let required_properties = schema.get("required").cloned().unwrap_or_default();
     if let Some(Value::Object(properties)) = schema.get_mut("properties") {
         for (name, property) in properties {
-            read_subschemas(property, required, service_pattern);
+            read_subschemas(
+                property,
+                required,
+                service_pattern,
+                target,
+                owner.and_then(|ty| field_type(ty, name)),
+            );
             // Upstream gives an `enum` to `apiVersion` and `kind` alone, which name the type.
             if property.get("enum").is_some() {
                 continue;
@@ -192,7 +370,13 @@ fn read_subschemas(
     }
     for keyword in ["items", "additionalProperties"] {
         if let Some(member) = schema.get_mut(keyword) {
-            read_subschemas(member, required, service_pattern);
+            read_subschemas(
+                member,
+                required,
+                service_pattern,
+                target,
+                owner.filter(|_| keyword == "items"),
+            );
             admit_null(member);
         }
     }

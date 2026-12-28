@@ -4255,11 +4255,13 @@ fn roundtrip_pod_templates_keep_ranged_flag_rows_at_item_depth() {
 /// A ranged member LEAF rendered into a provider-REQUIRED field emits an
 /// explicit null for every member missing the leaf, which strict provider
 /// validation rejects (kube-state-metrics' probe `httpHeaders: [{}]`
-/// renders null `name`/`value`; promtail's `extraPorts` render a null
-/// Service `port`). Every member must carry the leaf present and
-/// non-null; an empty or absent collection runs zero iterations and stays
-/// open, and a member-scoped ELSE-arm guard becomes the escape
-/// alternative of a per-member disjunction.
+/// renders null `name`; promtail's `extraPorts` render a null Service
+/// `port`).
+/// Every member must carry the required leaf present and non-null, while an
+/// optional header `value` stays valid when omitted or null.
+/// An empty or absent collection runs zero iterations and stays open, and a
+/// member-scoped ELSE-arm guard becomes the escape alternative of a
+/// per-member disjunction.
 #[test]
 fn ranged_member_leaves_of_required_provider_fields_bind_presence() {
     let src = indoc! {r"
@@ -4296,63 +4298,60 @@ fn ranged_member_leaves_of_required_provider_fields_bind_presence() {
           httpHeaders: []
     "};
     let contract = parse_ir(src).finalize();
-    let value = helm_schema_core::ValuesPath::parse("probe.httpHeaders.*.value");
+    let name = helm_schema_core::ValuesPath::parse("probe.httpHeaders.*.name");
     assert!(contract.uses().iter().any(|row| {
-        row.source_expr == value
+        row.source_expr == name
             && row.kind == ValueKind::Scalar
             && row.plain_scalar_placement == helm_schema_core::PlainScalarPlacement::BlockValue
     }));
     let schema = schema_for_values_yaml(contract.into_schema_signals(), Some(values_yaml));
-    for (instance, want, label) in [
+    assert!(schema_accepts_instance(
+        &schema,
+        &composed_instance(values_yaml, serde_json::json!({})),
+    ));
+    for (headers, want, label) in [
         (
-            composed_instance(values_yaml, serde_json::json!({})),
-            true,
-            "defaults render",
-        ),
-        (
-            serde_json::json!({ "probe": { "httpHeaders": [] } }),
+            serde_json::json!([]),
             true,
             "empty collection runs zero iterations",
         ),
         (
-            serde_json::json!({ "probe": { "httpHeaders":
-                [{ "name": "X-Audit", "value": "audit" }] } }),
+            serde_json::json!([{ "name": "X-Audit", "value": "audit" }]),
             true,
-            "populated headers render",
+            "populated header renders",
         ),
         (
-            serde_json::json!({ "probe": { "httpHeaders": [
-                { "name": "X-Audit", "value": "audit" },
-                { "name": "X-Trace", "value": "trace" },
-            ] } }),
+            serde_json::json!([{ "name": "X-Audit", "value": "audit" }, { "name": "X-Trace" }]),
             true,
-            "two complete headers render",
+            "missing value decodes to empty string",
         ),
         (
-            serde_json::json!({ "probe": { "httpHeaders": [
-                { "name": "X-Audit", "value": "audit" },
-                { "name": "X-Trace" },
-            ] } }),
-            false,
-            "a missing value in the second header renders null",
+            serde_json::json!([{ "name": "X-Audit", "value": null }]),
+            true,
+            "explicit null value decodes to empty string",
         ),
         (
-            serde_json::json!({ "probe": { "httpHeaders": [{}] } }),
+            serde_json::json!([{ "name": "X-Audit", "value": "audit" }, { "value": "trace" }]),
             false,
-            "an empty member renders null name and value",
+            "missing name in second header renders null",
         ),
         (
-            serde_json::json!({ "probe": { "httpHeaders": [{ "name": "X-Audit" }] } }),
+            serde_json::json!([{}]),
             false,
-            "a missing value renders null",
+            "empty member renders null name",
         ),
         (
-            serde_json::json!({ "probe": { "httpHeaders":
-                [{ "name": "X-Audit", "value": null }] } }),
+            serde_json::json!([{ "value": "audit" }]),
             false,
-            "an explicit null value renders null",
+            "missing name renders null",
+        ),
+        (
+            serde_json::json!([{ "name": null, "value": "audit" }]),
+            false,
+            "explicit null name renders null",
         ),
     ] {
+        let instance = serde_json::json!({ "probe": { "httpHeaders": headers } });
         assert!(
             schema_accepts_instance(&schema, &instance) == want,
             "ranged required leaf ({label}): instance={instance}; schema={schema}"
@@ -4390,13 +4389,13 @@ fn a_range_boundary_can_span_literals_and_empty_inner_ranges() {
                           {{{{- if .Values.headers }}}}
                           httpHeaders:
                           {{{{- range $_, $header := .Values.headers }}}}
-                          {interruption}- name: X-Audit
-                            value: {{{{ $header.value }}}}
+                          {interruption}- name: {{{{ $header.name }}}}
+                            value: audit
                           {{{{- end }}}}
                           {{{{- end }}}}
         "};
         let contract = parse_ir(&source).finalize();
-        let path = helm_schema_core::ValuesPath::parse("headers.*.value");
+        let path = helm_schema_core::ValuesPath::parse("headers.*.name");
         assert!(
             contract.uses().iter().any(|row| {
                 row.source_expr == path
@@ -4412,10 +4411,10 @@ fn a_range_boundary_can_span_literals_and_empty_inner_ranges() {
         );
         for (headers, allowed) in [
             (
-                serde_json::json!([{"value": "ok"}, {"value": "also-ok"}]),
+                serde_json::json!([{"name": "X-One"}, {"name": "X-Two"}]),
                 true,
             ),
-            (serde_json::json!([{"value": "ok"}, {}]), false),
+            (serde_json::json!([{"name": "X-One"}, {}]), false),
         ] {
             let instance = serde_json::json!({"headers": headers, "noOutput": [{}, {}]});
             sim_assert_eq!(have: schema_accepts_instance(&schema, &instance), want: allowed, "{interruption}: {instance}");
