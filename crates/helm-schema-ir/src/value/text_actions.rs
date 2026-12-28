@@ -14,7 +14,7 @@ use super::text_prefix::Prefix;
 use super::{Coverage, Datum, FrozenValue, Leaf, State, TextBuffer, TextPart, Value, ValueNode};
 
 const MAX_QUERY_DEPTH: usize = 96;
-const MAX_MEMO_DEPTH: usize = 64;
+const MAX_MEMO_DEPTH: usize = MAX_QUERY_DEPTH;
 
 #[derive(Clone)]
 struct TextShape {
@@ -126,7 +126,7 @@ pub(super) fn truth_test(value: &Value, state: &State) -> Option<Rc<super::Froze
 
 pub(super) fn string_emptiness(value: &Value, state: &State) -> TruthCondition {
     let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 2048, false);
+    let mut query = Query::new(&inputs, &state.heap.arena.predicate_memo, 16_384, false);
     let frozen = FrozenValue::at(Rc::clone(&state.heap.version), value.clone());
     query.string(&frozen, 0).empty
 }
@@ -1089,6 +1089,7 @@ impl<'a> Query<'a> {
         decoder: super::relationship::Decoder,
         source: &FrozenValue,
         datum: &Datum,
+        frozen: &FrozenValue,
         live_heap: &Rc<super::HeapVersion>,
         depth: usize,
     ) -> TextShape {
@@ -2966,6 +2967,21 @@ impl<'a> Query<'a> {
                 };
                 Some(self.contents_with_mode(frozen, mode, depth + 1, &mut BTreeSet::new()))
             }
+            ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            } if matches!(check, ScalarTextCheck::Marker | ScalarTextCheck::Contained)
+                && strict_string != Some(false) =>
+            {
+                let mode = if check == ScalarTextCheck::Marker {
+                    ContentsMode::Marker
+                } else {
+                    ContentsMode::Contained
+                };
+                Some(self.contents_with_mode(frozen, mode, depth + 1, &mut BTreeSet::new()))
+            }
             ValueOperation::Trim | ValueOperation::Text(_) => self.scalar_check_text_transform(
                 check,
                 &derivation.operation,
@@ -2975,6 +2991,24 @@ impl<'a> Query<'a> {
             ),
             _ => None,
         }
+    }
+
+    fn scalar_check_empty_key_member(&mut self, source: &FrozenValue) -> TruthCondition {
+        if self.original_input(source)
+            && let Some(path) = source.value.identity()
+        {
+            let missing = Predicate::from(Guard::NotHasKey {
+                path: path.clone(),
+                key: String::new(),
+            });
+            return TruthCondition::from_subsets_with_memo(
+                Predicate::False,
+                missing,
+                false,
+                self.memo,
+            );
+        }
+        TruthCondition::Unknown
     }
 
     fn scalar_check_empty_key_member(&mut self, source: &FrozenValue) -> TruthCondition {
@@ -3210,6 +3244,35 @@ impl<'a> Query<'a> {
     /// `<nil>` (never `<no value>`), while slices/maps can join elements with spaces, so only
     /// scalars and clean strings are guaranteed safe.
     fn scalar_check_formatted(
+        &mut self,
+        check: ScalarTextCheck,
+        frozen: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
+        let key = (
+            Rc::as_ptr(&frozen.value.node),
+            Rc::as_ptr(&frozen.heap),
+            check,
+            None,
+        );
+        if let Some((_, _, cached)) = self.scalar_checks.get(&key) {
+            return cached.clone();
+        }
+        let cond = self.scalar_check_formatted_uncached(check, frozen, depth);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.scalar_checks.insert(
+                key,
+                (
+                    Rc::clone(&frozen.value.node),
+                    Rc::clone(&frozen.heap),
+                    cond.clone(),
+                ),
+            );
+        }
+        cond
+    }
+
+    fn scalar_check_formatted_uncached(
         &mut self,
         check: ScalarTextCheck,
         frozen: &FrozenValue,

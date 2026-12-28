@@ -12,10 +12,11 @@ use helm_schema_syntax::{
 };
 
 use super::super::quoted::LexicalState;
+use super::super::relationship::ValueOperation;
 use super::super::text::TextTerm;
 use super::super::{
     Coverage, Datum, FileOutput, FrozenTest, FrozenValue, Leaf, ObservationId, OutputNode,
-    TextBuffer, TextPart, Value, ValueNode,
+    ScalarType, TextBuffer, TextPart, Value, ValueNode,
 };
 use super::blame::{LaidArm, RefusedChunk};
 use super::spelling::{
@@ -67,6 +68,8 @@ struct Frame<'a> {
     indentation: usize,
     context: &'a Rc<Vec<ObservationId>>,
     ambient: &'a Predicate,
+    /// Extra `<no value>` strip passes from unwrapped `tpl` captures before manifest stripping.
+    strip_marker_passes: usize,
 }
 
 struct PayloadSlot {
@@ -155,6 +158,7 @@ struct CaptureUnwrap {
     graph: Rc<TextBuffer>,
     prefix: String,
     indentation: usize,
+    strip_marker_passes: usize,
 }
 
 struct ExpandedSelect {
@@ -498,6 +502,7 @@ impl LayoutBuilder<'_> {
                 indentation: 0,
                 context: &empty_ctx,
                 ambient: &pin_state.ambient,
+                strip_marker_passes: 0,
             },
         );
         let mut state = walker.state;
@@ -1170,7 +1175,7 @@ impl SuperposeWalker<'_, '_> {
             };
             match output.content() {
                 TextPart::Bytes(bytes) => {
-                    self.append_literal(bytes, node);
+                    self.append_literal(bytes, node, frame.strip_marker_passes);
                 }
                 TextPart::Frozen(value) => self.walk_frozen(value, node, frame),
                 TextPart::Select { decision, yes, no } => {
@@ -1189,7 +1194,7 @@ impl SuperposeWalker<'_, '_> {
         if let Some(text) = &spelling.text
             && spelling.independent
         {
-            self.append_literal(text, node);
+            self.append_literal(text, node, frame.strip_marker_passes);
             return;
         }
         let is_text = matches!(self.builder.output, FileOutput::Text);
@@ -1200,11 +1205,13 @@ impl SuperposeWalker<'_, '_> {
             self.push_payload_slot(node, detected, frame.ambient, false, None);
             return;
         }
+        let allow_strip_marker = matches!(self.builder.output, FileOutput::Manifest);
         if let Some(CaptureUnwrap {
             graph,
             prefix,
             indentation: extra_indent,
-        }) = unwrap_capture(value, &mut 64)
+            strip_marker_passes,
+        }) = unwrap_capture(value, allow_strip_marker, &mut 64)
         {
             if !prefix.is_empty() && !self.state.context.append(&prefix, false, node.clone()) {
                 self.state.hit_limit = true;
@@ -1218,6 +1225,9 @@ impl SuperposeWalker<'_, '_> {
                     indentation: node.indentation.saturating_add(extra_indent),
                     context: &child_ctx,
                     ambient: frame.ambient,
+                    strip_marker_passes: frame
+                        .strip_marker_passes
+                        .saturating_add(strip_marker_passes),
                 },
             );
             return;
@@ -1249,6 +1259,7 @@ impl SuperposeWalker<'_, '_> {
                     indentation: node.indentation.saturating_add(extra_indent),
                     context: frame.context,
                     ambient: frame.ambient,
+                    strip_marker_passes: frame.strip_marker_passes,
                 },
             );
             return;
@@ -1263,20 +1274,26 @@ impl SuperposeWalker<'_, '_> {
             return;
         }
         if let Some(text) = text {
-            self.append_literal(text, node);
+            self.append_literal(text, node, frame.strip_marker_passes);
         } else {
             self.state.hit_limit |= !self.state.context.append("00000000", true, node);
         }
     }
 
     /// Appends text as Helm writes it: a missing value prints `<no value>`, which Helm deletes
-    /// from every rendered file.
-    fn append_literal(&mut self, text: &str, node: NodeRef) {
+    /// from every rendered file (and once per enclosing `tpl` return before manifest output).
+    fn append_literal(&mut self, text: &str, node: NodeRef, strip_marker_passes: usize) {
         if !matches!(self.builder.output, FileOutput::Manifest) || !text.contains(REMOVED_MARKER) {
             self.state.hit_limit |= !self.state.context.append(text, false, node);
             return;
         }
-        let written = text.replace(REMOVED_MARKER, "");
+        let mut written = text.replace(REMOVED_MARKER, "");
+        for _ in 0..strip_marker_passes {
+            if !written.contains(REMOVED_MARKER) {
+                break;
+            }
+            written = written.replace(REMOVED_MARKER, "");
+        }
         if !written.is_empty() {
             let occurrences = node
                 .node()
@@ -1561,6 +1578,7 @@ impl SuperposeWalker<'_, '_> {
                     indentation: frame.indentation,
                     context: frame.context,
                     ambient: &arm_ambient,
+                    strip_marker_passes: frame.strip_marker_passes,
                 },
             );
             let end = self.state.context.skeleton.text.len();
@@ -2588,42 +2606,185 @@ fn push_inline_select(
     });
 }
 
-fn unwrap_capture(value: &FrozenValue, remaining: &mut usize) -> Option<CaptureUnwrap> {
+fn unwrap_capture(
+    value: &FrozenValue,
+    allow_strip_marker: bool,
+    remaining: &mut usize,
+) -> Option<CaptureUnwrap> {
     *remaining = remaining.checked_sub(1)?;
-    let ValueNode::Leaf(Leaf {
-        datum: Datum::Text(text),
-        origin: _,
-    }) = value.value.node.as_ref()
-    else {
-        return None;
-    };
-    unwrap_capture_term(text.term(), remaining)
+    match value.value.node.as_ref() {
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => unwrap_capture_term(text.term(), allow_strip_marker, remaining),
+        ValueNode::Leaf(Leaf { datum: _, origin }) => {
+            let derivation = origin.derivation.as_ref()?;
+            if derivation.operation != ValueOperation::Trim {
+                return None;
+            }
+            let inner = unwrap_capture(&derivation.source, allow_strip_marker, remaining)?;
+            trim_capture_unwrap(inner)
+        }
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => None,
+    }
 }
 
-fn unwrap_capture_term(term: &TextTerm, remaining: &mut usize) -> Option<CaptureUnwrap> {
+fn unwrap_capture_term(
+    term: &TextTerm,
+    allow_strip_marker: bool,
+    remaining: &mut usize,
+) -> Option<CaptureUnwrap> {
     *remaining = remaining.checked_sub(1)?;
     match term {
-        TextTerm::Resolved { term, literal: _ } => unwrap_capture_term(term, remaining),
+        TextTerm::Resolved { term, literal: _ } => {
+            unwrap_capture_term(term, allow_strip_marker, remaining)
+        }
         TextTerm::Capture {
             graph,
-            strip_marker: false,
-        } => Some(CaptureUnwrap {
+            strip_marker,
+        } => (!*strip_marker || allow_strip_marker).then(|| CaptureUnwrap {
             graph: Rc::clone(graph),
             prefix: String::new(),
             indentation: 0,
+            strip_marker_passes: usize::from(*strip_marker),
         }),
+        TextTerm::Tpl { source: _, result } => {
+            unwrap_capture(result, allow_strip_marker, remaining)
+        }
         TextTerm::Indent {
             value,
             width,
             newline,
         } => {
-            let mut inner = unwrap_capture(value, remaining)?;
+            let mut inner = unwrap_capture(value, allow_strip_marker, remaining)?;
             inner.prefix = super::super::text::indent(&inner.prefix, *width, *newline);
             inner.indentation = inner.indentation.checked_add(*width)?;
             (inner.prefix.len() <= 64 * 1024 && inner.indentation <= 64 * 1024).then_some(inner)
         }
-        _ => None,
+        TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        }
+        | TextTerm::Quote { value: _ }
+        | TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        } => None,
     }
+}
+
+const fn is_go_ascii_space(ch: char) -> bool {
+    matches!(ch, ' ' | '\t' | '\n' | '\r' | '\x0B' | '\x0C')
+}
+
+fn trim_go_space_start(text: &str) -> Option<&str> {
+    let rest = text.trim_start_matches(is_go_ascii_space);
+    (!rest.chars().next().is_some_and(char::is_whitespace)).then_some(rest)
+}
+
+fn trim_go_space_end(text: &str) -> Option<&str> {
+    let rest = text.trim_end_matches(is_go_ascii_space);
+    (!rest.chars().next_back().is_some_and(char::is_whitespace)).then_some(rest)
+}
+
+/// Applies `trim` to an unwrapped capture when both outer edges are anchored by literal bytes.
+///
+/// The leading non-whitespace byte must not start with `<` and the trailing byte must not end
+/// with `>`, so `<no value>` removal can never erase an anchor and expose further whitespace.
+fn trim_capture_unwrap(mut unwrap: CaptureUnwrap) -> Option<CaptureUnwrap> {
+    if !trim_go_space_start(&unwrap.prefix)?.is_empty() {
+        return None;
+    }
+    unwrap.prefix.clear();
+    let mut parts: Vec<OutputNode> = unwrap.graph.parts.iter().cloned().collect();
+
+    // Trim leading whitespace up to the first fixed non-whitespace literal anchor
+    let mut start = 0;
+    let mut lead_occurrences = Vec::new();
+    while let Some(node) = parts.get(start) {
+        let TextPart::Bytes(bytes) = node.content() else {
+            return None;
+        };
+        if bytes.contains(REMOVED_MARKER) {
+            return None;
+        }
+        let rest = trim_go_space_start(bytes)?;
+        if rest.is_empty() {
+            lead_occurrences.extend(node.occurrences.iter().copied());
+            start += 1;
+            continue;
+        }
+        if rest.starts_with('<') {
+            return None;
+        }
+        if rest.len() != bytes.len() || !lead_occurrences.is_empty() {
+            let trimmed = rest.to_owned();
+            let mut occurrences = std::mem::take(&mut lead_occurrences);
+            occurrences.extend(node.occurrences.iter().copied());
+            if let Some(slot) = parts.get_mut(start) {
+                *slot = OutputNode {
+                    part: TextPart::Bytes(trimmed),
+                    occurrences,
+                };
+            }
+        }
+        break;
+    }
+    if start >= parts.len() {
+        return None;
+    }
+
+    // Trim trailing whitespace back to the last fixed non-whitespace literal anchor
+    let mut end = parts.len();
+    let mut trail_occurrences = Vec::new();
+    while end > start {
+        let node = parts.get(end - 1)?;
+        let TextPart::Bytes(bytes) = node.content() else {
+            return None;
+        };
+        if bytes.contains(REMOVED_MARKER) {
+            return None;
+        }
+        let rest = trim_go_space_end(bytes)?;
+        if rest.is_empty() {
+            trail_occurrences.extend(node.occurrences.iter().copied());
+            end -= 1;
+            continue;
+        }
+        if rest.ends_with('>') {
+            return None;
+        }
+        if rest.len() != bytes.len() || !trail_occurrences.is_empty() {
+            let trimmed = rest.to_owned();
+            let mut occurrences = node.occurrences.clone();
+            occurrences.extend(std::mem::take(&mut trail_occurrences));
+            if let Some(slot) = parts.get_mut(end - 1) {
+                *slot = OutputNode {
+                    part: TextPart::Bytes(trimmed),
+                    occurrences,
+                };
+            }
+        }
+        break;
+    }
+    if end <= start {
+        return None;
+    }
+
+    parts.drain(end..);
+    parts.drain(..start);
+    unwrap.graph = Rc::new(TextBuffer::immutable_text(parts));
+    Some(unwrap)
 }
 
 fn opaque_indent_prefix(value: &FrozenValue, depth: usize) -> Option<String> {
@@ -2745,6 +2906,119 @@ fn strip_shared_nonl_indent(
     }
 }
 
+struct SelectIndent {
+    width: usize,
+    newline: bool,
+}
+
+struct TrimmedIndent<'a> {
+    heap: &'a Rc<super::super::HeapVersion>,
+    width: usize,
+    newline: bool,
+}
+
+struct SelectWrapper<'a> {
+    outer_trim_source: Option<&'a FrozenValue>,
+    outer_indent: Option<SelectIndent>,
+    trim_inner_indent: Option<TrimmedIndent<'a>>,
+    inner_heap: &'a Rc<super::super::HeapVersion>,
+    decision: &'a Rc<FrozenTest>,
+    yes: &'a Value,
+    no: &'a Value,
+}
+
+fn unwrap_select_wrapper(value: &FrozenValue) -> Option<SelectWrapper<'_>> {
+    match value.value.node.as_ref() {
+        ValueNode::Select { decision, yes, no } => Some(SelectWrapper {
+            outer_trim_source: None,
+            outer_indent: None,
+            trim_inner_indent: None,
+            inner_heap: &value.heap,
+            decision,
+            yes,
+            no,
+        }),
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => {
+            let (inner, width, newline) = unwrap_indent_select(text.term())?;
+            let outer_indent = Some(SelectIndent { width, newline });
+            match inner.value.node.as_ref() {
+                ValueNode::Select { decision, yes, no } => Some(SelectWrapper {
+                    outer_trim_source: None,
+                    outer_indent,
+                    trim_inner_indent: None,
+                    inner_heap: &inner.heap,
+                    decision,
+                    yes,
+                    no,
+                }),
+                ValueNode::Leaf(Leaf { datum: _, origin }) => {
+                    let derivation = origin.derivation.as_ref()?;
+                    if derivation.operation != ValueOperation::Trim {
+                        return None;
+                    }
+                    let ValueNode::Select { decision, yes, no } =
+                        derivation.source.value.node.as_ref()
+                    else {
+                        return None;
+                    };
+                    Some(SelectWrapper {
+                        outer_trim_source: Some(inner),
+                        outer_indent,
+                        trim_inner_indent: None,
+                        inner_heap: &derivation.source.heap,
+                        decision,
+                        yes,
+                        no,
+                    })
+                }
+            }
+        }
+        ValueNode::Leaf(Leaf { datum: _, origin }) => {
+            let derivation = origin.derivation.as_ref()?;
+            if derivation.operation != ValueOperation::Trim {
+                return None;
+            }
+            match derivation.source.value.node.as_ref() {
+                ValueNode::Select { decision, yes, no } => Some(SelectWrapper {
+                    outer_trim_source: Some(value),
+                    outer_indent: None,
+                    trim_inner_indent: None,
+                    inner_heap: &derivation.source.heap,
+                    decision,
+                    yes,
+                    no,
+                }),
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Text(text),
+                    origin: _,
+                }) => {
+                    let (inner, width, newline) = unwrap_indent_select(text.term())?;
+                    let ValueNode::Select { decision, yes, no } = inner.value.node.as_ref() else {
+                        return None;
+                    };
+                    Some(SelectWrapper {
+                        outer_trim_source: Some(value),
+                        outer_indent: None,
+                        trim_inner_indent: Some(TrimmedIndent {
+                            heap: &derivation.source.heap,
+                            width,
+                            newline,
+                        }),
+                        inner_heap: &inner.heap,
+                        decision,
+                        yes,
+                        no,
+                    })
+                }
+                ValueNode::Leaf(_) => None,
+            }
+        }
+    }
+}
+
 fn expand_structural_value_select(
     syntax: &SyntaxContexts,
     value: &FrozenValue,
@@ -2777,33 +3051,59 @@ fn expand_structural_value_select(
             });
         }
     }
-    let (inner_heap, decision, yes, no, indent) = match value.value.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => (&value.heap, decision, yes, no, None),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(text),
-            origin: _,
-        }) => {
-            let (inner, width, newline) = unwrap_indent_select(text.term())?;
-            let ValueNode::Select { decision, yes, no } = inner.value.node.as_ref() else {
-                return None;
-            };
-            (&inner.heap, decision, yes, no, Some((width, newline)))
-        }
-        ValueNode::Leaf(_) => return None,
-    };
-    // A single line can be a whole YAML field. Let the reader see both
-    // alternatives there, as it does for a choice in the output buffer.
-    if !at_block_start && !indent.is_some_and(|(_, newline)| newline) {
+    let SelectWrapper {
+        outer_trim_source,
+        outer_indent,
+        trim_inner_indent,
+        inner_heap,
+        decision,
+        yes,
+        no,
+    } = unwrap_select_wrapper(value)?;
+    // A single line can be a whole YAML field.
+    // Let the reader see both alternatives there, as it does for a choice in the output buffer.
+    let newline_indent = outer_indent.as_ref().is_some_and(|indent| indent.newline)
+        || trim_inner_indent
+            .as_ref()
+            .is_some_and(|indent| indent.newline);
+    if !at_block_start && !newline_indent {
         let mut inline = InlineCheck::new(syntax);
         if is_inline_scalar_value(yes, &mut inline) && is_inline_scalar_value(no, &mut inline) {
             return None;
         }
     }
-    let (prefix, extra_indent) = match indent {
-        Some((width, newline)) => (super::super::text::indent("", width, newline), width),
+    let (prefix, extra_indent) = match outer_indent {
+        Some(SelectIndent { width, newline }) => {
+            (super::super::text::indent("", width, newline), width)
+        }
         None => (String::new(), 0),
     };
-    let build = |arm: &Value| wrap_buf(FrozenValue::at(Rc::clone(inner_heap), arm.clone()));
+    let build = |arm: &Value| {
+        let mut frozen = FrozenValue::at(Rc::clone(inner_heap), arm.clone());
+        if let Some(TrimmedIndent {
+            heap,
+            width,
+            newline,
+        }) = &trim_inner_indent
+        {
+            let indented = Value::frozen_text(
+                TextTerm::Indent {
+                    value: frozen,
+                    width: *width,
+                    newline: *newline,
+                },
+                arm.inputs(),
+            );
+            frozen = FrozenValue::at(Rc::clone(heap), indented);
+        }
+        if let Some(trimmed_outer) = outer_trim_source {
+            let trimmed = Value::scalar(ScalarType::String, None)
+                .with_influences(arm.inputs(), lost!(flat TextEdit))
+                .derived(frozen, ValueOperation::Trim);
+            frozen = FrozenValue::at(Rc::clone(&trimmed_outer.heap), trimmed);
+        }
+        wrap_buf(frozen)
+    };
     Some(ExpandedSelect {
         decision: Rc::clone(decision),
         yes: build(yes),
