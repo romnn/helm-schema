@@ -7313,3 +7313,63 @@ fn two_trimmed_maps_keep_their_types_and_the_following_field() -> eyre::Result<(
         ],
     )
 }
+
+#[test]
+fn trimming_adjacent_choices_keeps_the_inner_newline_and_next_field() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "fields" -}}
+        {{- with .Values.local -}}
+        {{- toYaml . -}}
+        {{- else -}}
+        {{- if .Values.first }}
+        runAsUser: {{ .Values.uid }}
+        privileged: false
+        {{- end }}
+        {{- if .Values.second }}
+        readOnlyRootFilesystem: true
+        {{- end }}
+        {{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          containers:
+            - name: c
+              image: nginx
+              {{- with include "fields" . }}
+              securityContext:
+                {{- trim . | nindent 8 }}
+              {{- end }}
+          tolerations:
+            {{- toYaml .Values.items | nindent 4 }}
+    "#};
+    check_chart(
+        "trimming adjacent choices keeps the inner newline and next field",
+        &[("manifest.yaml", source)],
+        &json!({"local":{},"first":true,"second":false,"uid":1000,"items":[]}),
+        &[
+            ("first only", json!({}), true),
+            ("bad sibling", json!({"items":{"key":"a"}}), false),
+            ("repaired sibling", json!({"items":[{"key":"a"}]}), true),
+            ("both lines", json!({"second":true}), true),
+            (
+                "bad sibling after both",
+                json!({"second":true,"items":{"key":"a"}}),
+                false,
+            ),
+            (
+                "second only",
+                json!({"first":false,"second":true,"items":{"key":"a"}}),
+                false,
+            ),
+            ("neither", json!({"first":false,"items":{"key":"a"}}), false),
+            (
+                "serialized instead",
+                json!({"local":{"runAsNonRoot":true},"items":{"key":"a"}}),
+                false,
+            ),
+        ],
+    )
+}

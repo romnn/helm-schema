@@ -3958,7 +3958,7 @@ fn trim_value(source: &super::FrozenValue, remaining: &std::cell::Cell<usize>) -
                     graph,
                     strip_marker: false,
                 } => {
-                    if let Some(trimmed) = trim_span(graph, remaining) {
+                    if let Some(trimmed) = trim_span(graph, &source.heap, remaining) {
                         return super::text::capture(&trimmed, false);
                     }
                 }
@@ -3986,19 +3986,62 @@ fn trim_value(source: &super::FrozenValue, remaining: &std::cell::Cell<usize>) -
     })
 }
 
-/// Whitespace around a single string can be discarded before trimming it.
-/// Two adjacent holes share an interior edge where whitespace must survive.
+/// A choice at an edge can be empty. Trim its whole arm with its neighbours
+/// so a newline between two nonempty parts stays inside the string.
 fn trim_span(
     graph: &super::TextBuffer,
+    heap: &Rc<super::HeapVersion>,
     remaining: &std::cell::Cell<usize>,
 ) -> Option<Rc<super::TextBuffer>> {
     remaining.set(remaining.get().checked_sub(1 + graph.parts.len())?);
-    let mut parts = graph
-        .parts
-        .iter()
-        .map(super::OutputNode::content)
-        .filter(|part| !matches!(part, TextPart::Bytes(text) if text.trim().is_empty()));
-    let part = match (parts.next(), parts.next()) {
+    let nodes = graph.parts.iter().collect::<Vec<_>>();
+    let mut parts = nodes.iter().copied().enumerate().filter(
+        |(_, node)| !matches!(node.content(), TextPart::Bytes(text) if text.trim().is_empty()),
+    );
+    let first = parts.next();
+    let last = parts.next_back();
+    let edge = match last {
+        None => first,
+        Some((_, node)) if matches!(node.content(), TextPart::Bytes(_)) => first,
+        _ => last,
+    };
+    if let Some((at, edge)) = edge
+        && let TextPart::Select { decision, yes, no } = edge.content()
+    {
+        let arm = |child: &super::TextBuffer| {
+            if nodes.len() + child.parts.len() > remaining.get() {
+                return None;
+            }
+            let joined = super::TextBuffer::immutable_text(
+                nodes[..at]
+                    .iter()
+                    .copied()
+                    .chain(child.parts.iter())
+                    .chain(nodes[at + 1..].iter().copied())
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            );
+            if let Some(trimmed) = trim_span(&joined, heap, remaining) {
+                return Some(trimmed);
+            }
+            let freeze = |value| super::FrozenValue::at(Rc::clone(heap), value);
+            let edited = trim_leaf(freeze(super::text::capture(&joined, false)));
+            Some(Rc::new(super::TextBuffer::immutable_text(vec![
+                TextPart::Frozen(freeze(edited)).into(),
+            ])))
+        };
+        return Some(Rc::new(super::TextBuffer::immutable_text(vec![
+            super::OutputNode {
+                occurrences: edge.occurrences.clone(),
+                part: TextPart::Select {
+                    decision: Rc::clone(decision),
+                    yes: arm(yes)?,
+                    no: arm(no)?,
+                },
+            },
+        ])));
+    }
+    let part = match (first.map(|(_, node)| node.content()), last) {
         (None, _) => TextPart::Bytes(String::new()),
         (Some(TextPart::Frozen(value)), None)
             if value.go_type() == super::kinds::GoType::String =>
@@ -4008,11 +4051,6 @@ fn trim_span(
                 trim_value(value, remaining),
             ))
         }
-        (Some(TextPart::Select { decision, yes, no }), None) => TextPart::Select {
-            decision: Rc::clone(decision),
-            yes: trim_span(yes, remaining)?,
-            no: trim_span(no, remaining)?,
-        },
         _ => return None,
     };
     let occurrences = graph
