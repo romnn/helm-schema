@@ -889,6 +889,7 @@ field:value/text.rs:DefaultInputs.arena	R	borrowed arena for default equality de
 field:value/text.rs:DefaultInputs.db	R	borrowed chart defaults for text resolution	chart values in the analysis database	keep		tpl execution query ownership audit	""
 field:value/text.rs:Resolution.input	R	borrowed default input resolution query	canonical frozen values and chart defaults	keep		tpl execution query ownership audit	""
 field:value/text.rs:Resolution.outcome	R	borrowed frozen decision query	canonical runtime guard specialization	keep		tpl execution query ownership audit	""
+field:value/text.rs:TextOperation.term	R	borrowed operation shared by every projection of one text	canonical text term; compared by identity	keep		h-1-map-read-once review, 2026-12-27	""
 field:value/text_actions.rs:ActionContents.heap	K	borrowed frozen JSON-content snapshot	one immutable heap is shared by the entire content fold	keep		shared JSON fold audit, 2026-11-02	""
 field:value/text_actions.rs:ActionContents.query	K	borrowed bounded text query	template-opener fold shares one query and budget	keep		shared JSON fold audit, 2026-11-02	""
 field:value/text_actions.rs:ActionContents.live_heap	K	live heap version for shallow-copy write checks	shared JSON fold checks mutations against the live heap when traversing shallow copies	keep		reclose-batch-2 shallow-copy soundness, 2026-12-07	""
