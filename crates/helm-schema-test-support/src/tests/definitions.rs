@@ -219,6 +219,225 @@ fn read_pinned(
     Ok(schema)
 }
 
+struct RelaxedField {
+    pointer: &'static str,
+    field: &'static str,
+}
+
+/// Relative pointers under a `PodSpec` whose required fields Kubernetes 1.28 through 1.35
+/// unconditionally accept as their zero value.
+const POD_SPEC_RELAXED_FIELDS: &[RelaxedField] = &[
+    RelaxedField {
+        pointer: "/properties/affinity/properties/nodeAffinity/properties/preferredDuringSchedulingIgnoredDuringExecution/items",
+        field: "preference",
+    },
+    RelaxedField {
+        pointer: "/properties/containers/items/properties/lifecycle/properties/postStart/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/containers/items/properties/lifecycle/properties/preStop/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/containers/items/properties/livenessProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/containers/items/properties/readinessProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/containers/items/properties/startupProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/ephemeralContainers/items/properties/lifecycle/properties/postStart/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/ephemeralContainers/items/properties/lifecycle/properties/preStop/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/ephemeralContainers/items/properties/livenessProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/ephemeralContainers/items/properties/readinessProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/ephemeralContainers/items/properties/startupProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/initContainers/items/properties/lifecycle/properties/postStart/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/initContainers/items/properties/lifecycle/properties/preStop/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/initContainers/items/properties/livenessProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/initContainers/items/properties/readinessProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/initContainers/items/properties/startupProbe/properties/httpGet/properties/httpHeaders/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/securityContext/properties/sysctls/items",
+        field: "value",
+    },
+    RelaxedField {
+        pointer: "/properties/volumes/items/properties/iscsi",
+        field: "lun",
+    },
+    RelaxedField {
+        pointer: "/properties/volumes/items/properties/scaleIO",
+        field: "secretRef",
+    },
+];
+
+/// Lists the non-`PodSpec` required fields relaxed by the API server for a pinned release and kind.
+fn direct_relaxed_fields(release: &str, api_version: &str, kind: &str) -> &'static [RelaxedField] {
+    match (release, api_version, kind) {
+        (
+            "v1.29.0-standalone-strict",
+            "rbac.authorization.k8s.io/v1",
+            "ClusterRoleBinding" | "RoleBinding",
+        ) => &[RelaxedField {
+            pointer: "/properties/roleRef",
+            field: "apiGroup",
+        }],
+        ("v1.29.0-standalone-strict", "storage.k8s.io/v1", "CSIDriver") => &[RelaxedField {
+            pointer: "",
+            field: "spec",
+        }],
+        ("v1.29.0-standalone-strict", "discovery.k8s.io/v1", "EndpointSlice") => &[RelaxedField {
+            pointer: "",
+            field: "endpoints",
+        }],
+        ("v1.29.0-standalone-strict", "v1", "LimitRange") => &[RelaxedField {
+            pointer: "/properties/spec",
+            field: "limits",
+        }],
+        // Upstream v1.35 already publishes `NetworkPolicySpec.podSelector` as optional and
+        // nullable, so only v1.29 carries a server relaxation there.
+        ("v1.29.0-standalone-strict", "networking.k8s.io/v1", "NetworkPolicy") => &[RelaxedField {
+            pointer: "/properties/spec",
+            field: "podSelector",
+        }],
+        ("v1.29.0-standalone-strict", "v1", "PersistentVolume") => &[
+            RelaxedField {
+                pointer: "/properties/spec/properties/iscsi",
+                field: "lun",
+            },
+            RelaxedField {
+                pointer: "/properties/spec/properties/scaleIO",
+                field: "secretRef",
+            },
+        ],
+        ("v1.29.0-standalone-strict", "apps/v1", "StatefulSet") => &[RelaxedField {
+            pointer: "/properties/spec",
+            field: "serviceName",
+        }],
+        ("v1.29.0-standalone-strict", "batch/v1", "Job") => &[RelaxedField {
+            pointer: "/properties/spec/properties/podFailurePolicy",
+            field: "rules",
+        }],
+        ("v1.29.0-standalone-strict", "batch/v1", "CronJob") => &[RelaxedField {
+            pointer: "/properties/spec/properties/jobTemplate/properties/spec/properties/podFailurePolicy",
+            field: "rules",
+        }],
+        _ => &[],
+    }
+}
+
+/// Returns the JSON pointer prefix of the `PodSpec` inside a pinned release and kind, if any.
+fn pod_spec_prefix(release: &str, api_version: &str, kind: &str) -> Option<&'static str> {
+    Some(match (release, api_version, kind) {
+        ("v1.29.0-standalone-strict", "v1", "Pod") => "/properties/spec",
+        ("v1.29.0-standalone-strict", "apps/v1", "DaemonSet" | "Deployment" | "StatefulSet")
+        | ("v1.35.0-standalone-strict", "apps/v1", "Deployment")
+        | ("v1.29.0-standalone-strict", "batch/v1", "Job") => {
+            "/properties/spec/properties/template/properties/spec"
+        }
+        ("v1.29.0-standalone-strict", "batch/v1", "CronJob") => {
+            "/properties/spec/properties/jobTemplate/properties/spec/properties/template/properties/spec"
+        }
+        _ => return None,
+    })
+}
+
+/// Removes one published required field at `pointer` and admits `null` in its type, failing if the
+/// pointer is absent, the field was not required before, or its published type shape is unexpected.
+fn relax_required_field(
+    published: &mut Value,
+    api_version: &str,
+    kind: &str,
+    pointer: &str,
+    field: &str,
+) -> eyre::Result<()> {
+    let location = if pointer.is_empty() { "/" } else { pointer };
+    let object = published
+        .pointer_mut(pointer)
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| eyre::eyre!("published {api_version}/{kind} lacks {location}"))?;
+    let required = object
+        .get_mut("required")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| {
+            eyre::eyre!("published {api_version}/{kind} at {location} lacks required")
+        })?;
+    let before = required.len();
+    required.retain(|name| name != field);
+    eyre::ensure!(
+        required.len() + 1 == before,
+        "published {api_version}/{kind} at {location} did not require {field}"
+    );
+    if required.is_empty() {
+        object.remove("required");
+    }
+    let property = object
+        .get_mut("properties")
+        .and_then(Value::as_object_mut)
+        .and_then(|properties| properties.get_mut(field))
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| {
+            eyre::eyre!("published {api_version}/{kind} at {location} lacks property {field}")
+        })?;
+    let declared = property.get_mut("type").ok_or_else(|| {
+        eyre::eyre!("published {api_version}/{kind} at {location}/{field} lacks type")
+    })?;
+    if pointer.is_empty() {
+        // Standalone-strict root properties already allow null even when listed in `required`.
+        let already_nullable = declared.as_array().is_some_and(|types| {
+            matches!(
+                types.as_slice(),
+                [Value::String(_), Value::String(null)] if null == "null"
+            )
+        });
+        eyre::ensure!(
+            already_nullable,
+            "published {api_version}/{kind} root property {field} has unexpected type {declared}"
+        );
+    } else {
+        eyre::ensure!(
+            declared.is_string(),
+            "published {api_version}/{kind} at {location}/{field} has unexpected type {declared}"
+        );
+        *declared = json!([declared.take(), "null"]);
+    }
+    Ok(())
+}
+
 /// Adds to a raw published schema the exact API-server rules that no published document states,
 /// named by kind, release and pointer so no other change can hide behind the comparison.
 fn published_with_server_rules(
@@ -227,6 +446,12 @@ fn published_with_server_rules(
     api_version: &str,
     kind: &str,
 ) -> eyre::Result<Value> {
+    if !matches!(
+        release,
+        "v1.29.0-standalone-strict" | "v1.35.0-standalone-strict"
+    ) {
+        eyre::bail!("unlisted pinned release {release} for {api_version}/{kind}");
+    }
     if (api_version, kind) == ("v1", "Service") {
         let pattern = match release {
             "v1.29.0-standalone-strict" => "^([a-z]([-a-z0-9]*[a-z0-9])?)?$",
@@ -243,6 +468,15 @@ fn published_with_server_rules(
         );
         name.insert("pattern".to_string(), json!(pattern));
         name.insert("maxLength".to_string(), json!(63));
+    }
+    for RelaxedField { pointer, field } in direct_relaxed_fields(release, api_version, kind) {
+        relax_required_field(&mut published, api_version, kind, pointer, field)?;
+    }
+    if let Some(prefix) = pod_spec_prefix(release, api_version, kind) {
+        for RelaxedField { pointer, field } in POD_SPEC_RELAXED_FIELDS {
+            let full_pointer = format!("{prefix}{pointer}");
+            relax_required_field(&mut published, api_version, kind, &full_pointer, field)?;
+        }
     }
     Ok(published)
 }
