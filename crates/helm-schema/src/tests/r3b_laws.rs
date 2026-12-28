@@ -2851,6 +2851,42 @@ pub(super) fn provider_law_schema(files: &[(&str, &str)]) -> eyre::Result<Value>
     })?)
 }
 
+/// The helper can repair a boolean in `ConfigMap` data only on the branch that runs it.
+#[test]
+fn skipped_writer_preserves_the_printed_map() -> eyre::Result<()> {
+    let schema = provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        (
+            "values.yaml",
+            "change: false\naction: fix\ngroup: {data: {color: false}}\n",
+        ),
+        (
+            "templates/_helpers.tpl",
+            r#"{{ define "fix" }}{{ $_ := set . "group" (dict "data" (dict "color" "ok")) }}{{ end }}"#,
+        ),
+        (
+            "templates/z.yaml",
+            "{{ if .Values.change }}{{ $_ := include .Values.action .Values }}{{ end }}",
+        ),
+        (
+            "templates/m.yaml",
+            &formatdoc! {"
+                {CONFIG_MAP}data: {{{{ toYaml .Values.group.data | nindent 2 }}}}
+            "},
+        ),
+    ])?;
+    let values = |change: bool, color: Value| json!({"change": change, "action": "fix", "group": {"data": {"color": color}}});
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("repaired by the helper", values(true, json!(false))),
+            ("already text", values(false, json!("ok"))),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(&schema, &[("skipped", values(false, json!(false)))], false)
+}
+
 #[test]
 fn captured_sequence_member_keeps_its_render_guard_and_destination() -> eyre::Result<()> {
     let schema = provider_law_schema(&[

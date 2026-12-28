@@ -1926,7 +1926,7 @@ fn approx_with_polarity(
                 if over {
                     Predicate::True
                 } else {
-                    Predicate::False
+                    super::quoted::all_members_match(guard).unwrap_or(Predicate::False)
                 }
             } else {
                 predicate.clone()

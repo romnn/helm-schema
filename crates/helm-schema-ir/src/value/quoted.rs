@@ -1165,16 +1165,47 @@ pub(super) fn range_key(
     }
     mapped_languages(start, &[""], transforms)
         .iter()
+        .map(|(end, pattern)| (*end, all_keys_match(path, pattern)))
+        .collect()
+}
+
+fn all_keys_match(path: &ValuesPath, pattern: &str) -> Predicate {
+    Predicate::from(Guard::CollectionPattern {
+        path: path.clone(),
+        domain: helm_schema_core::CollectionDomain::ObjectKeys,
+        quantifier: helm_schema_core::CollectionQuantifier::All,
+        pattern: pattern.to_owned(),
+    })
+}
+
+pub(super) fn merged_range_key(
+    start: LexicalState,
+    merged: &super::merged::MergedMember,
+) -> States {
+    let Some(sources) = merged.key_sources() else {
+        return States::new();
+    };
+    if sources.iter().any(|(path, _)| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    }) {
+        return States::new();
+    }
+    languages(start, &[""])
+        .iter()
         .map(|(end, pattern)| {
-            (
-                *end,
-                Predicate::from(Guard::CollectionPattern {
-                    path: path.clone(),
-                    domain: helm_schema_core::CollectionDomain::ObjectKeys,
-                    quantifier: helm_schema_core::CollectionQuantifier::All,
-                    pattern: pattern.clone(),
-                }),
-            )
+            let guards = sources.iter().map(|&(path, ref active)| {
+                Predicate::Or(vec![
+                    active.negated(),
+                    Predicate::from(Guard::TypeIs {
+                        path: path.clone(),
+                        schema_type: "object".to_owned(),
+                    })
+                    .negated(),
+                    all_keys_match(path, pattern),
+                ])
+            });
+            (*end, Predicate::all(guards.collect()))
         })
         .collect()
 }
@@ -1981,37 +2012,37 @@ fn direct_collection_member(path: &ValuesPath) -> Option<ValuesPath> {
     Some(parent)
 }
 
-/// Lifts Sprig `quote` over a direct collection member `collection.*` to universal collection
-/// guards on `collection`, avoiding unlowerable wildcard predicates on downstream placements.
-pub(super) fn quoted_collection_member(
-    path: &ValuesPath,
-    state: LexicalState,
-    memo: &PredicateMemo,
-) -> Option<States> {
+/// The quoted member prints nothing if every member is nil, and a word if none is.
+pub(super) fn member_nil(path: &ValuesPath) -> Option<super::merged::Bounds> {
     let collection = direct_collection_member(path)?;
-    let mut result = States::new();
-    if state.is_absorbing() {
-        result.insert(state, Predicate::True);
-        return Some(result);
-    }
-    merge(
-        &mut result,
-        state,
-        all_members_guard(&collection, ValuePattern::Null),
-        memo,
-    );
-    if matches!(
-        state,
-        LexicalState::PlainStart | LexicalState::FlowPlainStart
-    ) {
-        merge(
-            &mut result,
-            LexicalState::Closed,
-            all_members_guard(&collection, ValuePattern::Not(Box::new(ValuePattern::Null))),
-            memo,
-        );
-    }
-    Some(result)
+    Some(super::merged::Bounds {
+        must: all_members_guard(&collection, ValuePattern::Null),
+        may: all_members_guard(&collection, ValuePattern::Not(Box::new(ValuePattern::Null)))
+            .negated(),
+    })
+}
+
+/// A field test that remains true after the loop forgets which member it read.
+pub(super) fn all_members_match(guard: &Guard) -> Option<Predicate> {
+    let Guard::MatchesPattern {
+        path,
+        pattern,
+        templated: false,
+    } = guard
+    else {
+        return None;
+    };
+    let collection = direct_collection_member(&path.parent()?)?;
+    let key = path.segments().next_back()?.literal()?;
+    Some(all_members_guard(
+        &collection,
+        ValuePattern::Field {
+            key: key.to_owned(),
+            value: Box::new(ValuePattern::String {
+                pattern: pattern.clone(),
+            }),
+        },
+    ))
 }
 
 fn all_members_guard(collection: &ValuesPath, member: ValuePattern) -> Predicate {

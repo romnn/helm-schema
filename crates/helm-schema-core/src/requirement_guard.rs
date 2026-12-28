@@ -501,6 +501,10 @@ impl AtomInventory<'_> {
                 self.pattern(keys, depth)?;
                 self.pattern(values, depth)
             }
+            ValuePattern::Field { key, value } => {
+                self.text(key)?;
+                self.pattern(value, depth)
+            }
             ValuePattern::Literal(literal) => self.literal(literal, depth),
             ValuePattern::Not(pattern) | ValuePattern::Contains(pattern) => {
                 self.pattern(pattern, depth)

@@ -1,4 +1,4 @@
-use super::relationship::{Decoder, ValueOperation};
+use super::relationship::{Decoder, Item, ValueOperation};
 use super::text::TextTerm;
 use super::{
     AbortReason, Datum, Field, Leaf, MapType, ObjectData, ObjectVersion, Remainder, State,
@@ -223,6 +223,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         }
         "deepCopy" | "mustDeepCopy" => Ok(copy(&input.first, state, &mut BTreeSet::new(), 0)),
         "quote" | "squote" => Ok(transfer_quote(input, state)),
+        "cat" => Ok(transfer_cat(input, state)),
         "int" | "int64" | "float64" => Ok(transfer_numeric_cast(input, state)),
         "upper" | "lower" | "trim" | "toString" => Ok(transfer_string_transform(input, state)),
         "print" | "println" => Ok(transfer_print(input, state)),
@@ -1304,7 +1305,8 @@ fn transfer_int_index(
                 &Predicate::True,
                 super::query::RequirementKind::IntIndex { index },
             );
-            match state.heap.freeze(value).go_type() {
+            let source = state.heap.freeze(value);
+            match source.go_type() {
                 super::kinds::GoType::Nil
                 | super::kinds::GoType::Bool
                 | super::kinds::GoType::Int
@@ -1317,34 +1319,27 @@ fn transfer_int_index(
                     }
                     Err(AbortReason::Type)
                 }
-                super::kinds::GoType::String => {
+                super::kinds::GoType::String
+                | super::kinds::GoType::Slice
+                | super::kinds::GoType::Unknown => {
                     if let Some(GuardValue::String(text)) = value.constant() {
                         let Some(&byte) = text.as_bytes().get(index) else {
                             state.record_failure(&Predicate::True);
                             return Err(AbortReason::Type);
                         };
-                        Ok(Value::scalar(
+                        return Ok(Value::scalar(
                             super::ScalarType::Uint8,
                             Some(super::scalar_value::ScalarContent::Literal(
                                 GuardValue::Int(i64::from(byte)),
                             )),
-                        ))
-                    } else {
-                        Ok(super::heap::unknown_member(
-                            std::slice::from_ref(value),
-                            influences.clone(),
-                            lost!(flat Index),
-                        )
-                        .derived(state.heap.freeze(value), ValueOperation::Item(Some(index))))
+                        ));
                     }
-                }
-                super::kinds::GoType::Slice | super::kinds::GoType::Unknown => {
                     Ok(super::heap::unknown_member(
                         std::slice::from_ref(value),
                         influences.clone(),
                         lost!(flat Index),
                     )
-                    .derived(state.heap.freeze(value), ValueOperation::Item(Some(index))))
+                    .derived(source, ValueOperation::Item(Item::Index(index))))
                 }
             }
         }
@@ -2195,13 +2190,19 @@ fn transfer_serialize(
     } = input;
 
     if matches!(function, "toYaml" | "toYamlPretty") {
-        return Ok(Value::frozen_text(
-            super::text::TextTerm::Yaml {
-                value: state.heap.freeze(&first),
-                pretty: function == "toYamlPretty",
-            },
-            influences.clone(),
-        ));
+        // A serializer has one operand. Keep its choices in the value graph so every
+        // reader sees the same frozen operand on a given arm without forking execution.
+        return Ok(first.map_choices(|leaf| {
+            let value = state.heap.freeze(leaf);
+            let inputs = value.inputs();
+            Value::frozen_text(
+                TextTerm::Yaml {
+                    value,
+                    pretty: function == "toYamlPretty",
+                },
+                inputs,
+            )
+        }));
     }
     let frozen = state.heap.freeze(&first);
     let guard = state.heap.arena.path_guard(&state.active);
@@ -3666,7 +3667,22 @@ fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
     } = input;
 
     if function == "quote" && arguments.len() > 1 {
-        return quote_many(arguments, influences, state);
+        let joined = join_present(arguments, state, |frozen| {
+            let argument = &frozen.value;
+            transfer_quote(
+                TransferInput {
+                    function,
+                    arguments: std::slice::from_ref(argument),
+                    influences: frozen.inputs(),
+                    first: argument.clone(),
+                    last: argument.clone(),
+                },
+                state,
+            )
+        });
+        return joined
+            .unwrap_or_else(Value::unknown)
+            .with_influences(influences, lost!(flat Quote));
     }
     let mut output = Vec::new();
     for value in arguments {
@@ -3691,16 +3707,12 @@ fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
                     character.is_control() || matches!(character, '\u{2028}' | '\u{2029}')
                 }))
         {
-            let mut quoted = Value::frozen_text(
+            return Value::frozen_text(
                 super::text::TextTerm::Quote {
                     value: state.heap.freeze(value),
                 },
-                influences.clone(),
+                influences,
             );
-            if arguments.len() > 1 {
-                quoted = quoted.with_influences(influences.clone(), lost!(flat Quote));
-            }
-            return quoted;
         }
         let quoted = if function == "quote" {
             serde_json::to_string(&text).ok()
@@ -3715,10 +3727,29 @@ fn transfer_quote(input: TransferInput<'_>, state: &State) -> Value {
     Value::string(&output.join(" "))
 }
 
-fn quote_many(arguments: &[Value], influences: BTreeSet<ValuesPath>, state: &State) -> Value {
-    if arguments.len() > super::MAX_SCALAR_DISPATCH_STATES {
-        return Value::influenced(influences, lost!(flat Quote));
-    }
+fn transfer_cat(input: TransferInput<'_>, state: &State) -> Value {
+    use helm_schema_ast::{PrintfPart, PrintfVerb};
+
+    let joined = join_present(input.arguments, state, |frozen| {
+        let argument = &frozen.value;
+        format_printf_values(
+            &[PrintfPart::Substitution(PrintfVerb::Value)],
+            std::slice::from_ref(argument),
+            state,
+            &input.influences,
+        )
+    });
+    joined
+        .unwrap_or_else(Value::unknown)
+        .with_influences(input.influences, lost!(flat Concat))
+}
+
+fn join_present(
+    arguments: &[Value],
+    state: &State,
+    render: impl Fn(&super::FrozenValue) -> Value,
+) -> Option<Value> {
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
     let mut output = super::TextBuffer::default();
     let mut emitted = Value::literal(GuardValue::Bool(false));
     for argument in arguments {
@@ -3727,20 +3758,11 @@ fn quote_many(arguments: &[Value], influences: BTreeSet<ValuesPath>, state: &Sta
         if nil == Some(super::Predicate::True) {
             continue;
         }
-        let quoted = transfer_quote(
-            TransferInput {
-                function: "quote",
-                arguments: std::slice::from_ref(argument),
-                influences: frozen.inputs(),
-                first: argument.clone(),
-                last: argument.clone(),
-            },
-            state,
-        );
+        remaining = remaining.checked_sub(1)?;
         let mut next = super::TextBuffer::default();
         let separator = Value::select(state.test(&emitted), Value::string(" "), Value::string(""));
         next.emit(state.heap.freeze(&separator));
-        next.emit(state.heap.freeze(&quoted));
+        next.emit(state.heap.freeze(&render(&frozen)));
         let next = super::text::capture(&next, false);
         let next = if nil == Some(super::Predicate::False) {
             emitted = Value::literal(GuardValue::Bool(true));
@@ -3767,7 +3789,7 @@ fn quote_many(arguments: &[Value], influences: BTreeSet<ValuesPath>, state: &Sta
         };
         output.emit(state.heap.freeze(&next));
     }
-    super::text::capture(&output, false).with_influences(influences, lost!(flat Quote))
+    Some(super::text::capture(&output, false))
 }
 
 fn transfer_numeric_cast(input: TransferInput<'_>, state: &State) -> Value {
@@ -3917,65 +3939,102 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
         )
 }
 
-fn transfer_trim(
-    last: &Value,
-    influences: BTreeSet<helm_schema_core::ValuesPath>,
-    state: &State,
-) -> Value {
-    if matches!(
-        last.node.as_ref(),
-        ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        }
-    ) {
-        if let Some(folded) =
-            apply_string_edit_to_constants(last, &|text| Some(text.trim().to_owned()), &mut 64)
-        {
-            return folded.with_influences(influences, lost!(flat TextEdit));
-        }
-        let mut simplified = false;
-        let mapped = map_select_value(last, &mut 7, &mut |leaf| {
-            let (value, hit) = apply_trim_leaf(leaf, state);
-            simplified |= hit;
-            value
-        });
-        if let Some(mapped) = mapped
-            && simplified
-        {
-            return mapped;
-        }
-    }
-    let (value, _) = apply_trim_leaf(last, state);
-    if scalar_text(last).is_some() {
-        value
-    } else {
-        value.with_influences(influences, lost!(flat TextEdit))
-    }
+fn transfer_trim(last: &Value, influences: BTreeSet<ValuesPath>, state: &State) -> Value {
+    let source = state.heap.freeze(last);
+    let remaining = std::cell::Cell::new(64);
+    trim_value(&source, &remaining).with_influences(influences, lost!(flat TextEdit))
 }
 
-fn apply_trim_leaf(leaf: &Value, state: &State) -> (Value, bool) {
-    let frozen = state.heap.freeze(leaf);
-    if let Some(text) = scalar_text(leaf) {
-        let mut value = Value::string(text.trim());
-        let leaf_inputs = leaf.inputs();
-        if !leaf_inputs.is_empty() {
-            value = value.with_influences(leaf_inputs, lost!(flat TextEdit));
+fn trim_value(source: &super::FrozenValue, remaining: &std::cell::Cell<usize>) -> Value {
+    let freeze = |leaf| super::FrozenValue::at(Rc::clone(&source.heap), leaf);
+    source.value.map_choices(|leaf| {
+        if let ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            ..
+        }) = leaf.node.as_ref()
+        {
+            match text.term() {
+                TextTerm::Capture {
+                    graph,
+                    strip_marker: false,
+                } => {
+                    if let Some(trimmed) = trim_span(graph, remaining) {
+                        return super::text::capture(&trimmed, false);
+                    }
+                }
+                TextTerm::Indent {
+                    value,
+                    width,
+                    newline,
+                } if matches!(value.value.node.as_ref(), ValueNode::Select { .. }) => {
+                    return value.value.map_choices(|part| {
+                        let line = Value::frozen_text(
+                            TextTerm::Indent {
+                                value: super::FrozenValue::at(Rc::clone(&value.heap), part.clone()),
+                                width: *width,
+                                newline: *newline,
+                            },
+                            part.inputs(),
+                        );
+                        trim_leaf(freeze(line))
+                    });
+                }
+                _ => {}
+            }
         }
-        return (
-            value.derived(frozen, super::relationship::ValueOperation::Trim),
-            true,
-        );
-    }
-    let domain = transform_leaf_string_domain(leaf, helm_schema_core::AsciiStringTransform::Trim);
-    let simplified = domain.is_some();
-    (
+        trim_leaf(freeze(leaf.clone()))
+    })
+}
+
+/// Whitespace around a single string can be discarded before trimming it.
+/// Two adjacent holes share an interior edge where whitespace must survive.
+fn trim_span(
+    graph: &super::TextBuffer,
+    remaining: &std::cell::Cell<usize>,
+) -> Option<Rc<super::TextBuffer>> {
+    remaining.set(remaining.get().checked_sub(1 + graph.parts.len())?);
+    let mut parts = graph
+        .parts
+        .iter()
+        .map(super::OutputNode::content)
+        .filter(|part| !matches!(part, TextPart::Bytes(text) if text.trim().is_empty()));
+    let part = match (parts.next(), parts.next()) {
+        (None, _) => TextPart::Bytes(String::new()),
+        (Some(TextPart::Frozen(value)), None)
+            if value.go_type() == super::kinds::GoType::String =>
+        {
+            TextPart::Frozen(super::FrozenValue::at(
+                Rc::clone(&value.heap),
+                trim_value(value, remaining),
+            ))
+        }
+        (Some(TextPart::Select { decision, yes, no }), None) => TextPart::Select {
+            decision: Rc::clone(decision),
+            yes: trim_span(yes, remaining)?,
+            no: trim_span(no, remaining)?,
+        },
+        _ => return None,
+    };
+    let occurrences = graph
+        .parts
+        .iter()
+        .flat_map(|node| node.occurrences.iter().copied())
+        .collect();
+    Some(Rc::new(super::TextBuffer::immutable_text(vec![
+        super::OutputNode { occurrences, part },
+    ])))
+}
+
+fn trim_leaf(source: super::FrozenValue) -> Value {
+    let leaf = &source.value;
+    let result = if let Some(text) = scalar_text(leaf) {
+        Value::string(text.trim())
+    } else {
+        let domain =
+            transform_leaf_string_domain(leaf, helm_schema_core::AsciiStringTransform::Trim);
         Value::scalar(super::ScalarType::String, domain)
-            .with_influences(leaf.inputs(), lost!(flat TextEdit))
-            .derived(frozen, super::relationship::ValueOperation::Trim),
-        simplified,
-    )
+    };
+    result.derived(source, ValueOperation::Trim)
 }
 
 fn transform_leaf_string_domain(
@@ -4053,32 +4112,56 @@ fn transfer_print(input: TransferInput<'_>, state: &State) -> Value {
     super::text::capture(&graph, false).with_influences(influences, lost!(flat Printf))
 }
 
-/// Calls that can consume a [`ValueNode::Select`] directly after argument types are checked.
+/// Pure text operations that keep a selector unsplit instead of lifting every arm.
 ///
-/// None of these calls can abort on an arm once parameter types are validated, and both truth
-/// tests and downstream text or YAML consumers traverse [`ValueNode::Select`] directly.
-pub(super) fn preserves_choices(invocation: &super::Invocation, state: &State) -> bool {
+/// Parameter types have already been validated before `transfer_values` runs, so none of these
+/// calls can abort on an arm, and their downstream text/lexical/YAML consumers traverse
+/// [`ValueNode::Select`] directly.
+pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &State) -> bool {
+    use helm_schema_ast::{PrintfPart, PrintfVerb, parse_supported_printf_format};
+
     let Some(function) = invocation.callee.function_name() else {
         return false;
     };
     let operands = invocation.operands.as_slice();
-    if matches!(
-        crate::function_semantics::function_semantics(function).behavior,
-        crate::function_semantics::OutputBehavior::Encoded(_)
-    ) {
-        return operands.len() == 1;
-    }
     match (function, operands) {
-        // Truth tests follow choices inside a value directly.
-        // Splitting every primary arm against every fallback exhausts the call budget first.
-        // `fail` aborts unconditionally once its message passes parameter validation.
-        ("default" | "coalesce" | "ternary" | "not" | "empty", _)
-        | (
-            "fail" | "base" | "dir" | "upper" | "lower" | "trim" | "toString" | "toYaml"
-            | "toYamlPretty",
-            [_],
-        ) => true,
-        ("printf", [format, arguments @ ..]) => printf_preserves_choices(format, arguments),
+        ("printf", [format, arguments @ ..]) => {
+            let Some(GuardValue::String(format)) = format.value.constant() else {
+                return false;
+            };
+            let Some(parts) = parse_supported_printf_format(format) else {
+                return false;
+            };
+            let mut arguments = arguments.iter();
+            for part in parts {
+                match part {
+                    PrintfPart::Literal(_) => {}
+                    PrintfPart::Substitution(
+                        PrintfVerb::String | PrintfVerb::Value | PrintfVerb::Quoted,
+                    ) => {
+                        if arguments.next().is_none() {
+                            return false;
+                        }
+                    }
+                    PrintfPart::Substitution(PrintfVerb::Decimal | PrintfVerb::Type) => {
+                        let Some(operand) = arguments.next() else {
+                            return false;
+                        };
+                        if matches!(
+                            operand.value.node.as_ref(),
+                            ValueNode::Select {
+                                decision: _,
+                                yes: _,
+                                no: _,
+                            }
+                        ) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            arguments.next().is_none()
+        }
         ("indent" | "nindent", [width, _]) => {
             matches!(width.value.constant(), Some(GuardValue::Int(w)) if (0..=4096).contains(w))
         }
@@ -4090,82 +4173,48 @@ pub(super) fn preserves_choices(invocation: &super::Invocation, state: &State) -
             matches!(from.value.constant(), Some(GuardValue::String(_)))
                 && matches!(to.value.constant(), Some(GuardValue::String(_)))
         }
-        ("print" | "println", args) => print_preserves_choices(function, args, state),
-        ("join", [separator, _]) => {
-            matches!(separator.value.constant(), Some(GuardValue::String(_)))
-        }
-        _ => false,
-    }
-}
-
-fn printf_preserves_choices(format: &super::Operand, arguments: &[super::Operand]) -> bool {
-    use helm_schema_ast::{PrintfPart, PrintfVerb, parse_supported_printf_format};
-
-    let Some(GuardValue::String(format)) = format.value.constant() else {
-        return false;
-    };
-    let Some(parts) = parse_supported_printf_format(format) else {
-        return false;
-    };
-    let mut arguments = arguments.iter();
-    for part in parts {
-        match part {
-            PrintfPart::Literal(_) => {}
-            PrintfPart::Substitution(
-                PrintfVerb::String | PrintfVerb::Value | PrintfVerb::Quoted,
-            ) => {
-                if arguments.next().is_none() {
-                    return false;
-                }
-            }
-            PrintfPart::Substitution(PrintfVerb::Decimal | PrintfVerb::Type) => {
-                let Some(operand) = arguments.next() else {
-                    return false;
-                };
-                if matches!(
-                    operand.value.node.as_ref(),
+        (
+            "base" | "dir" | "upper" | "lower" | "trim" | "toString" | "toYaml" | "toYamlPretty",
+            [_],
+        ) => true,
+        ("print" | "println", args) => {
+            // `TextBuffer::emit` resolves `Nil` as `"<no value>"`, whereas Go
+            // `fmt.Sprint`/`fmt.Sprintln` formats `nil` as `"<nil>"`. Only preserve `Select`
+            // operands whose arms are all non-`Nil` Go scalars with identical formatting.
+            let safe_selects = args.iter().all(|arg| {
+                !matches!(
+                    arg.value.node.as_ref(),
                     ValueNode::Select {
                         decision: _,
                         yes: _,
                         no: _,
                     }
-                ) {
-                    return false;
-                }
-            }
+                ) || matches!(
+                    state.heap.freeze(&arg.value).go_type(),
+                    super::kinds::GoType::String
+                        | super::kinds::GoType::Bool
+                        | super::kinds::GoType::Int
+                        | super::kinds::GoType::Int64
+                        | super::kinds::GoType::Uint64
+                )
+            });
+            safe_selects
+                && (function == "println"
+                    || args.iter().zip(args.iter().skip(1)).all(|(left, right)| {
+                        state.heap.freeze(&left.value).go_type() == super::kinds::GoType::String
+                            || state.heap.freeze(&right.value).go_type()
+                                == super::kinds::GoType::String
+                    }))
         }
+        ("join", [separator, _]) => {
+            matches!(separator.value.constant(), Some(GuardValue::String(_)))
+        }
+        (_, [_]) => matches!(
+            invocation.callee.semantics().behavior,
+            crate::function_semantics::OutputBehavior::Encoded(_)
+        ),
+        _ => false,
     }
-    arguments.next().is_none()
-}
-
-fn print_preserves_choices(function: &str, args: &[super::Operand], state: &State) -> bool {
-    // `TextBuffer::emit` resolves `Nil` as `"<no value>"`, whereas Go
-    // `fmt.Sprint`/`fmt.Sprintln` formats `nil` as `"<nil>"`.
-    // Only preserve `Select` operands whose arms are all non-`Nil` Go scalars with identical
-    // formatting.
-    let safe_selects = args.iter().all(|arg| {
-        !matches!(
-            arg.value.node.as_ref(),
-            ValueNode::Select {
-                decision: _,
-                yes: _,
-                no: _,
-            }
-        ) || matches!(
-            state.heap.freeze(&arg.value).go_type(),
-            super::kinds::GoType::String
-                | super::kinds::GoType::Bool
-                | super::kinds::GoType::Int
-                | super::kinds::GoType::Int64
-                | super::kinds::GoType::Uint64
-        )
-    });
-    safe_selects
-        && (function == "println"
-            || args.iter().zip(args.iter().skip(1)).all(|(left, right)| {
-                state.heap.freeze(&left.value).go_type() == super::kinds::GoType::String
-                    || state.heap.freeze(&right.value).go_type() == super::kinds::GoType::String
-            }))
 }
 
 /// Maps a leaf transform over a `Select` tree without forking paths or duplicating reads.
@@ -4229,29 +4278,6 @@ fn apply_case_transform_to_select(
             None
         },
         &mut 64,
-    )
-}
-
-/// Applies a pure string transform directly to a constant-only `Select` tree without forking paths.
-fn apply_string_edit_to_constants(
-    value: &Value,
-    edit: &impl Fn(&str) -> Option<String>,
-    budget: &mut usize,
-) -> Option<Value> {
-    map_selected_leaves(
-        value,
-        &|leaf, _, origin| {
-            if origin.identity.is_some() {
-                return None;
-            }
-            let text = scalar_text(leaf)?;
-            let edited = edit(&text)?;
-            Some(
-                Value::string(&edited)
-                    .with_influences(origin.influences.clone(), lost!(flat TextEdit)),
-            )
-        },
-        budget,
     )
 }
 

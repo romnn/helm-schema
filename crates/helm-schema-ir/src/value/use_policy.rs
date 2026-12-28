@@ -118,7 +118,7 @@ impl<'a> Relationship<'a> {
         }
         if result.strip_marker {
             for key in &mut result.output_path {
-                *key = key.replace("<no value>", "");
+                *key = super::text::strip_marker_text(key);
             }
         }
         Ok(result)
@@ -353,6 +353,16 @@ impl<'a> Transfer<'a> {
         json: Option<bool>,
     ) -> Result<(), &'static Lost> {
         self.opaque_text();
+        if self.trim && json.is_none() {
+            let path = self.result.source.as_ref();
+            if value.identity() != Some(path) {
+                return Err(lost!(pullback TextEdit));
+            }
+            self.result.condition = Predicate::all(vec![
+                self.result.condition.clone(),
+                trimmed_yaml(path, TrimmedYaml::Decoded),
+            ]);
+        }
         if let Some(decoder) = self.decoder.take() {
             let matching = match decoder {
                 Decoder::YamlMap | Decoder::YamlSequence => true,
@@ -552,6 +562,77 @@ impl RelationshipUse<'_> {
         )
         .negated()
     }
+}
+
+pub(super) fn trimmed_placement(
+    value: &super::FrozenValue,
+    inputs: &std::collections::BTreeMap<ValuesPath, super::InputBacking>,
+    memo: &helm_schema_core::PredicateMemo,
+    remaining: &mut usize,
+) -> Predicate {
+    let Some(path) = value.identity() else {
+        return Predicate::False;
+    };
+    let mut query = super::relationship::RelationshipQuery::new(inputs, memo, *remaining);
+    let unchanged = query.original_unchanged_guard(path, &value.heap);
+    *remaining = remaining.saturating_sub(query.work());
+    Predicate::all(vec![
+        unchanged.unwrap_or(Predicate::False),
+        trimmed_yaml(path, TrimmedYaml::Placement),
+    ])
+}
+
+#[derive(Clone, Copy)]
+enum TrimmedYaml {
+    Placement,
+    Decoded,
+}
+
+/// Go trims Unicode whitespace that YAML prints as ordinary content. The
+/// first scalar or key can expose syntax. Only the last value can lose
+/// trailing content, including blank lines of a literal block.
+fn trimmed_yaml(path: &ValuesPath, need: TrimmedYaml) -> Predicate {
+    use ValuePattern as P;
+    // Containment already excludes NEL and the two Unicode line separators.
+    let space = "\u{a0}\u{1680}\u{2000}-\u{200a}\u{202f}\u{205f}\u{3000}";
+    let safe = |pattern| P::Not(Box::new(P::String { pattern }));
+    let first = safe(format!("^[ \\t\\r\\n]*[{space}]"));
+    let layer = |string, keys, member: P| {
+        P::AnyOf(vec![
+            P::Scalar,
+            P::AllOf(vec![
+                P::String {
+                    pattern: String::new(),
+                },
+                string,
+            ]),
+            P::Object {
+                keys: Box::new(keys),
+                values: Box::new(member.clone()),
+            },
+            P::Array {
+                prefix: Vec::new(),
+                items: Some(Box::new(member)),
+            },
+        ])
+    };
+    let (last, members) = match need {
+        TrimmedYaml::Placement => (safe(format!("[{space}][ \\t\\r\\n]*$")), P::Any),
+        TrimmedYaml::Decoded => {
+            // Beyond two containers the recursive flow alphabet suffices.
+            let end = safe(format!("[ \\t\\r\\n{space}]$"));
+            let inner = layer(end.clone(), P::Any, P::YamlFlowStable);
+            (end.clone(), layer(end, P::Any, inner))
+        }
+    };
+    let pattern = layer(P::AllOf(vec![first.clone(), last]), first, members);
+    Predicate::Or(vec![
+        Predicate::from(Guard::Absent { path: path.clone() }),
+        Predicate::from(Guard::MatchesValue {
+            path: path.clone(),
+            pattern: pattern.into(),
+        }),
+    ])
 }
 
 /// Where a serialization writes the input at `source` as itself inside its block: absent, or

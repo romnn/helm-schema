@@ -27,7 +27,10 @@ use super::guard::RuntimeGuard;
 use super::merged::Bounds;
 use super::output::FailureProof;
 use super::quoted::{self, LexicalState, States};
-use super::relationship::TextFormat;
+use super::relationship::{Item, TextFormat, ValueOperation};
+use super::text::{
+    REMOVED_MARKER, ends_with_marker_prefix, starts_with_marker_suffix, strip_marker_text,
+};
 use super::{
     Coverage, Datum, Exit, FileOutput, Flow, FrozenTest, FrozenValue, Leaf, ObservationId,
     OutputNode, TextBuffer, TextPart, ValueNode,
@@ -1521,11 +1524,11 @@ impl OutputPlacement {
             Predicate::Or(failures),
             Predicate::Or(survivors).negated(),
         ]));
-        if proof.contains_approximation() {
-            memo.normalize(super::validity::under_approximate(&proof))
-        } else {
-            proof
-        }
+        // A failure shared across layouts has no current range member.
+        memo.normalize(super::validity::under_approximate_unbound_wildcards(
+            &proof,
+            &BTreeSet::new(),
+        ))
     }
 
     fn opaque_block_text(&self, site: &super::ExecutedSite, memo: &PredicateMemo) -> bool {
@@ -3044,8 +3047,6 @@ fn chunk_skeleton(skeleton: &Skeleton, start: usize, end: usize) -> Option<(usiz
     ))
 }
 
-const REMOVED_MARKER: &str = "<no value>";
-
 fn marker_ranges(text: &str) -> Vec<Span> {
     text.match_indices(REMOVED_MARKER)
         .map(|(start, marker)| Span::new(start, start + marker.len()))
@@ -3137,10 +3138,8 @@ impl MarkerProvenance {
 fn may_be_stripped(text: &str) -> bool {
     text.contains(REMOVED_MARKER)
         || (!text.is_empty() && REMOVED_MARKER.contains(text))
-        || (1..REMOVED_MARKER.len()).any(|length| {
-            text.ends_with(&REMOVED_MARKER[..length])
-                || text.starts_with(&REMOVED_MARKER[REMOVED_MARKER.len() - length..])
-        })
+        || ends_with_marker_prefix(text)
+        || starts_with_marker_suffix(text)
 }
 
 fn segments_in(skeleton: &Skeleton, span: Span) -> impl Iterator<Item = &SkeletonSegment> {
@@ -3326,6 +3325,9 @@ impl<'a> LexicalTransfers<'a> {
         memo: &PredicateMemo,
     ) -> States {
         match &derivation.operation {
+            ValueOperation::Item(Item::MergedKey(merged)) => {
+                quoted::merged_range_key(state, merged)
+            }
             super::relationship::ValueOperation::Text(transform) => self.transformed(
                 &derivation.source,
                 state,
@@ -3868,26 +3870,26 @@ impl<'a> LexicalTransfers<'a> {
 
     fn quote_text(value: &FrozenValue, state: LexicalState, memo: &PredicateMemo) -> States {
         // Go's %q escapes line breaks, and a skipped nil prints nothing.
-        if state == LexicalState::BlockLine {
+        if state == LexicalState::BlockLine || state.is_absorbing() {
             return States::from([(state, Predicate::True)]);
         }
         // Sprig skips nil interfaces; typed nil maps and slices still print.
-        if value.go_type() == super::kinds::GoType::Unknown
-            && let Some(states) = value
-                .identity()
-                .and_then(|path| quoted::quoted_collection_member(path, state, memo))
-        {
-            return states;
+        let nil = match value.value.operation_preimage().map(|d| &d.operation) {
+            Some(ValueOperation::Item(Item::MergedValue(merged))) => Some(merged.nil_at_entry()),
+            _ if value.go_type() == super::kinds::GoType::Unknown => {
+                value.identity().and_then(quoted::member_nil)
+            }
+            _ => None,
         }
-        let nil = super::text::quote_nil_condition(value);
+        .or_else(|| super::text::quote_nil_condition(value).map(Bounds::exact));
         let mut result = States::new();
-        if let Some(nil) = nil {
-            quoted::merge(&mut result, state, nil.clone(), memo);
+        if let Some(Bounds { must, may }) = nil {
+            quoted::merge(&mut result, state, must, memo);
             if matches!(
                 state,
                 LexicalState::PlainStart | LexicalState::FlowPlainStart
             ) {
-                quoted::merge(&mut result, LexicalState::Closed, nil.negated(), memo);
+                quoted::merge(&mut result, LexicalState::Closed, may.negated(), memo);
             }
         }
         result
@@ -4416,7 +4418,11 @@ impl<'a> LexicalTransfers<'a> {
                     let Some(guard) = ends.remove(&state) else {
                         return States::new();
                     };
-                    if super::validity::predicate_about_one_round(&guard) {
+                    let guard = super::validity::under_approximate_unbound_wildcards(
+                        &guard,
+                        &BTreeSet::new(),
+                    );
+                    if guard == Predicate::False {
                         return States::new();
                     }
                     guards.push(guard);
@@ -5347,6 +5353,7 @@ impl LexicalTransfers<'_> {
             if matches!(
                 derivation.operation,
                 super::relationship::ValueOperation::Format(TextFormat::Value)
+                    | super::relationship::ValueOperation::Trim
             ) {
                 return self.block_value(&derivation.source, indent, memo);
             }
@@ -6593,7 +6600,7 @@ fn value_presence(
 }
 
 fn has_non_whitespace_after_marker(text: &str) -> bool {
-    text.replace(REMOVED_MARKER, "")
+    strip_marker_text(text)
         .bytes()
         .any(|byte| !byte.is_ascii_whitespace())
 }
@@ -7292,11 +7299,11 @@ fn untemplated_site_for_transfer(
 ) -> Option<(UntemplatedSite, Predicate)> {
     if !site.member_splice && (flow_node || site.block_node && !site.position.inline) {
         return untemplated_site_bounds(owned, site.range.start, node, indentation, flow_node).map(
-            |(starts_line, required)| {
+            |(start, required)| {
                 (
                     UntemplatedSite {
                         flow_node,
-                        starts_line,
+                        start,
                         required,
                         exact_column: None,
                         indentation,
@@ -7314,7 +7321,7 @@ fn untemplated_site_for_transfer(
         && node.kind == YamlNodeKind::Pair
     {
         return untemplated_mapping_splice_bounds(owned, site.range.start, node, indentation).map(
-            |(starts_line, required, site_column, has_parent_entry)| {
+            |(start, required, site_column, has_parent_entry)| {
                 let extra_guard = if has_parent_entry {
                     sequence_continuation.negated()
                 } else {
@@ -7323,7 +7330,7 @@ fn untemplated_site_for_transfer(
                 (
                     UntemplatedSite {
                         flow_node: false,
-                        starts_line,
+                        start,
                         required,
                         exact_column: Some(site_column),
                         indentation,
@@ -7620,7 +7627,7 @@ fn constant_arm_failure(
             let mut completed = prefix.to_owned();
             completed.push_str(&indented_spelling(&text, node.indentation));
             completed.push_str(suffix);
-            let rendered = completed.replace(REMOVED_MARKER, "");
+            let rendered = strip_marker_text(&completed);
             if helm_schema_syntax::split_manifest_ranges(&rendered)
                 .into_iter()
                 .filter_map(|scope| rendered.get(scope.start..scope.end))
@@ -8023,13 +8030,30 @@ impl OutputPlacement {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PayloadStart {
+    Inline,
+    Line,
+    Trimmed,
+}
+
+impl PayloadStart {
+    fn after(prefix: &str) -> Self {
+        if prefix.is_empty() || prefix.ends_with('\n') {
+            Self::Line
+        } else {
+            Self::Inline
+        }
+    }
+}
+
 /// Where an untemplated serializer site sits: in a flow node, at a line start, how deep a
 /// block payload must stay to remain the site's value, and (for a manifest mapping member splice)
 /// the exact column its entries must start at.
 #[derive(Clone, Copy)]
 struct UntemplatedSite {
     flow_node: bool,
-    starts_line: bool,
+    start: PayloadStart,
     required: usize,
     exact_column: Option<usize>,
     indentation: usize,
@@ -8077,17 +8101,35 @@ fn untemplated_serializer_preservation(
             datum: Datum::Text(text),
             origin: _,
         }) => untemplated_serializer_term_preservation(text.term(), site, query, depth + 1),
+        ValueNode::Leaf(_) if let Some(source) = value.value.trim_source() => {
+            // Alignment already checked the first line at the call site.
+            // Indents inside trim still supply the continuation column.
+            untemplated_serializer_preservation(
+                source,
+                UntemplatedSite {
+                    start: PayloadStart::Trimmed,
+                    ..site
+                },
+                query,
+                depth + 1,
+            )
+        }
         ValueNode::Leaf(_) => {
-            let Some(helm_schema_core::GuardValue::String(text)) = value.value.constant() else {
+            let Some(helm_schema_core::GuardValue::String(text)) = value
+                .value
+                .constant()
+                .filter(|_| site.start != PayloadStart::Trimmed)
+            else {
                 return Predicate::False;
             };
             let UntemplatedSite {
                 flow_node,
-                starts_line,
+                start,
                 required,
                 exact_column,
                 indentation,
             } = site;
+            let starts_line = start == PayloadStart::Line;
             if text.contains('\r')
                 || (!flow_node && text_has_explicit_block_scalar_header(text))
                 || !helm_schema_core::ValuePattern::is_contained_string(text)
@@ -8098,11 +8140,7 @@ fn untemplated_serializer_preservation(
                 return Predicate::False;
             };
             if flow_node {
-                if text.contains('\n') {
-                    Predicate::False
-                } else {
-                    Predicate::True
-                }
+                decided(!text.contains('\n'))
             } else if !starts_line && text.contains('\n') {
                 Predicate::False
             } else if let Some(column) = exact_column {
@@ -8141,12 +8179,8 @@ fn untemplated_site_bounds(
     node: &helm_schema_syntax::YamlNode,
     indentation: usize,
     flow_node: bool,
-) -> Option<(bool, usize)> {
-    let starts_line = owned
-        .skeleton
-        .text
-        .get(..site_start)
-        .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('\n'));
+) -> Option<(PayloadStart, usize)> {
+    let start = PayloadStart::after(owned.skeleton.text.get(..site_start)?);
     let required = if flow_node {
         0
     } else {
@@ -8163,7 +8197,7 @@ fn untemplated_site_bounds(
                     .saturating_sub(indentation)
             })?
     };
-    Some((starts_line, required))
+    Some((start, required))
 }
 
 fn untemplated_mapping_splice_bounds(
@@ -8171,12 +8205,8 @@ fn untemplated_mapping_splice_bounds(
     site_start: usize,
     node: &helm_schema_syntax::YamlNode,
     indentation: usize,
-) -> Option<(bool, usize, usize, bool)> {
-    let starts_line = owned
-        .skeleton
-        .text
-        .get(..site_start)
-        .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('\n'));
+) -> Option<(PayloadStart, usize, usize, bool)> {
+    let start = PayloadStart::after(owned.skeleton.text.get(..site_start)?);
     let site_column = owned
         .skeleton
         .text
@@ -8205,7 +8235,7 @@ fn untemplated_mapping_splice_bounds(
         }
     }
     let required = site_column.saturating_sub(indentation);
-    Some((starts_line, required, site_column, parent_entry.is_some()))
+    Some((start, required, site_column, parent_entry.is_some()))
 }
 
 fn untemplated_serializer_term_preservation(
@@ -8218,36 +8248,43 @@ fn untemplated_serializer_term_preservation(
     if depth >= 16 {
         return Predicate::False;
     }
-    let UntemplatedSite {
-        flow_node,
-        starts_line,
-        required,
-        exact_column,
-        indentation,
-    } = site;
+    let start = site.start;
     match term {
         // `toYaml` keeps a block payload inside its block only where the value is contained.
         TextTerm::Yaml {
             value,
             pretty: false,
-        } if flow_node
-            || (starts_line
-                && required == 0
-                && exact_column.is_none_or(|column| indentation == column)) =>
+        } if site.flow_node
+            || (start != PayloadStart::Inline
+                && site.required == 0
+                && site
+                    .exact_column
+                    .is_none_or(|column| site.indentation == column)) =>
         {
-            super::text_actions::serialized_contained(
+            let contained = super::text_actions::serialized_contained(
                 value,
                 query.inputs,
                 query.memo,
                 query.remaining,
-            )
+            );
+            if start == PayloadStart::Trimmed {
+                let edges = super::use_policy::trimmed_placement(
+                    value,
+                    query.inputs,
+                    query.memo,
+                    query.remaining,
+                );
+                Predicate::all(vec![contained, edges])
+            } else {
+                contained
+            }
         }
         TextTerm::Json {
             value,
             pretty: false,
             escape_html: _,
             literal: _,
-        } if flow_node || (required == 0 && exact_column.is_none()) => {
+        } if site.flow_node || (site.required == 0 && site.exact_column.is_none()) => {
             super::text_actions::serialized_contained(
                 value,
                 query.inputs,
@@ -8262,14 +8299,17 @@ fn untemplated_serializer_term_preservation(
             value,
             width,
             newline,
-        } if !flow_node || (!*newline && *width == 0) => untemplated_serializer_preservation(
+        } if !site.flow_node || (!*newline && *width == 0) => untemplated_serializer_preservation(
             value,
             UntemplatedSite {
-                flow_node,
-                starts_line: starts_line || *newline,
-                required: required.saturating_sub(*width),
-                exact_column,
-                indentation: indentation.saturating_add(*width),
+                start: if *newline && start == PayloadStart::Inline {
+                    PayloadStart::Line
+                } else {
+                    start
+                },
+                required: site.required.saturating_sub(*width),
+                indentation: site.indentation.saturating_add(*width),
+                ..site
             },
             query,
             depth + 1,
@@ -8338,8 +8378,7 @@ fn untemplated_serializer_buffer_preservation(
         return Predicate::False;
     };
     *query.remaining = next;
-    let orig_starts_line = site.starts_line;
-    let mut starts_line = site.starts_line;
+    let mut start = site.start;
     let mut has_tab = false;
     let mut single: Option<&TextPart> = None;
     for part in &graph.parts {
@@ -8350,12 +8389,8 @@ fn untemplated_serializer_buffer_preservation(
                     .all(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r')) =>
             {
                 has_tab |= bytes.as_bytes().contains(&b'\t');
-                if single.is_none() {
-                    if bytes.ends_with('\n') {
-                        starts_line = true;
-                    } else if !bytes.is_empty() {
-                        starts_line = false;
-                    }
+                if single.is_none() && !bytes.is_empty() && start != PayloadStart::Trimmed {
+                    start = PayloadStart::after(bytes);
                 }
             }
             content @ (TextPart::Frozen(_) | TextPart::Select { .. }) if single.is_none() => {
@@ -8375,12 +8410,11 @@ fn untemplated_serializer_buffer_preservation(
     if has_tab {
         return Predicate::False;
     }
-    let site = UntemplatedSite {
-        starts_line,
-        ..site
-    };
+    let empty =
+        !site.flow_node && (site.exact_column.is_none() || site.start != PayloadStart::Inline);
+    let site = UntemplatedSite { start, ..site };
     match single {
-        None => decided(!site.flow_node && (site.exact_column.is_none() || orig_starts_line)),
+        None => decided(empty),
         Some(TextPart::Frozen(inner)) => {
             untemplated_serializer_preservation(inner, site, query, depth + 1)
         }

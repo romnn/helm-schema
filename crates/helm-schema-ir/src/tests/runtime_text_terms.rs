@@ -100,7 +100,7 @@ fn encoded_text_retains_the_operand_snapshot_and_catalog_alphabet() -> eyre::Res
 }
 
 #[test]
-fn selected_text_keeps_one_encoder_or_yaml_operation() -> eyre::Result<()> {
+fn selected_text_keeps_the_frozen_operand_on_each_arm() -> eyre::Result<()> {
     use helm_schema_core::ValuesPath;
 
     for function in ["sha256sum", "b64enc", "toYaml", "toYamlPretty"] {
@@ -116,21 +116,30 @@ fn selected_text_keeps_one_encoder_or_yaml_operation() -> eyre::Result<()> {
             .filter(|site| site.rendered())
             .last()
             .ok_or_eyre("missing selected output")?;
-        let operation = super::shared_projection(&site.value().value)
-            .ok_or_eyre("one operation must retain both spellings")?;
-        let operand = match operation.term {
-            TextTerm::Encoded { value, alphabet: _ } => value,
-            TextTerm::Yaml { value, pretty } => {
+        let selected = &site.value().value;
+        let (decision, yes, no) = if let Some(TextTerm::Encoded { value, .. }) =
+            super::shared_projection(selected).map(|op| op.term)
+        {
+            let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() else {
+                eyre::bail!("missing selected operand for {function}");
+            };
+            (decision, yes.clone(), no.clone())
+        } else {
+            let ValueNode::Select { decision, yes, no } = selected.node.as_ref() else {
+                eyre::bail!("missing serializer arms for {function}");
+            };
+            let input = |arm: &crate::value::Value| -> eyre::Result<crate::value::Value> {
+                let text = super::shared_projection(arm).ok_or_eyre("missing operation")?;
+                let TextTerm::Yaml { value, pretty } = text.term else {
+                    eyre::bail!("missing serializer for {function}");
+                };
                 sim_assert_eq!(have: *pretty, want: function == "toYamlPretty");
-                value
-            }
-            _ => eyre::bail!("missing operation for {function}"),
+                Ok(value.value.clone())
+            };
+            (decision, input(yes)?, input(no)?)
         };
-        let ValueNode::Select { decision, yes, no } = operand.value.node.as_ref() else {
-            eyre::bail!("missing selected operand for {function}");
-        };
-        sim_assert_eq!(have: yes, want: &crate::value::Value::string("other"));
-        sim_assert_eq!(have: no, want: &crate::value::Value::string("original"));
+        sim_assert_eq!(have: yes, want: crate::value::Value::string("other"));
+        sim_assert_eq!(have: no, want: crate::value::Value::string("original"));
         assert!(
             decision
                 .when_true
@@ -777,4 +786,64 @@ fn shared_joins_visit_each_slice_once() {
         sim_assert_eq!(have: visits, want: 1, "depth {depth}");
         sim_assert_eq!(have: filled, want: Some(helm_schema_core::Predicate::truthy_path("extra")));
     }
+}
+
+#[test]
+fn rendered_marker_keeps_observations_inside_the_choice() -> eyre::Result<()> {
+    use crate::value::{Coverage, ObservationId, OutputNode, State, TextBuffer, TextPart, Value};
+    use helm_schema_core::Predicate;
+    use helm_schema_syntax::Span;
+    use std::rc::Rc;
+
+    let state = State::new(Value::nil());
+    let guard = Predicate::truthy_path("pick");
+    let decision = state
+        .heap
+        .arena
+        .decision(guard.clone(), guard.negated(), Coverage::Exact);
+    let site = |ordinal| ObservationId {
+        program: 1,
+        ordinal,
+        span: Span::new(0, 1),
+    };
+    let arm = |ordinal, bytes: &str| {
+        TextBuffer::immutable_text(vec![OutputNode {
+            occurrences: vec![site(ordinal)],
+            part: TextPart::Bytes(bytes.to_owned()),
+        }])
+    };
+    let mut graph = TextBuffer::default();
+    graph.bytes("a<no");
+    graph.select(decision, arm(1, " value>"), arm(2, " value><no value>"));
+    graph.bytes("b");
+    let rendered = super::rendered_capture(&Rc::new(graph)).ok_or_eyre("no rendered span")?;
+    let node = rendered
+        .parts
+        .single()
+        .ok_or_eyre("expected a single spelling")?;
+    sim_assert_eq!(have: rendered.exact_text(), want: Some("ab".to_owned()));
+    sim_assert_eq!(have: &node.occurrences, want: &vec![site(1), site(2)]);
+    Ok(())
+}
+
+#[test]
+fn cat_has_the_same_spacing_as_the_helm_render() -> eyre::Result<()> {
+    for (arguments, expected) in [
+        (r#""a" nil "b""#, "a b"),
+        (r#""a" "" "b""#, "a  b"),
+        (r#"" a" nil "" 7 "b ""#, " a  7 b "),
+        (r#""" "a" """#, " a "),
+        ("nil", ""),
+    ] {
+        let source = format!("{{{{ cat {arguments} }}}}");
+        let db = IrAnalysisDb::new(&DefineIndex::new());
+        let execution = execute_document(&source, Some("templates/NOTES.txt"), &db);
+        let site = execution
+            .sites()
+            .filter(|site| site.rendered())
+            .last()
+            .ok_or_eyre("missing cat emission")?;
+        sim_assert_eq!(have: site.value().exact_text().as_deref(), want: Some(expected), "{source}");
+    }
+    Ok(())
 }

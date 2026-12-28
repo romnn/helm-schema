@@ -317,6 +317,7 @@ fn unmatched_covers_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Field { key: _, value: _ }
         | ValuePattern::StringEnum(_)
         | ValuePattern::Literal(_)
         | ValuePattern::Contains(_) => false,
@@ -345,6 +346,7 @@ fn pattern_disjoint_container(pattern: &ValuePattern, kind: ContainerKind) -> bo
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Field { key: _, value: _ }
         | ValuePattern::Contains(_) => true,
         ValuePattern::Any
         | ValuePattern::Not(_)
@@ -383,6 +385,7 @@ fn unmatched_covers_number(pattern: &ValuePattern) -> NumberDisjoint {
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Field { key: _, value: _ }
         | ValuePattern::StringEnum(_)
         | ValuePattern::Contains(_)
         | ValuePattern::Literal(_) => NumberDisjoint::None,
@@ -427,6 +430,7 @@ fn pattern_disjoint_number(pattern: &ValuePattern) -> NumberDisjoint {
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Field { key: _, value: _ }
         | ValuePattern::Contains(_) => NumberDisjoint::All,
         ValuePattern::Any
         | ValuePattern::Not(_)
@@ -1049,6 +1053,7 @@ fn shifted(output: &ValuePattern, shift: &Shift<'_>) -> Option<ValuePattern> {
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Field { key: _, value: _ }
         | ValuePattern::Contains(_)
         | ValuePattern::Literal(_) => return None,
     })
@@ -1068,6 +1073,7 @@ fn on_text(pattern: &ValuePattern) -> Option<ValuePattern> {
             items: _,
         }
         | ValuePattern::Object { keys: _, values: _ }
+        | ValuePattern::Field { key: _, value: _ }
         | ValuePattern::Contains(_)
         | ValuePattern::Literal(
             helm_schema_core::ValueLiteral::Scalar(

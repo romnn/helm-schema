@@ -878,6 +878,45 @@ fn string_pattern_schema(pattern: &str) -> Value {
 }
 
 #[test]
+fn value_patterns_require_the_printed_field_and_leave_other_fields_free() -> eyre::Result<()> {
+    check_value_pattern(
+        &ValuePattern::Field {
+            key: "name".to_owned(),
+            value: Box::new(ValuePattern::String {
+                pattern: "^disk$".to_owned(),
+            }),
+        },
+        &json!({
+            "type": "object",
+            "required": ["name"],
+            "properties": {"name": string_pattern_schema("^disk$")}
+        }),
+        &[
+            ValuePatternSample {
+                value: json!({"name": "disk", "extra": []}),
+                expected: true,
+            },
+            ValuePatternSample {
+                value: json!({"name": "disk\n"}),
+                expected: false,
+            },
+            ValuePatternSample {
+                value: json!({"name": null}),
+                expected: false,
+            },
+            ValuePatternSample {
+                value: json!({}),
+                expected: false,
+            },
+            ValuePatternSample {
+                value: json!([]),
+                expected: false,
+            },
+        ],
+    )
+}
+
+#[test]
 fn value_patterns_end_anchors_reject_trailing_line_breaks() -> eyre::Result<()> {
     let mut samples = vec![
         ValuePatternSample {

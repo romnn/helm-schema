@@ -902,7 +902,6 @@ fn capture_placement_keeps_layouts_completed_at_the_budget_boundary() -> eyre::R
 #[test]
 fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placement()
 -> eyre::Result<()> {
-    use helm_schema_core::ValuesPath;
     use serde_json::json;
 
     let source = indoc::indoc! {r"
@@ -920,9 +919,24 @@ fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placemen
           ports:
             - port: {{ .Values.port }}
     "};
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &scalar_placement_guard(source, "port"),
+        &[
+            (json!({"cidrs": [], "port": 8080}), true),
+            (json!({"cidrs": ["10.0.0.0/8"], "port": 8080}), true),
+            (json!({"cidrs": ["["], "port": 8080}), false),
+            (
+                json!({"cidrs": ["10.0.0.0/8\n  ports: []"], "port": 8080}),
+                false,
+            ),
+        ],
+    )
+}
+
+fn scalar_placement_guard(source: &str, input: &str) -> Predicate {
     let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     let execution = crate::value::tests::execute_document(source, Some("templates/svc.yaml"), &db);
-    let port_path = ValuesPath::parse("port");
+    let path = ValuesPath::parse(input);
     let mut guards = Vec::new();
     for document in execution.placed_documents() {
         for scalar in document.nodes() {
@@ -934,7 +948,7 @@ fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placemen
                 && document
                     .holes(scalar)
                     .iter()
-                    .any(|term| term.inputs().contains(&port_path))
+                    .any(|term| term.inputs().contains(&path))
             {
                 guards.push(Predicate::all(vec![
                     document.condition.clone(),
@@ -943,18 +957,259 @@ fn local_choices_ranged_zero_width_hole_preserves_zero_iteration_suffix_placemen
             }
         }
     }
-    let placed = Predicate::Or(guards);
+    Predicate::Or(guards)
+}
+
+/// A line break in any selected name can move the following field into a second document.
+#[test]
+fn chosen_range_checks_every_printed_field_of_the_selected_input() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: test}
+        spec:
+          containers:
+          - name: test
+            image: test
+          volumes:
+          {{- range .Values.primary | default .Values.backup }}
+          - name: {{ .name }}
+          {{- end }}
+          terminationGracePeriodSeconds: {{ .Values.seconds }}
+    "};
+    let moved = indoc::indoc! {"
+        disk
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: extra}
+        data:"};
+    let disk = json!({"name": "disk", "other": ["irrelevant"]});
+    let split = json!({"name": moved});
+    let placed = scalar_placement_guard(source, "seconds");
+    let mut cases = vec![
+        (json!({}), true),
+        (json!({"primary": [disk], "backup": [split]}), true),
+        (json!({"primary": [disk, split]}), false),
+        (json!({"primary": [disk, {"name": "two"}]}), true),
+        (json!({"primary": {"a": disk}}), true),
+        (json!({"primary": [], "backup": null}), true),
+        (json!({"primary": null, "backup": {}}), true),
+    ];
+    for empty in [
+        json!(null),
+        json!([]),
+        json!({}),
+        json!(0),
+        json!(false),
+        json!(""),
+    ] {
+        cases.push((json!({"primary": empty, "backup": [disk]}), true));
+        cases.push((json!({"primary": empty, "backup": [split]}), false));
+    }
+    for (document, _) in &mut cases {
+        document["seconds"] = json!("soon");
+    }
+    crate::tests::guard_oracle::assert_helm_verdicts(&placed, &cases)
+}
+
+#[test]
+fn chosen_range_uses_only_the_selected_maps_keys() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: test}
+        spec:
+          containers:
+          - name: test
+            image: test
+          nodeSelector:
+          {{- range $k, $v := .Values.primary | default .Values.backup }}
+            {{ $k }}: linux
+          {{- end }}
+          terminationGracePeriodSeconds: {{ .Values.seconds }}
+    "};
+    let key = indoc::indoc! {"
+        os: linux
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: extra}
+        data:
+          arch"};
     crate::tests::guard_oracle::assert_helm_verdicts(
-        &placed,
+        &scalar_placement_guard(source, "seconds"),
         &[
-            (json!({"cidrs": [], "port": 8080}), true),
-            (json!({"cidrs": ["10.0.0.0/8"], "port": 8080}), true),
-            (json!({"cidrs": ["["], "port": 8080}), false),
             (
-                json!({"cidrs": ["10.0.0.0/8\n  ports: []"], "port": 8080}),
+                json!({"primary": {"os": 1}, "backup": {(key): 1}, "seconds": "soon"}),
+                true,
+            ),
+            (
+                json!({"primary": {}, "backup": {"os": 1}, "seconds": "soon"}),
+                true,
+            ),
+            (json!({"primary": {(key): 1}, "seconds": "soon"}), false),
+            (
+                json!({"primary": {}, "backup": {(key): 1}, "seconds": "soon"}),
                 false,
             ),
         ],
+    )
+}
+
+fn invalid_output(source: &str) -> Predicate {
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution = crate::value::tests::execute_document(source, Some("templates/pod.yaml"), &db);
+    let memo = PredicateMemo::default();
+    Predicate::Or(
+        execution
+            .placement
+            .outputs
+            .iter()
+            .map(|output| output.invalid(&memo))
+            .collect(),
+    )
+}
+
+#[test]
+fn chosen_range_keeps_a_sibling_failure_with_or_without_an_append() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          {{- $items := concat .Values.local .Values.shared | uniq }}
+          {{- if .Values.add }}
+            {{- $items = append $items "extra" | uniq }}
+          {{- end }}
+          imagePullSecrets:
+          {{- range $items }}
+          - name: {{ . | toString | quote }}
+          {{- end }}
+          containers:
+          - name: app
+            image: example
+            args:
+            - base
+            {{- toYaml .Values.args | trim | nindent 4 }}
+            imagePullPolicy: Always
+    "#};
+    let mut cases = Vec::new();
+    for add in [false, true] {
+        let values =
+            |args| json!({"local": ["local"], "shared": ["shared"], "add": add, "args": args});
+        cases.push((values(json!(true)), true));
+        cases.push((values(json!(["ok"])), false));
+    }
+    crate::tests::guard_oracle::assert_helm_verdicts(&invalid_output(source), &cases)
+}
+
+#[test]
+fn chosen_range_keeps_a_trimmed_sequence_failure_at_document_scope() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+          - name: app
+            image: example
+            env:
+            - name: BASE
+            {{- range .Values.primary | default .Values.backup }}
+            - name: {{ .name }}
+            {{- end }}
+            args:
+            - base
+            {{- with .Values.args }}
+            {{- toYaml . | trim | nindent 4 }}
+            {{- end }}
+            imagePullPolicy: Always
+    "};
+    let invalid = invalid_output(source);
+    let mut cases = Vec::new();
+    for (primary, backup) in [
+        (json!([]), json!([])),
+        (json!([]), json!([{"name": "ONE"}])),
+        (json!([{"name": "TWO"}]), json!([{"name": "untaken"}])),
+    ] {
+        let values = |args| json!({"primary": primary, "backup": backup, "args": args});
+        for scalar in [json!(true), json!(1.5), json!("3"), json!("not-a-value")] {
+            cases.push((values(scalar), true));
+        }
+        cases.push((values(json!(["ok"])), false));
+        cases.push((values(json!([])), false));
+    }
+    crate::tests::guard_oracle::assert_helm_verdicts(&invalid, &cases)
+}
+
+#[test]
+fn merged_range_checks_keys_from_both_layers_and_quotes_the_winner() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: test}
+        spec:
+          containers:
+          - name: test
+            image: test
+          {{- $a := .Values.a | default dict }}
+          {{- $m := merge $a (.Values.b | default dict) }}
+          {{- with $m }}
+          nodeSelector:
+          {{- range $k, $v := . }}
+            {{ $k }}: {{ $v | quote }}
+          {{- end }}
+          {{- end }}
+          terminationGracePeriodSeconds: {{ .Values.seconds }}
+    "};
+    let key = indoc::indoc! {"
+        os: linux
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: extra}
+        data:
+          arch"};
+    let values = |a, b| json!({"a": a, "b": b, "seconds": "soon"});
+    let cases = [
+        (values(json!({}), json!({})), true),
+        (values(json!({}), json!({"arch": "arm"})), true),
+        (values(json!({"os": "linux"}), json!({})), true),
+        (values(json!({"os": "linux"}), json!({"arch": "arm"})), true),
+        (values(json!({"os": ""}), json!({"os": "second"})), true),
+        (values(json!({"os": "linux"}), json!({"os": "other"})), true),
+        (
+            values(json!({"os": {"a": "one"}}), json!({"os": {"b": "two"}})),
+            true,
+        ),
+        (values(json!({"os": "a\nb"}), json!({})), true),
+        (values(json!({(key): "arm"}), json!({})), false),
+        (values(json!({}), json!({(key): "arm"})), false),
+        (values(json!({"a": "linux"}), json!({(key): "arm"})), false),
+    ];
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &scalar_placement_guard(source, "seconds"),
+        &cases,
+    )?;
+    let chosen = source.replace(
+        "(.Values.b | default dict)",
+        "(ternary .Values.b (dict) .Values.enabled)",
+    );
+    let conditional = |enabled| json!({"a": {"a": "linux"}, "b": {(key): "arm"}, "enabled": enabled, "seconds": "soon"});
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &scalar_placement_guard(&chosen, "seconds"),
+        &[(conditional(false), true), (conditional(true), false)],
     )
 }
 
@@ -1419,8 +1674,8 @@ fn root_conditional_document_keeps_separate_layouts_without_cross_branch_range_p
 #[test]
 fn bare_cr_and_explicit_block_scalar_are_not_preserved_by_untemplated_serializer() {
     use super::{
-        UntemplatedQuery, UntemplatedSite, untemplated_serializer_buffer_preservation,
-        untemplated_serializer_preservation,
+        PayloadStart, UntemplatedQuery, UntemplatedSite,
+        untemplated_serializer_buffer_preservation, untemplated_serializer_preservation,
     };
 
     let state = State::new(Value::invalid());
@@ -1428,7 +1683,7 @@ fn bare_cr_and_explicit_block_scalar_are_not_preserved_by_untemplated_serializer
     let memo = PredicateMemo::new();
     let site = UntemplatedSite {
         flow_node: false,
-        starts_line: true,
+        start: PayloadStart::Line,
         required: 0,
         exact_column: Some(8),
         indentation: 8,
@@ -1488,7 +1743,7 @@ fn bare_cr_and_explicit_block_scalar_are_not_preserved_by_untemplated_serializer
 #[test]
 fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
     use crate::value::text::TextTerm;
-    use crate::value::{Datum, Field, Leaf, Remainder, ValueNode};
+    use crate::value::{Field, Remainder};
 
     let mut state = State::new(Value::nil());
     let map = state.heap.map(Remainder::Closed);
@@ -1513,14 +1768,7 @@ fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
         },
         BTreeSet::new(),
     );
-    let ValueNode::Leaf(Leaf {
-        datum: Datum::Text(text),
-        origin: _,
-    }) = printed.node.as_ref()
-    else {
-        eyre::bail!("missing print");
-    };
-    let projected = text.projected(&printed, &|_| None);
+    let projected = printed.restricted(&|_| None);
     sim_assert_eq!(have: state.heap.freeze(&projected).alternatives().len(), want: 128);
     let inputs = state.heap.arena.input_objects.borrow();
     let work = |value: &Value| {
@@ -1529,7 +1777,7 @@ fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
             &state.heap.freeze(value),
             super::UntemplatedSite {
                 flow_node: false,
-                starts_line: true,
+                start: super::PayloadStart::Line,
                 required: 0,
                 exact_column: None,
                 indentation: 0,

@@ -1432,6 +1432,7 @@ fn value_pattern_read_scope(pattern: &helm_schema_core::ValuePattern) -> Consump
         | ValuePattern::StringMap
         | ValuePattern::Array { .. }
         | ValuePattern::Object { .. }
+        | ValuePattern::Field { .. }
         | ValuePattern::Contains(_)
         | ValuePattern::Literal(
             helm_schema_core::ValueLiteral::Array(_) | helm_schema_core::ValueLiteral::Object(_),

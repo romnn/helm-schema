@@ -112,6 +112,24 @@ fn the_member_table_follows_mergo() -> eyre::Result<()> {
     Ok(())
 }
 
+#[test]
+fn merged_range_distinguishes_a_missing_entry_from_a_quoted_null() -> eyre::Result<()> {
+    let source = indoc::indoc! {r"
+        {{- $m := merge (dict) .Values.a .Values.b }}
+        metadata:
+          annotations: {{ toYaml $m | nindent 4 }}
+    "};
+    let merge = merged_member(source)?;
+    let overwrite = merged_member(&source.replace("merge ", "mergeOverwrite "))?;
+    let inputs = json!({"a": {"os": "old"}, "b": {"os": null}});
+    sim_assert_eq!(have: evaluate(&merge.nil_at_entry().may, &inputs)?, want: false);
+    sim_assert_eq!(have: evaluate(&overwrite.nil_at_entry().may, &inputs)?, want: true);
+    let only_null = json!({"a": {}, "b": {"os": null}});
+    sim_assert_eq!(have: evaluate(&overwrite.nil_at_entry().must, &only_null)?, want: true);
+    sim_assert_eq!(have: evaluate(&merge.nil_at_entry().may, &only_null)?, want: false);
+    Ok(())
+}
+
 /// A deterministic xorshift generator, so the property law replays exactly.
 struct Rng(u64);
 

@@ -245,6 +245,16 @@ impl PartialEq for LayersHandle {
 
 impl Eq for LayersHandle {}
 
+/// A selection from the collection frozen at the read. The two bindings of a merged
+/// entry share the same decisions about which layer supplied it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Item {
+    Index(usize),
+    Any,
+    MergedKey(Rc<super::merged::MergedMember>),
+    MergedValue(Rc<super::merged::MergedMember>),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ValueOperation {
     Capability {
@@ -278,7 +288,7 @@ pub(super) enum ValueOperation {
         kind_only: bool,
     },
     Member(String),
-    Item(Option<usize>),
+    Item(Item),
     Copy,
     Pick(BTreeSet<String>),
     SequenceParts(SequencePartsPreservation),
@@ -416,6 +426,11 @@ impl Value {
                 no: _,
             } => None,
         }
+    }
+
+    pub(super) fn trim_source(&self) -> Option<&FrozenValue> {
+        let edit = self.operation_preimage()?;
+        (edit.operation == ValueOperation::Trim).then_some(&edit.source)
     }
 
     pub(super) fn derived(self, source: FrozenValue, operation: ValueOperation) -> Self {
@@ -813,10 +828,6 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
     }
 
-    pub(super) fn original_unchanged(&mut self, path: &ValuesPath, heap: &HeapVersion) -> bool {
-        self.original_unchanged_guard(path, heap) == Some(Predicate::True)
-    }
-
     /// The exact condition under which the input tree at `path` is still unmodified in `heap`.
     pub(super) fn original_unchanged_guard(
         &mut self,
@@ -872,7 +883,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
 
         loop {
             requirement = match &derivation.operation {
-                ValueOperation::Item(Some(index)) => {
+                ValueOperation::Item(Item::Index(index)) => {
                     if index.checked_add(1).is_none_or(|slots| !self.charge(slots)) {
                         return Vec::new();
                     }
@@ -892,7 +903,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             };
             if !matches!(
                 &parent.operation,
-                ValueOperation::Member(_) | ValueOperation::Item(Some(_))
+                ValueOperation::Member(_) | ValueOperation::Item(Item::Index(_))
             ) {
                 break;
             }
@@ -1564,9 +1575,27 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         id: &super::ObjectId,
         view: &mut Relationships<'a>,
     ) {
-        let Some(member) = super::State::selected_payload_member(heap, id) else {
+        let Some(merged) = self.merged_member(heap, id) else {
             return;
         };
+        for source in merged.sources() {
+            view.known.push(Relationship {
+                source: Source::Input(Cow::Owned(source.clone())),
+                condition: Predicate::True,
+                output_path: Vec::new(),
+                omitted_members: BTreeSet::new(),
+                capture: None,
+                preimage: vec![Preimage::Merged(Rc::clone(&merged))],
+            });
+        }
+    }
+
+    pub(super) fn merged_member(
+        &mut self,
+        heap: &Rc<HeapVersion>,
+        id: &super::ObjectId,
+    ) -> Option<Rc<super::merged::MergedMember>> {
+        let member = super::State::selected_payload_member(heap, id)?;
         // The walk and the pristine checks share this query's remaining work.
         let budget = std::cell::Cell::new(self.remaining);
         let charge = || {
@@ -1582,19 +1611,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             |source| heap.input_children_pristine(source, charge),
         ));
         self.remaining = budget.get();
-        if self.remaining == 0 {
-            return;
-        }
-        for source in merged.sources() {
-            view.known.push(Relationship {
-                source: Source::Input(Cow::Owned(source.clone())),
-                condition: Predicate::True,
-                output_path: Vec::new(),
-                omitted_members: BTreeSet::new(),
-                capture: None,
-                preimage: vec![Preimage::Merged(Rc::clone(&merged))],
-            });
-        }
+        (self.remaining > 0).then_some(merged)
     }
 
     fn leaf_body(

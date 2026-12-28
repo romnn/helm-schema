@@ -112,6 +112,13 @@ pub enum ValuePattern {
         /// Pattern applied to every property value.
         values: Box<Self>,
     },
+    /// An object with a matching field, irrespective of its other fields.
+    Field {
+        /// Name of the required field.
+        key: String,
+        /// Pattern applied to its value, including an explicit null.
+        value: Box<Self>,
+    },
     /// A value equal to this literal, including the key set and array order.
     Literal(ValueLiteral),
     /// The enclosed pattern does not match.
@@ -276,6 +283,9 @@ impl ValuePattern {
             }),
             Self::Array { prefix, items } => matches_array(prefix, items.as_deref(), value),
             Self::Object { keys, values } => matches_object(keys, values, value),
+            Self::Field { key, value: field } => value
+                .get(key.as_str())
+                .map_or(Some(false), |item| field.matches(item)),
             Self::Literal(literal) => Some(literal.matches(value)),
             Self::Not(pattern) => pattern.matches(value).map(|matched| !matched),
             Self::AllOf(patterns) => quantify(

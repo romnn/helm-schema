@@ -554,6 +554,52 @@ impl MergedMember {
         self.layers.iter().map(|layer| &layer.path)
     }
 
+    /// Where each layer can supply a visited key. A deep merge keeps a key shared
+    /// by its inputs, so checking either present layer suffices.
+    pub(super) fn key_sources(&self) -> Option<Vec<(&ValuesPath, Predicate)>> {
+        let table = self.table()?;
+        let mut sources = BTreeMap::<usize, Vec<Predicate>>::new();
+        for (context, outcomes) in self.contexts.as_ref()?.iter().zip(&table.outcomes) {
+            let mut used = BTreeSet::new();
+            for (tuple, outcome) in table.tuples.iter().zip(outcomes) {
+                let layer = match outcome {
+                    KeyOutcome::Absent => continue,
+                    KeyOutcome::Input(index) => *index,
+                    KeyOutcome::Deep => tuple
+                        .iter()
+                        .position(|class| *class != MemberClass::Absent)?,
+                    KeyOutcome::Unknown => return None,
+                };
+                used.insert(layer);
+            }
+            for layer in used {
+                sources.entry(layer).or_default().push(context.may.clone());
+            }
+        }
+        sources
+            .into_iter()
+            .map(|(index, guards)| Some((&self.layers.get(index)?.path, any(guards))))
+            .collect()
+    }
+
+    /// Bounds for nil at an arbitrary visited key. An absent key is never visited.
+    pub(super) fn nil_at_entry(&self) -> Bounds {
+        // An unresolved member may come from a key outside the named inputs.
+        if self.table().is_none_or(|table| {
+            table
+                .outcomes
+                .iter()
+                .any(|row| row.contains(&KeyOutcome::Unknown))
+        }) {
+            return Bounds::unknown();
+        }
+        let null = Classes::of(MemberClass::Null);
+        Bounds {
+            must: self.every(|k| k.is_in(null.union(Classes::ABSENT))).must,
+            may: self.some(|k| k.is_in(null)).may,
+        }
+    }
+
     /// Some member of the merged map satisfies `fact`.
     pub(crate) fn some(&self, fact: impl Fn(&MergedKey<'_>) -> Option<bool>) -> Bounds {
         let Some(table) = self.table() else {

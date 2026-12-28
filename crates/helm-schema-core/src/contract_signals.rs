@@ -2208,6 +2208,9 @@ fn value_pattern_exact_encoding_cost(pattern: &ValuePattern, depth: usize) -> Op
         ValuePattern::Object { keys, values } => 32_usize
             .checked_add(value_pattern_exact_encoding_cost(keys, depth)?)?
             .checked_add(value_pattern_exact_encoding_cost(values, depth)?),
+        ValuePattern::Field { key, value } => 64_usize
+            .checked_add(key.len().checked_mul(2)?)?
+            .checked_add(value_pattern_exact_encoding_cost(value, depth)?),
         ValuePattern::Literal(literal) => value_literal_exact_encoding_cost(literal, depth),
         ValuePattern::Not(inner) | ValuePattern::Contains(inner) => {
             32_usize.checked_add(value_pattern_exact_encoding_cost(inner, depth)?)

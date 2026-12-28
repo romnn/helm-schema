@@ -1,4 +1,5 @@
 use super::eval::{Executor, local_name, normal};
+use super::relationship::{Item, RelationshipQuery, ValueOperation};
 use super::{
     Coverage, Datum, Exit, Flow, Leaf, Normal, ObjectData, Remainder, State, Value, ValueNode,
 };
@@ -333,7 +334,7 @@ fn key_match_failure(collection: &ValuesPath, live: &Predicate) -> Option<Predic
 
 fn input_member_pass(
     entry: &mut State,
-    collection: ValuesPath,
+    collection: &ValuesPath,
     source: &Value,
     bindings: &RangeBindings,
     enter: &Rc<super::FrozenTest>,
@@ -354,11 +355,8 @@ fn input_member_pass(
         return None;
     }
     let key = if bindings.key.is_some() {
-        input_range_key(
-            entry,
-            &collection,
-            first_range_key(entry, source, &collection),
-        )
+        let map_key = first_range_key(entry, source, collection);
+        input_range_key(entry, collection, map_key)
     } else {
         Value::unknown()
     };
@@ -372,37 +370,25 @@ fn input_member_pass(
     let mut pass = run(first, &representative);
     let stable = pass.covers_repetition(entry, scope);
     if stable && bindings.key.is_some() {
-        if pass.record_repeated_failures(entry, &collection, enter) {
+        if pass.record_repeated_failures(entry, collection, enter) {
             // The failing exits keep their guards.
             // A repeating representative need not carry all of its successful checks past the loop.
             pass.forget_member_survival(&first_path);
         }
         return Some(pass);
     }
-    let prior = entry.consumptions.clone();
-    let demands = pass.member_demands(&prior, &member);
-    if demands.is_empty() {
-        if !emits_stable_single_var_pass(entry, &pass, stable) {
-            return None;
-        }
-        if entry.heap.freeze(&entry.consumed(source)).go_type() != super::kinds::GoType::Unknown {
-            pass.forget_member_survival(&first_path);
-            return Some(pass);
-        }
-        return single_var_range_pass(entry, &collection, member, enter, scope, &run);
+    let demands = pass.member_demands(&entry.consumptions, &member);
+    let emits = emits_stable_single_var_pass(entry, &pass, stable);
+    if demands.is_empty() && !emits {
+        return None;
     }
     let mut restrictions = Vec::new();
-    if !stable {
-        restrictions.push(
-            pass.harmless_members(entry, scope, &collection, &member)
-                .unwrap_or_else(|| Guard::AtMostOneMember {
-                    path: collection.clone(),
-                }),
-        );
-    }
     if bindings.key.is_none()
         && entry.heap.freeze(&entry.consumed(source)).go_type() == super::kinds::GoType::Unknown
     {
+        if demands.is_empty() {
+            return single_var_range_pass(entry, collection, member, enter, scope, &run);
+        }
         let index = Value::scalar(
             super::ScalarType::Int64,
             Some(super::scalar_value::ScalarContent::Literal(
@@ -417,13 +403,25 @@ fn input_member_pass(
                 value: index,
             },
         );
-        // A collection demand can constrain a positive count only when its first iteration aborts.
+        // A positive count that gets past index zero can print different text.
         if !first.always_aborts(entry, scope) {
             restrictions.push(Guard::NotTypeIs {
-                path: collection,
+                path: collection.clone(),
                 schema_type: "integer".to_owned(),
             });
         }
+    }
+    if emits && restrictions.is_empty() {
+        pass.forget_member_survival(&first_path);
+        return Some(pass);
+    }
+    if !stable {
+        restrictions.push(
+            pass.harmless_members(entry, scope, collection, &member)
+                .unwrap_or_else(|| Guard::AtMostOneMember {
+                    path: collection.clone(),
+                }),
+        );
     }
     for fact in demands {
         let mut fact = fact.clone();
@@ -981,7 +979,9 @@ impl Executor<'_> {
             exit.state.record_container_read(&value.value);
             exit.state
                 .observe(opener.span, program.path, &value.value, false);
-            for (mut state, ranged_value) in peel_nil_select_for_range(exit.state, value.value, 8) {
+            for (mut state, ranged_value, domain) in
+                range_inputs(exit.state, value.value, bindings.key.is_some())
+            {
                 for name in [bindings.key.as_deref(), bindings.value.as_deref()]
                     .into_iter()
                     .flatten()
@@ -989,7 +989,7 @@ impl Executor<'_> {
                     bind_range(&mut state, name, ranged_value.clone(), bindings.assignment);
                 }
                 for (state, input) in self
-                    .range_cases(state, &ranged_value, bindings.key.is_some())
+                    .range_cases(state, &ranged_value, domain)
                     .into_iter()
                     .flatten()
                 {
@@ -1026,11 +1026,10 @@ impl Executor<'_> {
     }
     fn range_cases(
         &self,
-        mut state: State,
+        state: State,
         value: &Value,
-        two_variables: bool,
+        domain: RangeInput,
     ) -> [Option<(State, RangeInput)>; 2] {
-        let domain = range_domain(&mut state, value, two_variables);
         if !matches!(
             &domain,
             RangeInput::Summary(RangeSummary {
@@ -1242,7 +1241,7 @@ impl Executor<'_> {
             .and_then(|(collection, enter)| {
                 let pass = input_member_pass(
                     &mut entry_state,
-                    collection.clone(),
+                    collection,
                     value,
                     bindings,
                     enter,
@@ -1597,32 +1596,47 @@ fn literal_span(program: &Program<'_>, next: usize, span: Span) -> Span {
     .unwrap_or_else(|| Span::new(span.start, span.start))
 }
 
-/// Splits `Select(decision, yes, no)` when at least one arm is statically nil/invalid (such as a
-/// guarded selector `($context.Values.global).imagePullSecrets`), so the nil arm skips the loop
-/// body and the live arm retains its exact input collection identity and `Guard::Range` guard.
-fn range_arm_is_empty_or_nil(state: &State, value: &Value) -> bool {
-    let consumed = state.consumed(value);
-    state.heap.freeze(&consumed).go_type() == super::kinds::GoType::Nil
-        || entries(state, &consumed).is_some_and(|items| items.is_empty())
-}
-
-fn range_arm_has_exact_entries(state: &State, value: &Value, depth: usize) -> bool {
-    let consumed = state.consumed(value);
-    if let super::ValueNode::Select {
-        decision: _,
-        yes,
-        no,
-    } = consumed.node.as_ref()
-    {
-        return depth > 0
-            && range_arm_has_exact_entries(state, yes, depth - 1)
-            && range_arm_has_exact_entries(state, no, depth - 1);
+/// A shared walk needs the same entry test and no arm-specific binding.
+/// An unknown collection can be an integer, whose truth does not decide entry.
+fn range_inputs(
+    state: State,
+    value: Value,
+    two_variables: bool,
+) -> Vec<(State, Value, RangeInput)> {
+    let input = |mut state: State, value: Value| {
+        let domain = range_domain(&mut state, &value, two_variables);
+        (state, value, domain)
+    };
+    let choice = state.consumed(&value);
+    if !matches!(choice.node.as_ref(), ValueNode::Select { .. }) {
+        return vec![input(state, value)];
     }
-    state.heap.freeze(&consumed).go_type() == super::kinds::GoType::Nil
-        || entries(state, &consumed).is_some_and(|items| items.len() <= MAX_RANGE_ENTRIES)
+    let arms = range_arms(state.clone(), value.clone(), 8)
+        .into_iter()
+        .map(|(branch, collection)| input(branch, collection))
+        .collect::<Vec<_>>();
+    if arms.len() > 1
+        && range_enters_iff_truthy(&state, &value, 8)
+        && arms
+            .iter()
+            .all(|(branch, collection, domain)| match domain {
+                RangeInput::Summary(summary) => {
+                    summary.first.is_none()
+                        && summary.key.is_none()
+                        && member_collection(branch, collection).is_none()
+                }
+                RangeInput::Exact(_) | RangeInput::Invalid => false,
+            })
+    {
+        vec![input(state, value)]
+    } else {
+        arms
+    }
 }
 
-fn peel_nil_select_for_range(state: State, value: Value, depth: usize) -> Vec<(State, Value)> {
+/// The collection is chosen once, before the loop binds its first key and value.
+/// Each arm has its own entry test even when neither length is known.
+fn range_arms(state: State, value: Value, depth: usize) -> Vec<(State, Value)> {
     if depth == 0 {
         return vec![(state, value)];
     }
@@ -1630,19 +1644,11 @@ fn peel_nil_select_for_range(state: State, value: Value, depth: usize) -> Vec<(S
     let super::ValueNode::Select { decision, yes, no } = consumed.node.as_ref() else {
         return vec![(state, value)];
     };
-    let arm_depth = depth.saturating_sub(1).min(4);
-    let should_peel = range_arm_is_empty_or_nil(&state, yes)
-        || range_arm_is_empty_or_nil(&state, no)
-        || (range_arm_has_exact_entries(&state, yes, arm_depth)
-            && range_arm_has_exact_entries(&state, no, arm_depth));
-    if !should_peel {
-        return vec![(state, value)];
-    }
     let mut arms = Vec::new();
     for (taken, arm) in [(true, yes), (false, no)] {
         let branch = state.fork(Rc::clone(decision), taken);
         if !branch.path_is_infeasible() {
-            arms.extend(peel_nil_select_for_range(branch, arm.clone(), depth - 1));
+            arms.extend(range_arms(branch, arm.clone(), depth - 1));
         }
     }
     if arms.is_empty() {
@@ -1773,7 +1779,7 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
             let first = entries.next();
             let source = state.heap.freeze(&value);
             let member = summarized_member(state, entries.as_slice(), value.inputs())
-                .derived(source, super::relationship::ValueOperation::Item(None));
+                .derived(source, ValueOperation::Item(Item::Any));
             RangeInput::Summary(RangeSummary {
                 first,
                 key: None,
@@ -1785,10 +1791,8 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
             .and_then(super::relationship::Derivation::int_progression)
             .is_some() =>
         {
-            let member = Value::scalar(super::ScalarType::Int, None).derived(
-                state.heap.freeze(&value),
-                super::relationship::ValueOperation::Item(None),
-            );
+            let member = Value::scalar(super::ScalarType::Int, None)
+                .derived(state.heap.freeze(&value), ValueOperation::Item(Item::Any));
             RangeInput::Summary(RangeSummary {
                 first: None,
                 key: Some(Value::scalar(super::ScalarType::Int, None)),
@@ -1806,14 +1810,43 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
                 lost!(flat Range),
             );
             let source = state.heap.freeze(&value);
-            let member = member.derived(source, super::relationship::ValueOperation::Item(None));
+            let (key, item) =
+                merged_range_member(state, &value).map_or((None, Item::Any), |merged| {
+                    let key = Value::scalar(super::ScalarType::String, None).derived(
+                        source.clone(),
+                        ValueOperation::Item(Item::MergedKey(Rc::clone(&merged))),
+                    );
+                    (Some(key), Item::MergedValue(merged))
+                });
             RangeInput::Summary(RangeSummary {
                 first: None,
-                key: None,
-                member,
+                key,
+                member: member.derived(source, ValueOperation::Item(item)),
             })
         }
     }
+}
+
+fn merged_range_member(state: &State, value: &Value) -> Option<Rc<super::merged::MergedMember>> {
+    let id = super::query::map_object_id(value)?;
+    let heap = &state.heap;
+    let storage = heap.version.object(id)?;
+    let ObjectData::Map {
+        fields,
+        remainder: Remainder::Layered(layers),
+    } = &storage.data
+    else {
+        return None;
+    };
+    if !fields.is_empty() || !layers.has_merges() {
+        return None;
+    }
+    RelationshipQuery::new(
+        &heap.arena.input_objects.borrow(),
+        &heap.arena.predicate_memo,
+        1024,
+    )
+    .merged_member(&heap.version, id)
 }
 
 // A final iteration may use any entry; only their common scalar type survives the summary.

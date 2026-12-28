@@ -94,6 +94,23 @@ fn string_range_keeps_current_and_later_backing_slots_live() {
 }
 
 #[test]
+fn chosen_range_captures_the_winning_merge_entries_before_writes() {
+    let source = indoc! {r#"
+        {{- $source := dict "a" "first" "b" "old" -}}
+        {{- $m := merge $source (dict "a" "second" "c" "added") -}}
+        {{- range $key, $value := $m -}}
+          {{- if eq $key "a" -}}
+            {{- $_ := set $m "b" "new" -}}
+            {{- $_ := set $m "d" "late" -}}
+          {{- end -}}
+          {{- $key -}}={{- $value -}}/
+        {{- end -}}
+        {{- $m.b -}}
+    "#};
+    sim_assert_eq!(have: text(source), want: vec![Some("a=first/b=old/c=added/new".to_owned())]);
+}
+
+#[test]
 fn map_range_captures_entries_but_keeps_nested_map_references_live() {
     // Replacing a map entry does not replace its captured value; nested maps remain aliased.
     let source = indoc! {r#"

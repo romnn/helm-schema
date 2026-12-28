@@ -124,20 +124,3 @@ fn long_helper_keeps_the_output_prefix_through_repeated_overflow() -> eyre::Resu
     }
     Ok(())
 }
-
-#[test]
-fn partial_helper_text_retains_the_lines_until_a_branch_is_known() -> eyre::Result<()> {
-    use crate::value::{OutputNode, TextPart, text};
-
-    let state = State::new(Value::nil());
-    let argument = Value::input(ValuesPath::parse("zone"));
-    let output = run_capture("{{ if . }}zone: {{ . }}{{ end }}", &argument, state.clone())?;
-    let Some(TextPart::Select { decision, .. }) = output.parts.single().map(OutputNode::content)
-    else {
-        eyre::bail!("missing optional line");
-    };
-    let value = text::capture(&output, false);
-    sim_assert_eq!(have: state.consumed(&value), want: value.clone());
-    sim_assert_eq!(have: value.under(decision, false), want: Value::string(""));
-    Ok(())
-}

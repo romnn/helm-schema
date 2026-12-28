@@ -1426,6 +1426,10 @@ fn hash_value_pattern_tree(pattern: &ValuePattern, hashes: &mut AHashMap<usize, 
             let state = mix_pattern_u64(11, hash_value_pattern_tree(keys, hashes));
             mix_pattern_u64(state, hash_value_pattern_tree(values, hashes))
         }
+        ValuePattern::Field { key, value } => {
+            let state = mix_pattern_bytes(20, key.as_bytes());
+            mix_pattern_u64(state, hash_value_pattern_tree(value, hashes))
+        }
         ValuePattern::Literal(literal) => {
             use std::hash::{Hash as _, Hasher as _};
             let mut digest = std::hash::DefaultHasher::new();
@@ -2822,6 +2826,9 @@ fn value_pattern_schema(
         ValuePattern::Object { keys, values } => serde_json::json!({
             "type": "object", "propertyNames": child_schema(keys)?,
             "additionalProperties": child_schema(values)?,
+        }),
+        ValuePattern::Field { key, value } => serde_json::json!({
+            "type": "object", "required": [key], "properties": {(key): child_schema(value)?},
         }),
         ValuePattern::Literal(literal) => {
             serde_json::json!({"const": serde_json::to_value(literal).ok()?})

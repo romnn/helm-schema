@@ -2835,19 +2835,21 @@ fn derived_string_truth_test(
     ) {
         return None;
     }
-    let preimage = super::operations::lexical_preimage(
+    let Some(preimage) = super::operations::lexical_preimage(
         state,
         value,
         &helm_schema_core::ValuePattern::String {
             pattern: "^$".to_owned(),
         },
-    )?;
-    if !preimage.exact
-        && preimage.matched == Predicate::False
-        && preimage.unmatched == Predicate::False
-    {
-        return None;
-    }
+    )
+    .filter(|preimage| {
+        preimage.exact
+            || preimage.matched != Predicate::False
+            || preimage.unmatched != Predicate::False
+    }) else {
+        value.trim_source()?;
+        return super::text_actions::truth_test(value, state);
+    };
     if budget.leaves == 0 {
         return Some(budget.unknown(state));
     }
@@ -2882,7 +2884,7 @@ fn numeric_cast_truth(state: &State, value: &Value) -> Option<Value> {
     super::ordering::integer_comparison(state, value, super::ordering::Order::NotEqual, 0)
 }
 
-fn map_object_id(value: &Value) -> Option<&super::ObjectId> {
+pub(super) fn map_object_id(value: &Value) -> Option<&super::ObjectId> {
     let ValueNode::Leaf(Leaf {
         datum: Datum::Map { target, view: _ },
         origin: _,
