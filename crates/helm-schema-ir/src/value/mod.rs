@@ -1115,7 +1115,7 @@ impl ScalarValueDispatch {
         (!arms.is_empty()).then_some(ContentView { dispatch: self })
     }
 
-    pub(crate) fn bind_content(arms: Vec<(Predicate, ScalarContent)>, _complete: bool) -> Self {
+    pub(crate) fn bind_content(arms: Vec<(Predicate, ScalarContent)>) -> Self {
         // Frozen-value coverage owns completeness; this projection carries known content.
         Self { arms }
     }

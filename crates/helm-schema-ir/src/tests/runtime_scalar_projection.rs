@@ -137,23 +137,20 @@ fn exact_scalar_selections_keep_all_nested_arm_guards() {
         Value::input(ValuesPath::parse("fallback")),
     );
     let projected = site(&state, &value).projected_scalar();
-    let expected = crate::value::ScalarValueDispatch::bind_content(
-        vec![
-            (
-                Predicate::all(vec![outer.clone(), inner.clone()]).normalize_boolean(),
-                ScalarContent::Literal(GuardValue::String("x".to_owned())),
-            ),
-            (
-                Predicate::all(vec![outer.clone(), inner.negated()]).normalize_boolean(),
-                ScalarContent::Literal(GuardValue::String("y".to_owned())),
-            ),
-            (
-                outer.negated(),
-                ScalarContent::Identity(ValuesPath::parse("fallback")),
-            ),
-        ],
-        true,
-    );
+    let expected = crate::value::ScalarValueDispatch::bind_content(vec![
+        (
+            Predicate::all(vec![outer.clone(), inner.clone()]).normalize_boolean(),
+            ScalarContent::Literal(GuardValue::String("x".to_owned())),
+        ),
+        (
+            Predicate::all(vec![outer.clone(), inner.negated()]).normalize_boolean(),
+            ScalarContent::Literal(GuardValue::String("y".to_owned())),
+        ),
+        (
+            outer.negated(),
+            ScalarContent::Identity(ValuesPath::parse("fallback")),
+        ),
+    ]);
     sim_assert_eq!(have: projected, want: Some(expected));
 }
 
@@ -166,12 +163,12 @@ fn every_scalar_content_variant_survives_projection() {
         ScalarContent::Identity(path.clone()),
     ] {
         let value = Value::scalar(ScalarType::String, Some(content.clone()));
-        sim_assert_eq!(have: site(&state, &value).projected_scalar(), want: Some(crate::value::ScalarValueDispatch::bind_content(vec![(Predicate::True, content)], true)));
+        sim_assert_eq!(have: site(&state, &value).projected_scalar(), want: Some(crate::value::ScalarValueDispatch::bind_content(vec![(Predicate::True, content)])));
     }
 }
 
 #[test]
-fn unknown_scalar_arms_keep_known_evidence_incomplete() {
+fn unknown_scalar_arms_keep_the_condition_on_known_values() {
     let state = State::new(Value::nil());
     let condition = Predicate::truthy_path("choose");
     let decision = state.heap.arena.decision(
@@ -180,7 +177,7 @@ fn unknown_scalar_arms_keep_known_evidence_incomplete() {
         Coverage::Exact,
     );
     let value = Value::select(decision, Value::string("known"), Value::unknown());
-    sim_assert_eq!(have: site(&state, &value).projected_scalar(), want: Some(crate::value::ScalarValueDispatch::bind_content(vec![(condition, ScalarContent::Literal(GuardValue::String("known".to_owned())))], false)));
+    sim_assert_eq!(have: site(&state, &value).projected_scalar(), want: Some(crate::value::ScalarValueDispatch::bind_content(vec![(condition, ScalarContent::Literal(GuardValue::String("known".to_owned())))])));
 }
 
 #[test]
@@ -210,7 +207,6 @@ fn changed_output_keeps_only_marker_safe_scalar_placement() {
                 super::marker_preserving_scalar(&path, &state.heap.arena.predicate_memo),
                 ScalarContent::Identity(path),
             )],
-            false,
         )),
     );
 }

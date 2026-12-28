@@ -819,14 +819,14 @@ impl ExecutedSite {
         }
         let mut arms = Vec::new();
         let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
-        let complete = collect_scalar_projection(
+        collect_scalar_projection(
             &self.value.value,
             Predicate::True,
             &mut arms,
             &mut remaining,
             &self.condition.arena.predicate_memo,
         );
-        (!arms.is_empty()).then(|| super::ScalarValueDispatch::bind_content(arms, complete))
+        (!arms.is_empty()).then(|| super::ScalarValueDispatch::bind_content(arms))
     }
 
     pub(crate) fn rendered_scalar(&self) -> Option<super::ScalarValueDispatch> {
@@ -852,7 +852,7 @@ impl ExecutedSite {
                 ));
             }
         }
-        (!arms.is_empty()).then(|| super::ScalarValueDispatch::bind_content(arms, false))
+        (!arms.is_empty()).then(|| super::ScalarValueDispatch::bind_content(arms))
     }
 
     /// Original values the site prints unchanged, each under its own selection guard.
@@ -925,35 +925,31 @@ fn collect_scalar_projection(
     arms: &mut Vec<(Predicate, ScalarContent)>,
     remaining: &mut usize,
     memo: &PredicateMemo,
-) -> bool {
-    if condition == Predicate::False {
-        return true;
+) {
+    if condition == Predicate::False || *remaining == 0 {
+        return;
     }
     match value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
             let Some([when_true, when_false]) = decision.certified_guards() else {
-                return false;
+                return;
             };
-            let yes_complete = collect_scalar_projection(
+            collect_scalar_projection(
                 yes,
                 memo.normalize(Predicate::all(vec![condition.clone(), when_true.clone()])),
                 arms,
                 remaining,
                 memo,
             );
-            let no_complete = collect_scalar_projection(
+            collect_scalar_projection(
                 no,
                 memo.normalize(Predicate::all(vec![condition, when_false.clone()])),
                 arms,
                 remaining,
                 memo,
             );
-            decision.coverage == super::Coverage::Exact && yes_complete && no_complete
         }
         ValueNode::Leaf(Leaf { datum, origin }) => {
-            if *remaining == 0 {
-                return false;
-            }
             *remaining -= 1;
             let content = match datum {
                 Datum::Text(_) => value.constant().cloned().map(ScalarContent::Literal),
@@ -976,9 +972,6 @@ fn collect_scalar_projection(
             };
             if let Some(content) = content {
                 arms.push((condition, content));
-                true
-            } else {
-                false
             }
         }
     }
