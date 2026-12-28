@@ -124,6 +124,13 @@ impl ProviderSchemaResolutions {
             .and_then(|resolution| resolution.candidate.clone())
     }
 
+    pub(crate) fn restricts(&self, use_: &ProviderSchemaUse) -> bool {
+        self.candidate_for_use(use_).is_some_and(|candidate| {
+            !crate::schema_model::is_empty_schema(candidate.schema())
+                && candidate.schema() != &serde_json::Value::Bool(true)
+        })
+    }
+
     pub(crate) fn use_rejects_null(&self, use_: &ProviderSchemaUse) -> bool {
         let Some(resolution) = self.by_use.get(use_) else {
             return false;
@@ -286,6 +293,8 @@ fn resolve_candidate(
         }
         let schema = if matches!(use_.path.0.as_slice(), [segment] if segment == "kind") {
             ResolvePolicy::provider_schema_for_value_use(&type_schema("string"), policy)?
+        } else if schemas.contains(&serde_json::Value::Bool(true)) {
+            serde_json::Value::Bool(true)
         } else {
             union_schema_list(schemas)
         };

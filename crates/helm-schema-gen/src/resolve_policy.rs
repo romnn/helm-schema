@@ -1136,7 +1136,7 @@ pub(crate) fn conditional_target_schema(
     schema
 }
 
-fn has_formatted_provider_restriction(
+fn provider_overrides_default(
     overlay: &ConditionalPathOverlay,
     provider_resolutions: &crate::provider_resolution::ProviderSchemaResolutions,
 ) -> bool {
@@ -1145,12 +1145,11 @@ fn has_formatted_provider_restriction(
             use_.kind,
             ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
         ) || use_.kind == ValueKind::Scalar && use_.stringified;
-        formatted
+        let forbidden = use_.kind == ValueKind::YamlSerialized
             && provider_resolutions
-                .candidate_for_use(use_)
-                .is_some_and(|candidate| {
-                    !is_empty_schema(candidate.schema()) && candidate.schema() != &Value::Bool(true)
-                })
+                .fragment_for_use(use_)
+                .is_some_and(|fragment| fragment.schema() == &Value::Bool(false));
+        (formatted || forbidden) && provider_resolutions.restricts(use_)
     })
 }
 
@@ -1165,8 +1164,7 @@ fn conditional_target_schema_inner(
 ) -> Value {
     // Only a resolved provider restriction can override the intent/default rescue.
     if branch_schema == Value::Bool(false)
-        || scalar_preimage::is_forbidden_serialized_preimage(&branch_schema)
-        || has_formatted_provider_restriction(overlay, context.provider_resolutions)
+        || provider_overrides_default(overlay, context.provider_resolutions)
     {
         return branch_schema;
     }
@@ -1182,8 +1180,12 @@ fn conditional_target_schema_inner(
             .is_some_and(|default_value| !context.acceptance_memo.accepts(schema, default_value))
     };
 
-    let branch_schema =
-        preserve_positive_self_type_domains(target_value_path, overlay, branch_schema);
+    let branch_schema = preserve_positive_self_type_domains(
+        target_value_path,
+        overlay,
+        branch_schema,
+        context.provider_resolutions,
+    );
 
     // A serialized catch-all branch selected by the declared default still
     // needs that default's structural shape. A default outside the complement
@@ -1326,9 +1328,16 @@ fn preserve_positive_self_type_domains(
     target_value_path: &ValuesPath,
     overlay: &ConditionalPathOverlay,
     mut branch_schema: Value,
+    provider: &crate::provider_resolution::ProviderSchemaResolutions,
 ) -> Value {
-    // A branch with no assertion already admits every type in its guard.
-    if is_empty_schema(&branch_schema) || branch_schema == Value::Bool(true) {
+    if is_empty_schema(&branch_schema)
+        || branch_schema == Value::Bool(true)
+        || overlay
+            .evidence
+            .provider_schema_uses
+            .iter()
+            .any(|use_| use_.kind == ValueKind::YamlSerialized && provider.restricts(use_))
+    {
         return branch_schema;
     }
     // A branch keyed on the path's own positive type partition must stay

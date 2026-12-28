@@ -6007,6 +6007,10 @@ fn pick_and_omit_over_fromyaml_preserve_selected_fields_and_discard_unselected()
                 json!({"picked": {"keep": "ok", "other": {"nested": 1}}, "omitted": {"drop": 7, "stay": "ok"}}),
             ),
             ("empty maps", json!({"picked": {}, "omitted": {}})),
+            (
+                "empty collections at discarded keys",
+                json!({"picked": {"other": []}, "omitted": {"drop": {}}}),
+            ),
         ],
         true,
     )?;
@@ -6018,9 +6022,190 @@ fn pick_and_omit_over_fromyaml_preserve_selected_fields_and_discard_unselected()
                 json!({"picked": {"keep": {}}, "omitted": {}}),
             ),
             (
+                "selected list in pick",
+                json!({"picked": {"keep": []}, "omitted": {}}),
+            ),
+            (
+                "selected number in pick",
+                json!({"picked": {"keep": 7}, "omitted": {}}),
+            ),
+            (
+                "retained Error member in omit",
+                json!({"picked": {}, "omitted": {"Error": [], "drop": {}}}),
+            ),
+            (
                 "retained key in omit reaches string ConfigMap data sink",
                 json!({"picked": {}, "omitted": {"stay": 7}}),
             ),
+        ],
+        false,
+    )
+}
+
+#[test]
+fn enabling_a_guarded_print_cannot_restore_a_forbidden_default() -> eyre::Result<()> {
+    let schema = provider_template_law_schema(
+        "enabled: false\ncpu: 100m\n",
+        &[indoc! {r#"
+            {{- if and .Values.enabled .Values.cpu }}
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: worker
+            spec:
+              selector: {matchLabels: {app: worker}}
+              template:
+                metadata:
+                  labels: {app: worker}
+                spec:
+                  containers:
+                    - name: worker
+                      image: nginx
+                      resources:
+                        {{- toYaml (dict "cpu" .Values.cpu) | nindent 12 }}
+            {{- end }}
+        "#}],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("off", json!({"enabled": false, "cpu": "100m"})),
+            ("empty", json!({"enabled": true, "cpu": ""})),
+            ("uncontained", json!({"enabled": true, "cpu": "\u{7f}"})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[(
+            "enabled with shipped CPU",
+            json!({"enabled": true, "cpu": "100m"}),
+        )],
+        false,
+    )
+}
+
+#[test]
+fn printed_service_name_keeps_the_shipped_input_to_the_digest() -> eyre::Result<()> {
+    let schema = provider_template_law_schema(
+        "enabled: true\nx: Hello\n",
+        &[indoc! {r"
+            {{- if .Values.enabled }}
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: {{ .Values.x | sha1sum | toYaml }}
+            spec:
+              ports: [{port: 80}]
+            {{- end }}
+        "}],
+        "",
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[("shipped name", json!({"enabled": true, "x": "Hello"}))],
+        true,
+    )
+}
+
+fn printed_spec_schema(values: &str, template: &str, spec: &Value) -> eyre::Result<Value> {
+    let crd = formatdoc! {"
+        apiVersion: apiextensions.k8s.io/v1
+        kind: CustomResourceDefinition
+        metadata:
+          name: samples.example.org
+        spec:
+          group: example.org
+          names:
+            kind: Sample
+            plural: samples
+          scope: Namespaced
+          versions:
+            - name: v1
+              served: true
+              storage: true
+              schema:
+                openAPIV3Schema:
+                  type: object
+                  properties:
+                    spec: {spec}
+    "};
+    provider_law_schema(&[
+        ("Chart.yaml", CHART),
+        ("values.yaml", values),
+        ("crds/sample.yaml", &crd),
+        ("templates/sample.yaml", template),
+    ])
+}
+
+#[test]
+fn printed_free_member_accepts_truthy_maps_and_lists() -> eyre::Result<()> {
+    for spec in [
+        json!({"type": "object", "properties": {"keep": {}}, "additionalProperties": false}),
+        json!({"type": "object", "additionalProperties": {}}),
+    ] {
+        let schema = printed_spec_schema(
+            "fields: {}\n",
+            indoc! {r#"
+                {{- $p := pick (toYaml .Values.fields | fromYaml) "keep" -}}
+                {{- if $p.keep }}
+                apiVersion: example.org/v1
+                kind: Sample
+                metadata:
+                  name: sample
+                spec:
+                  {{- toYaml $p | nindent 2 }}
+                {{- end }}
+            "#},
+            &spec,
+        )?;
+        assert_helm_verdicts(
+            &schema,
+            &[
+                ("map", json!({"fields": {"keep": {"name": 1}}})),
+                ("list", json!({"fields": {"keep": ["ok"]}})),
+            ],
+            true,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn printed_map_with_a_null_default_still_checks_its_other_fields() -> eyre::Result<()> {
+    let schema = printed_spec_schema(
+        "enabled: true\nx: {mode: null}\n",
+        indoc! {r"
+            {{- if .Values.enabled }}
+            apiVersion: example.org/v1
+            kind: Sample
+            metadata:
+              name: sample
+            spec:
+              {{- toYaml .Values.x | nindent 2 }}
+            {{- end }}
+        "},
+        &json!({
+            "type": "object",
+            "properties": {"mode": {"type": "string"}, "other": {"type": "string"}},
+            "additionalProperties": false
+        }),
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("raw default", json!({"enabled": true, "x": {"mode": null}})),
+            ("coalesced default", json!({"enabled": true, "x": {}})),
+            ("skipped", json!({"enabled": false, "x": {"other": 7}})),
+        ],
+        true,
+    )?;
+    assert_helm_verdicts(
+        &schema,
+        &[
+            ("wrong sibling", json!({"enabled": true, "x": {"other": 7}})),
+            ("wrong mode", json!({"enabled": true, "x": {"mode": true}})),
         ],
         false,
     )

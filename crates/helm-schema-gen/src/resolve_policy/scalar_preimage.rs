@@ -462,6 +462,9 @@ pub(crate) fn helm_falsy_schema() -> Value {
 /// The pullback of a destination demand through `toYaml`: the demand holds of the value only
 /// where the serialization is contained, so a value outside the contained domain is accepted.
 pub(crate) fn serialized_yaml_provider_preimage(schema: Value) -> Value {
+    if super::is_empty_schema(&schema) || schema == Value::Bool(true) {
+        return Value::Bool(true);
+    }
     let uncontained = serde_json::json!({
         "not": {
             "$ref": helm_schema_json_schema_walk::GENERATED_DEFINITIONS
@@ -475,26 +478,6 @@ pub(crate) fn serialized_yaml_provider_preimage(schema: Value) -> Value {
         "anyOf".to_owned(),
         Value::Array(vec![uncontained, schema]),
     )]))
-}
-
-pub(crate) fn is_forbidden_serialized_preimage(schema: &Value) -> bool {
-    let Some(object) = schema.as_object() else {
-        return false;
-    };
-    if object.len() != 1 {
-        return false;
-    }
-    let Some(not_target) = object
-        .get("not")
-        .and_then(Value::as_object)
-        .filter(|inner| inner.len() == 1)
-        .and_then(|inner| inner.get("$ref"))
-        .and_then(Value::as_str)
-    else {
-        return false;
-    };
-    not_target
-        == helm_schema_json_schema_walk::GENERATED_DEFINITIONS.reference(CONTAINED_DEFINITION_NAME)
 }
 
 pub(crate) const CONTAINED_DEFINITION_NAME: &str = "helm-yaml-contained";

@@ -58,6 +58,15 @@ fn guard_types_do_not_constrain_an_untyped_conditional_branch() {
 }
 
 #[test]
+fn printing_yaml_into_a_free_field_requires_nothing() {
+    for schema in [serde_json::json!({}), Value::Bool(true)] {
+        let projected =
+            crate::resolve_policy::scalar_preimage::serialized_yaml_provider_preimage(schema);
+        sim_assert_eq!(have: projected, want: Value::Bool(true));
+    }
+}
+
+#[test]
 fn conditional_schema_acceptance_memo_uses_complete_document_keys() {
     let mut memo = ConditionalSchemaAcceptanceMemo::default();
     let string_schema = serde_json::json!({ "type": "string" });
