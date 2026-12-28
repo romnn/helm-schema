@@ -148,8 +148,7 @@ fn dag_matches_jsonschema_on_pattern_properties() -> eyre::Result<()> {
     assert_matches_jsonschema(&schema, &instances, true)
 }
 
-/// A schema above Helm's limit refers to its definitions by plain name, which
-/// neither validator here judges correctly; read back, both do.
+/// Reading the installed schema resolves a shared rule's plain name for both validators.
 #[test]
 fn dag_judges_an_installed_schema_with_named_definitions() -> eyre::Result<()> {
     let installed = helm_ready(&json!({
@@ -157,24 +156,32 @@ fn dag_judges_an_installed_schema_with_named_definitions() -> eyre::Result<()> {
         "$comment": "x".repeat(helm_schema::output::HELM_MAX_CHART_FILE_BYTES),
         "definitions": {
             "values/name": {"type": "string", "minLength": 1},
-            "values/count": {"type": "integer"}
+            "values/count": {"type": "integer", "minimum": 1, "maximum": 100}
         },
         "properties": {
             "name": {"$ref": "#/definitions/values~1name"},
             "alias": {"$ref": "#/definitions/values~1name"},
+            "backupCount": {"$ref": "#/definitions/values~1count"},
             "count": {"$ref": "#/definitions/values~1count"}
         }
     }))?;
     let raw: Value = serde_json::from_slice(&installed)?;
-    sim_assert_eq!(have: &raw["properties"]["count"], want: &json!({"$ref": "#b"}));
+    let name = &raw["properties"]["backupCount"]["$id"];
+    assert!(
+        name.as_str()
+            .is_some_and(|id| id.starts_with('#') && !id.starts_with("#/"))
+    );
+    sim_assert_eq!(have: &raw["properties"]["count"], want: &json!({"$ref": name}));
 
     let schema = parse_helm_ready(&installed)?;
-    sim_assert_eq!(have: &schema["properties"]["count"], want: &json!({"$ref": "#/definitions/b"}));
+    sim_assert_eq!(have: &schema["properties"]["count"], want: &json!({"$ref": "#/properties/backupCount"}));
     let documents = [
         (json!({"name": "ok", "alias": "ok", "count": 1}), true),
         (json!({"name": ""}), false),
         (json!({"alias": 1}), false),
         (json!({"count": "ok"}), false),
+        (json!({"backupCount": 1, "count": 101}), false),
+        (json!({"backupCount": 0, "count": 100}), false),
     ];
     let judge = FastValidator::compile_draft7(&schema, "installed")?;
     for (document, accepted) in &documents {

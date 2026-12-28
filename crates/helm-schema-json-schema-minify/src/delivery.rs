@@ -2,10 +2,13 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use ahash::AHashMap;
+mod facts;
+mod rule;
+
 use helm_schema_json_schema_walk::{
     DefinitionsKeyword, compact_json_byte_len, parse_definition_reference_parts,
 };
+use rule::{Op, Rule, Rules};
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -34,7 +37,8 @@ fn reversible(schema: &Value, limit: usize) -> ShortenedSchema {
 
 fn compact(schema: &Value, limit: usize) -> ShortenedSchema {
     let complete = reversible(schema, limit);
-    if compact_json_byte_len(&complete.schema) <= limit {
+    let complete_size = compact_json_byte_len(&complete.schema);
+    if complete_size <= limit {
         return complete;
     }
     let mut reduced = schema.clone();
@@ -54,7 +58,7 @@ fn compact(schema: &Value, limit: usize) -> ShortenedSchema {
     }
     if naming::can_carry_plain_names(&reduced)
         && let Some(mut shared) = share(reduced)
-        && compact_json_byte_len(&shared.schema) <= limit
+        && compact_json_byte_len(&shared.schema) < complete_size
     {
         shared.omitted_descriptions = removed;
         return shared;
@@ -68,7 +72,7 @@ fn compact(schema: &Value, limit: usize) -> ShortenedSchema {
 struct Graph {
     bodies: Map<String, Value>,
     targets: BTreeMap<String, usize>,
-    nodes: AHashMap<(Value, Vec<usize>), usize>,
+    nodes: Rules,
 }
 
 impl Graph {
@@ -103,8 +107,7 @@ impl Graph {
             *child = Value::Bool(false);
             Some(())
         })?;
-        let next = self.nodes.len();
-        Some(*self.nodes.entry((value, edges)).or_insert(next))
+        Some(self.nodes.insert(Rule::new(value, edges)))
     }
 }
 
@@ -128,23 +131,58 @@ fn share(mut root: Value) -> Option<ShortenedSchema> {
         ..Graph::default()
     };
     let root = graph.intern(root, 0)?;
-    let mut ordered: Vec<_> = graph.nodes.into_iter().collect();
-    ordered.sort_unstable_by_key(|(_, id)| *id);
-    let mut nodes: Vec<_> = ordered
-        .into_iter()
-        .map(|((body, edges), _)| Node {
-            body,
-            edges,
-            uses: 0,
-            depth: usize::MAX,
-            name: None,
-            placed: false,
+    let mut ordered: Vec<_> = graph.nodes.ordered().collect();
+    let mut recursive = Vec::new();
+    for rule in &ordered {
+        if let Op::Other(body) = &rule.op
+            && let Some(reference) = body.get("$ref")
+        {
+            let parsed = parse_definition_reference_parts(reference.as_str()?)?;
+            recursive.push(*graph.targets.get(parsed.name.as_ref())?);
+        }
+    }
+    facts::specialize(&mut ordered, root, &recursive)?;
+    let mut reduced = Rules::default();
+    let mut remap = Vec::with_capacity(ordered.len());
+    for mut rule in ordered {
+        for edge in &mut rule.edges {
+            *edge = *remap.get(*edge)?;
+        }
+        remap.push(reduced.reduce(rule)?);
+    }
+    let root = *remap.get(root)?;
+    for target in graph.targets.values_mut() {
+        *target = *remap.get(*target)?;
+    }
+    let mut nodes: Vec<_> = reduced
+        .ordered()
+        .map(|rule| {
+            let (body, edges) = rule.into_parts();
+            Node {
+                body,
+                edges,
+                uses: 0,
+                depth: usize::MAX,
+                name: None,
+                placed: false,
+            }
         })
         .collect();
+    place(&mut nodes, root, graph.targets)
+}
+
+fn place(
+    nodes: &mut [Node],
+    root: usize,
+    targets: BTreeMap<String, usize>,
+) -> Option<ShortenedSchema> {
     nodes.get_mut(root)?.depth = 0;
     for i in (0..nodes.len()).rev() {
         let (children, parents) = nodes.split_at_mut(i);
         let parent = parents.first()?;
+        if parent.depth == usize::MAX {
+            continue;
+        }
         for &edge in &parent.edges {
             let child = children.get_mut(edge)?;
             child.uses += 1;
@@ -153,11 +191,14 @@ fn share(mut root: Value) -> Option<ShortenedSchema> {
     }
     let mut next = 0;
     for i in 0..nodes.len() {
+        if nodes.get(i)?.depth == usize::MAX {
+            continue;
+        }
         let Some(reference) = nodes.get(i)?.body.get("$ref") else {
             continue;
         };
         let parsed = parse_definition_reference_parts(reference.as_str()?)?;
-        let id = *graph.targets.get(parsed.name.as_ref())?;
+        let id = *targets.get(parsed.name.as_ref())?;
         let target = nodes.get_mut(id)?;
         if crate::is_pure_ref_object(&target.body) {
             return None;
@@ -170,19 +211,19 @@ fn share(mut root: Value) -> Option<ShortenedSchema> {
         let reference = json!({"$ref": format!("#{name}")});
         nodes.get_mut(i)?.body = reference;
     }
-    name_repeated_nodes(&mut nodes)?;
+    name_repeated_nodes(nodes)?;
     let mut readable_names = BTreeMap::new();
-    for (label, id) in graph.targets {
+    for (label, id) in targets {
         if let Some(name) = &nodes.get(id)?.name {
             readable_names.entry(name.clone()).or_insert(label);
         }
     }
     let mut pending = VecDeque::new();
-    let mut schema = emit(&mut nodes, root, 0, &mut pending)?;
+    let mut schema = emit(nodes, root, 0, &mut pending)?;
     let mut definitions = Map::new();
     while let Some((id, name)) = pending.pop_front() {
         nodes.get_mut(id)?.placed = false;
-        let body = emit(&mut nodes, id, 0, &mut pending)?;
+        let body = emit(nodes, id, 0, &mut pending)?;
         definitions.insert(name, body);
     }
     if !definitions.is_empty() {
@@ -204,15 +245,31 @@ fn name_repeated_nodes(nodes: &mut [Node]) -> Option<()> {
     // A three-letter reference costs 15 bytes and its identifier adds 13.
     let mut costs: Vec<usize> = Vec::new();
     let mut shared = Vec::new();
-    for (i, node) in nodes.iter().enumerate() {
+    let mut work: Vec<usize> = Vec::new();
+    for (i, node) in nodes.iter_mut().enumerate() {
+        let mut visits = 1usize;
+        for &child in &node.edges {
+            visits = visits.saturating_add(*work.get(child)?);
+        }
+        work.push(visits);
+        if let Some(object) = node.body.as_object()
+            && object.len() == 1
+            && (object.contains_key("allOf") || object.contains_key("anyOf"))
+        {
+            node.edges.sort_by_key(|&id| work.get(id).copied());
+        }
         let mut cost = compact_json_byte_len(&node.body) - 5 * node.edges.len();
         for &child in &node.edges {
-            cost += *costs.get(child)?;
+            cost = cost.saturating_add(*costs.get(child)?);
         }
         if node.name.is_some() {
             cost = 15;
         } else if !crate::is_pure_ref_object(&node.body)
-            && node.uses.saturating_sub(1) * cost.saturating_sub(15) > 13
+            && node
+                .uses
+                .saturating_sub(1)
+                .saturating_mul(cost.saturating_sub(15))
+                > 13
         {
             shared.push(i);
             cost = 15;
@@ -267,9 +324,13 @@ fn emit(
 }
 
 fn combine(object: &mut Map<String, Value>) {
-    // The parent has no siblings. Move a group only if none of its
-    // keywords can interact with an earlier group.
-    if object.len() != 1 || !object.contains_key("allOf") {
+    // Helm can stop at an early failure only while the choice is still in the list.
+    if object.len() != 1
+        || object
+            .get("allOf")
+            .and_then(Value::as_array)
+            .is_none_or(|arms| arms.iter().any(|arm| arm.get("anyOf").is_some()))
+    {
         return;
     }
     let Some(Value::Array(mut arms)) = object.remove("allOf") else {
@@ -281,7 +342,7 @@ fn combine(object: &mut Map<String, Value>) {
         };
         let independent = child
             .keys()
-            .all(|k| matches!(k.as_str(), "properties" | "not" | "anyOf"))
+            .all(|k| matches!(k.as_str(), "properties" | "not"))
             || (child.len() == 2 && child.contains_key("if") && child.contains_key("then"));
         if independent && child.keys().all(|key| !object.contains_key(key)) {
             object.append(child);
@@ -294,3 +355,7 @@ fn combine(object: &mut Map<String, Value>) {
         object.insert("allOf".into(), Value::Array(arms));
     }
 }
+
+#[cfg(test)]
+#[path = "tests/facts.rs"]
+mod tests;

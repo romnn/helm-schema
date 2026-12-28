@@ -9,6 +9,8 @@
 use std::path::Path;
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
+use helm_schema_json_schema_walk::parse_definition_reference;
+use helm_schema_test_support::acceptance::screen;
 use helm_schema_test_support::consume::consume_from;
 use helm_schema_test_support::generate;
 use helm_schema_test_support::manifest::{
@@ -16,7 +18,7 @@ use helm_schema_test_support::manifest::{
     ProvenanceError,
 };
 use helm_schema_test_support::registry::{self, ArtifactId, ArtifactTarget, IrId};
-use serde_json::Value;
+use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
 
@@ -287,7 +289,7 @@ fn local_generation_compares_with_the_committed_fixture() {
 }
 
 #[test]
-fn helm_ready_companions_are_the_shortened_artifact_and_its_name_map() -> eyre::Result<()> {
+fn helm_ready_companions_keep_verdicts_and_name_their_source_definitions() -> eyre::Result<()> {
     let out = ScratchDir::new("consume")?;
     let spec = ArtifactId::FinalPolicy(registry::PolicyId::Full).spec();
     let entry = generate::produce_entries(&[spec.clone(), ID.spec()], out.path(), 1, true)?;
@@ -318,7 +320,7 @@ fn helm_ready_companions_are_the_shortened_artifact_and_its_name_map() -> eyre::
     sim_assert_eq!(have: compact, want: artifact.clone());
     sim_assert_eq!(have: readable_names, want: std::collections::BTreeMap::new());
 
-    // Once compact JSON exceeds Helm's limit, the companions carry short names and their map back.
+    // Even the shared form exceeds the limit, so the writer keeps its smallest spelling.
     let mut oversized = artifact;
     oversized
         .as_object_mut()
@@ -331,23 +333,38 @@ fn helm_ready_companions_are_the_shortened_artifact_and_its_name_map() -> eyre::
         manifest::helm_ready_files(&spec, &serde_json::to_vec(&oversized)?)?
             .ok_or_eyre("oversized schema artifact gets Helm-ready companions")?;
     let shortened: Value = serde_json::from_slice(&shortened_file.bytes)?;
+    assert!(shortened_file.bytes == screen::helm_ready(&oversized)?);
     let shortened_names: std::collections::BTreeMap<String, String> =
         serde_json::from_slice(&map_file.bytes)?;
-    assert!(
-        !shortened_names.is_empty(),
-        "the oversized full fixture has shortened definitions"
-    );
-    let mut restored = shortened.clone();
-    helm_schema_json_schema_minify::rename_definitions(&mut restored, &shortened_names);
-    sim_assert_eq!(have: restored, want: oversized);
-    let keyword = helm_schema_json_schema_walk::DefinitionsKeyword::for_schema(&shortened);
-    let defs = shortened
-        .get(keyword.as_str())
-        .and_then(Value::as_object)
-        .ok_or_eyre("shortened definitions expected")?;
-    sim_assert_eq!(
-        have: defs.keys().cloned().collect::<std::collections::BTreeSet<_>>(),
-        want: shortened_names.keys().cloned().collect()
-    );
+    let short = shortened
+        .pointer("/allOf/3/if/$id")
+        .and_then(Value::as_str)
+        .and_then(|id| id.strip_prefix('#'))
+        .ok_or_eyre("the shipped host guard needs a name")?;
+    let source = oversized
+        .pointer("/allOf/3/if/$ref")
+        .and_then(Value::as_str)
+        .and_then(parse_definition_reference)
+        .ok_or_eyre("the original host guard needs a definition")?;
+    sim_assert_eq!(have: shortened_names.get(short), want: Some(&source.name));
+
+    let original = jsonschema::validator_for(&oversized)?;
+    let shipped = jsonschema::validator_for(&screen::parse_helm_ready(&shortened_file.bytes)?)?;
+    for (version, valid) in [
+        (json!("v1.0"), true),
+        (json!("1.0"), false),
+        (Value::Null, false),
+    ] {
+        let values = json!({
+            "dynamic":{}, "guard":{}, "local":{}, "requiredText":"x", "version":version
+        });
+        sim_assert_eq!(have: original.is_valid(&values), want: valid);
+        sim_assert_eq!(have: shipped.is_valid(&values), want: valid);
+    }
+    let invalid_host = json!({
+        "dynamic":{}, "guard":{}, "local":{}, "requiredText":"x", "version":"v1.0", "host":1
+    });
+    assert!(!original.is_valid(&invalid_host));
+    assert!(!shipped.is_valid(&invalid_host));
     Ok(())
 }

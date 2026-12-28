@@ -161,7 +161,11 @@ fn write_generated_schema(
     let output = options.output;
     if options.output_layout == cli::OutputLayout::Auto && !options.compact && !options.shorten_defs
     {
-        let serialized = if options.minimize && !options.keep_refs && !options.inline_refs {
+        let serialized = if options.minimize
+            && !options.keep_refs
+            && !options.inline_refs
+            && options.defs_map.is_none()
+        {
             serialize_default_schema_json(schema)?
         } else {
             serialize_reversible_schema_json(schema)?
@@ -299,3 +303,7 @@ fn create_output_file(path: &Path) -> EngineResult<std::fs::File> {
         source: err,
     })
 }
+
+#[cfg(test)]
+#[path = "tests/output_map.rs"]
+mod output_map;

@@ -216,15 +216,15 @@ pub struct ManifestEntry {
     pub losses: Option<CompanionFile>,
 }
 
-/// A schema artifact as handed to Helm: with short definition keys,
-/// compact JSON plus a newline, and the map from each short key back to its
-/// readable name.
+/// A schema artifact as handed to Helm, in compact JSON with a final newline.
+/// The map records available source labels. Multiple definitions may share
+/// a target and some targets have no entry.
 ///
 /// Both are derived from the artifact's bytes alone, so they are evidence
 /// exactly when the artifact is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HelmReadyFiles {
-    /// The shortened schema.
+    /// The schema in the same spelling used for validation.
     pub schema: CompanionFile,
     /// The short-to-readable name map, pretty JSON plus a newline.
     pub defs_map: CompanionFile,
