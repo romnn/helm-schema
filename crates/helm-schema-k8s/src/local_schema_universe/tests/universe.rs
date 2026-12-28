@@ -62,7 +62,7 @@ fn extracts_served_crd_version_schema() {
                 .pointer("/properties/spec/properties/size")
         });
 
-    sim_assert_eq!(have: schema, want: Some(&json!({"type": "integer"})));
+    sim_assert_eq!(have: schema, want: Some(&json!({"type": ["integer", "null"]})));
 }
 
 #[test]
@@ -165,7 +165,7 @@ fn structural_crd_schemas_carry_their_pruning_contract() {
         ),
         (
             "/properties/spec/properties/labels/additionalProperties",
-            Some(&json!({"type": "string"})),
+            Some(&json!({"type": ["string", "null"]})),
             "a map keeps its value schema",
         ),
         (

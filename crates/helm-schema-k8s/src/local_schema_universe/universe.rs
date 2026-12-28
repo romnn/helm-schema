@@ -4,6 +4,7 @@ use std::sync::Arc;
 use helm_schema_core::ResourceRef;
 use serde_json::Value;
 
+use crate::kubernetes_openapi::custom_resource::read_crd_schema;
 use crate::schema_doc::SchemaDoc;
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -137,7 +138,7 @@ pub fn resource_schemas_from_crd_document_with_source(
                 continue;
             };
             if prunes {
-                close_pruned_object_nodes(&mut schema, PruneEntry::ResourceRoot);
+                read_crd_schema(&mut schema);
             }
             resource_schemas.push(resource_schema_for_version(
                 group,
@@ -161,7 +162,7 @@ pub fn resource_schemas_from_crd_document_with_source(
         return resource_schemas;
     };
     if prunes {
-        close_pruned_object_nodes(&mut schema, PruneEntry::ResourceRoot);
+        read_crd_schema(&mut schema);
     }
     resource_schemas.push(resource_schema_for_version(
         group,
@@ -176,93 +177,12 @@ pub fn resource_schemas_from_crd_document_with_source(
 
 /// Whether the API server prunes fields the CRD's schema does not declare.
 ///
-/// `apiextensions.k8s.io/v1` only accepts structural schemas and always
-/// prunes; `v1beta1` keeps unknown fields unless the CRD opts in.
+/// Older CRDs can retain their preservation policy even when read through v1.
 fn crd_prunes_unknown_fields(document: &Value, api_version: Option<&str>) -> bool {
-    if api_version == Some("apiextensions.k8s.io/v1") {
-        return true;
-    }
     document
         .pointer("/spec/preserveUnknownFields")
         .and_then(Value::as_bool)
-        == Some(false)
-}
-
-/// How the API server's pruning walk reaches a schema node.
-#[derive(Clone, Copy)]
-enum PruneEntry {
-    /// The resource root, which the server prunes as an embedded resource.
-    ResourceRoot,
-    /// A declared property or map value, pruned by its own schema.
-    Field,
-    /// An item of a preserving array, which inherits the preservation.
-    PreservedItem,
-}
-
-/// Stamps a pruning CRD's structural contract onto its object nodes.
-///
-/// A pruned resource carries only the fields its schema declares.
-/// An object that declares `properties` therefore accepts nothing else.
-/// The CRDs catalog bakes that stamp into its documents.
-/// Without it here, a chart that ships the same CRD would get an open contract
-/// for a resource the catalog closes.
-/// Which provider answered would then decide what the values schema accepts.
-///
-/// The walk mirrors the API server's pruning algorithm.
-/// A node with `x-kubernetes-preserve-unknown-fields` keeps its own unknown fields
-/// and those of its array items.
-/// Its declared properties and map values are pruned by their own schemas again.
-///
-/// An embedded resource, like the resource root, never prunes `apiVersion`, `kind`, or `metadata`.
-/// The API machinery validates those rather than the structural schema, so the walk skips them.
-/// The node itself keeps its open reading,
-/// because those fields reach it whether or not the CRD spells them.
-///
-/// Only the structural keywords are walked.
-/// A structural schema states its structure outside `allOf`/`anyOf`/`oneOf`/`not`.
-/// A stamp inside a junctor arm would reject documents the sibling arm accepts.
-fn close_pruned_object_nodes(schema: &mut Value, entry: PruneEntry) {
-    let Some(object) = schema.as_object_mut() else {
-        return;
-    };
-    let marks = |keyword: &str| object.get(keyword).and_then(Value::as_bool) == Some(true);
-    let (inherits_preservation, resource_root) = match entry {
-        PruneEntry::ResourceRoot => (false, true),
-        PruneEntry::Field => (false, false),
-        PruneEntry::PreservedItem => (true, false),
-    };
-    let preserves = inherits_preservation || marks("x-kubernetes-preserve-unknown-fields");
-    let embedded = resource_root || marks("x-kubernetes-embedded-resource");
-
-    let mut declares_properties = false;
-    if let Some(properties) = object.get_mut("properties").and_then(Value::as_object_mut) {
-        declares_properties = !properties.is_empty();
-        for (key, child) in properties.iter_mut() {
-            if embedded && matches!(key.as_str(), "apiVersion" | "kind" | "metadata") {
-                continue;
-            }
-            close_pruned_object_nodes(child, PruneEntry::Field);
-        }
-    }
-    if let Some(child) = object.get_mut("additionalProperties") {
-        close_pruned_object_nodes(child, PruneEntry::Field);
-    }
-    if let Some(child) = object.get_mut("items") {
-        let item_entry = if preserves {
-            PruneEntry::PreservedItem
-        } else {
-            PruneEntry::Field
-        };
-        close_pruned_object_nodes(child, item_entry);
-    }
-
-    if !preserves
-        && !embedded
-        && declares_properties
-        && !object.contains_key("additionalProperties")
-    {
-        object.insert("additionalProperties".to_string(), Value::Bool(false));
-    }
+        .map_or(api_version == Some("apiextensions.k8s.io/v1"), |keep| !keep)
 }
 
 fn resource_schema_for_version(

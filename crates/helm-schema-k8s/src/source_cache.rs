@@ -11,6 +11,7 @@ use crate::cache::{
 use crate::cache_write::write_fetched_schema_doc;
 use crate::diagnostic::DiagnosticSink;
 use crate::fetch::HttpFetcher;
+use crate::kubernetes_openapi::custom_resource::read_crd_schema;
 use crate::kubernetes_openapi::server_reading::read_as_api_server;
 use crate::schema_doc::SchemaDoc;
 
@@ -31,10 +32,13 @@ pub(crate) struct CachedSchemaDocRequest<'a> {
 
 impl CachedSchemaDocRequest<'_> {
     /// The document every lookup sees. The cache file keeps the bytes upstream published.
-    fn schema_doc(&self, document: Value) -> SchemaDoc {
+    fn schema_doc(&self, mut document: Value) -> SchemaDoc {
         SchemaDoc::new(match self.cache_policy {
             SchemaCachePolicy::Kubernetes { target, .. } => read_as_api_server(document, target),
-            SchemaCachePolicy::CrdCatalog { record_source: _ } => document,
+            SchemaCachePolicy::CrdCatalog { record_source: _ } => {
+                read_crd_schema(&mut document);
+                document
+            }
         })
     }
 

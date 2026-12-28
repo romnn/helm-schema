@@ -548,7 +548,7 @@ fn cache_contents_do_not_change_shortlisted_crd_inference() -> eyre::Result<()> 
         }
     };
     let cold = infer();
-    sim_assert_eq!(have: cold.schema, want: Some(serde_json::json!({"type": "object"})));
+    sim_assert_eq!(have: cold.schema, want: Some(serde_json::json!({"type": ["object", "null"]})));
     assert!(cold.diagnostics.iter().any(|diagnostic| matches!(
         diagnostic,
         Diagnostic::InferredApiVersion {

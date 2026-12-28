@@ -67,7 +67,7 @@ fn resolves_served_crd_version_schema_from_universe() {
     };
     sim_assert_eq!(
         have: schema.into_schema(),
-        want: json!({"type": "integer"})
+        want: json!({"type": ["integer", "null"]})
     );
 }
 

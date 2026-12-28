@@ -1200,7 +1200,7 @@ fn literal_crd_template_populates_chart_local_schema_universe() -> eyre::Result<
 
     sim_assert_eq!(
         have: schema.map(helm_schema_core::ProviderSchemaFragment::into_schema),
-        want: Some(json!({"type": "integer"}))
+        want: Some(json!({"type": ["integer", "null"]}))
     );
 
     Ok(())
@@ -1285,7 +1285,7 @@ fn templated_crd_template_populates_chart_local_schema_universe() -> eyre::Resul
 
     sim_assert_eq!(
         have: schema.map(helm_schema_core::ProviderSchemaFragment::into_schema),
-        want: Some(json!({"type": "integer"}))
+        want: Some(json!({"type": ["integer", "null"]}))
     );
 
     Ok(())

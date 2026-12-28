@@ -43,7 +43,7 @@ fn templated_metadata_crd_still_projects_local_schema() {
         have: schemas[0]
             .schema
             .pointer("/properties/spec/properties/size"),
-        want: Some(&json!({"type": "integer"}))
+        want: Some(&json!({"type": ["integer", "null"]}))
     );
 }
 
@@ -135,7 +135,7 @@ fn multiple_templated_documents_keep_v1_and_v1beta1_crds() {
     );
     sim_assert_eq!(
         have: schemas[0].schema.pointer("/properties/spec/properties/size"),
-        want: Some(&json!({"type": "integer"}))
+        want: Some(&json!({"type": ["integer", "null"]}))
     );
     sim_assert_eq!(
         have: schemas[1]
@@ -179,7 +179,7 @@ fn standalone_schema_holes_keep_literal_siblings() {
         have: schemas[0]
             .schema
             .pointer("/properties/spec/properties/size"),
-        want: Some(&json!({"type": "integer"}))
+        want: Some(&json!({"type": ["integer", "null"]}))
     );
 }
 
@@ -235,11 +235,17 @@ fn yaml_1_1_booleans_decode_as_helm_reads_them() {
                 "type": "object",
                 "properties": {
                     "spec": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "additionalProperties": false,
                         "properties": {
-                            "flag": {"type": "boolean", "enum": [true, false], "default": true},
-                            "mode": {"type": "string", "enum": ["on", "off", false]},
+                            "flag": {"anyOf": [
+                                {"type": "boolean", "enum": [true, false], "default": true},
+                                {"type": "null"},
+                            ]},
+                            "mode": {"anyOf": [
+                                {"type": "string", "enum": ["on", "off", false]},
+                                {"type": "null"},
+                            ]},
                         },
                     },
                 },
@@ -282,8 +288,9 @@ fn merge_keys_apply_with_go_yaml_v2_precedence() {
                     tagged:
                       !!merge <<: *base
     "};
+    // The API server drops an optional null. A required member keeps its type.
     let base = json!({
-        "type": "object",
+        "type": ["object", "null"],
         "required": ["flag"],
         "additionalProperties": false,
         "properties": {"flag": {"type": "boolean"}},
@@ -303,7 +310,7 @@ fn merge_keys_apply_with_go_yaml_v2_precedence() {
                 "properties": {
                     "base": base.clone(),
                     "merged": merged,
-                    "listed": {"type": "object", "description": "first", "nullable": true},
+                    "listed": {"type": ["object", "null"], "description": "first", "nullable": true},
                     "overridden": {"description": "merged"},
                     "tagged": base,
                 },
@@ -344,10 +351,10 @@ fn boolean_and_integer_keys_are_stringified() {
             json!({
                 "type": "object",
                 "properties": {
-                    "true": {"type": "string"},
-                    "false": {"type": "integer"},
-                    "1": {"type": "boolean"},
-                    "16": {"type": "number"},
+                    "true": {"type": ["string", "null"]},
+                    "false": {"type": ["integer", "null"]},
+                    "1": {"type": ["boolean", "null"]},
+                    "16": {"type": ["number", "null"]},
                 },
             }),
         )]
@@ -425,13 +432,13 @@ fn constructs_helm_reads_unreproducibly_widen() {
             (
                 "example.com/v1".to_string(),
                 "Widget".to_string(),
-                json!({"type": "object", "properties": {"size": {"type": "integer", "maximum": 3}}}),
+                json!({"type": "object", "properties": {"size": {"type": ["integer", "null"], "maximum": 3}}}),
             ),
             ("example.com/v2".to_string(), "Widget".to_string(), json!({})),
             (
                 "example.com/v1".to_string(),
                 "Gizmo".to_string(),
-                json!({"type": "object", "properties": {"size": {"type": "integer"}}}),
+                json!({"type": "object", "properties": {"size": {"type": ["integer", "null"]}}}),
             ),
         ]
     );
@@ -487,8 +494,11 @@ fn templated_crds_decode_yaml_1_1_and_refuse_merge_keys() {
             json!({
                 "type": "object",
                 "properties": {
-                    "flag": {"type": "boolean", "enum": [true, false]},
-                    "true": {"type": "string"},
+                    "flag": {"anyOf": [
+                        {"type": "boolean", "enum": [true, false]},
+                        {"type": "null"},
+                    ]},
+                    "true": {"type": ["string", "null"]},
                 },
             }),
         )]

@@ -61,19 +61,55 @@ fn declared_descendants_under_a_preserved_parent_are_pruned() -> eyre::Result<()
         "type": "object",
         "properties": {
             "spec": {
-                "type": "object",
+                "type": ["object", "null"],
                 "additionalProperties": false,
                 "properties": {
                     "config": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "x-kubernetes-preserve-unknown-fields": true,
                         "properties": {
                             "child": {
-                                "type": "object",
+                                "type": ["object", "null"],
                                 "additionalProperties": false,
-                                "properties": {"known": {"type": "string"}}
+                                "properties": {"known": {"type": ["string", "null"]}}
                             }
                         }
+                    }
+                }
+            }
+        }
+    });
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn declared_descendants_of_a_preserved_node_without_a_type_are_pruned() -> eyre::Result<()> {
+    let have = pruned_resource_schema(&json!({
+        "type": "object",
+        "properties": {
+            "config": {
+                "x-kubernetes-preserve-unknown-fields": true,
+                "properties": {
+                    "child": {
+                        "type": "object",
+                        "properties": {"known": {"type": "string"}}
+                    }
+                }
+            }
+        }
+    }))?;
+
+    let want = json!({
+        "type": "object",
+        "properties": {
+            "config": {
+                "x-kubernetes-preserve-unknown-fields": true,
+                "properties": {
+                    "child": {
+                        "type": ["object", "null"],
+                        "additionalProperties": false,
+                        "properties": {"known": {"type": ["string", "null"]}}
                     }
                 }
             }
@@ -116,24 +152,24 @@ fn map_values_under_a_preserved_parent_are_pruned() -> eyre::Result<()> {
         "type": "object",
         "properties": {
             "pools": {
-                "type": "object",
+                "type": ["object", "null"],
                 "x-kubernetes-preserve-unknown-fields": true,
                 "additionalProperties": {
-                    "type": "object",
+                    "type": ["object", "null"],
                     "additionalProperties": false,
-                    "properties": {"size": {"type": "integer"}}
+                    "properties": {"size": {"type": ["integer", "null"]}}
                 }
             },
             "limits": {
-                "type": "object",
+                "type": ["object", "null"],
                 "x-kubernetes-preserve-unknown-fields": true,
                 "properties": {
                     "byName": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "additionalProperties": {
-                            "type": "object",
+                            "type": ["object", "null"],
                             "additionalProperties": false,
-                            "properties": {"max": {"type": "integer"}}
+                            "properties": {"max": {"type": ["integer", "null"]}}
                         }
                     }
                 }
@@ -162,10 +198,10 @@ fn preserved_node_without_properties_stays_open() -> eyre::Result<()> {
         "type": "object",
         "properties": {
             "spec": {
-                "type": "object",
+                "type": ["object", "null"],
                 "additionalProperties": false,
                 "properties": {
-                    "config": {"type": "object", "x-kubernetes-preserve-unknown-fields": true}
+                    "config": {"type": ["object", "null"], "x-kubernetes-preserve-unknown-fields": true}
                 }
             }
         }
@@ -206,24 +242,24 @@ fn nested_preserved_nodes_stay_open_and_their_declared_objects_close() -> eyre::
         "type": "object",
         "properties": {
             "outer": {
-                "type": "object",
+                "type": ["object", "null"],
                 "x-kubernetes-preserve-unknown-fields": true,
                 "properties": {
                     "inner": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "x-kubernetes-preserve-unknown-fields": true,
                         "properties": {
                             "leaf": {
-                                "type": "object",
+                                "type": ["object", "null"],
                                 "additionalProperties": false,
-                                "properties": {"x": {"type": "string"}}
+                                "properties": {"x": {"type": ["string", "null"]}}
                             }
                         }
                     },
                     "sibling": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "additionalProperties": false,
-                        "properties": {"y": {"type": "integer"}}
+                        "properties": {"y": {"type": ["integer", "null"]}}
                     }
                 }
             }
@@ -259,16 +295,16 @@ fn items_of_a_preserved_array_keep_unknown_fields_but_declared_objects_close() -
         "type": "object",
         "properties": {
             "rules": {
-                "type": "array",
+                "type": ["array", "null"],
                 "x-kubernetes-preserve-unknown-fields": true,
                 "items": {
                     "type": "object",
                     "properties": {
-                        "name": {"type": "string"},
+                        "name": {"type": ["string", "null"]},
                         "match": {
-                            "type": "object",
+                            "type": ["object", "null"],
                             "additionalProperties": false,
-                            "properties": {"path": {"type": "string"}}
+                            "properties": {"path": {"type": ["string", "null"]}}
                         }
                     }
                 }
@@ -323,7 +359,7 @@ fn embedded_resources_keep_type_and_object_meta_open_but_close_declared_objects(
         "type": "object",
         "properties": {
             "template": {
-                "type": "object",
+                "type": ["object", "null"],
                 "x-kubernetes-embedded-resource": true,
                 "properties": {
                     "apiVersion": {"type": "string"},
@@ -333,14 +369,14 @@ fn embedded_resources_keep_type_and_object_meta_open_but_close_declared_objects(
                         "properties": {"name": {"type": "string"}}
                     },
                     "spec": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "additionalProperties": false,
-                        "properties": {"replicas": {"type": "integer"}}
+                        "properties": {"replicas": {"type": ["integer", "null"]}}
                     }
                 }
             },
             "preservedTemplate": {
-                "type": "object",
+                "type": ["object", "null"],
                 "x-kubernetes-embedded-resource": true,
                 "x-kubernetes-preserve-unknown-fields": true,
                 "properties": {
@@ -349,9 +385,9 @@ fn embedded_resources_keep_type_and_object_meta_open_but_close_declared_objects(
                         "properties": {"name": {"type": "string"}}
                     },
                     "spec": {
-                        "type": "object",
+                        "type": ["object", "null"],
                         "additionalProperties": false,
-                        "properties": {"replicas": {"type": "integer"}}
+                        "properties": {"replicas": {"type": ["integer", "null"]}}
                     }
                 }
             }
@@ -389,9 +425,9 @@ fn resource_root_keeps_type_and_object_meta_open() -> eyre::Result<()> {
                 "properties": {"name": {"type": "string"}}
             },
             "spec": {
-                "type": "object",
+                "type": ["object", "null"],
                 "additionalProperties": false,
-                "properties": {"size": {"type": "integer"}}
+                "properties": {"size": {"type": ["integer", "null"]}}
             }
         }
     });

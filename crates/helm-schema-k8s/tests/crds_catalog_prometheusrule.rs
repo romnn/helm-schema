@@ -1,6 +1,6 @@
 //! CRD-catalog schema lookup regression for `PrometheusRule`.
 
-use color_eyre::eyre;
+use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{ResourceRef, YamlPath};
 use helm_schema_k8s::{CrdsCatalogSchemaProvider, K8sSchemaProvider, LocalSchemaProvider};
 use test_util::scratch::ScratchDir;
@@ -8,7 +8,6 @@ use test_util::scratch::ScratchDir;
 /// Shared provider fixtures for K8s integration tests.
 pub mod common;
 use common::bundled_crd_provider;
-use test_util::prelude::sim_assert_eq;
 
 fn make_temp_dir(group_dir: &str) -> eyre::Result<std::path::PathBuf> {
     let dir = ScratchDir::new("crds-catalog-test")?.keep();
@@ -52,7 +51,23 @@ fn materialize_prometheusrule() -> eyre::Result<()> {
     let local_materialized =
         materialize_schema_for_resource(&local_provider, &r).expect("materialize");
 
-    sim_assert_eq!(have: upstream_materialized, want: local_materialized);
+    let interval = "/properties/spec/properties/groups/items/properties/interval";
+    assert!(
+        jsonschema::validator_for(
+            upstream_materialized
+                .pointer(interval)
+                .ok_or_eyre("catalog interval")?
+        )?
+        .is_valid(&serde_json::Value::Null)
+    );
+    assert!(
+        !jsonschema::validator_for(
+            local_materialized
+                .pointer(interval)
+                .ok_or_eyre("override interval")?
+        )?
+        .is_valid(&serde_json::Value::Null)
+    );
     Ok(())
 }
 
@@ -92,7 +107,11 @@ fn prometheusrule_leaf_schema_rules_items() -> eyre::Result<()> {
         .into_schema_fragment()
         .expect("leaf schema");
 
-    sim_assert_eq!(have: upstream_leaf.into_schema(), want: local_leaf.into_schema());
+    for leaf in [upstream_leaf, local_leaf] {
+        let validator = jsonschema::validator_for(leaf.schema())?;
+        assert!(validator.is_valid(&serde_json::json!({"expr":"up", "record":"jobs"})));
+        assert!(!validator.is_valid(&serde_json::json!({"record":"jobs"})));
+    }
     Ok(())
 }
 
