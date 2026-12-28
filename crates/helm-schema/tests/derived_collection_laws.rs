@@ -90,7 +90,7 @@ fn index_guarded() -> eyre::Result<()> {
 
 #[test]
 fn index_missing_is_nil() -> eyre::Result<()> {
-    check("index-missing-is-nil", &["unknown-key-tty-bad"])
+    check("index-missing-is-nil", &[])
 }
 
 #[test]

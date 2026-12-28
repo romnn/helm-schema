@@ -87,7 +87,7 @@
         },
         {
           "not": {
-            "pattern": "<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
+            "pattern": "<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
           },
           "type": "string"
         },
@@ -104,7 +104,7 @@
           "propertyNames": {
             "maxLength": 170,
             "not": {
-              "pattern": "^<<$|<no value>|[\u007f-\u009f\u2028\u2029\ufffe\uffff]|^\\n|^ [^\\n]*\\n"
+              "pattern": "^<<$|<no value>|[-  ￾￿]|^\\n|^ [^\\n]*\\n"
             }
           },
           "type": "object"
@@ -255,7 +255,10 @@
                                   ]
                                 }
                               },
-                              "type": "object",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
                               "x-kubernetes-map-type": "atomic"
                             },
                             "weight": {
@@ -264,8 +267,7 @@
                             }
                           },
                           "required": [
-                            "weight",
-                            "preference"
+                            "weight"
                           ],
                           "type": [
                             "object",
