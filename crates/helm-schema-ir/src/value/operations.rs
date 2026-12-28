@@ -8107,11 +8107,56 @@ struct Reached {
 enum ReachItem {
     Value(Value),
     Object(super::ObjectId),
+    Aliases(*const super::ReachSet),
+}
+
+struct AliasCursor {
+    set: Rc<super::ReachSet>,
+    last: Option<super::ObjectId>,
+}
+
+impl AliasCursor {
+    // The stack visits the highest ID first.
+    // Other groups can reach an object before this set resumes.
+    fn next(&mut self, reach: &Reached) -> Option<super::ObjectId> {
+        let mut ids = self.set.objects.range(..=self.last.take()?).rev();
+        let id = ids.find(|id| !reach.objects.contains(*id))?;
+        self.last = ids.next().cloned();
+        Some(id.clone())
+    }
 }
 
 #[derive(Default)]
 struct ReachPending {
     items: Vec<ReachItem>,
+    inputs: Vec<ValuesPath>,
+    aliases: ahash::AHashMap<*const super::ReachSet, AliasCursor>,
+}
+
+impl ReachPending {
+    fn enqueue_aliases(&mut self, aliases: &super::Reach, mode: ReachMode) -> bool {
+        use std::collections::hash_map::Entry;
+
+        let super::Reach::Bounded(set) = aliases else {
+            return false;
+        };
+        let key = Rc::as_ptr(set);
+        match self.aliases.entry(key) {
+            Entry::Vacant(slot) => {
+                slot.insert(AliasCursor {
+                    set: Rc::clone(set),
+                    last: set.objects.last().cloned(),
+                });
+            }
+            // A probe observes the first open decision in stack order.
+            // A later reference moves the remaining objects ahead of other work.
+            Entry::Occupied(_) if mode != ReachMode::ProbeWrite => return true,
+            Entry::Occupied(_) => {}
+        }
+        self.items.push(ReachItem::Aliases(key));
+        self.inputs.extend(set.inputs.iter().cloned());
+        true
+    }
 }
 
 impl Extend<Value> for ReachPending {
@@ -8140,27 +8185,18 @@ fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Rea
     };
     let mut pending = ReachPending::default();
     pending.extend(targets.iter().cloned());
-    let mut pending_inputs: Vec<helm_schema_core::ValuesPath> = Vec::new();
     let mut expanded_inputs: BTreeSet<helm_schema_core::ValuesPath> = BTreeSet::new();
     let mut expanded_choices = ahash::AHashMap::new();
-    let mut seen_reach_sets = ahash::AHashMap::new();
-    while !pending.items.is_empty() || !pending_inputs.is_empty() {
+    while !pending.items.is_empty() || !pending.inputs.is_empty() {
         let context = ReachContext {
             state,
             guard: &guard,
             mode,
         };
-        if !drain_pending_values(
-            &context,
-            &mut reach,
-            &mut pending,
-            &mut pending_inputs,
-            &mut expanded_choices,
-            &mut seen_reach_sets,
-        ) {
+        if !drain_pending_values(&context, &mut reach, &mut pending, &mut expanded_choices) {
             return reach;
         }
-        while let Some(prefix) = pending_inputs.pop() {
+        while let Some(prefix) = pending.inputs.pop() {
             let Some(found) =
                 next_input_prefix_objects(&prefix, state, mode, &mut expanded_inputs, &mut reach)
             else {
@@ -8172,14 +8208,7 @@ fn reached_objects(targets: &[Value], state: &mut State, mode: ReachMode) -> Rea
                 mode,
             };
             for target in &found {
-                expand_reached_object(
-                    target,
-                    &context,
-                    &mut reach,
-                    &mut pending,
-                    &mut pending_inputs,
-                    &mut seen_reach_sets,
-                );
+                expand_reached_object(target, &context, &mut reach, &mut pending);
                 if mode.requires_bounded() && !reach.bounded {
                     return reach;
                 }
@@ -8193,24 +8222,26 @@ fn drain_pending_values(
     context: &ReachContext<'_>,
     reach: &mut Reached,
     pending: &mut ReachPending,
-    pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
     expanded_choices: &mut ahash::AHashMap<*const ValueNode, Rc<ValueNode>>,
-    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) -> bool {
     let mut targets = Vec::new();
     let mut inputs = Vec::new();
     while let Some(item) = pending.items.pop() {
         let value = match item {
             ReachItem::Value(value) => value,
+            ReachItem::Aliases(key) => {
+                if let Some(cursor) = pending.aliases.get_mut(&key)
+                    && let Some(id) = cursor.next(reach)
+                {
+                    if cursor.last.is_some() {
+                        pending.items.push(ReachItem::Aliases(key));
+                    }
+                    pending.items.push(ReachItem::Object(id));
+                }
+                continue;
+            }
             ReachItem::Object(target) => {
-                expand_reached_object(
-                    &target,
-                    context,
-                    reach,
-                    pending,
-                    pending_inputs,
-                    seen_reach_sets,
-                );
+                expand_reached_object(&target, context, reach, pending);
                 if context.mode.requires_bounded() && !reach.bounded {
                     return false;
                 }
@@ -8249,14 +8280,7 @@ fn drain_pending_values(
             && !matches!(types, super::TypeCoverage::Scalar(_))
             && matches!(aliases, super::Reach::Bounded(_))
         {
-            let _ = enqueue_aliases(
-                aliases,
-                context.mode,
-                reach,
-                pending,
-                pending_inputs,
-                seen_reach_sets,
-            );
+            pending.enqueue_aliases(aliases, context.mode);
             continue;
         }
         let bounded = super::heap::value_references(&value, pending, &mut targets, &mut inputs);
@@ -8268,16 +8292,9 @@ fn drain_pending_values(
         if context.mode.requires_bounded() && !reach.bounded {
             return false;
         }
-        pending_inputs.append(&mut inputs);
+        pending.inputs.append(&mut inputs);
         for target in targets.drain(..) {
-            expand_reached_object(
-                &target,
-                context,
-                reach,
-                pending,
-                pending_inputs,
-                seen_reach_sets,
-            );
+            expand_reached_object(&target, context, reach, pending);
             if context.mode.requires_bounded() && !reach.bounded {
                 return false;
             }
@@ -8366,8 +8383,6 @@ fn expand_reached_object(
     context: &ReachContext<'_>,
     reach: &mut Reached,
     pending: &mut ReachPending,
-    pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
-    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) {
     if !reach.objects.insert(target.clone()) {
         return;
@@ -8375,15 +8390,7 @@ fn expand_reached_object(
     let Some(object) = context.state.heap.version.borrowed_object(target) else {
         return;
     };
-    let bounded = reach_object(
-        target,
-        &object.data,
-        context,
-        reach,
-        pending,
-        pending_inputs,
-        seen_reach_sets,
-    );
+    let bounded = reach_object(target, &object.data, context, reach, pending);
     if reach.bounded && !bounded {
         tracing::debug!(target: "helm_schema_ir::top_reach", ?target, data = ?object.data, "unbounded object");
     }
@@ -8425,35 +8432,6 @@ impl Reached {
     }
 }
 
-fn enqueue_aliases(
-    reach_set: &super::Reach,
-    mode: ReachMode,
-    reach: &Reached,
-    pending: &mut ReachPending,
-    pending_inputs: &mut Vec<ValuesPath>,
-    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
-) -> bool {
-    let super::Reach::Bounded(aliases) = reach_set else {
-        return false;
-    };
-    // ProbeWrite observes undecided-decision order via LIFO stack order; other modes only compute
-    // sets and boundedness, so each immutable ReachSet needs enqueueing at most once.
-    if mode != ReachMode::ProbeWrite
-        && seen_reach_sets
-            .insert(Rc::as_ptr(aliases), Rc::clone(aliases))
-            .is_some()
-    {
-        return true;
-    }
-    for object in &aliases.objects {
-        if !reach.objects.contains(object) {
-            pending.items.push(ReachItem::Object(object.clone()));
-        }
-    }
-    pending_inputs.extend(aliases.inputs.iter().cloned());
-    true
-}
-
 /// Queues what one object reaches; false when an unknown part may reference unnamed objects.
 fn reach_object(
     target: &super::ObjectId,
@@ -8461,8 +8439,6 @@ fn reach_object(
     context: &ReachContext<'_>,
     reach: &mut Reached,
     pending: &mut ReachPending,
-    pending_inputs: &mut Vec<helm_schema_core::ValuesPath>,
-    seen_reach_sets: &mut ahash::AHashMap<*const super::ReachSet, Rc<super::ReachSet>>,
 ) -> bool {
     let ReachContext { state, guard, mode } = *context;
     let children = || {
@@ -8483,21 +8459,14 @@ fn reach_object(
                         && let Some(path) = state.heap.version.input_paths.get(target)
                         && path.segments().next().is_some()
                     {
-                        pending_inputs.push(path.clone());
+                        pending.inputs.push(path.clone());
                     } else {
                         pending.items.extend(children());
                     }
                 }
                 // Unwritten keys of a layered map may alias what its layers reach.
                 Remainder::Layered(layers) => {
-                    bounded = enqueue_aliases(
-                        layers.aliases(),
-                        mode,
-                        reach,
-                        pending,
-                        pending_inputs,
-                        seen_reach_sets,
-                    );
+                    bounded = pending.enqueue_aliases(layers.aliases(), mode);
                     pending.items.extend(children());
                 }
                 Remainder::Unknown { inputs: _ } => {
@@ -8534,28 +8503,14 @@ fn reach_object(
             pending.extend(slots.iter().cloned());
             true
         }
-        ObjectData::Opaque { reachable } => enqueue_aliases(
-            reachable,
-            mode,
-            reach,
-            pending,
-            pending_inputs,
-            seen_reach_sets,
-        ),
+        ObjectData::Opaque { reachable } => pending.enqueue_aliases(reachable, mode),
         // Unknown contents keep the references they may hold.
         ObjectData::Widened {
             inputs: _,
             reachable,
         } => {
             pending.items.extend(children());
-            enqueue_aliases(
-                reachable,
-                mode,
-                reach,
-                pending,
-                pending_inputs,
-                seen_reach_sets,
-            )
+            pending.enqueue_aliases(reachable, mode)
         }
     }
 }
@@ -9010,3 +8965,7 @@ fn interface_map_view(first: &Value, state: &mut State) -> Value {
     };
     Value::with_influences(view, state.heap.freeze(first).inputs(), lost!(flat Merge))
 }
+
+#[cfg(test)]
+#[path = "../tests/runtime_alias_queue.rs"]
+mod tests;

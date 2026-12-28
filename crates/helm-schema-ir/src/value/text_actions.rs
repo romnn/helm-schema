@@ -6,7 +6,7 @@ use std::rc::Rc;
 use helm_schema_core::{Guard, Predicate, PredicateMemo, ValuePattern};
 
 use super::read_only_defaults::ReadOnlyDefaults;
-use super::relationship::{TextFormat, TextTransform, ValueOperation};
+use super::relationship::{HeapHandle, TextFormat, TextTransform, ValueOperation};
 use super::scalar_value::{ScalarContent, TruthCondition};
 use super::string_contents::{ReadOnlyContents, StringContents};
 use super::text::TextTerm;
@@ -474,6 +474,19 @@ impl Walks {
     }
 }
 
+#[derive(PartialEq, Eq, Hash)]
+struct ReachComparison {
+    initial: Rc<super::ReachSet>,
+    old: HeapHandle,
+    live: HeapHandle,
+    join_id: Option<super::SnapshotId>,
+}
+
+struct ComparedReach {
+    unchanged: bool,
+    work: usize,
+}
+
 struct Query<'a> {
     inputs: &'a std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
     memo: &'a helm_schema_core::PredicateMemo,
@@ -498,6 +511,8 @@ struct Query<'a> {
     covered_contents: ahash::AHashMap<CoveredContentKey, CoveredContentEntry>,
     /// Memoized `original_unchanged` checks by `(heap version, path)` with owned `Rc` handles.
     unchanged_paths: UnchangedPathMemo,
+    // These comparisons follow both arms of each choice, independent of text mode.
+    compared_reaches: ahash::AHashMap<ReachComparison, ComparedReach>,
     /// Memoized `TextBuffer` shapes across shared `Select`/`Capture` DAG nodes.
     buffers: BufferShapeMemo,
     /// Memoized `RepeatedOutput` shapes across shared `Repeat` DAG nodes.
@@ -539,6 +554,7 @@ impl<'a> Query<'a> {
             decoded_contents: ahash::AHashMap::new(),
             covered_contents: ahash::AHashMap::new(),
             unchanged_paths: ahash::AHashMap::new(),
+            compared_reaches: ahash::AHashMap::new(),
             buffers: ahash::AHashMap::new(),
             repeats: ahash::AHashMap::new(),
             yaml_buffers: ahash::AHashMap::new(),
@@ -1770,15 +1786,50 @@ impl<'a> Query<'a> {
         let super::Reach::Bounded(initial) = initial else {
             return false;
         };
-        let mut pending: Vec<super::ObjectId> = initial.objects.iter().cloned().collect();
-        let mut seen: BTreeSet<super::ObjectId> = initial.objects.iter().cloned().collect();
-        let mut inputs: BTreeSet<helm_schema_core::ValuesPath> =
-            initial.inputs.iter().cloned().collect();
+        let comparison = ReachComparison {
+            initial,
+            old: HeapHandle(Rc::clone(old_heap)),
+            live: HeapHandle(Rc::clone(live_heap)),
+            join_id,
+        };
+        if let Some(result) = self.compared_reaches.get(&comparison) {
+            let paid = self.remaining.checked_sub(result.work);
+            self.remaining = paid.unwrap_or_default();
+            return paid.is_some() && result.unchanged;
+        }
+        let before = self.remaining;
+        let unchanged = self.compare_reach(&comparison);
+        // An exhausted walk cannot establish that the heaps differ.
+        if self.remaining > 0 {
+            self.compared_reaches.insert(
+                comparison,
+                ComparedReach {
+                    unchanged,
+                    work: before - self.remaining,
+                },
+            );
+        }
+        unchanged
+    }
+
+    fn compare_reach(&mut self, comparison: &ReachComparison) -> bool {
+        let ReachComparison {
+            initial,
+            old: HeapHandle(old_heap),
+            live: HeapHandle(live_heap),
+            join_id,
+        } = comparison;
+        let mut pending: Vec<_> = initial.objects.iter().cloned().collect();
+        let mut seen = initial.objects.clone();
+        let mut inputs = initial.inputs.clone();
         while let Some(id) = pending.pop() {
             if !self.charge(0) {
                 return false;
             }
-            match (old_heap.object(&id), live_heap.object(&id)) {
+            match (
+                old_heap.borrowed_object(&id),
+                live_heap.borrowed_object(&id),
+            ) {
                 (None, None) => {
                     let Some(path) = old_heap.input_paths.get(&id) else {
                         return false;
@@ -1786,7 +1837,7 @@ impl<'a> Query<'a> {
                     inputs.insert(path.clone());
                 }
                 (Some(old_obj), Some(new_obj)) => {
-                    if old_obj.revision != new_obj.revision && Some(new_obj.revision) != join_id {
+                    if old_obj.revision != new_obj.revision && Some(new_obj.revision) != *join_id {
                         return false;
                     }
                     if let Some(path) = old_heap.input_paths.get(&id) {
@@ -6227,3 +6278,7 @@ fn input_shape(path: &helm_schema_core::ValuesPath) -> TextShape {
         prefix: None,
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/runtime_text_reach.rs"]
+mod tests;

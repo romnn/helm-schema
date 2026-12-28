@@ -227,6 +227,12 @@ impl PartialEq for HeapHandle {
 
 impl Eq for HeapHandle {}
 
+impl std::hash::Hash for HeapHandle {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::ptr::hash(Rc::as_ptr(&self.0), state);
+    }
+}
+
 /// An `Rc<Layers>` wrapper compared by pointer identity for `ValueOperation`.
 #[derive(Clone, Debug)]
 pub(super) struct LayersHandle(pub(super) Rc<super::layers::Layers>);

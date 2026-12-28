@@ -424,7 +424,7 @@ enum MapType {
     Values,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 struct ReachSet {
     objects: BTreeSet<ObjectId>,
     /// Input-subtree prefixes whose maps and descendants this reach may alias.
@@ -470,7 +470,7 @@ struct ObjectId {
     ordinal: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct SnapshotId {
     ordinal: u64,
 }
