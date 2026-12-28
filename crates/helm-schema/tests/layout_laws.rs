@@ -7373,3 +7373,55 @@ fn trimming_adjacent_choices_keeps_the_inner_newline_and_next_field() -> eyre::R
         ],
     )
 }
+
+#[test]
+fn trimming_a_built_list_can_empty_its_last_scalar() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            {{- toYaml (concat (list (dict "name" "main" "image" "nginx")) .Values.extra) | trim | nindent 4 }}
+    "#};
+    check_chart(
+        "trim removes the last unquoted space in a list",
+        &[("pod.yaml", source)],
+        &json!({"extra":[]}),
+        &[(
+            "empty after trim",
+            json!({"extra":[{
+                "name":"side", "image":"nginx", "securityContext":{"runAsNonRoot":"\u{a0}"}
+            }]}),
+            true,
+        )],
+    )
+}
+
+#[test]
+fn a_trimmed_mapping_can_replace_an_earlier_key() -> eyre::Result<()> {
+    let source = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: main
+              image: nginx
+          securityContext:
+            runAsNonRoot: {{ .Values.first }}
+            {{ toYaml .Values.later | nindent 4 | trim }}
+    "};
+    check_chart(
+        "trim preserves a later write",
+        &[("pod.yaml", source)],
+        &json!({"first":false,"later":{}}),
+        &[(
+            "overwritten",
+            json!({"first":"wrong","later":{"runAsNonRoot":true}}),
+            true,
+        )],
+    )
+}

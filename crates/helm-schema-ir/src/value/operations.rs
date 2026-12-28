@@ -4013,11 +4013,12 @@ fn trim_span(
                 return None;
             }
             let joined = super::TextBuffer::immutable_text(
-                nodes[..at]
+                nodes
+                    .get(..at)?
                     .iter()
                     .copied()
                     .chain(child.parts.iter())
-                    .chain(nodes[at + 1..].iter().copied())
+                    .chain(nodes.get(at + 1..)?.iter().copied())
                     .cloned()
                     .collect::<Vec<_>>(),
             );

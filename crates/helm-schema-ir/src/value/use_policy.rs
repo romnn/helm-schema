@@ -620,7 +620,7 @@ fn trimmed_yaml(path: &ValuesPath, need: TrimmedYaml) -> Predicate {
         TrimmedYaml::Placement => (safe(format!("[{space}][ \\t\\r\\n]*$")), P::Any),
         TrimmedYaml::Decoded => {
             // Beyond two containers the recursive flow alphabet suffices.
-            let end = safe(format!("[ \\t\\r\\n{space}]$"));
+            let end = safe(format!("[\\n{space}]$"));
             let inner = layer(end.clone(), P::Any, P::YamlFlowStable);
             (end.clone(), layer(end, P::Any, inner))
         }

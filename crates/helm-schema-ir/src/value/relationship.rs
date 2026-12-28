@@ -2026,10 +2026,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if !self.charge(Self::copy_work(&view)) {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
-        if !matches!(
-            derivation.operation,
-            ValueOperation::Trim | ValueOperation::Copy
-        ) {
+        if derivation.operation != ValueOperation::Copy {
             view.consume_text();
         }
         for arm in &mut view.known {
@@ -3776,13 +3773,13 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         ValueOperation::Format(TextFormat::Value | TextFormat::String)
         | ValueOperation::Capability { decision: _ }
         | ValueOperation::Length { nonempty: _ }
-        | ValueOperation::Trim
         | ValueOperation::Text(_)
         | ValueOperation::SplitSegment(_)
         | ValueOperation::Numeric(_)
         | ValueOperation::DecodedNumber
         | ValueOperation::Descriptor { kind_only: _ } => MemberPresence::constant(false),
-        ValueOperation::Item(_)
+        ValueOperation::Trim
+        | ValueOperation::Item(_)
         | ValueOperation::Member(_)
         | ValueOperation::Copy
         | ValueOperation::Pick(_)

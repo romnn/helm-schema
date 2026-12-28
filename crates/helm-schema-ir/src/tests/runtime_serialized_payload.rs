@@ -63,12 +63,29 @@ fn serialization_before_an_alias_write_keeps_the_original_payload() {
 /// Reading an alias does not freeze the map: serialization after a write sees modified members.
 #[test]
 fn serialization_after_an_alias_write_withdraws_the_whole_input_claim() {
+    use helm_schema_core::{Guard, Predicate};
+
     let source = indoc! {r#"
         {{- $alias := .Values.payload -}}
         {{- $_ := set $alias "changed" "earlier" -}}
         value: {{ toYaml $alias | nindent 2 }}
     "#};
-    sim_assert_eq!(have: payload_origins(source, ""), want: BTreeSet::new());
+    let execution = execute_document(source, None, &IrAnalysisDb::new(&DefineIndex::new()));
+    let mapping = Predicate::from(Guard::TypeIs {
+        path: ValuesPath::parse("payload"),
+        schema_type: "object".to_owned(),
+    });
+    let omitted = execution
+        .sites()
+        .filter(|site| site.rendered())
+        .flat_map(|site| execution.serialized_payload(site.value()))
+        .filter(|arm| {
+            Predicate::all(vec![mapping.clone(), arm.condition.clone()]).normalize_boolean()
+                != Predicate::False
+        })
+        .map(|arm| arm.omitted_members)
+        .collect::<BTreeSet<_>>();
+    sim_assert_eq!(have: omitted, want: BTreeSet::from([BTreeSet::from(["changed".to_owned()])]));
 }
 
 /// Executed helper captures retain the same whole-payload relationship as direct serializers.

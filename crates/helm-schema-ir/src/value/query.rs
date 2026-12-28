@@ -634,25 +634,30 @@ impl State {
         }
     }
 
-    fn record_root_fallback_read(&mut self, invocation: &super::Invocation) {
+    pub(super) fn values_install<'a>(
+        &self,
+        invocation: &'a super::Invocation,
+    ) -> Option<(&'a super::ObjectId, &'a super::Operand)> {
         if invocation.callee.function_name() != Some("set") {
-            return;
+            return None;
         }
         let [target, key, installed] = invocation.operands.as_slice() else {
-            return;
+            return None;
         };
-        if key.value.constant() != Some(&GuardValue::String("Values".to_owned())) {
-            return;
+        if !matches!(key.value.constant(), Some(GuardValue::String(key)) if key == "Values") {
+            return None;
         }
-        let Some(target_object) = map_object_id(&target.value) else {
-            return;
-        };
         // The first frame's dot retains the document context even when `$` is rebound.
         // Helper-local contexts must not withdraw the original document's key closure.
-        let original_root = self.frames.first().and_then(|frame| frame.dot.as_ref());
-        if original_root.and_then(map_object_id) != Some(target_object) {
+        let original_root = self.frames.first()?.dot.as_ref()?;
+        let object = map_object_id(&target.value)?;
+        (map_object_id(original_root)? == object).then_some((object, installed))
+    }
+
+    fn record_root_fallback_read(&mut self, invocation: &super::Invocation) {
+        let Some((target_object, installed)) = self.values_install(invocation) else {
             return;
-        }
+        };
         let opaque_unknown = matches!(
             installed.value.node.as_ref(),
             ValueNode::Leaf(Leaf {
@@ -2723,14 +2728,18 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
         return budget.unknown(state);
     }
     budget.visits -= 1;
-    if matches!(
-        value.node.as_ref(),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(_),
-            origin: _
-        })
-    ) && let Some(test) = super::text_actions::truth_test(value, state)
-    {
+    // A literal arm already decides truth under its own guard. For two computed
+    // strings, read emptiness once before building a runtime guard per leaf.
+    let text = match value.node.as_ref() {
+        ValueNode::Select { yes, no, .. } => {
+            let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+            yes.constant().is_none()
+                && no.constant().is_none()
+                && runtime_type(value, &mut remaining) == super::kinds::GoType::String
+        }
+        ValueNode::Leaf(leaf) => matches!(leaf.datum, Datum::Text(_)),
+    };
+    if text && let Some(test) = super::text_actions::truth_test(value, state) {
         return test;
     }
     if value.constant().is_none()

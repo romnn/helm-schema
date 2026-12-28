@@ -1141,15 +1141,11 @@ fn provider_overrides_default(
     provider_resolutions: &crate::provider_resolution::ProviderSchemaResolutions,
 ) -> bool {
     overlay.evidence.provider_schema_uses.iter().any(|use_| {
-        let formatted = matches!(
+        let printed = matches!(
             use_.kind,
-            ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence
+            ValueKind::GoFormattedMap | ValueKind::GoFormattedSequence | ValueKind::YamlSerialized
         ) || use_.kind == ValueKind::Scalar && use_.stringified;
-        let forbidden = use_.kind == ValueKind::YamlSerialized
-            && provider_resolutions
-                .fragment_for_use(use_)
-                .is_some_and(|fragment| fragment.schema() == &Value::Bool(false));
-        (formatted || forbidden) && provider_resolutions.restricts(use_)
+        printed && provider_resolutions.restricts(use_)
     })
 }
 

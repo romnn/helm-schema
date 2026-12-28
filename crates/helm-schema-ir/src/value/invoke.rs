@@ -548,7 +548,7 @@ impl Executor<'_> {
         let function_name = invocation.callee.function_name();
         let mut opaque = Vec::new();
         for (index, operand) in invocation.operands.iter().enumerate() {
-            if operand_stored_verbatim(function_name, index) {
+            if operand_stored_verbatim(invocation, &state, index) {
                 continue;
             }
             let value = state.consumed(&operand.value);
@@ -591,7 +591,7 @@ impl Executor<'_> {
                 if decision.is_opaque_choice() {
                     let preserves_select = match function_name {
                         Some("printf") => index >= 1,
-                        Some("set") => index == 0,
+                        Some("set") => index == 0 || index == 2,
                         Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => {
                             index == 0
                         }
@@ -834,20 +834,20 @@ fn value_leaf(
             Value::literal(GuardValue::Bool(true)),
         ),
         "default" => {
-            let given = arguments.get(1).cloned().unwrap_or_else(|| first.clone());
-            Value::select(
-                state.test_with_unknown(&given, queries.entry(1).or_default()),
+            let given = arguments.get(1).unwrap_or(&first);
+            state.join_local_values(
+                state.test_with_unknown(given, queries.entry(1).or_default()),
                 given,
-                first,
+                &first,
             )
         }
         "coalesce" => {
             let mut result = Value::nil();
             for (index, argument) in arguments.iter().enumerate().rev() {
-                result = Value::select(
+                result = state.join_local_values(
                     state.test_with_unknown(argument, queries.entry(index).or_default()),
-                    argument.clone(),
-                    result,
+                    argument,
+                    &result,
                 );
             }
             result
@@ -897,11 +897,11 @@ fn preserves_map_lookup_select(
     }
 }
 
-fn operand_stored_verbatim(function: Option<&str>, index: usize) -> bool {
-    match function {
+fn operand_stored_verbatim(invocation: &Invocation, state: &State, index: usize) -> bool {
+    match invocation.callee.function_name() {
         Some("dict") => index % 2 == 1,
         Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => index == 1,
-        Some("set") => index == 2,
+        Some("set") => index == 2 && state.values_install(invocation).is_none(),
         _ => false,
     }
 }
@@ -1087,17 +1087,25 @@ fn transfer_values(
             descriptor: _,
         } => Some(receiver),
     };
-    for value in receiver
+    let function = invocation.callee.function_name();
+    for (index, value) in receiver
         .into_iter()
         .chain(invocation.operands.iter().map(|operand| &operand.value))
+        .enumerate()
     {
+        // The default is returned as supplied. Only its primary drives the test.
+        if index == 0 && function == Some("default") {
+            continue;
+        }
         if let ValueNode::Select {
             decision,
             yes: _,
             no: _,
         } = value.node.as_ref()
         {
-            if super::operations::preserves_selected_text(invocation, state) {
+            if function == Some("coalesce")
+                || super::operations::preserves_selected_text(invocation, state)
+            {
                 break;
             }
             return lift_value_choice(invocation, state, remaining, queries, decision);

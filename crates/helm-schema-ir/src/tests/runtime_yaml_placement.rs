@@ -672,13 +672,18 @@ fn nested_marker_removal_does_not_invent_a_resource_identity() {
         {{ tpl "apiVersion: v1\nkind: Con<no <no value>value>figMap\nvalue: {{ .Values.t }}" . }}
     "#};
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    let execution = execute_document(source, Some("templates/probe.yaml"), &db);
-    let resources = execution
-        .placed_documents()
-        .flat_map(|document| crate::resource_identity::placed_resources(&document, &execution))
-        .map(|resource| resource.resource.kind)
-        .collect::<Vec<_>>();
-    sim_assert_eq!(have: resources, want: Vec::<String>::new());
+    let kinds = |template: &str| {
+        let execution = execute_document(template, Some("templates/probe.yaml"), &db);
+        execution
+            .placed_documents()
+            .flat_map(|document| crate::resource_identity::placed_resources(&document, &execution))
+            .map(|resource| resource.resource.kind)
+            .collect::<Vec<_>>()
+    };
+    // Helm removes the marker once inside tpl and once in the enclosing file.
+    sim_assert_eq!(have: kinds(source), want: vec!["ConfigMap".to_owned()]);
+    let deeper = source.replace("<no value>", "<no <no value>value>");
+    assert!(!kinds(&deeper).iter().any(|kind| kind == "ConfigMap"));
 }
 
 #[test]

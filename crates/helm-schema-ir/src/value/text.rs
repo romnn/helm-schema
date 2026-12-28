@@ -327,7 +327,10 @@ fn opaque(graph: &TextBuffer) -> bool {
                         datum: Datum::Unknown(super::UnknownValue {
                             types: super::TypeCoverage::Unresolved,
                             aliases: _,
-                        }),
+                        }) | Datum::Scalar {
+                            go_type: super::ScalarType::String,
+                            content: None
+                        },
                         origin: super::Origin {
                             derivation: None,
                             identity: _,

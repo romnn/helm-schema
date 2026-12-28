@@ -420,15 +420,17 @@ fn document_local_coalesce_preserves_ordered_candidate_selection() -> eyre::Resu
         (
             "primary",
             Predicate::truthy_path("primary"),
-            [true, true, true, false, false, false],
+            [true, true, true, false, false, false, false],
             true,
         ),
-        // A falsy fallback selects nil, which `b64enc` survives only as a string: the
-        // fallback row is claimed wherever the primary is falsy.
+        // Two empty candidates give b64enc nil, so neither input supplies the text.
         (
             "fallback",
-            Predicate::truthy_path("primary").negated(),
-            [false, false, false, true, true, true],
+            Predicate::all(vec![
+                Predicate::truthy_path("primary").negated(),
+                Predicate::truthy_path("fallback"),
+            ]),
+            [false, false, false, true, true, true, false],
             false,
         ),
     ];
@@ -439,6 +441,7 @@ fn document_local_coalesce_preserves_ordered_candidate_selection() -> eyre::Resu
         serde_json::json!({"primary": null, "fallback": "f"}),
         serde_json::json!({"primary": "", "fallback": "f"}),
         serde_json::json!({"primary": false, "fallback": "f"}),
+        serde_json::json!({"primary": "", "fallback": ""}),
     ];
     for (name, want, verdicts, substituted) in candidates {
         let rows = ir
