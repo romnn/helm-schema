@@ -597,6 +597,80 @@ fn int_or_string_preimage_partitions_numeric_string_spellings() -> eyre::Result<
     Ok(())
 }
 
+// The pinned Go YAML reader converts these spellings before Kubernetes sees the number.
+#[test]
+fn plain_numbers_allow_rounding_and_unbounded_spellings() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let policy = ProviderValueUsePolicy::new(
+        ValueKind::Scalar,
+        false,
+        false,
+        BTreeSet::new(),
+        None,
+        BTreeMap::new(),
+    );
+    let projected = |schema: Value| -> eyre::Result<_> {
+        let input = ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
+            .ok_or_eyre("numeric scalar preimage")?;
+        Ok(jsonschema::validator_for(&input)?)
+    };
+    let integers = projected(json!({"type": "integer"}))?;
+    let numbers = projected(json!({"type": "number"}))?;
+    let strings = projected(json!({"type": "string"}))?;
+    let either = projected(json!({"oneOf": [{"type": "integer"}, {"type": "string"}]}))?;
+    let listed = projected(json!({"type": "integer", "enum": [1, 2.0]}))?;
+    let fixed = projected(json!({"type": "number", "const": 1.0}))?;
+    for token in ["1", "01", "1.00000000000000001"] {
+        sim_assert_eq!(have: listed.is_valid(&json!(token)), want: true, "{token}");
+        sim_assert_eq!(have: fixed.is_valid(&json!(token)), want: true, "{token}");
+    }
+    sim_assert_eq!(have: listed.is_valid(&json!("2")), want: true);
+    for input in [json!("3"), json!(3), json!("8s"), json!("0.1"), json!([])] {
+        sim_assert_eq!(have: listed.is_valid(&input), want: false, "{input}");
+        sim_assert_eq!(have: fixed.is_valid(&input), want: false, "{input}");
+    }
+    let padded = "0".repeat(80);
+    for token in [
+        "1.00000000000000001",
+        "0.99999999999999999",
+        "10000000000000000.5",
+        "2e-999",
+        ".0_0",
+        " +.0 # seconds",
+        &format!("{padded}10"),
+        &format!("0x{padded}50"),
+        &format!("0o{padded}10"),
+        &format!("0b{padded}10"),
+    ] {
+        let input = json!(token);
+        for validator in [&integers, &numbers, &either] {
+            sim_assert_eq!(have: validator.is_valid(&input), want: true, "{token}");
+        }
+    }
+    for token in [
+        "0.1",
+        "3.141592653589793",
+        "0.9999999",
+        "000000000.1",
+        "99999999.00000001",
+    ] {
+        let input = json!(token);
+        sim_assert_eq!(have: integers.is_valid(&input), want: false, "{token}");
+        sim_assert_eq!(have: numbers.is_valid(&input), want: true, "{token}");
+    }
+    for token in ["1e999", "0x10000000000000000"] {
+        let input = json!(token);
+        sim_assert_eq!(have: strings.is_valid(&input), want: true, "{token}");
+        sim_assert_eq!(have: either.is_valid(&input), want: true, "{token}");
+    }
+    for input in [json!("8s"), json!("_4"), json!([]), json!({})] {
+        sim_assert_eq!(have: integers.is_valid(&input), want: false, "{input}");
+        sim_assert_eq!(have: numbers.is_valid(&input), want: false, "{input}");
+    }
+    Ok(())
+}
+
 #[test]
 fn plain_string_comment_preimage_tracks_the_parsed_prefix() -> eyre::Result<()> {
     let policy = ProviderValueUsePolicy::new(

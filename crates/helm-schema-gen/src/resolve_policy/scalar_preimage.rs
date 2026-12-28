@@ -1,9 +1,8 @@
 use super::{
     HELM_TRUTHY_DEFINITION_NAME, PLAIN_SCALAR_BOOL_TOKEN_PATTERN,
     PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN, PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN,
-    PLAIN_SCALAR_NULL_TOKEN_PATTERN, PLAIN_SCALAR_NUMBER_TOKEN_PATTERN,
-    PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN, SchemaNode, Value, is_annotation_keyword,
-    merge_schema_list, schema_type, type_schema, union_schema_list,
+    PLAIN_SCALAR_NULL_TOKEN_PATTERN, PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN, SchemaNode, Value,
+    is_annotation_keyword, merge_schema_list, schema_type, type_schema, union_schema_list,
 };
 use crate::schema_node::JsonSchemaType;
 
@@ -48,10 +47,35 @@ pub(crate) fn split_segment_rejection_pattern(
 /// Text that is only a block scalar header: the scalar it opens is the empty string.
 const BLOCK_SCALAR_HEADER_PATTERN: &str = r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$";
 
-#[derive(Default)]
-struct ScalarPreimage {
-    projected: Value,
-    numeric_string_unknown: bool,
+// Go strips underscores after an initial digit or sign and can read a leading dot directly.
+// Length bounds prove conversion for string exclusions, but cannot rule it out for numeric fields.
+// An exponent can shift the decimal point arbitrarily, including rounding the result to zero.
+macro_rules! possible_number {
+    ($fraction:expr) => {
+        plain_scalar_token!(concat!(
+            r"([+-]_*)?(0_*([xX]_*[0-9a-fA-F][0-9a-fA-F_]*|[bB]_*[+-]?_*[01][01_]*|[oO]_*[0-7][0-7_]*)|",
+            r"[0-9][0-9_]*|([0-9][0-9_]*(\.[0-9_]*)?|\._*[0-9][0-9_]*)[eE]_*[+-]?_*[0-9][0-9_]*|",
+            $fraction,
+            ")"
+        ))
+    };
+}
+
+const POSSIBLE_NUMBER: &str = possible_number!(r"[0-9][0-9_]*\.[0-9_]*|\._*[0-9][0-9_]*");
+
+// Below 10^8 the rounding error of a float64 is at most 2^-27, less than 10^-8.
+// A nonzero fraction can reach a whole number only if its first eight digits are zeros or nines.
+// Above that range leave every fraction open.
+const POSSIBLE_INTEGER: &str = possible_number!(concat!(
+    r"[0-9][0-9_]*\.[0_]*|\._*0[0_]*|(0[0_]*)?[1-9](_*[0-9]){8,}_*\.[0-9_]*|",
+    r"([0-9][0-9_]*)?\._*((0_*){8}|(9_*){8})[0-9_]*"
+));
+
+// A spelling of uncertain type must be admitted outside oneOf. Matching both a string
+// and a numeric arm would otherwise reject it.
+enum NumericText {
+    Readings(Vec<Value>),
+    Unrestricted,
 }
 
 pub(super) fn plain_scalar_provider_preimage(schema: Value) -> Value {
@@ -68,14 +92,12 @@ pub(super) fn transformed_scalar_preimage(
 }
 
 fn plain_scalar_readings(schema: Value, line_breaks: &str) -> Value {
-    let preimage = plain_scalar_provider_preimage_with(schema, None);
-    if preimage.numeric_string_unknown {
-        // Draft 7 cannot constrain a parsed string's numeric value without losing valid spellings.
-        // The outer union preserves non-string projections and oneOf cardinality.
-        tracing::debug!("Bounded numeric provider preimage retains an unknown string domain");
-        return serde_json::json!({"anyOf": [preimage.projected, {"type": "string"}]});
-    }
-    let mut readings = vec![preimage.projected];
+    let mut numeric_text = NumericText::Readings(Vec::new());
+    let projected = plain_scalar_provider_preimage_with(schema, None, &mut numeric_text);
+    let NumericText::Readings(mut readings) = numeric_text else {
+        return serde_json::json!({"anyOf": [projected, {"type": "string"}]});
+    };
+    readings.push(projected);
     // Texts the decoder reads as another scalar than the token they spell. A newline can rewrite later
     // keys or fold into the scalar. Helm removes its nil marker from every rendered template. A tag or
     // an anchor belongs to the node behind it; an anchor with nothing behind it spells null, which the
@@ -110,31 +132,26 @@ pub(super) fn stringified_plain_scalar_provider_preimage(schema: Value) -> Value
 fn plain_scalar_provider_preimage_with(
     schema: Value,
     parent_type: Option<JsonSchemaType>,
-) -> ScalarPreimage {
+    numeric_text: &mut NumericText,
+) -> Value {
     let Some(object) = schema.as_object() else {
-        return ScalarPreimage {
-            projected: schema,
-            ..Default::default()
-        };
+        return schema;
     };
     let effective_type = schema_type(&schema)
         .and_then(JsonSchemaType::from_name)
         .or(parent_type);
     if let Some(types) = object.get("type").and_then(Value::as_array) {
         let mut variants = Vec::new();
-        let mut numeric_string_unknown = false;
         for schema_type in types.iter().filter_map(Value::as_str) {
             let mut variant = object.clone();
             variant.insert("type".to_string(), Value::String(schema_type.to_string()));
-            let preimage =
-                plain_scalar_provider_preimage_with(Value::Object(variant), effective_type);
-            numeric_string_unknown |= preimage.numeric_string_unknown;
-            variants.push(preimage.projected);
+            variants.push(plain_scalar_provider_preimage_with(
+                Value::Object(variant),
+                effective_type,
+                numeric_text,
+            ));
         }
-        return ScalarPreimage {
-            projected: union_schema_list(variants),
-            numeric_string_unknown,
-        };
+        return union_schema_list(variants);
     }
     if matches!(
         effective_type,
@@ -149,40 +166,44 @@ fn plain_scalar_provider_preimage_with(
     .iter()
     .any(|keyword| object.contains_key(*keyword))
     {
-        return ScalarPreimage {
-            projected: schema,
-            numeric_string_unknown: true,
-        };
+        // A numeric bound applies after parsing, never to the spelling of the number.
+        *numeric_text = NumericText::Unrestricted;
+        return schema;
     }
     for keyword in ["anyOf", "oneOf"] {
         if let Some(variants) = object.get(keyword).and_then(Value::as_array) {
-            let mut projected = Vec::with_capacity(variants.len());
-            let mut numeric_string_unknown = false;
-            for variant in variants {
-                let preimage = plain_scalar_provider_preimage_with(variant.clone(), effective_type);
-                numeric_string_unknown |= preimage.numeric_string_unknown;
-                projected.push(preimage.projected);
-            }
+            let projected = variants
+                .iter()
+                .map(|variant| {
+                    plain_scalar_provider_preimage_with(
+                        variant.clone(),
+                        effective_type,
+                        numeric_text,
+                    )
+                })
+                .collect();
             let mut transformed = object.clone();
             transformed.insert(keyword.to_string(), Value::Array(projected));
-            return ScalarPreimage {
-                projected: Value::Object(transformed),
-                numeric_string_unknown,
-            };
+            return Value::Object(transformed);
         }
     }
 
-    let projected = match schema_type(&schema) {
-        Some("integer") => scalar_number_preimage(schema, true),
-        Some("number") => scalar_number_preimage(schema, false),
+    if let NumericText::Readings(readings) = numeric_text {
+        match effective_type {
+            Some(JsonSchemaType::Integer) => {
+                readings.push(numeric_reading(&schema, POSSIBLE_INTEGER));
+            }
+            Some(JsonSchemaType::Number) => {
+                readings.push(numeric_reading(&schema, POSSIBLE_NUMBER));
+            }
+            _ => {}
+        }
+    }
+    match schema_type(&schema) {
         Some("boolean") => scalar_boolean_preimage(schema),
         Some("string") => scalar_plain_string_preimage(schema),
         Some("null") => scalar_null_preimage(schema),
         _ => schema,
-    };
-    ScalarPreimage {
-        projected,
-        ..Default::default()
     }
 }
 
@@ -219,8 +240,6 @@ pub(crate) fn strict_plain_scalar_string_schema() -> Value {
     exclusions.push(serde_json::json!({
         "not": { "pattern": PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN }
     }));
-    // The integer arm and string exclusion share one token grammar so a
-    // resolver integer cannot match both `oneOf` arms or fall between them.
     exclusions.push(serde_json::json!({
         "not": { "pattern": PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN }
     }));
@@ -293,15 +312,48 @@ pub(super) fn schema_rejects_strict_plain_scalar_string(schema: &Value) -> bool 
     }
 }
 
-/// Texts with quotes, white space or a comment around a scalar that may meet a string demand: the
-/// demand reads the scalar, and only listed spellings can be found inside the text.
-fn surrounded_scalar_pattern(demand: &Value) -> String {
-    let listed = demand
+fn listed_values(schema: &Value) -> Option<&[Value]> {
+    schema
         .get("enum")
         .and_then(Value::as_array)
         .map(Vec::as_slice)
-        .or_else(|| demand.get("const").map(std::slice::from_ref));
-    match listed {
+        .or_else(|| schema.get("const").map(std::slice::from_ref))
+}
+
+fn numeric_reading(schema: &Value, pattern: &str) -> Value {
+    let Some(listed) = listed_values(schema) else {
+        return serde_json::json!({"type": "string", "pattern": pattern});
+    };
+    // A canonical decimal with at most 15 significant digits round-trips through float64.
+    // Other spellings may name a listed value after base conversion or rounding.
+    let allowed: std::collections::BTreeSet<_> = listed
+        .iter()
+        .filter_map(Value::as_f64)
+        .map(|n| {
+            if n == 0.0 {
+                "0".to_owned()
+            } else {
+                n.to_string()
+            }
+        })
+        .collect();
+    if allowed.is_empty() {
+        return Value::Bool(false);
+    }
+    serde_json::json!({
+        "type": "string", "pattern": pattern,
+        "not": {
+            "maxLength": 15,
+            "pattern": r"^(0|-?[1-9][0-9]*|-?(0|[1-9][0-9]*)\.[0-9]*[1-9])$",
+            "not": {"enum": allowed}
+        }
+    })
+}
+
+/// Texts with quotes, white space or a comment around a scalar that may meet a string demand: the
+/// demand reads the scalar, and only listed spellings can be found inside the text.
+fn surrounded_scalar_pattern(demand: &Value) -> String {
+    match listed_values(demand) {
         Some(values) => format!(
             r#"^[ \t]*["']?({})["']?([ \t]+(#.*)?)?$"#,
             values
@@ -365,21 +417,6 @@ pub(super) fn scalar_null_preimage(schema: Value) -> Value {
         ]
     });
     union_schema_list(vec![schema, rendered_null_string])
-}
-
-fn scalar_number_preimage(schema: Value, integer: bool) -> Value {
-    let Some(object) = schema.as_object() else {
-        return schema;
-    };
-    let string_schema = scalar_string_preimage(
-        object,
-        if integer {
-            PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN
-        } else {
-            PLAIN_SCALAR_NUMBER_TOKEN_PATTERN
-        },
-    );
-    union_schema_list(vec![schema, string_schema])
 }
 
 pub(super) fn scalar_boolean_preimage(schema: Value) -> Value {

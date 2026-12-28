@@ -96,11 +96,9 @@ const PLAIN_SCALAR_DECIMAL_NUMBER_TOKEN_PATTERN: &str = plain_scalar_token!(deci
 /// NaNs only — "+.nan" is absent from the resolver table and stays a string.
 pub(crate) const PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN: &str =
     plain_scalar_token!(r"[+-]?\.(inf|Inf|INF)|\.(nan|NaN|NAN)");
-/// Tokens an INTEGER manifest slot accepts: spellings the resolver reads as a
-/// number that has or may have an integral value, which marshals to a plain JSON
-/// integer downstream. That is every whole decimal ("08", whose octal read fails,
-/// is the float 8), every bounded radix literal, a fraction of zeros ("1.") and
-/// every exponent form ("1e3" is 1000).
+/// Bounded numeric spellings that cannot stay strings. This includes radix
+/// literals, whole decimals and exponent forms. An integer field also admits
+/// spellings outside this proof when conversion could yield a whole number.
 const PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN: &str = plain_scalar_token!(concat!(
     radix_number!(),
     r"|[+-]_*\._*0[0_]*|\.0+",
@@ -110,12 +108,6 @@ const PLAIN_SCALAR_INTEGER_SLOT_TOKEN_PATTERN: &str = plain_scalar_token!(concat
     stripped_exponent!(),
     r"|\.[0-9]{1,50}[eE][+-]?[0-9]{1,2}",
 ));
-/// Tokens the resolver provably reads as any numeric tag with a
-/// JSON-representable value: the integer lane plus the decimal float lanes.
-/// Infinities and NaNs are excluded — they have no JSON encoding, so a
-/// number slot never accepts them downstream.
-pub(crate) const PLAIN_SCALAR_NUMBER_TOKEN_PATTERN: &str =
-    plain_scalar_token!(concat!(radix_number!(), "|", decimal_number!()));
 
 /// Generator-side policy for lowering semantic value uses into schema evidence.
 ///
