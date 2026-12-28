@@ -6145,6 +6145,72 @@ fn printed_service_name_keeps_the_shipped_input_to_the_digest() -> eyre::Result<
     )
 }
 
+/// A name is judged by the text that is printed. After a change in between, `toYaml` prints
+/// another string than the input, so only what the change leaves alone is the input's own.
+#[test]
+fn text_changed_before_to_yaml_leaves_its_input_free() -> eyre::Result<()> {
+    for (metadata, valid, refused) in [
+        (
+            "\n  name: {{ .Values.x | sha1sum | toYaml }}",
+            vec![json!("Hello"), json!("a".repeat(70))],
+            vec![json!(5), json!({"a": 1})],
+        ),
+        (
+            "\n  name: {{ .Values.x | lower | toYaml }}",
+            vec![json!("Hello"), json!("true")],
+            vec![json!(5), json!(["a"])],
+        ),
+        (
+            "\n  name: {{ .Values.x | lower | toYaml | quote }}",
+            vec![json!("Hello")],
+            vec![json!(5)],
+        ),
+        (
+            "\n  name: {{ .Values.x | trunc 4 | toYaml }}",
+            vec![json!("good_name"), json!("a".repeat(70))],
+            vec![json!(5)],
+        ),
+        (
+            "\n  {{- dict \"name\" (.Values.x | sha1sum) | toYaml | nindent 2 }}",
+            vec![json!("Hello"), json!("a".repeat(70))],
+            vec![json!(5)],
+        ),
+        (
+            "\n  {{- dict \"name\" (.Values.x | lower) | toYaml | nindent 2 }}",
+            vec![json!("Hello"), json!("true")],
+            vec![json!(5)],
+        ),
+        (
+            "\n  name: {{ .Values.x | toYaml }}",
+            vec![json!("hello"), json!("true")],
+            vec![json!("Hello"), json!("a".repeat(70)), json!(5)],
+        ),
+        (
+            "\n  {{- dict \"name\" .Values.x | toYaml | nindent 2 }}",
+            vec![json!("hello")],
+            vec![json!("Hello"), json!(5)],
+        ),
+    ] {
+        let schema = provider_template_law_schema(
+            "x: hello\n",
+            &[
+                "apiVersion: v1\nkind: Service\nmetadata:",
+                metadata,
+                "\nspec:\n  ports: [{port: 80}]\n",
+            ],
+            "",
+        )?;
+        for (inputs, accepted) in [(valid, true), (refused, false)] {
+            let cells = inputs
+                .into_iter()
+                .map(|x| (metadata, json!({"x": x})))
+                .collect::<Vec<_>>();
+            assert_helm_verdicts(&schema, &cells, accepted)?;
+        }
+    }
+    Ok(())
+}
+
 fn printed_spec_schema(values: &str, template: &str, spec: &Value) -> eyre::Result<Value> {
     let crd = formatdoc! {"
         apiVersion: apiextensions.k8s.io/v1

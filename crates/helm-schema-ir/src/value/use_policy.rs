@@ -542,6 +542,18 @@ impl RelationshipUse<'_> {
             }
     }
 
+    /// The kind of the row for this use, printed as `kind`. A string that was changed before it
+    /// is printed or serialized is not the input's own: what the destination demands of it says
+    /// nothing about the input.
+    pub(crate) fn row_kind(&self, kind: crate::ValueKind) -> crate::ValueKind {
+        let changed_payload = self.kind == crate::ValueKind::YamlSerialized && self.stringified;
+        if changed_payload || self.digest || self.kind == crate::ValueKind::Serialized {
+            crate::ValueKind::Serialized
+        } else {
+            kind
+        }
+    }
+
     pub(crate) fn unchanged_condition(&self) -> Predicate {
         unchanged_condition_at(self.source.as_ref())
     }

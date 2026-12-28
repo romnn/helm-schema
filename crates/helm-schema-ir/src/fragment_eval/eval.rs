@@ -982,13 +982,10 @@ impl<'a> Projection<'a, '_> {
             } else {
                 ValueKind::PartialScalar
             };
+            let row_kind = policy.row_kind(occ_kind);
             let mut row = row_for(
                 policy.source.into_owned(),
-                if policy.kind == ValueKind::Serialized || policy.digest {
-                    ValueKind::Serialized
-                } else {
-                    occ_kind
-                },
+                row_kind,
                 policy.condition,
                 if occ_kind == ValueKind::PartialScalar {
                     Predicate::True
@@ -1235,7 +1232,7 @@ fn serialized_row(
     let mut row = ContractUse::with_condition_and_provenances(
         arm.source.as_ref().clone(),
         YamlPath(path.0.iter().chain(&arm.output_path).cloned().collect()),
-        arm.kind,
+        arm.row_kind(arm.kind),
         condition,
         None,
         std::iter::empty(),
