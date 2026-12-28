@@ -165,14 +165,26 @@ pub(super) fn quote_nil_condition(value: &FrozenValue) -> Option<helm_schema_cor
     }
 }
 
+pub(super) const REMOVED_MARKER: &str = "<no value>";
+
+/// Each render removes markers once. A deletion can form another marker
+/// that stays in the result until the next render.
+pub(super) fn strip_marker_text(text: &str) -> String {
+    text.replace(REMOVED_MARKER, "")
+}
+
+pub(super) fn captured_text(graph: &TextBuffer, strip_marker: bool) -> Option<String> {
+    let text = graph.exact_text()?;
+    Some(if strip_marker {
+        strip_marker_text(&text)
+    } else {
+        text
+    })
+}
+
 pub(super) fn capture(graph: &TextBuffer, strip_marker: bool) -> Value {
     let inputs = graph.inputs();
-    if let Some(text) = graph.exact_text() {
-        let text = if strip_marker {
-            text.replace("<no value>", "")
-        } else {
-            text
-        };
+    if let Some(text) = captured_text(graph, strip_marker) {
         if inputs.is_empty() || !serialized_buffer(graph, &|_| None, &mut 1024) {
             return Value::string(&text);
         }
@@ -199,6 +211,106 @@ pub(super) fn capture(graph: &TextBuffer, strip_marker: bool) -> Value {
         },
         inputs,
     )
+}
+
+pub(super) fn ends_with_marker_prefix(text: &str) -> bool {
+    (1..REMOVED_MARKER.len()).any(|len| {
+        REMOVED_MARKER
+            .get(..len)
+            .is_some_and(|prefix| text.ends_with(prefix))
+    })
+}
+
+pub(super) fn starts_with_marker_suffix(text: &str) -> bool {
+    (1..REMOVED_MARKER.len()).any(|start| {
+        REMOVED_MARKER
+            .get(start..)
+            .is_some_and(|suffix| text.starts_with(suffix))
+    })
+}
+
+/// A marker can straddle a choice. Read the whole span between dynamic
+/// fields at once and leave the stored capture intact for other readers.
+pub(super) fn rendered_capture(graph: &Rc<TextBuffer>) -> Option<Rc<TextBuffer>> {
+    use super::{OutputNode, TextPart};
+
+    let literal = |node: &OutputNode| match node.content() {
+        TextPart::Bytes(_) | TextPart::Select { .. } => true,
+        TextPart::Frozen(value) => value.literal().is_some(),
+        TextPart::Unknown(_) | TextPart::Repeat(_) => false,
+    };
+    let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
+    budget.charge(graph.parts.len()).then_some(())?;
+    let nodes = graph.parts.iter().collect::<Vec<_>>();
+    let mut output = Vec::new();
+    let mut copied = 0;
+    let mut end = 0;
+    for run in nodes.chunk_by(|a, b| literal(a) && literal(b)) {
+        let start = end;
+        end += run.len();
+        let mut occurrences = BTreeSet::new();
+        if !touches_marker(run, &mut occurrences, &mut budget)? {
+            continue;
+        }
+        let span = TextBuffer::immutable_text(run.iter().copied().cloned().collect::<Vec<_>>());
+        let value = capture(&span, true);
+        let known = super::heap_select::restricted(&value, &|_| None, &mut budget)?;
+        let GuardValue::String(text) = known.constant()? else {
+            return None;
+        };
+        // A dynamic neighbor could supply the rest of the marker.
+        if (start > 0 && starts_with_marker_suffix(text))
+            || (end < nodes.len() && ends_with_marker_prefix(text))
+        {
+            return None;
+        }
+        output.extend(nodes.get(copied..start)?.iter().copied().cloned());
+        output.push(OutputNode {
+            part: TextPart::Bytes(text.clone()),
+            occurrences: occurrences.into_iter().collect(),
+        });
+        copied = end;
+    }
+    if copied == 0 {
+        return Some(Rc::clone(graph));
+    }
+    output.extend(nodes.get(copied..)?.iter().copied().cloned());
+    Some(Rc::new(TextBuffer::immutable_text(output)))
+}
+
+fn touches_marker(
+    nodes: &[&super::OutputNode],
+    occurrences: &mut BTreeSet<super::ObservationId>,
+    budget: &mut super::work::WorkBudget,
+) -> Option<bool> {
+    use super::TextPart;
+
+    let candidate = |text: &str| text.contains('<') || starts_with_marker_suffix(text);
+    let mut found = false;
+    let mut pending = nodes.to_vec();
+    let mut seen = BTreeSet::new();
+    while let Some(node) = pending.pop() {
+        if !seen.insert(std::ptr::from_ref(node)) {
+            continue;
+        }
+        occurrences.extend(node.occurrences.iter().copied());
+        match node.content() {
+            TextPart::Bytes(bytes) => found |= candidate(bytes),
+            TextPart::Frozen(value) => match value.literal() {
+                Some(GuardValue::Null) => found = true,
+                Some(GuardValue::String(text)) => found |= candidate(text),
+                _ => {}
+            },
+            TextPart::Select { yes, no, .. } => {
+                budget
+                    .charge(yes.parts.len() + no.parts.len())
+                    .then_some(())?;
+                pending.extend(yes.parts.iter().chain(&no.parts));
+            }
+            TextPart::Repeat(_) | TextPart::Unknown(_) => {}
+        }
+    }
+    Some(found)
 }
 
 fn opaque(graph: &TextBuffer) -> bool {
@@ -271,15 +383,6 @@ impl FrozenText {
             &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
         )
         .ok()
-    }
-
-    pub(super) fn projected(&self, original: &Value, outcome: &Outcome<'_>) -> Value {
-        self.projected_with_budget(
-            original,
-            outcome,
-            &mut super::work::WorkBudget::new(usize::MAX),
-        )
-        .unwrap_or_else(|| original.clone())
     }
 
     pub(super) fn projected_with_budget(
@@ -390,7 +493,7 @@ impl FrozenText {
                     yes,
                     no,
                 } = value.node.as_ref()
-                    && !super::state::value_join_fits_with_budget(yes, no, budget)
+                    && !super::heap_select::value_join_fits_with_budget(yes, no, budget)
                 {
                     return None;
                 }
@@ -422,7 +525,7 @@ pub(super) fn shared_projection(value: &Value) -> Option<TextOperation<'_>> {
         if !seen.insert(Rc::as_ptr(&value.node)) {
             continue;
         }
-        if seen.len() >= 2 * super::state::MAX_JOIN_LEAVES {
+        if seen.len() >= 2 * super::heap_select::MAX_JOIN_LEAVES {
             return None;
         }
         match value.node.as_ref() {
@@ -1034,7 +1137,7 @@ fn resolve(
         } => {
             let text = resolve_buffer(graph, query, remaining)?;
             Ok(if *strip_marker {
-                text.replace("<no value>", "")
+                strip_marker_text(&text)
             } else {
                 text
             })
@@ -1070,7 +1173,7 @@ fn resolve(
                 if text.contains("{{") {
                     Err(Unresolved::Unknown)
                 } else {
-                    Ok(text.replace("<no value>", ""))
+                    Ok(strip_marker_text(&text))
                 }
             }
             resolved => resolved,

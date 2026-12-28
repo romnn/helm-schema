@@ -1789,6 +1789,63 @@ fn deferred_query_exhaustion_is_memoized_and_deep_guards_drop_iteratively() {
 }
 
 #[test]
+fn reading_mixed_text_respects_an_edge_in_a_large_path() {
+    use super::{Arena, Coverage, DecisionEdge, RuntimeGuard};
+    use crate::value::{State, TextBuffer, Value, text};
+    use helm_schema_core::{Predicate, ValuesPath};
+    use std::rc::Rc;
+
+    // Every live leaf takes the same edge. Proving that from the combined guard
+    // requires visiting the entire tree, even when the path took the edge explicitly.
+    fn surrounding_choices(arena: &Arena, edge: &RuntimeGuard, leaves: usize) -> RuntimeGuard {
+        let (yes, no) = if leaves <= 1 {
+            (edge.clone(), RuntimeGuard::False)
+        } else {
+            (
+                surrounding_choices(arena, edge, leaves / 2),
+                surrounding_choices(arena, edge, leaves / 2),
+            )
+        };
+        let test = arena.decision(Predicate::False, Predicate::False, Coverage::Partial);
+        arena.guards.borrow_mut().select(&test, yes, no)
+    }
+
+    let mut state = State::new(Value::nil());
+    let arena = &state.heap.arena;
+    let predicate = Predicate::truthy_path("enabled");
+    let test = arena.decision(predicate.clone(), predicate.negated(), Coverage::Exact);
+    let edge = DecisionEdge {
+        test: Rc::clone(&test),
+        taken: true,
+    };
+    let selected = arena.runtime_path(std::slice::from_ref(&edge));
+    let ambient = surrounding_choices(arena, &selected, super::MAX_PROJECTION_WORK / 2);
+    state.active.push_branch(DecisionEdge {
+        test: arena.budget_test(ambient),
+        taken: true,
+    });
+    state.active.push_branch(edge);
+    let mut fixed = TextBuffer::default();
+    fixed.bytes("fixed");
+    let mut unknown = TextBuffer::default();
+    unknown.emit(
+        state
+            .heap
+            .freeze(&Value::input(ValuesPath::parse("message"))),
+    );
+    let capture =
+        |yes, no| text::capture(&TextBuffer::join(Rc::clone(&test), yes, no, arena), false);
+    let mixed = capture(&unknown, &fixed);
+    let known = capture(&fixed, &unknown);
+    let mut read = mixed.clone();
+    for _ in 0..3 {
+        read = state.consumed(&read);
+        assert!(Rc::ptr_eq(&read.node, &mixed.node));
+        sim_assert_eq!(have: state.consumed(&known), want: Value::string("fixed"));
+    }
+}
+
+#[test]
 fn exhausted_guard_queries_match_fresh_results_in_shuffled_order() {
     use super::{Arena, AtomQuery, CompatibilityQuery, Coverage, DecisionEdge, RuntimeGuard};
     use helm_schema_core::Predicate;

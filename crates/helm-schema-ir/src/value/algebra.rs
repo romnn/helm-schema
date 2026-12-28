@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use ahash::{AHashMap, AHashSet};
+use ahash::AHashMap;
 use helm_schema_core::{GuardValue, Predicate};
 
 use super::{Arena, Coverage, Datum, Field, FrozenTest, Leaf, Reach, ScalarType, Value, ValueNode};
@@ -62,6 +62,10 @@ impl Value {
         }
         yes = yes.under(&decision, true);
         no = no.under(&decision, false);
+        Self::choice(decision, yes, no)
+    }
+
+    fn choice(decision: Rc<FrozenTest>, yes: Self, no: Self) -> Self {
         if yes == no {
             return yes;
         }
@@ -74,207 +78,87 @@ impl Value {
         self.restricted(&|decision| selected.implies_outcome(taken, decision))
     }
 
-    pub(super) fn under_runtime(&self, guard: &super::guard::RuntimeGuard) -> Self {
-        self.restricted(&|decision| guard.implies_test(decision))
-    }
-
-    fn restricted(&self, outcome: &dyn Fn(&FrozenTest) -> Option<bool>) -> Self {
-        match self.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Text(text),
-                origin: _,
-            }) => text.projected(self, outcome),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Scalar {
-                        go_type: _,
-                        content: _,
-                    }
-                    | Datum::Map { view: _, target: _ }
-                    | Datum::Sequence(_)
-                    | Datum::Strings(_)
-                    | Datum::Slot {
-                        backing: _,
-                        index: _,
-                    }
-                    | Datum::Unknown(_),
-                origin: _,
-            }) => self.clone(),
-            ValueNode::Select { decision, yes, no } => {
-                if !matches!(yes.node.as_ref(), ValueNode::Select { .. })
-                    && !matches!(no.node.as_ref(), ValueNode::Select { .. })
-                {
-                    return self.restricted_shallow(decision, yes, no, outcome);
-                }
-                if !dag_contains_text(self) {
-                    let mut memo = AHashMap::new();
-                    let mut outcomes = AHashMap::new();
-                    return restricted_text_free(self, outcome, &mut memo, &mut outcomes);
-                }
-                self.restricted_with_text(outcome)
-            }
-        }
-    }
-
-    fn restricted_shallow(
-        &self,
-        decision: &Rc<FrozenTest>,
-        yes: &Self,
-        no: &Self,
-        outcome: &dyn Fn(&FrozenTest) -> Option<bool>,
-    ) -> Self {
-        if let Some(taken) = outcome(decision) {
-            return if taken {
-                yes.restricted(outcome)
-            } else {
-                no.restricted(outcome)
+    pub(super) fn restricted(&self, outcome: &dyn Fn(&FrozenTest) -> Option<bool>) -> Self {
+        if let ValueNode::Select { yes, no, .. } = self.node.as_ref()
+            && (matches!(yes.node.as_ref(), ValueNode::Select { .. })
+                || matches!(no.node.as_ref(), ValueNode::Select { .. }))
+        {
+            let mut outcomes = AHashMap::new();
+            let mut resolve = |test: &Rc<FrozenTest>| {
+                *outcomes
+                    .entry(Rc::as_ptr(test))
+                    .or_insert_with(|| outcome(test))
             };
-        }
-        let selected_yes = match yes.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Text(text),
-                origin: _,
-            }) => text.projected(yes, &|test| {
-                outcome(test).or_else(|| decision.implies_outcome(true, test))
-            }),
-            _ => yes.clone(),
-        };
-        let selected_no = match no.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Text(text),
-                origin: _,
-            }) => text.projected(no, &|test| {
-                outcome(test).or_else(|| decision.implies_outcome(false, test))
-            }),
-            _ => no.clone(),
-        };
-        if Rc::ptr_eq(&yes.node, &selected_yes.node) && Rc::ptr_eq(&no.node, &selected_no.node) {
-            return self.clone();
-        }
-        if selected_yes == selected_no {
-            return selected_yes;
-        }
-        Self {
-            node: Rc::new(ValueNode::Select {
-                decision: Rc::clone(decision),
-                yes: selected_yes,
-                no: selected_no,
-            }),
-        }
-    }
-
-    fn restricted_with_text(&self, outcome: &dyn Fn(&FrozenTest) -> Option<bool>) -> Self {
-        match self.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Text(text),
-                origin: _,
-            }) => text.projected(self, outcome),
-            ValueNode::Leaf(_) => self.clone(),
-            ValueNode::Select { decision, yes, no } => {
-                if let Some(taken) = outcome(decision) {
-                    if taken {
-                        yes.restricted_with_text(outcome)
-                    } else {
-                        no.restricted_with_text(outcome)
-                    }
-                } else {
-                    let selected_yes = yes.restricted_with_text(&|test| {
-                        outcome(test).or_else(|| decision.implies_outcome(true, test))
-                    });
-                    let selected_no = no.restricted_with_text(&|test| {
-                        outcome(test).or_else(|| decision.implies_outcome(false, test))
-                    });
-                    if Rc::ptr_eq(&yes.node, &selected_yes.node)
-                        && Rc::ptr_eq(&no.node, &selected_no.node)
-                    {
-                        return self.clone();
-                    }
-                    if selected_yes == selected_no {
-                        return selected_yes;
-                    }
-                    // Retain the enclosing decision while text queries specialize under its arms.
-                    Self {
-                        node: Rc::new(ValueNode::Select {
-                            decision: Rc::clone(decision),
-                            yes: selected_yes,
-                            no: selected_no,
-                        }),
-                    }
-                }
+            if let Some(value) = self.restricted_text_free(&mut resolve, &mut AHashMap::new()) {
+                return value;
             }
         }
+        super::heap_select::restricted(self, outcome, &mut super::work::WorkBudget::new(usize::MAX))
+            .unwrap_or_else(|| self.clone())
     }
-}
 
-fn dag_contains_text(root: &Value) -> bool {
-    let mut pending = vec![root];
-    let mut seen: AHashSet<*const ValueNode> = AHashSet::new();
-    while let Some(value) = pending.pop() {
-        match value.node.as_ref() {
+    /// A choice already specializes both arms under its decision. Only frozen
+    /// text can still need that local edge when a later read exposes a choice.
+    fn restricted_text_free(
+        &self,
+        resolve: &mut impl FnMut(&Rc<FrozenTest>) -> Option<bool>,
+        memo: &mut AHashMap<*const ValueNode, Self>,
+    ) -> Option<Self> {
+        let (decision, yes, no) = match self.node.as_ref() {
             ValueNode::Leaf(Leaf {
                 datum: Datum::Text(_),
-                origin: _,
-            }) => return true,
-            ValueNode::Leaf(_) => {}
-            ValueNode::Select {
-                decision: _,
-                yes,
-                no,
-            } => {
-                if seen.insert(Rc::as_ptr(&value.node)) {
-                    pending.push(no);
-                    pending.push(yes);
-                }
-            }
+                ..
+            }) => return None,
+            ValueNode::Leaf(_) => return Some(self.clone()),
+            ValueNode::Select { decision, yes, no } => (decision, yes, no),
+        };
+        let key = Rc::as_ptr(&self.node);
+        if let Some(value) = memo.get(&key) {
+            return Some(value.clone());
         }
+        let result = if let Some(taken) = resolve(decision) {
+            let arm = if taken { yes } else { no };
+            arm.restricted_text_free(resolve, memo)?
+        } else {
+            let left = yes.restricted_text_free(resolve, memo)?;
+            let right = no.restricted_text_free(resolve, memo)?;
+            if Rc::ptr_eq(&yes.node, &left.node) && Rc::ptr_eq(&no.node, &right.node) {
+                self.clone()
+            } else {
+                Self::choice(Rc::clone(decision), left, right)
+            }
+        };
+        memo.insert(key, result.clone());
+        Some(result)
     }
-    false
-}
 
-/// Restricts a text-free `Select` DAG in O(|V|): every `Select` constructor already
-/// eliminates descendant tests implied by its own decision, so `outcome` stays flat
-/// across the whole DAG and each shared `Rc<ValueNode>` is visited once.
-fn restricted_text_free(
-    value: &Value,
-    outcome: &dyn Fn(&FrozenTest) -> Option<bool>,
-    memo: &mut AHashMap<*const ValueNode, Value>,
-    outcomes: &mut AHashMap<*const FrozenTest, Option<bool>>,
-) -> Value {
-    let ValueNode::Select { decision, yes, no } = value.node.as_ref() else {
-        return value.clone();
-    };
-    let key = Rc::as_ptr(&value.node);
-    if let Some(cached) = memo.get(&key) {
-        return cached.clone();
-    }
-    let resolved = *outcomes
-        .entry(Rc::as_ptr(decision))
-        .or_insert_with(|| outcome(decision));
-    let result = if let Some(taken) = resolved {
-        if taken {
-            restricted_text_free(yes, outcome, memo, outcomes)
-        } else {
-            restricted_text_free(no, outcome, memo, outcomes)
-        }
-    } else {
-        let selected_yes = restricted_text_free(yes, outcome, memo, outcomes);
-        let selected_no = restricted_text_free(no, outcome, memo, outcomes);
-        if Rc::ptr_eq(&yes.node, &selected_yes.node) && Rc::ptr_eq(&no.node, &selected_no.node) {
-            value.clone()
-        } else if selected_yes == selected_no {
-            selected_yes
-        } else {
-            Value {
-                node: Rc::new(ValueNode::Select {
-                    decision: Rc::clone(decision),
-                    yes: selected_yes,
-                    no: selected_no,
-                }),
+    /// Keep a shared operand shared after a leaf transform.
+    pub(super) fn map_choices(&self, map: impl Fn(&Self) -> Self) -> Self {
+        fn visit(
+            value: &Value,
+            map: &impl Fn(&Value) -> Value,
+            mapped: &mut AHashMap<*const ValueNode, Value>,
+        ) -> Value {
+            let key = Rc::as_ptr(&value.node);
+            if let Some(result) = mapped.get(&key) {
+                return result.clone();
             }
+            let result = match value.node.as_ref() {
+                ValueNode::Leaf(_) => map(value),
+                ValueNode::Select { decision, yes, no } => {
+                    let yes = visit(yes, map, mapped);
+                    let no = visit(no, map, mapped);
+                    Value::choice(Rc::clone(decision), yes, no)
+                }
+            };
+            mapped.insert(key, result.clone());
+            result
         }
-    };
-    memo.insert(key, result.clone());
-    result
+        if let ValueNode::Leaf(_) = self.node.as_ref() {
+            return map(self);
+        }
+        visit(self, &map, &mut AHashMap::new())
+    }
 }
 
 impl Arena {

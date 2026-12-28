@@ -12,6 +12,7 @@ use helm_schema_syntax::{
 };
 
 use super::super::quoted::LexicalState;
+use super::super::relationship::ValueOperation;
 use super::super::text::TextTerm;
 use super::super::{
     Coverage, Datum, FileOutput, FrozenTest, FrozenValue, Leaf, ObservationId, OutputNode,
@@ -1204,7 +1205,7 @@ impl SuperposeWalker<'_, '_> {
             graph,
             prefix,
             indentation: extra_indent,
-        }) = unwrap_capture(value, &mut 64)
+        }) = unwrap_capture(value, self.builder.output, &mut 64)
         {
             if !prefix.is_empty() && !self.state.context.append(&prefix, false, node.clone()) {
                 self.state.hit_limit = true;
@@ -1247,8 +1248,7 @@ impl SuperposeWalker<'_, '_> {
                 &node,
                 &Frame {
                     indentation: node.indentation.saturating_add(extra_indent),
-                    context: frame.context,
-                    ambient: frame.ambient,
+                    ..*frame
                 },
             );
             return;
@@ -1276,7 +1276,7 @@ impl SuperposeWalker<'_, '_> {
             self.state.hit_limit |= !self.state.context.append(text, false, node);
             return;
         }
-        let written = text.replace(REMOVED_MARKER, "");
+        let written = super::strip_marker_text(text);
         if !written.is_empty() {
             let occurrences = node
                 .node()
@@ -1558,9 +1558,8 @@ impl SuperposeWalker<'_, '_> {
             self.walk_buffer(
                 arm,
                 &Frame {
-                    indentation: frame.indentation,
-                    context: frame.context,
                     ambient: &arm_ambient,
+                    ..*frame
                 },
             );
             let end = self.state.context.skeleton.text.len();
@@ -2588,27 +2587,46 @@ fn push_inline_select(
     });
 }
 
-fn unwrap_capture(value: &FrozenValue, remaining: &mut usize) -> Option<CaptureUnwrap> {
+fn unwrap_capture(
+    value: &FrozenValue,
+    output: FileOutput,
+    remaining: &mut usize,
+) -> Option<CaptureUnwrap> {
     *remaining = remaining.checked_sub(1)?;
-    let ValueNode::Leaf(Leaf {
-        datum: Datum::Text(text),
-        origin: _,
-    }) = value.value.node.as_ref()
-    else {
+    let ValueNode::Leaf(Leaf { datum, origin }) = value.value.node.as_ref() else {
         return None;
     };
-    unwrap_capture_term(text.term(), remaining)
+    if let Datum::Text(text) = datum {
+        return unwrap_capture_term(text.term(), output, remaining);
+    }
+    let edit = origin.derivation.as_ref()?;
+    if edit.operation != ValueOperation::Trim {
+        return None;
+    }
+    let mut inner = unwrap_capture(&edit.source, output, remaining)?;
+    inner.graph = inner.graph.trimmed(remaining)?;
+    inner.prefix.clear();
+    Some(inner)
 }
 
-fn unwrap_capture_term(term: &TextTerm, remaining: &mut usize) -> Option<CaptureUnwrap> {
+fn unwrap_capture_term(
+    term: &TextTerm,
+    output: FileOutput,
+    remaining: &mut usize,
+) -> Option<CaptureUnwrap> {
     *remaining = remaining.checked_sub(1)?;
     match term {
-        TextTerm::Resolved { term, literal: _ } => unwrap_capture_term(term, remaining),
+        TextTerm::Resolved { term, literal: _ } => unwrap_capture_term(term, output, remaining),
+        TextTerm::Tpl { result, .. } => unwrap_capture(result, output, remaining),
         TextTerm::Capture {
             graph,
-            strip_marker: false,
-        } => Some(CaptureUnwrap {
-            graph: Rc::clone(graph),
+            strip_marker,
+        } if !*strip_marker || !matches!(output, FileOutput::YamlDocument) => Some(CaptureUnwrap {
+            graph: if *strip_marker {
+                super::super::text::rendered_capture(graph)?
+            } else {
+                Rc::clone(graph)
+            },
             prefix: String::new(),
             indentation: 0,
         }),
@@ -2617,7 +2635,7 @@ fn unwrap_capture_term(term: &TextTerm, remaining: &mut usize) -> Option<Capture
             width,
             newline,
         } => {
-            let mut inner = unwrap_capture(value, remaining)?;
+            let mut inner = unwrap_capture(value, output, remaining)?;
             inner.prefix = super::super::text::indent(&inner.prefix, *width, *newline);
             inner.indentation = inner.indentation.checked_add(*width)?;
             (inner.prefix.len() <= 64 * 1024 && inner.indentation <= 64 * 1024).then_some(inner)
@@ -2855,7 +2873,7 @@ fn is_inline_scalar_value(value: &Value, check: &mut InlineCheck<'_>) -> bool {
         }) => is_inline_scalar_term(text.term(), check),
         ValueNode::Leaf(Leaf { datum: _, origin }) => {
             !origin.derivation.as_ref().is_some_and(|d| {
-                d.operation == super::super::relationship::ValueOperation::Trim
+                d.operation == ValueOperation::Trim
                     && !is_inline_scalar_value(&d.source.value, check)
             })
         }

@@ -1059,12 +1059,17 @@ impl State {
     ) -> Value {
         let value = self.heap.version.consume(value);
         let guard = self.heap.arena.path_guard(&self.active);
-        let value = value.under_runtime(&guard);
+        let outcome = |test: &FrozenTest| {
+            self.active
+                .selected(test)
+                .or_else(|| guard.implies_test(test))
+        };
+        let value = value.restricted(&outcome);
         let backed = self.input_backing_view(&value, &guard, enclosing, may_be_written);
         if Rc::ptr_eq(&value.node, &backed.node) {
             value
         } else {
-            backed.under_runtime(&guard)
+            backed.restricted(&outcome)
         }
     }
 

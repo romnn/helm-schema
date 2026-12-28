@@ -4143,12 +4143,23 @@ fn check_law(
         &json!({"first": false, "second": false, "third": false}),
         defaults,
     );
+    check_chart(label, &[("dep.yaml", template)], &defaults, cases)
+}
+
+fn check_chart(
+    label: &str,
+    templates: &[(&str, &str)],
+    defaults: &Value,
+    cases: &[(impl AsRef<str>, Value, bool)],
+) -> eyre::Result<()> {
     let directory = test_util::scratch::ScratchDir::new("layout-law")?;
     let root = directory.path();
     fs::create_dir(root.join("templates"))?;
     fs::write(root.join("Chart.yaml"), LAW_CHART)?;
     fs::write(root.join("values.yaml"), defaults.to_string())?;
-    fs::write(root.join("templates/dep.yaml"), template)?;
+    for (name, source) in templates {
+        fs::write(root.join("templates").join(name), source)?;
+    }
     let authoring = AuthoringPolicy {
         declared_types: DeclaredTypes::Annotate,
         ..Default::default()
@@ -4160,6 +4171,7 @@ fn check_law(
     let mut have = Vec::new();
     let mut want = Vec::new();
     for (name, values, expected) in cases {
+        let name = name.as_ref();
         let judged_chart::Verdicts { helm, schema } = kubernetes
             .judge_overlay(runner, &chart, values, &schema)
             .wrap_err_with(|| format!("{label}: {name}"))?;
@@ -5860,4 +5872,946 @@ fn printed_map_keeps_the_supplied_branch_and_the_next_field() -> eyre::Result<()
     let (have, want) = verdicts(template, &defaults, &cases)?;
     sim_assert_eq!(have: have, want: want);
     Ok(())
+}
+
+/// Executed multi-line `tpl` defaults printed through `nindent` keep later field checks active
+/// while still accepting overrides that replace the text or repair a later field with `set`.
+/// Expected verdicts verified against Helm 4.3.3 (`-f` and `--set`) with strict Kubernetes 1.29.
+#[test]
+fn tpl_multiline_default_nindent_keeps_later_fields() -> eyre::Result<()> {
+    let template = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              {{- if .Values.enabled }}
+              {{- with .Values.probe }}
+              livenessProbe:
+                {{- tpl . $ | nindent 8 }}
+              {{- end }}
+              {{- end }}
+              resources:
+                {{- toYaml .Values.resources | nindent 8 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "};
+    let default_probe = indoc! {r#"
+        httpGet:
+          path: '{{ tpl (coalesce .Values.altPath .Values.relPath) $ | trimSuffix "/" }}/health'
+          port: 8080
+        initialDelaySeconds: 5
+    "#};
+    let defaults = json!({
+        "enabled": true,
+        "relPath": "/",
+        "altPath": "",
+        "probe": default_probe,
+        "grace": 30,
+        "resources": {},
+    });
+    let plain_probe = indoc! {"
+        httpGet:
+          path: /ok
+          port: 8080
+    "};
+    let custom_probe = indoc! {"
+        tcpSocket:
+          port: 8080
+    "};
+    let set_probe = format!(r#"{{{{ $_ := set .Values "grace" 10 }}}}{plain_probe}"#);
+    let cases = [
+        ("defaults", json!({}), true),
+        ("bad grace", json!({"grace": "oops"}), false),
+        ("good grace", json!({"grace": 15}), true),
+        ("bad resources", json!({"resources": "oops"}), false),
+        ("plain text override", json!({"probe": plain_probe}), true),
+        ("prints other value", json!({"altPath": "/api"}), true),
+        (
+            "prints other value with bad grace",
+            json!({"altPath": "/api", "grace": "oops"}),
+            false,
+        ),
+        (
+            "set repairs grace",
+            json!({"probe": set_probe, "grace": "oops"}),
+            true,
+        ),
+        (
+            "nested tpl set repairs grace",
+            json!({"altPath": r#"{{ $_ := set .Values "grace" 10 }}/ok"#, "grace": "oops"}),
+            true,
+        ),
+        ("user replaces probe", json!({"probe": custom_probe}), true),
+        ("null probe", json!({"probe": Value::Null}), true),
+        (
+            "null probe with bad grace",
+            json!({"probe": Value::Null, "grace": "oops"}),
+            false,
+        ),
+        ("empty probe", json!({"probe": ""}), true),
+        (
+            "empty probe with bad grace",
+            json!({"probe": "", "grace": "oops"}),
+            false,
+        ),
+    ];
+    check_chart("probe", &[("pod.yaml", template)], &defaults, &cases)
+}
+
+/// A `typeOf == "string"` branch printing a default template through `tpl | nindent | trim` beside
+/// a `toYaml` branch keeps document checks on defaults, map overrides, null, and empty strings,
+/// while still accepting `set` repairs.
+/// Expected verdicts verified against Helm 4.3.3 (`-f` and `--set`) with strict Kubernetes 1.29.
+#[test]
+fn tpl_or_to_yaml_trimmed_default_keeps_document_checks() -> eyre::Result<()> {
+    let helpers = indoc! {r#"{{- define "demo.name" -}}{{ .Values.name }}{{- end -}}"#};
+    let template = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ .Values.replicas }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              {{- if .Values.affinity }}
+              affinity:
+                {{ $tp := typeOf .Values.affinity }}
+                {{- if eq $tp "string" }}
+                  {{- tpl .Values.affinity . | nindent 8 | trim }}
+                {{- else }}
+                  {{- toYaml .Values.affinity | nindent 8 }}
+                {{- end }}
+              {{- end }}
+              containers:
+                - name: app
+                  image: nginx
+                  resources:
+                    {{- toYaml .Values.resources | nindent 12 }}
+    "#};
+    let default_affinity = format!(
+        "\n{}",
+        indoc! {r#"
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app: {{ template "demo.name" . }}
+                  topologyKey: kubernetes.io/hostname
+        "#}
+    );
+    let defaults = json!({
+        "replicas": 1,
+        "name": "demo",
+        "affinity": default_affinity,
+        "resources": {},
+    });
+    let repair = r#"{{ $_ := set .Values "resources" (dict) }}nodeAffinity: {}"#;
+    let map = json!({"nodeAffinity": {}});
+    let cases = [
+        ("defaults", json!({}), true),
+        ("bad replicas", json!({"replicas": "oops"}), false),
+        ("good replicas", json!({"replicas": 2}), true),
+        ("bad resources", json!({"resources": "oops"}), false),
+        ("map affinity", json!({"affinity": map}), true),
+        (
+            "map bad replicas",
+            json!({"affinity": map, "replicas": "oops"}),
+            false,
+        ),
+        (
+            "map bad resources",
+            json!({"affinity": map, "resources": "oops"}),
+            false,
+        ),
+        ("null affinity", json!({"affinity": Value::Null}), true),
+        (
+            "null bad replicas",
+            json!({"affinity": Value::Null, "replicas": "oops"}),
+            false,
+        ),
+        ("empty affinity", json!({"affinity": ""}), true),
+        (
+            "empty bad replicas",
+            json!({"affinity": "", "replicas": "oops"}),
+            false,
+        ),
+        (
+            "custom string",
+            json!({"affinity": "nodeAffinity: {}"}),
+            true,
+        ),
+        (
+            "set repairs resources",
+            json!({"affinity": repair, "resources": "oops"}),
+            true,
+        ),
+    ];
+    check_chart(
+        "affinity",
+        &[("_helpers.tpl", helpers), ("dep.yaml", template)],
+        &defaults,
+        &cases,
+    )
+}
+
+fn computed_key_set_chart_files() -> [(&'static str, &'static str); 3] {
+    let helpers = indoc! {r#"
+        {{- define "c3.getVal" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- define "c3.pick" -}}
+        {{- $k := "auth.password" -}}
+        {{- range (list "auth.k0" "auth.k1" "auth.k2" "auth.k3" "auth.k4" "auth.k5" "global.app.secret") -}}
+          {{- $v := include "c3.getVal" (dict "key" . "ctx" $.ctx) -}}
+          {{- if $v -}}{{- $k = . -}}{{- end -}}
+        {{- end -}}
+        {{- $k -}}
+        {{- end -}}
+        {{- define "c3.pw" -}}
+        {{- $k := include "c3.pick" (dict "ctx" .) -}}
+        {{- $v := include "c3.getVal" (dict "key" $k "ctx" .) -}}
+        {{- if $v -}}{{- tpl ($v | toString) . -}}{{- else -}}{{- randAlphaNum 8 -}}{{- end -}}
+        {{- end -}}
+    "#};
+    let config = indoc! {r#"
+        {{- if .Values.acl -}}
+        {{- $pw := include "c3.pw" . -}}
+        {{- $_ := set .Values.global.app "secret" $pw -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: cfg
+        data:
+          ok: "1"
+    "#};
+    let deployment = indoc! {r#"
+        {{- $pw := include "c3.pw" . -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ .Values.replicas }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+              annotations:
+                pw: {{ $pw | sha256sum }}
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+    "#};
+    [
+        ("_helpers.tpl", helpers),
+        ("01-config.yaml", config),
+        ("02-deployment.yaml", deployment),
+    ]
+}
+
+/// Conditional `set` of a computed-key password followed by `tpl` keeps later Deployment checks
+/// active for defaults, plain passwords, and null values while accepting `set` repairs.
+/// Expected verdicts verified against Helm 4.3.3 (`-f` and `--set`) with strict Kubernetes 1.29.
+#[test]
+fn computed_key_set_then_tpl_keeps_later_field_checks() -> eyre::Result<()> {
+    let defaults = json!({
+        "acl": false,
+        "global": {"app": {"secret": ""}},
+        "auth": {"k0": "", "k1": "", "k2": "", "k3": "", "k4": "", "k5": "", "password": ""},
+        "replicas": 1,
+    });
+    let repair = r#"{{ $_ := set .Values "replicas" 2 }}ok"#;
+    let cases = [
+        ("defaults", json!({}), true),
+        ("bad replicas", json!({"replicas": "oops"}), false),
+        ("good replicas", json!({"replicas": 3}), true),
+        (
+            "acl plain",
+            json!({"acl": true, "auth": {"password": "plain"}}),
+            true,
+        ),
+        (
+            "acl bad",
+            json!({"acl": true, "auth": {"password": "plain"}, "replicas": "oops"}),
+            false,
+        ),
+        (
+            "null pw",
+            json!({"auth": {"password": Value::Null}, "global": {"app": {"secret": Value::Null}}}),
+            true,
+        ),
+        (
+            "null bad",
+            json!({"auth": {"password": Value::Null}, "global": {"app": {"secret": Value::Null}}, "replicas": "oops"}),
+            false,
+        ),
+        (
+            "auth repair",
+            json!({"auth": {"password": repair}, "replicas": "oops"}),
+            true,
+        ),
+        (
+            "global repair",
+            json!({"global": {"app": {"secret": repair}}, "replicas": "oops"}),
+            true,
+        ),
+        (
+            "acl repair",
+            json!({"acl": true, "auth": {"password": repair}, "replicas": "oops"}),
+            true,
+        ),
+    ];
+    let files = computed_key_set_chart_files();
+    check_chart("computed key", &files, &defaults, &cases)
+}
+
+#[test]
+fn guarded_version_identifies_the_autoscaler_on_the_literal_arm() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "version" -}}
+        {{- if .Values.version -}}{{ .Values.version }}{{- else -}}autoscaling/v2{{- end -}}
+        {{- end -}}
+        apiVersion: {{ include "version" . }}
+        kind: HorizontalPodAutoscaler
+        metadata: {name: demo}
+        spec:
+          scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: demo}
+          maxReplicas: {{ .Values.limit }}
+          {{- with .Values.policy }}
+          behavior:
+            {{- toYaml . | nindent 4 }}
+          {{- end }}
+    "#};
+    check_chart(
+        "autoscaler",
+        &[("scale.yaml", template)],
+        &json!({"version":"","limit":5,"policy":{}}),
+        &[
+            ("defaults", json!({}), true),
+            ("text", json!({"policy":"slow"}), false),
+            (
+                "sibling",
+                json!({"policy":{"scaleDown":{}, "stabilizationWindowSeconds":30}}),
+                false,
+            ),
+            (
+                "nested",
+                json!({"policy":{"scaleDown":{"stabilizationWindowSeconds":30}}}),
+                true,
+            ),
+            ("count", json!({"limit":"two"}), false),
+            ("digits", json!({"limit":"10"}), true),
+            (
+                "override",
+                json!({"version":"autoscaling/v1","limit":8}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn joining_repeated_words_keeps_their_single_choice() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $x := ternary "a" "b" .Values.flip -}}
+        {{- if eq (join "," (list $x $x $x $x $x $x $x)) "a,a,a,a,a,a,a" }}{{ fail "a" }}{{ end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "join",
+        &[("words.yaml", template)],
+        &json!({"flip":false}),
+        &[
+            ("same", json!({}), true),
+            ("changed", json!({"flip":true}), false),
+        ],
+    )
+}
+
+#[test]
+fn ranging_over_one_item_keeps_both_nine_way_choices() -> eyre::Result<()> {
+    fn assignment(prefix: &str, start: usize, end: usize, level: usize) -> String {
+        if end == start + 1 {
+            return format!(r#"{{{{- $items = list "{prefix}{start}" -}}}}"#);
+        }
+        let middle = start.midpoint(end);
+        format!(
+            "{{{{- if .Values.f{level} -}}}}{}{{{{- else -}}}}{}{{{{- end -}}}}",
+            assignment(prefix, start, middle, level + 1),
+            assignment(prefix, middle, end, level + 1),
+        )
+    }
+
+    let template = formatdoc! {r#"
+        {{{{- $items := list "initial" -}}}}
+        {{{{- if .Values.flip -}}}}{}{{{{- else -}}}}{}{{{{- end -}}}}
+        {{{{- range $items -}}}}{{{{- if eq . "b0" -}}}}{{{{ fail "b0" }}}}{{{{- end -}}}}{{{{- end }}}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {{name: demo}}
+    "#, assignment("a", 0, 9, 0), assignment("b", 0, 9, 0)};
+    check_chart(
+        "range",
+        &[("items.yaml", &template)],
+        &json!({"flip":true,"f0":true,"f1":true,"f2":true,"f3":true}),
+        &[
+            ("first", json!({}), true),
+            ("second", json!({"flip":false}), false),
+            ("other item", json!({"flip":false,"f1":false}), true),
+        ],
+    )
+}
+
+#[test]
+fn tpl_removes_a_marker_split_over_a_choice_before_the_next_field() -> eyre::Result<()> {
+    let program = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          <no{{ if .Values.flag }} value>{{ else }} value><no value>{{ end }}containers:
+          - name: runner
+            image: {{ .Values.image | quote }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "};
+    check_chart(
+        "assembled marker",
+        &[("pod.yaml", "{{ tpl .Values.body . }}")],
+        &json!({"body":program,"image":"example","grace":5,"flag":false}),
+        &[
+            ("one", json!({"flag":true}), true),
+            ("two", json!({}), true),
+            ("one wrong", json!({"flag":true,"grace":"many"}), false),
+            ("two wrong", json!({"grace":"many"}), false),
+        ],
+    )
+}
+
+#[test]
+fn plain_member_after_a_part_that_needs_text_to_print() -> eyre::Result<()> {
+    for function in ["regexFind", "mustRegexFind"] {
+        let template = formatdoc! {r#"
+            {{{{- if {function} .Values.pattern (toString .Values.subject) }}}}
+            {{{{- $_ := set .Values "count" 3 }}}}
+            {{{{- end }}}}
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: example
+            spec:
+              replicas: {{{{ .Values.count }}}}
+              selector:
+                matchLabels: {{app: x}}
+              template:
+                metadata:
+                  labels: {{app: x}}
+                spec:
+                  containers:
+                  - name: app
+                    image: nginx
+        "#};
+        let defaults = json!({"pattern": "^go", "subject": "", "count": 3});
+        let cases = [
+            ("correct", json!({}), true),
+            ("wrong type", json!({"count":"8s"}), false),
+            ("empty match", json!({"count":"8s","pattern":".*"}), false),
+            ("map", json!({"count":{}}), false),
+            ("list", json!({"count":[]}), false),
+            ("map corrected", json!({"count":{},"subject":"go"}), true),
+            ("list corrected", json!({"count":[],"subject":"go"}), true),
+            ("digits", json!({"count":"8"}), true),
+            ("changed", json!({"count":"8s","subject":"go"}), true),
+            ("no match", json!({"count":3,"subject":"wait"}), true),
+            (
+                "zero as text",
+                json!({"count":"8s","pattern":"0","subject":0}),
+                true,
+            ),
+            (
+                "false as text",
+                json!({"count":"8s","pattern":"false","subject":false}),
+                true,
+            ),
+        ];
+        check_chart(function, &[("workload.yaml", &template)], &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn an_opener_assembled_across_a_choice_can_still_write() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $left := ternary "{" "plain" .Values.run -}}
+        {{- $body := printf "%s%s" $left "{ $_ := set .Values \"grace\" 3 }}" -}}
+        {{- $_ := tpl $body . -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: example}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "assembled action",
+        &[("pod.yaml", template)],
+        &json!({"run":false, "grace":5}),
+        &[
+            ("plain", json!({}), true),
+            ("no write", json!({"grace":"many"}), false),
+            ("repair", json!({"run":true,"grace":"many"}), true),
+        ],
+    )
+}
+
+#[test]
+fn from_yaml_respects_the_render_boundary_inside_an_include() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "doc" -}}
+        other: ok
+        CONTENT
+        {{- end -}}
+        {{- $doc := fromYaml (include "doc" .) -}}
+        {{- $found := hasKey $doc "KEY" -}}
+        {{- if and .Values.check (not $found) }}{{ fail "missing key" }}{{ end }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: example}]
+          terminationGracePeriodSeconds: {{ if $found }}7{{ else }}wrong{{ end }}
+    "#};
+    for (name, content, key) in [
+        (
+            "raw include",
+            "re<no value>ady: {{ b64enc .Values.word | quote }}",
+            "re<no value>ady",
+        ),
+        (
+            "one pass",
+            r#"{{ tpl "re<no value>ady: {{ b64enc .Values.word | quote }}" . }}"#,
+            "ready",
+        ),
+        (
+            "formed by deletion",
+            r#"{{ tpl "re<no<no value> value>ady: {{ b64enc .Values.word | quote }}" . }}"#,
+            "re<no value>ady",
+        ),
+        (
+            "split over a choice",
+            r#"{{ tpl "re<no{{ if .Values.flag }} value>{{ else }} value><no value>{{ end }}ady: {{ b64enc .Values.word | quote }}" . }}"#,
+            "ready",
+        ),
+    ] {
+        let pod = source.replace("CONTENT", content).replace("KEY", key);
+        check_chart(
+            name,
+            &[("pod.yaml", &pod)],
+            &json!({"word":"demo", "flag":false, "check":false}),
+            &[
+                ("defaults", json!({}), true),
+                ("present", json!({"check":true}), true),
+                (
+                    "changed",
+                    json!({"check":true, "flag":true, "word":"other"}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn an_unrendered_include_keeps_the_literal_marker_in_a_key() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "doc" -}}
+        other: ok
+        re<no value>ady: {{ b64enc .Values.word | quote }}
+        {{- end -}}
+        {{- $doc := fromYaml (include "doc" .) -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: example}]
+          terminationGracePeriodSeconds: {{ if hasKey $doc "re<no value>ady" }}{{ .Values.grace }}{{ else }}7{{ end }}
+    "#};
+    check_chart(
+        "raw include",
+        &[("pod.yaml", source)],
+        &json!({"word":"demo", "grace":7}),
+        &[
+            ("defaults", json!({}), true),
+            ("used", json!({"grace":"many"}), false),
+            (
+                "used after change",
+                json!({"word":"other", "grace":"many"}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_render_removes_markers_from_nested_keys_and_quoted_values() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "inner" -}}BODY{{- end -}}
+        {{- $doc := fromYaml (tpl `PROGRAM` .) -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: example}]
+          {{- if WRONG }}
+          hostNetwork: wrong
+          {{- end }}
+    "#};
+    for (body, program, wrong) in [
+        (
+            r#"re{{ index (dict) "k" }}ady: {{ .Values.flag }}"#,
+            r#"{{ include "inner" . }}"#,
+            "not $doc.ready",
+        ),
+        (
+            "re<no value>ady: {{ .Values.flag }}",
+            r#"{{ include "inner" . }}"#,
+            "not $doc.ready",
+        ),
+        (
+            "",
+            "a: {{ .Values.x | quote }}",
+            r#"eq $doc.a "<no value>""#,
+        ),
+        (
+            "re<no value>ady",
+            r#"a: "{{ include "inner" . }}""#,
+            r#"eq $doc.a "re<no value>ady""#,
+        ),
+        (
+            "re{{ .Values.x }}ady",
+            r#"a: "{{ include "inner" . }}""#,
+            r#"eq $doc.a "re<no value>ady""#,
+        ),
+    ] {
+        let pod = source
+            .replace("BODY", body)
+            .replace("PROGRAM", program)
+            .replace("WRONG", wrong);
+        check_chart(
+            program,
+            &[("pod.yaml", &pod)],
+            &json!({"flag":true,"x":"ok"}),
+            &[
+                ("defaults", json!({}), true),
+                ("marker", json!({"x":"<no value>"}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_rendered_program_keeps_the_decoded_choice() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "doc" -}}PROGRAM{{- end -}}
+        {{- $doc := fromYaml (tpl (include "doc" .) .) -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: example}]
+          {{- if $doc.ready }}
+          hostNetwork: {{ .Values.first }}
+          {{- else }}
+          hostNetwork: {{ .Values.second }}
+          {{- end }}
+    "#};
+    for program in [
+        "{{ if .Values.pick }}re<no value>ady: true{{ else }}ready: false{{ end }}",
+        r#"ready: {{ if .Values.pick }}{{ "{{ print true }}" }}{{ else }}false{{ end }}"#,
+        "ready: {{ if .Values.pick }}true{{ else }}false{{ end }}\nother: {{ b64enc .Values.word | quote }}",
+    ] {
+        check_chart(
+            program,
+            &[("pod.yaml", &source.replace("PROGRAM", program))],
+            &json!({"pick":false,"first":false,"second":true,"word":"hello"}),
+            &[
+                ("unused first", json!({"first":"bad"}), true),
+                ("second", json!({"second":"bad"}), false),
+                ("unused second", json!({"pick":true,"second":"bad"}), true),
+                ("first", json!({"pick":true,"first":"bad"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn an_action_free_default_still_renders_its_marker() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: example}]
+          {{- if not (contains "{{" .Values.program) }}
+          {{- $doc := fromYaml (tpl .Values.program .) }}
+          {{- if $doc.ready }}
+          hostNetwork: {{ .Values.tail }}
+          {{- end }}
+          {{- end }}
+    "#};
+    check_chart(
+        "marker in a guarded default",
+        &[("pod.yaml", source)],
+        &json!({"program":"re<no value>ady: true","tail":false}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "inactive",
+                json!({"program":"ready: false","tail":"bad"}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_rendered_plain_hole_is_null_for_a_missing_input() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "cfg" -}}
+        {{- tpl .Values.cfg . -}}
+        {{- end -}}
+        {{- $m := fromYaml (include "cfg" .) -}}
+        {{- if and $m.port (not (kindIs "float64" $m.port)) }}{{ fail "port must be number" }}{{ end }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              {{- if $m.port }}
+              ports:
+                - containerPort: {{ $m.port }}
+              {{- end }}
+    "#};
+    check_chart(
+        "a rendered plain hole is null for a missing input",
+        &[("pod.yaml", source)],
+        &json!({"cfg":"port: {{ .Values.port }}\nname: {{ .Values.name }}\n","port":null,"name":"app"}),
+        &[("0", json!({}), true), ("1", json!({"port":8080}), true)],
+    )
+}
+
+#[test]
+fn a_rendered_quoted_hole_is_empty_for_a_missing_input() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "cfg" -}}
+        {{- tpl .Values.cfg . -}}
+        {{- end -}}
+        {{- $m := fromYaml (include "cfg" .) -}}
+        {{- if $m.disabled }}{{ fail "disabled" }}{{ end }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+    "#};
+    check_chart(
+        "a rendered quoted hole is empty for a missing input",
+        &[("pod.yaml", source)],
+        &json!({"cfg":"disabled: \"{{ .Values.disabled }}\"\nname: \"{{ .Values.name }}\"\n","disabled":null,"name":"app"}),
+        &[("0", json!({}), true), ("1", json!({"disabled":""}), true)],
+    )
+}
+
+#[test]
+fn an_action_free_program_removes_the_nil_marker() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "raw" -}}
+        port: {{ .Values.port }}
+        name: {{ b64enc .Values.name }}
+        {{- end -}}
+        {{- define "cfg" -}}
+        {{- tpl (include "raw" .) . -}}
+        {{- end -}}
+        {{- if not (contains "{{" (toString .Values.port)) -}}
+        {{- $m := fromYaml (include "cfg" .) -}}
+        {{- if and $m.port (not (kindIs "float64" $m.port)) }}{{ fail "port must be number" }}{{ end }}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+    "#};
+    check_chart(
+        "an action free program removes the nil marker",
+        &[("pod.yaml", source)],
+        &json!({"port":null,"name":"app"}),
+        &[("0", json!({}), true), ("1", json!({"port":8080}), true)],
+    )
+}
+
+#[test]
+fn a_selected_block_payload_keeps_the_following_field() -> eyre::Result<()> {
+    let source = indoc! {r"
+        {{- $cfg := .Values.first -}}
+        {{- if .Values.useSecond -}}
+          {{- $cfg = .Values.second -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            cfg: |
+              {{- toYaml $cfg | nindent 6 }}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "};
+    check_chart(
+        "a selected block payload keeps the following field",
+        &[("pod.yaml", source)],
+        &json!({"first":{"a":1},"second":{"b":2},"useSecond":false,"grace":10}),
+        &[
+            ("0", json!({}), true),
+            ("1", json!({"useSecond":true}), true),
+            ("2", json!({"grace":"wrong"}), false),
+            ("3", json!({"useSecond":true,"grace":"wrong"}), false),
+        ],
+    )
+}
+
+#[test]
+fn a_selected_quoted_payload_keeps_the_following_field() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $v := .Values.first -}}
+        {{- if .Values.useSecond -}}
+          {{- $v = .Values.second -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            val: "{{ toYaml $v }}"
+        spec:
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "a selected quoted payload keeps the following field",
+        &[("pod.yaml", source)],
+        &json!({"first":true,"second":false,"useSecond":false,"grace":10}),
+        &[
+            ("0", json!({}), true),
+            ("1", json!({"useSecond":true}), true),
+            ("2", json!({"grace":"wrong"}), false),
+            ("3", json!({"useSecond":true,"grace":"wrong"}), false),
+        ],
+    )
+}
+
+#[test]
+fn a_selected_append_keeps_its_entries_and_the_following_field() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $env := .Values.baseEnv -}}
+        {{- if .Values.addExtra -}}
+          {{- $env = append $env .Values.extraEnv -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              env:
+                - name: BASE
+                  value: "0"
+                {{- toYaml $env | nindent 8 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "a selected append keeps its entries and the following field",
+        &[("pod.yaml", source)],
+        &json!({"baseEnv":[{"name":"INIT","value":"1"}],"addExtra":false,"extraEnv":{"name":"A","value":"1"},"grace":10}),
+        &[
+            ("0", json!({}), true),
+            ("1", json!({"addExtra":true}), true),
+            ("2", json!({"addExtra":true,"extraEnv":"wrong"}), false),
+            ("3", json!({"addExtra":true,"extraEnv":{"badKey":1}}), false),
+            ("4", json!({"addExtra":true,"baseEnv":["wrong"]}), false),
+            ("5", json!({"addExtra":true,"grace":"wrong"}), false),
+            ("6", json!({"extraEnv":"wrong"}), true),
+        ],
+    )
+}
+
+#[test]
+fn a_selected_serialized_map_decodes_under_the_original_guard() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $d := dict "grace" .Values.first -}}
+        {{- if .Values.useSecond -}}
+          {{- $d = dict "grace" .Values.second -}}
+        {{- end -}}
+        {{- $m := fromYaml (toYaml $d) -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ $m.grace }}
+    "#};
+    check_chart(
+        "a selected serialized map decodes under the original guard",
+        &[("pod.yaml", source)],
+        &json!({"first":10,"second":20,"useSecond":false}),
+        &[
+            ("0", json!({}), true),
+            ("1", json!({"second":"wrong"}), true),
+            ("2", json!({"first":"wrong"}), false),
+            ("3", json!({"useSecond":true,"second":"wrong"}), false),
+        ],
+    )
 }

@@ -354,6 +354,19 @@ impl Executor<'_> {
             invocation.callee.function_name(),
             Some("include" | "template" | "tpl")
         ) {
+            if invocation.callee.function_name() == Some("tpl")
+                && let Some(program) = invocation.operands.first()
+                && super::text_actions::renders_verbatim(&program.value, &state)
+            {
+                let text = program.value.clone();
+                return Self::complete_executed(
+                    invocation,
+                    Execution {
+                        exits: normal(state, text),
+                    },
+                    true,
+                );
+            }
             return CallOutcome {
                 execution: Execution {
                     exits: self.helper_alternatives(invocation, state, &mut remaining),
@@ -578,7 +591,7 @@ impl Executor<'_> {
                 if decision.is_opaque_choice() {
                     let preserves_select = match function_name {
                         Some("printf") => index >= 1,
-                        Some("set") => index == 0 || index == 2,
+                        Some("set") => index == 0,
                         Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => {
                             index == 0
                         }
@@ -888,6 +901,7 @@ fn operand_stored_verbatim(function: Option<&str>, index: usize) -> bool {
     match function {
         Some("dict") => index % 2 == 1,
         Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => index == 1,
+        Some("set") => index == 2,
         _ => false,
     }
 }

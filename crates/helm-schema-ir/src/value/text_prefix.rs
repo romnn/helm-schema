@@ -31,10 +31,11 @@ impl Prefix {
     }
 
     pub(super) fn strip_marker(mut self) -> Self {
-        self.text = self.text.replace("<no value>", "");
+        self.text = super::text::strip_marker_text(&self.text);
         if !self.complete {
-            self.text
-                .truncate(self.text.len() - pending_suffix(&self.text, "<no value>"));
+            self.text.truncate(
+                self.text.len() - pending_suffix(&self.text, super::text::REMOVED_MARKER),
+            );
         }
         self
     }

@@ -1590,6 +1590,56 @@ fn sol3_printf_with_format_verb_is_not_treated_as_identity() -> eyre::Result<()>
 }
 
 #[test]
+fn wide_encoded_text_keeps_the_following_selected_yaml_field() -> eyre::Result<()> {
+    use serde_json::json;
+    use std::fmt::Write as _;
+
+    // Seven independent choices make 128 spellings and 255 scalar dispatch states.
+    let mut helper = r#"{{ define "label" }}"#.to_owned();
+    for index in 0..7 {
+        write!(
+            helper,
+            "{{{{ if .Values.flag{index} }}}}x{{{{ else }}}}y{{{{ end }}}}"
+        )?;
+    }
+    helper.push_str("{{ end }}");
+    let mut defines = DefineIndex::new();
+    defines.add_file_source("templates/_helpers.tpl", &helper);
+    let source = indoc! {r#"
+        {{- $pool := .Values.first -}}
+        {{- if .Values.switch -}}{{- $pool = .Values.second -}}{{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+          annotations:
+            label: {{ include "label" . | sha256sum }}
+        spec:
+          template:
+            spec:
+              nodeSelector:
+                {{- toYaml $pool | nindent 8 }}
+    "#};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let path = ["spec", "template", "spec", "nodeSelector"];
+    let first = deployment_rows(ir.uses(), "first", &path);
+    let second = deployment_rows(ir.uses(), "second", &path);
+    for switch in [true, false] {
+        let mut values = json!({"switch":switch, "first":["a"], "second":["b"]});
+        for flag in [true, false] {
+            for index in 0..7 {
+                values[format!("flag{index}")] = json!(flag);
+            }
+            sim_assert_eq!(have: any_row_holds(&first, &values)?, want: !switch);
+            sim_assert_eq!(have: any_row_holds(&second, &values)?, want: switch);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn one_printed_map_keeps_the_following_field_under_its_guard() -> eyre::Result<()> {
     use serde_json::json;
 
@@ -1650,5 +1700,59 @@ fn one_printed_map_keeps_the_following_field_under_its_guard() -> eyre::Result<(
         let doc = json!({"enabled":enabled,"mode":mode,"extra":true,"custom":custom,"items":[{"key":"v"}]});
         sim_assert_eq!(have: any_row_holds(&rows, &doc)?, want: expected, "following field under {doc}");
     }
+    Ok(())
+}
+
+#[test]
+fn partial_helper_text_after_collecting_lists_keeps_the_next_field() -> eyre::Result<()> {
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        indoc! {r#"
+            {{- define "optional" -}}
+            {{- $all := list -}}
+            {{- range (list .Values.a .Values.b .Values.c .Values.d .Values.e) -}}
+              {{- range .items -}}
+                {{- if kindIs "map" . -}}
+                  {{- $all = append $all .name -}}
+                {{- else -}}
+                  {{- $all = append $all . -}}
+                {{- end -}}
+              {{- end -}}
+            {{- end -}}
+            {{- if not (empty $all) -}}
+            imagePullSecrets:{{ range $all }}
+              - name: {{ . }}{{ end }}
+            {{- end -}}
+            {{- end -}}
+        "#},
+    );
+    let source = indoc! {r#"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: demo}
+        spec:
+          template:
+            spec:
+              {{- include "optional" . | nindent 6 }}
+              nodeSelector: {{- toYaml .Values.pool | nindent 8 }}
+    "#};
+    let ir = SymbolicIrContext::new(&defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let rows = deployment_rows(
+        ir.uses(),
+        "pool",
+        &["spec", "template", "spec", "nodeSelector"],
+    );
+    let mut empty = serde_json::json!({"pool": ["small"]});
+    for group in ["a", "b", "c", "d", "e"] {
+        empty[group] = serde_json::json!({"items": []});
+    }
+    sim_assert_eq!(have: any_row_holds(&rows, &empty)?, want: true);
+    let mut quoted = empty;
+    quoted["a"]["items"] = serde_json::json!(["\"value"]);
+    quoted["pool"] = serde_json::json!("end\"");
+    sim_assert_eq!(have: any_row_holds(&rows, &quoted)?, want: false);
     Ok(())
 }

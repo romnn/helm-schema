@@ -277,14 +277,21 @@ impl Path {
         }
     }
 
+    fn newest_first(&self) -> impl Iterator<Item = &PathLink> {
+        std::iter::successors(self.head.as_deref(), |link| link.parent.head.as_deref())
+    }
+
+    /// A taken edge stays known even when proving it from the whole guard costs too much.
+    pub(super) fn selected(&self, test: &super::FrozenTest) -> Option<bool> {
+        self.newest_first()
+            .find(|link| link.edge.test.id == test.id)
+            .map(|link| link.edge.taken)
+    }
+
     /// The links in root-to-leaf order.
     pub(super) fn links(&self) -> Vec<&PathLink> {
         let mut links = Vec::with_capacity(self.len());
-        let mut cursor = self.head.as_deref();
-        while let Some(link) = cursor {
-            links.push(link);
-            cursor = link.parent.head.as_deref();
-        }
+        links.extend(self.newest_first());
         links.reverse();
         links
     }
@@ -318,14 +325,8 @@ impl Path {
     }
 
     fn all_exact(&self, considered: impl Fn(&PathLink) -> bool) -> bool {
-        let mut cursor = self.head.as_deref();
-        while let Some(link) = cursor {
-            if considered(link) && link.edge.test.coverage != Coverage::Exact {
-                return false;
-            }
-            cursor = link.parent.head.as_deref();
-        }
-        true
+        self.newest_first()
+            .all(|link| !considered(link) || link.edge.test.coverage == Coverage::Exact)
     }
 
     /// The longest shared prefix and the two tails after it.

@@ -118,7 +118,7 @@ impl<'a> Relationship<'a> {
         }
         if result.strip_marker {
             for key in &mut result.output_path {
-                *key = key.replace("<no value>", "");
+                *key = super::text::strip_marker_text(key);
             }
         }
         Ok(result)

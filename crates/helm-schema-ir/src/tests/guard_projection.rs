@@ -1230,3 +1230,340 @@ fn double_tpl_over_rand_alphanum_and_clean_source_preserves_action_free_ok() -> 
         ],
     )
 }
+
+/// Selecting between computed-key texts with `coalesce` or `default` keeps every branch's text
+/// intact into `tpl` instead of hitting the call-choice limit and losing the read-only guard.
+#[test]
+fn key_chooses_the_text_that_can_change_a_later_field() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let template = indoc::indoc! {r#"
+        {{ $first := "body" }}
+        {{ $second := "body" }}
+        {{ range list "name0" "name1" "name2" "name3" "name4" "name5" "name6" "name7" }}
+          {{ if index $.Values.source.inner . }}{{ $first = . }}{{ end }}
+          {{ if index $.Values.other . }}{{ $second = . }}{{ end }}
+        {{ end }}
+        {{ $first = index .Values.source.inner $first }}
+        {{ $second = index .Values.other $second }}
+        {{ $_ := tpl (printf "%v" (coalesce $first $second)) . }}
+        {{ if eq .Values.flag "bad" }}{{ fail "bad" }}{{ end }}
+    "#};
+    let change = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let values =
+        |first, second| json!({"source": {"inner": first}, "other": second, "flag": "bad"});
+    let cases = [
+        (values(json!({"body": "plain"}), json!({"body": ""})), true),
+        (values(json!({"body": ""}), json!({"body": "plain"})), true),
+        (values(json!({"body": change}), json!({"body": ""})), false),
+        (values(json!({"body": ""}), json!({"body": change})), false),
+        (
+            values(
+                json!({"body": "", "name0": change}),
+                json!({"body": "plain"}),
+            ),
+            false,
+        ),
+    ];
+    let default = template.replace("coalesce $first $second", "default $second $first");
+    for text in [template, &default] {
+        crate::tests::guard_oracle::assert_helm_verdicts(&folded_failures(text), &cases)?;
+    }
+    Ok(())
+}
+
+/// Storing a computed-key choice with `set` inside an inactive branch must not widen the receiver
+/// map before a later read passes that field to `tpl`.
+#[test]
+fn conditional_set_of_computed_choice_preserves_map_read_only_guard() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let template = indoc::indoc! {r#"
+        {{- define "pick.val" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- define "pick.key" -}}
+        {{- $key := "auth.password" -}}
+        {{- range (list "auth.k0" "auth.k1" "auth.k2" "auth.k3" "auth.k4" "auth.k5" "global.app.secret") -}}
+          {{- $v := include "pick.val" (dict "key" . "ctx" $.ctx) -}}
+          {{- if $v -}}{{- $key = . -}}{{- end -}}
+        {{- end -}}
+        {{- $key -}}
+        {{- end -}}
+        {{- define "pick.pw" -}}
+        {{- $k := include "pick.key" (dict "ctx" .) -}}
+        {{- $v := include "pick.val" (dict "key" $k "ctx" .) -}}
+        {{- if $v -}}
+          {{- tpl ($v | toString) . -}}
+        {{- else -}}
+          {{- randAlphaNum 8 -}}
+        {{- end -}}
+        {{- end -}}
+        {{- if .Values.acl -}}
+        {{- $pw := include "pick.pw" . -}}
+        {{- $_ := set .Values.global.app "secret" $pw -}}
+        {{- end -}}
+        {{- $_ := include "pick.pw" . -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad" }}{{- end -}}
+    "#};
+    let change = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let base = |acl, auth_pw, global_pw| {
+        json!({
+            "acl": acl,
+            "global": {"app": {"secret": global_pw}},
+            "auth": {
+                "k0": "", "k1": "", "k2": "", "k3": "", "k4": "", "k5": "",
+                "password": auth_pw
+            },
+            "flag": "bad",
+        })
+    };
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(template),
+        &[
+            (base(false, "", ""), true),
+            (base(false, "plain", ""), true),
+            (base(true, "plain", ""), true),
+            (base(false, change, ""), false),
+            (base(false, "", change), false),
+            (base(true, change, ""), false),
+        ],
+    )
+}
+
+/// Conditional `set` of a secret helper with a `lookup | b64dec` branch keeps the untouched
+/// inactive branch (`acl: false`) and the overwritten `honorProvidedValues` branch
+/// (`auth.password: "weblate"`) clean for a later `tpl`, while remaining sound when `acl: true`
+/// and both passwords are empty.
+#[test]
+fn conditional_set_with_lookup_branch_keeps_inactive_branch_clean_for_tpl() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let template = indoc::indoc! {r#"
+        {{- define "lkp.getVal" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- define "lkp.pick" -}}
+        {{- $k := "auth.password" -}}
+        {{- range (list "auth.password" "global.app.secret") -}}
+          {{- $v := include "lkp.getVal" (dict "key" . "ctx" $.ctx) -}}
+          {{- if $v -}}{{- $k = . -}}{{- end -}}
+        {{- end -}}
+        {{- printf "%s" $k -}}
+        {{- end -}}
+        {{- define "lkp.manage" -}}
+        {{- $pw := "" -}}
+        {{- $k := include "lkp.pick" (dict "ctx" .) -}}
+        {{- $v := include "lkp.getVal" (dict "key" $k "ctx" .) -}}
+        {{- $sec := (lookup "v1" "Secret" "default" "s").data -}}
+        {{- if $sec -}}
+          {{- if hasKey $sec "pw" -}}
+            {{- $pw = index $sec "pw" | b64dec -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if $v -}}
+          {{- $pw = tpl ($v | toString) . -}}
+        {{- end -}}
+        {{- if not $pw -}}
+          {{- if .Values.strong -}}
+            {{- $pw = printf "%s_%s" (randAlpha 2) (randNumeric 2) | shuffle -}}
+          {{- else -}}
+            {{- $pw = randAlphaNum 8 -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if .Values.extra0 -}}{{- $pw = printf "%s" $pw -}}{{- end -}}
+        {{- if .Values.extra1 -}}{{- $pw = printf "%s" $pw -}}{{- end -}}
+        {{- if .Values.extra2 -}}{{- $pw = printf "%s" $pw -}}{{- end -}}
+        {{- if .Values.extra3 -}}{{- $pw = printf "%s" $pw -}}{{- end -}}
+        {{- printf "%s" $pw -}}
+        {{- end -}}
+        {{- if .Values.acl -}}
+        {{- $p1 := include "lkp.manage" . -}}
+        {{- $_ := set .Values.global.app "secret" $p1 -}}
+        {{- end -}}
+        {{- $_ := include "lkp.manage" . -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad" }}{{- end -}}
+    "#};
+    let change = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let base = |acl, auth_pw, global_pw| {
+        json!({
+            "acl": acl,
+            "strong": false,
+            "extra0": false,
+            "extra1": false,
+            "extra2": false,
+            "extra3": false,
+            "global": {"app": {"secret": global_pw}},
+            "auth": {"password": auth_pw},
+            "flag": "bad",
+        })
+    };
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(template),
+        &[
+            (base(false, "", ""), true),
+            (base(false, "plain", ""), true),
+            (base(true, "weblate", ""), true),
+            (base(true, "", ""), false),
+            (base(false, change, ""), false),
+            (base(false, "", change), false),
+            (base(true, change, ""), false),
+        ],
+    )
+}
+
+/// Large choice trees passed to `not`, `empty`, `fail`, `b64enc`, and `sha256sum` keep their
+/// exact branches instead of exhausting scalar dispatch and disabling `fail` or tainting `tpl`.
+#[test]
+fn large_choice_not_fail_and_encoded_preserve_choices_for_tpl() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let template = indoc::indoc! {r#"
+        {{- define "big.getVal" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- if not $cur -}}
+            {{- printf "missing %s" $.key | fail -}}
+          {{- end -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- define "big.manage" -}}
+        {{- $k := "global.app.secret" -}}
+        {{- if .Values.b0 -}}{{- $k = "auth.password" -}}{{- end -}}
+        {{- if .Values.b1 -}}{{- $k = "global.app.secret" -}}{{- end -}}
+        {{- if .Values.b2 -}}{{- $k = "auth.password" -}}{{- end -}}
+        {{- if .Values.b3 -}}{{- $k = "global.app.secret" -}}{{- end -}}
+        {{- if .Values.b4 -}}{{- $k = "auth.password" -}}{{- end -}}
+        {{- if .Values.b5 -}}{{- $k = "global.app.secret" -}}{{- end -}}
+        {{- if .Values.b6 -}}{{- $k = "auth.password" -}}{{- end -}}
+        {{- $v := include "big.getVal" (dict "key" $k "ctx" .) -}}
+        {{- $pw := "" -}}
+        {{- if $v -}}
+          {{- $pw = tpl ($v | toString) . -}}
+        {{- end -}}
+        {{- if not $pw -}}
+          {{- $pw = randAlphaNum 8 -}}
+        {{- end -}}
+        {{- $_ := $pw | sha256sum -}}
+        {{- $_ := $pw | b64enc -}}
+        {{- printf "%s" $pw -}}
+        {{- end -}}
+        {{- if .Values.acl -}}
+        {{- $p1 := include "big.manage" . -}}
+        {{- $_ := set .Values.global.app "secret" $p1 -}}
+        {{- end -}}
+        {{- $_ := include "big.manage" . -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad" }}{{- end -}}
+    "#};
+    let change = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let base = |acl, auth_pw, global_pw| {
+        json!({
+            "acl": acl,
+            "b0": false,
+            "b1": false,
+            "b2": false,
+            "b3": false,
+            "b4": false,
+            "b5": false,
+            "b6": false,
+            "global": {"app": {"secret": global_pw}},
+            "auth": {"password": auth_pw},
+            "flag": "bad",
+        })
+    };
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(template),
+        &[
+            (base(false, "", ""), true),
+            (base(false, "plain", ""), true),
+            (base(true, "plain", ""), true),
+            (base(true, "", "plain"), true),
+            (base(false, "", change), false),
+            (base(true, "", change), false),
+        ],
+    )
+}
+
+/// Repeated guarded `set` writes of a captured password helper keep each branch's exact choice
+/// even when text projection exceeds the join simplification budget, so a later `tpl` still
+/// proves the provided-password branch read-only.
+#[test]
+fn repeated_guarded_set_of_captured_helper_keeps_branch_clean_for_tpl() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let template = indoc::indoc! {r#"
+        {{- define "rep.getVal" -}}
+        {{- $parts := splitList "." .key -}}
+        {{- $cur := .ctx.Values -}}
+        {{- range $parts -}}
+          {{- if not $cur -}}{{- fail "missing" -}}{{- end -}}
+          {{- $cur = index $cur . -}}
+        {{- end -}}
+        {{- printf "%v" (default "" $cur) -}}
+        {{- end -}}
+        {{- define "rep.pick" -}}
+        {{- $k := "global.app.secret" -}}
+        {{- range (list "auth.password" "global.app.secret") -}}
+          {{- $v := include "rep.getVal" (dict "key" . "ctx" $.ctx) -}}
+          {{- if $v -}}{{- $k = . -}}{{- end -}}
+        {{- end -}}
+        {{- printf "%s" $k -}}
+        {{- end -}}
+        {{- define "rep.pw" -}}
+        {{- $pw := "" -}}
+        {{- $k := include "rep.pick" (dict "ctx" .) -}}
+        {{- $v := include "rep.getVal" (dict "key" $k "ctx" .) -}}
+        {{- $sec := (lookup "v1" "Secret" "default" "s").data -}}
+        {{- if $sec -}}{{- $pw = index $sec "pw" | b64dec -}}{{- end -}}
+        {{- if $v -}}{{- $pw = tpl ($v | toString) . -}}{{- end -}}
+        {{- if not $pw -}}{{- $pw = randAlphaNum 8 -}}{{- end -}}
+        {{- printf "%s" $pw -}}
+        {{- end -}}
+        {{- if and (eq .Values.arch "replication") .Values.sentinel -}}
+        {{- $_ := set .Values.global.app "secret" (include "rep.pw" .) -}}
+        {{- end -}}
+        {{- if and (eq .Values.arch "replication") (not .Values.sentinel) -}}
+        {{- $_ := set .Values.global.app "secret" (include "rep.pw" .) -}}
+        {{- end -}}
+        {{- if .Values.master -}}
+        {{- $_ := set .Values.global.app "secret" (include "rep.pw" .) -}}
+        {{- end -}}
+        {{- $_ := include "rep.pw" . -}}
+        {{- if eq .Values.flag "bad" -}}{{ fail "bad" }}{{- end -}}
+    "#};
+    let change = r#"{{ $_ := set .Values "flag" "ok" }}"#;
+    let base = |arch, master, auth_pw, global_pw| {
+        json!({
+            "arch": arch,
+            "sentinel": false,
+            "master": master,
+            "global": {"app": {"secret": global_pw}},
+            "auth": {"password": auth_pw},
+            "flag": "bad",
+        })
+    };
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(template),
+        &[
+            (base("standalone", true, "weblate", ""), true),
+            (base("standalone", false, "", ""), true),
+            (base("standalone", true, "", "plain"), true),
+            (base("standalone", true, "", ""), false),
+            (base("standalone", true, change, ""), false),
+            (base("standalone", false, "", change), false),
+        ],
+    )
+}

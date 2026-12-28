@@ -1488,7 +1488,7 @@ fn bare_cr_and_explicit_block_scalar_are_not_preserved_by_untemplated_serializer
 #[test]
 fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
     use crate::value::text::TextTerm;
-    use crate::value::{Datum, Field, Leaf, Remainder, ValueNode};
+    use crate::value::{Field, Remainder};
 
     let mut state = State::new(Value::nil());
     let map = state.heap.map(Remainder::Closed);
@@ -1513,14 +1513,7 @@ fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
         },
         BTreeSet::new(),
     );
-    let ValueNode::Leaf(Leaf {
-        datum: Datum::Text(text),
-        origin: _,
-    }) = printed.node.as_ref()
-    else {
-        eyre::bail!("missing print");
-    };
-    let projected = text.projected(&printed, &|_| None);
+    let projected = printed.restricted(&|_| None);
     sim_assert_eq!(have: state.heap.freeze(&projected).alternatives().len(), want: 128);
     let inputs = state.heap.arena.input_objects.borrow();
     let work = |value: &Value| {

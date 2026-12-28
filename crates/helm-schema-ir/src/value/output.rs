@@ -363,6 +363,32 @@ impl TextBuffer {
         super::text::capture(self, true)
     }
 
+    /// Literal anchors bound the trim even when later substitutions change length.
+    pub(super) fn trimmed(&self, remaining: &mut usize) -> Option<std::rc::Rc<Self>> {
+        *remaining = remaining.checked_sub(self.parts.len())?;
+        let mut nodes = self.parts.iter();
+        let first = nodes.next()?;
+        let last = nodes.next_back()?;
+        let (TextPart::Bytes(start), TextPart::Bytes(end)) = (first.content(), last.content())
+        else {
+            return None;
+        };
+        let start = start.trim_start();
+        let end = end.trim_end();
+        if start.is_empty() || end.is_empty() || start.starts_with('<') || end.ends_with('>') {
+            return None;
+        }
+        let edge = |node: &OutputNode, text: &str| OutputNode {
+            part: TextPart::Bytes(text.to_owned()),
+            occurrences: node.occurrences.clone(),
+        };
+        let parts = std::iter::once(edge(first, start))
+            .chain(nodes.cloned())
+            .chain(std::iter::once(edge(last, end)))
+            .collect::<TextParts>();
+        Some(std::rc::Rc::new(Self::immutable_text(parts)))
+    }
+
     /// Rewrites observation program identifiers according to `programs` so repeated replays inside
     /// one file keep distinct site identities.
     pub(super) fn remap_programs(&self, programs: &AHashMap<u64, u64>) -> Self {

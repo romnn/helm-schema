@@ -613,7 +613,10 @@ impl State {
         }
     }
 
-    fn path_implies_action_free(&self, action_free: &helm_schema_core::Predicate) -> bool {
+    pub(super) fn path_implies_action_free(
+        &self,
+        action_free: &helm_schema_core::Predicate,
+    ) -> bool {
         if action_free.node_work(512).is_none() {
             return false;
         }
@@ -897,48 +900,6 @@ impl State {
     }
 }
 
-pub(super) const MAX_JOIN_LEAVES: usize = 128;
-
-pub(super) fn value_join_fits(yes: &Value, no: &Value) -> bool {
-    value_join_fits_with_budget(yes, no, &mut super::work::WorkBudget::new(usize::MAX))
-}
-
-pub(super) fn value_join_fits_with_budget(
-    yes: &Value,
-    no: &Value,
-    budget: &mut super::work::WorkBudget,
-) -> bool {
-    if Rc::ptr_eq(&yes.node, &no.node) {
-        return true;
-    }
-    let mut pending = vec![yes, no];
-    let mut leaves = 0;
-    while let Some(value) = pending.pop() {
-        if !budget.charge(4) {
-            return false;
-        }
-        match value.node.as_ref() {
-            super::ValueNode::Leaf(super::Leaf {
-                datum: _,
-                origin: _,
-            }) => {
-                leaves += 1;
-                if leaves > MAX_JOIN_LEAVES {
-                    return false;
-                }
-            }
-            super::ValueNode::Select {
-                decision: _,
-                yes,
-                no,
-            } => {
-                pending.push(yes);
-                pending.push(no);
-            }
-        }
-    }
-    true
-}
 pub(super) fn join_frame_value(
     decision: Rc<FrozenTest>,
     yes: &Value,
@@ -950,7 +911,7 @@ pub(super) fn join_frame_value(
     if Rc::ptr_eq(&yes.node, &no.node) {
         return yes.clone();
     }
-    if value_join_fits(yes, no) {
+    if super::heap_select::value_join_fits(yes, no) {
         return Value::select(decision, yes.clone(), no.clone());
     }
     let mut inputs = yes_heap.freeze(yes).inputs();

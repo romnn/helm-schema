@@ -162,6 +162,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
     }
     match function {
         "semverCompare" => Ok(transfer_semver_compare(input, state)),
+        "regexFind" | "mustRegexFind" => Ok(transfer_find(input, state)),
         "contains" => Ok(transfer_contains(input, state)),
         "regexMatch" | "mustRegexMatch" | "hasPrefix" | "hasSuffix" => {
             Ok(transfer_string_match(input, state))
@@ -435,6 +436,14 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
         }
     }
     Ok(value)
+}
+
+fn transfer_find(input: TransferInput<'_>, state: &State) -> Value {
+    // A match in empty text is empty too. Test the text after conversion,
+    // since zero and false both print nonempty text.
+    let part = Value::scalar(super::ScalarType::String, None)
+        .with_influences(input.influences, lost!(flat StringMatch));
+    Value::select(state.test(&input.last), part, Value::string(""))
 }
 
 fn transfer_sequence(input: TransferInput<'_>) -> Value {
@@ -2186,13 +2195,19 @@ fn transfer_serialize(
     } = input;
 
     if matches!(function, "toYaml" | "toYamlPretty") {
-        return Ok(Value::frozen_text(
-            super::text::TextTerm::Yaml {
-                value: state.heap.freeze(&first),
-                pretty: function == "toYamlPretty",
-            },
-            influences.clone(),
-        ));
+        // A serializer has one operand. Keep its choices in the value graph so every
+        // reader sees the same frozen operand on a given arm without forking execution.
+        return Ok(first.map_choices(|leaf| {
+            let value = state.heap.freeze(leaf);
+            let inputs = value.inputs();
+            Value::frozen_text(
+                TextTerm::Yaml {
+                    value,
+                    pretty: function == "toYamlPretty",
+                },
+                inputs,
+            )
+        }));
     }
     let frozen = state.heap.freeze(&first);
     let guard = state.heap.arena.path_guard(&state.active);
@@ -3913,19 +3928,39 @@ fn transfer_trim(
     influences: BTreeSet<helm_schema_core::ValuesPath>,
     state: &State,
 ) -> Value {
-    if matches!(
-        last.node.as_ref(),
-        ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        }
-    ) {
-        if let Some(folded) =
+    if matches!(last.node.as_ref(), ValueNode::Select { .. })
+        && let Some(folded) =
             apply_string_edit_to_constants(last, &|text| Some(text.trim().to_owned()), &mut 64)
-        {
-            return folded.with_influences(influences, lost!(flat TextEdit));
-        }
+    {
+        return folded.with_influences(influences, lost!(flat TextEdit));
+    }
+    // Trim consumes the indentation of the first nonempty line. Keep the
+    // order of both edits and expose the same choice to every later reader.
+    if let ValueNode::Leaf(Leaf {
+        datum: Datum::Text(text),
+        ..
+    }) = last.node.as_ref()
+        && let TextTerm::Indent {
+            value,
+            width,
+            newline,
+        } = text.term()
+        && matches!(value.value.node.as_ref(), ValueNode::Select { .. })
+        && let Some(trimmed) = map_select_value(&value.value, &mut 7, &mut |leaf| {
+            let line = Value::frozen_text(
+                TextTerm::Indent {
+                    value: super::FrozenValue::at(Rc::clone(&value.heap), leaf.clone()),
+                    width: *width,
+                    newline: *newline,
+                },
+                leaf.inputs(),
+            );
+            apply_trim_leaf(&line, state).0
+        })
+    {
+        return trimmed;
+    }
+    if matches!(last.node.as_ref(), ValueNode::Select { .. }) {
         let mut simplified = false;
         let mapped = map_select_value(last, &mut 7, &mut |leaf| {
             let (value, hit) = apply_trim_leaf(leaf, state);
@@ -3960,7 +3995,14 @@ fn apply_trim_leaf(leaf: &Value, state: &State) -> (Value, bool) {
         );
     }
     let domain = transform_leaf_string_domain(leaf, helm_schema_core::AsciiStringTransform::Trim);
-    let simplified = domain.is_some();
+    let simplified = domain.is_some()
+        || matches!(
+            leaf.node.as_ref(),
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Text(_),
+                ..
+            })
+        );
     (
         Value::scalar(super::ScalarType::String, domain)
             .with_influences(leaf.inputs(), lost!(flat TextEdit))
@@ -4105,10 +4147,10 @@ pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &St
             matches!(from.value.constant(), Some(GuardValue::String(_)))
                 && matches!(to.value.constant(), Some(GuardValue::String(_)))
         }
-        ("base" | "dir" | "upper" | "lower" | "trim" | "toString", [_]) => {
-            let _ = state;
-            true
-        }
+        (
+            "base" | "dir" | "upper" | "lower" | "trim" | "toString" | "toYaml" | "toYamlPretty",
+            [_],
+        ) => true,
         ("print" | "println", args) => {
             // `TextBuffer::emit` resolves `Nil` as `"<no value>"`, whereas Go
             // `fmt.Sprint`/`fmt.Sprintln` formats `nil` as `"<nil>"`. Only preserve `Select`
@@ -4141,6 +4183,10 @@ pub(super) fn preserves_selected_text(invocation: &super::Invocation, state: &St
         ("join", [separator, _]) => {
             matches!(separator.value.constant(), Some(GuardValue::String(_)))
         }
+        (_, [_]) => matches!(
+            invocation.callee.semantics().behavior,
+            crate::function_semantics::OutputBehavior::Encoded(_)
+        ),
         _ => false,
     }
 }

@@ -9,7 +9,9 @@ use super::read_only_defaults::ReadOnlyDefaults;
 use super::relationship::{HeapHandle, TextFormat, TextTransform, ValueOperation};
 use super::scalar_value::{ScalarContent, TruthCondition};
 use super::string_contents::{ReadOnlyContents, StringContents};
-use super::text::TextTerm;
+use super::text::{
+    REMOVED_MARKER, TextTerm, captured_text, ends_with_marker_prefix, starts_with_marker_suffix,
+};
 use super::text_prefix::Prefix;
 use super::{Coverage, Datum, FrozenValue, Leaf, State, TextBuffer, TextPart, Value, ValueNode};
 
@@ -200,6 +202,22 @@ fn condition_test(condition: &TruthCondition, state: &State) -> Rc<super::Frozen
     state.heap.arena.decision(when_true, when_false, coverage)
 }
 
+/// An opener or `<no value>` can cross a piece boundary. Check the assembled
+/// text before skipping the program reader and its choices from chart defaults.
+pub(super) fn renders_verbatim(value: &Value, state: &State) -> bool {
+    let source = state.heap.freeze(value);
+    let inputs = state.heap.arena.input_objects.borrow();
+    let memo = &state.heap.arena.predicate_memo;
+    let mut query = Query::new(&inputs, memo, 4 * super::output::OUTPUT_EVENT_LIMIT, false);
+    let plain = query.string(&source, 0).opener.when_false_with_memo(memo);
+    (plain == Predicate::True || state.path_implies_action_free(&plain))
+        && source.go_type() == super::kinds::GoType::String
+        && query
+            .scalar_check(ScalarTextCheck::Marker, &source, 0, false)
+            .when_false_with_memo(memo)
+            == Predicate::True
+}
+
 pub(super) fn action_free(
     value: &FrozenValue,
     inputs: &std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
@@ -351,7 +369,7 @@ impl ScalarTextCheck {
 
     fn literal_has_hazard(self, text: &str) -> bool {
         match self {
-            Self::Marker => text.contains(HELM_MARKER_PATTERN),
+            Self::Marker => text.contains(REMOVED_MARKER),
             Self::Contained => !ValuePattern::is_contained_string(text),
             Self::DecodedScalar { allow_bang } => {
                 text.contains('\n')
@@ -429,9 +447,9 @@ type UnchangedPathMemo = ahash::AHashMap<
     (Rc<super::HeapVersion>, bool),
 >;
 
-type BufferShapeMemo = ahash::AHashMap<(*const TextBuffer, bool), (Rc<TextBuffer>, TextShape)>;
+type BufferShapeMemo = ahash::AHashMap<*const TextBuffer, (Rc<TextBuffer>, TextShape)>;
 type RepeatShapeMemo =
-    ahash::AHashMap<(*const super::RepeatedOutput, bool), (Rc<super::RepeatedOutput>, TextShape)>;
+    ahash::AHashMap<*const super::RepeatedOutput, (Rc<super::RepeatedOutput>, TextShape)>;
 type YamlBufferMemo = ahash::AHashMap<*const TextBuffer, (Rc<TextBuffer>, TruthCondition)>;
 type YamlRepeatMemo =
     ahash::AHashMap<*const super::RepeatedOutput, (Rc<super::RepeatedOutput>, TruthCondition)>;
@@ -440,7 +458,7 @@ type ScalarCheckMemo = ahash::AHashMap<
         *const ValueNode,
         *const super::HeapVersion,
         ScalarTextCheck,
-        bool,
+        Option<bool>,
     ),
     (Rc<ValueNode>, Rc<super::HeapVersion>, TruthCondition),
 >;
@@ -890,7 +908,7 @@ impl<'a> Query<'a> {
             return TextShape::unknown();
         };
         if let Some(derivation) = &origin.derivation
-            && let Some(shape) = self.derived_string(derivation, datum, heap, depth)
+            && let Some(shape) = self.derived_string(derivation, datum, frozen, heap, depth)
         {
             return if self.prefix_only {
                 shape
@@ -981,6 +999,7 @@ impl<'a> Query<'a> {
         &mut self,
         derivation: &super::relationship::Derivation,
         datum: &Datum,
+        frozen: &FrozenValue,
         live_heap: &Rc<super::HeapVersion>,
         depth: usize,
     ) -> Option<TextShape> {
@@ -1046,6 +1065,22 @@ impl<'a> Query<'a> {
             ValueOperation::Member(key) if key.is_empty() => {
                 return Some(self.empty_key_member_shape(&derivation.source));
             }
+            ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            } => {
+                if self.prefix_only {
+                    return Some(TextShape::unknown());
+                }
+                return Some(TextShape::opening(self.contents_with_mode(
+                    frozen,
+                    ContentsMode::ACTION,
+                    depth + 1,
+                    &mut BTreeSet::new(),
+                )));
+            }
             ValueOperation::Copy
             | ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
@@ -1062,12 +1097,6 @@ impl<'a> Query<'a> {
             | ValueOperation::Pick(_)
             | ValueOperation::SequenceParts(_)
             | ValueOperation::MergedParts { post_heap: _ }
-            | ValueOperation::JoinedParts {
-                join_id: _,
-                unknown_writes: _,
-                input_path: _,
-                layers: _,
-            }
             | ValueOperation::Summarized(_) => {}
         }
         None
@@ -1252,8 +1281,8 @@ impl<'a> Query<'a> {
             }
             super::kinds::GoType::String => {}
             super::kinds::GoType::Unknown => {
-                if self.original_input(source)
-                    && let Some(path) = source.identity()
+                if let Some(path) = source.identity()
+                    && (self.original_input(source) || is_direct_input_leaf(source, path))
                 {
                     shape.starts = TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
                         path: path.clone(),
@@ -1521,15 +1550,13 @@ impl<'a> Query<'a> {
                 strip_marker,
             } => {
                 if !self.prefix_only
-                    && let Some(text) = graph.exact_text()
+                    && let Some(text) = captured_text(graph, *strip_marker)
                 {
-                    return self.literal(&if *strip_marker {
-                        text.replace("<no value>", "")
-                    } else {
-                        text
-                    });
+                    return self.literal(&text);
                 }
-                let mut shape = self.buffer_rc(graph, depth + 1, *strip_marker);
+                // Only the assembled output is edited. In a partial spelling,
+                // removing a marker preserves any existing opener and any brace.
+                let mut shape = self.buffer_rc(graph, depth + 1);
                 if self.prefix_only {
                     if *strip_marker {
                         shape.prefix = shape.prefix.map(Prefix::strip_marker);
@@ -1571,18 +1598,6 @@ impl<'a> Query<'a> {
                 || shape.ends.predicate().is_none())
         {
             let source_shape = self.strictly(|query| query.string(source, depth + 1));
-            if shape.empty.predicate().is_none() {
-                // An empty program renders empty text in every context.
-                let source_empty = source_shape.empty.when_true();
-                if source_empty != Predicate::False {
-                    shape.empty = TruthCondition::from_subsets_with_memo(
-                        Predicate::Or(vec![shape.empty.when_true(), source_empty]),
-                        shape.empty.when_false_with_memo(self.memo),
-                        false,
-                        self.memo,
-                    );
-                }
-            }
             // Helm's `tpl` strips literal `<no value>` from its rendered output
             // (`pkg/engine/engine.go:191-192`), so an action-free source renders verbatim only
             // when it is also marker-free (or has no `{` at all, so deletion cannot form `{{`).
@@ -1590,6 +1605,27 @@ impl<'a> Query<'a> {
             let source_no_marker = self
                 .scalar_check(ScalarTextCheck::Marker, source, depth + 1, true)
                 .when_false_with_memo(self.memo);
+            if shape.empty.predicate().is_none() {
+                // An empty program renders empty text in every context.
+                // An action-free, marker-free nonempty program renders verbatim and stays nonempty.
+                let source_empty = source_shape.empty.when_true();
+                let source_nonempty = self.memo.normalize(Predicate::all(vec![
+                    source_no_opener.clone(),
+                    source_no_marker.clone(),
+                    source_shape.empty.when_false_with_memo(self.memo),
+                ]));
+                if source_empty != Predicate::False || source_nonempty != Predicate::False {
+                    shape.empty = TruthCondition::from_subsets_with_memo(
+                        Predicate::Or(vec![shape.empty.when_true(), source_empty]),
+                        Predicate::Or(vec![
+                            shape.empty.when_false_with_memo(self.memo),
+                            source_nonempty,
+                        ]),
+                        false,
+                        self.memo,
+                    );
+                }
+            }
             let source_no_brace = source_shape.brace.when_false_with_memo(self.memo);
             let source_verbatim_no_opener = self.memo.normalize(Predicate::Or(vec![
                 source_no_brace.clone(),
@@ -2241,22 +2277,22 @@ impl<'a> Query<'a> {
         shape
     }
 
-    fn buffer_rc(&mut self, graph: &Rc<TextBuffer>, depth: usize, strip_marker: bool) -> TextShape {
+    fn buffer_rc(&mut self, graph: &Rc<TextBuffer>, depth: usize) -> TextShape {
         if !self.prefix_only {
-            let key = (Rc::as_ptr(graph), strip_marker);
+            let key = Rc::as_ptr(graph);
             if let Some((_, cached)) = self.buffers.get(&key) {
                 return cached.clone();
             }
-            let shape = self.buffer(graph, depth, strip_marker);
+            let shape = self.buffer(graph, depth);
             if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
                 self.buffers.insert(key, (Rc::clone(graph), shape.clone()));
             }
             return shape;
         }
-        self.buffer(graph, depth, strip_marker)
+        self.buffer(graph, depth)
     }
 
-    fn buffer(&mut self, graph: &TextBuffer, depth: usize, strip_marker: bool) -> TextShape {
+    fn buffer(&mut self, graph: &TextBuffer, depth: usize) -> TextShape {
         if !self.prefix_only && !self.charge(depth) {
             return TextShape::unknown();
         }
@@ -2270,21 +2306,17 @@ impl<'a> Query<'a> {
                 return TextShape::unknown();
             }
             let next = match node.content() {
-                TextPart::Bytes(text) => self.literal(&if strip_marker && !self.prefix_only {
-                    text.replace("<no value>", "")
-                } else {
-                    text.clone()
-                }),
+                TextPart::Bytes(text) => self.literal(text),
                 TextPart::Frozen(value) => self.formatted(value, depth + 1),
                 TextPart::Select { decision, yes, no } => {
                     if self.prefix_only {
                         return self.concatenate(shape, TextShape::unknown());
                     }
-                    let yes = self.buffer_rc(yes, depth + 1, strip_marker);
-                    let no = self.buffer_rc(no, depth + 1, strip_marker);
+                    let yes = self.buffer_rc(yes, depth + 1);
+                    let no = self.buffer_rc(no, depth + 1);
                     self.select(decision, yes, no)
                 }
-                TextPart::Repeat(repeat) => self.repeat_shape(repeat, depth + 1, strip_marker),
+                TextPart::Repeat(repeat) => self.repeat_shape(repeat, depth + 1),
                 TextPart::Unknown(_) => TextShape::unknown(),
             };
             shape = self.concatenate(shape, next);
@@ -2295,32 +2327,22 @@ impl<'a> Query<'a> {
         shape
     }
 
-    fn repeat_shape(
-        &mut self,
-        repeat: &Rc<super::RepeatedOutput>,
-        depth: usize,
-        strip_marker: bool,
-    ) -> TextShape {
+    fn repeat_shape(&mut self, repeat: &Rc<super::RepeatedOutput>, depth: usize) -> TextShape {
         if self.prefix_only {
             return TextShape::unknown();
         }
-        let key = (Rc::as_ptr(repeat), strip_marker);
+        let key = Rc::as_ptr(repeat);
         if let Some((_, cached)) = self.repeats.get(&key) {
             return cached.clone();
         }
-        let shape = self.repeat_shape_uncached(repeat, depth, strip_marker);
+        let shape = self.repeat_shape_uncached(repeat, depth);
         if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
             self.repeats.insert(key, (Rc::clone(repeat), shape.clone()));
         }
         shape
     }
 
-    fn repeat_shape_uncached(
-        &mut self,
-        repeat: &super::RepeatedOutput,
-        depth: usize,
-        strip_marker: bool,
-    ) -> TextShape {
+    fn repeat_shape_uncached(&mut self, repeat: &super::RepeatedOutput, depth: usize) -> TextShape {
         if repeat.bodies.is_empty() && repeat.breaks.is_empty() {
             return self.literal("");
         }
@@ -2329,14 +2351,14 @@ impl<'a> Query<'a> {
             if !self.charge(depth) {
                 return TextShape::unknown();
             }
-            body_shapes.push(self.buffer(body, depth + 1, strip_marker));
+            body_shapes.push(self.buffer(body, depth + 1));
         }
         let mut break_shapes = Vec::with_capacity(repeat.breaks.len());
         for br in &repeat.breaks {
             if !self.charge(depth) {
                 return TextShape::unknown();
             }
-            break_shapes.push(self.buffer(br, depth + 1, strip_marker));
+            break_shapes.push(self.buffer(br, depth + 1));
         }
         let body_ends = self.any(body_shapes.iter().map(|s| s.ends.clone()));
         let any_starts = self.any(
@@ -2531,7 +2553,7 @@ impl<'a> Query<'a> {
                 graph,
                 strip_marker: false,
             } => {
-                let opener = self.strictly(|query| query.buffer(graph, depth + 1, false).opener);
+                let opener = self.strictly(|query| query.buffer(graph, depth + 1).opener);
                 let escape = self.yaml_escape_buffer(graph, depth + 1);
                 self.only_false(&self.any([opener, escape]))
             }
@@ -2735,14 +2757,9 @@ impl<'a> Query<'a> {
             return TruthCondition::Unknown;
         }
         if let PayloadContainment::Decoded(decoder) = mode
-            && let Some(text) = graph.exact_text()
+            && let Some(text) = captured_text(graph, strip_marker)
         {
-            let rendered = if strip_marker {
-                text.replace(HELM_MARKER_PATTERN, "")
-            } else {
-                text
-            };
-            return decoded_literal_contained(decoder, &rendered);
+            return decoded_literal_contained(decoder, &text);
         }
         let allow_json_ws = matches!(
             mode,
@@ -2797,7 +2814,7 @@ impl<'a> Query<'a> {
             Rc::as_ptr(&frozen.value.node),
             Rc::as_ptr(&frozen.heap),
             check,
-            strict_string,
+            Some(strict_string),
         );
         if let Some((_, _, cached)) = self.scalar_checks.get(&key) {
             return cached.clone();
@@ -2898,21 +2915,7 @@ impl<'a> Query<'a> {
                     && strict_string.is_none()
                     && check == ScalarTextCheck::Marker =>
             {
-                if self.original_input(&derivation.source)
-                    && let Some(path) = derivation.source.value.identity()
-                {
-                    let missing = Predicate::from(Guard::NotHasKey {
-                        path: path.clone(),
-                        key: String::new(),
-                    });
-                    return Some(TruthCondition::from_subsets_with_memo(
-                        Predicate::False,
-                        missing,
-                        false,
-                        self.memo,
-                    ));
-                }
-                Some(TruthCondition::Unknown)
+                Some(self.scalar_check_empty_key_member(&derivation.source))
             }
             operation @ (ValueOperation::Numeric(_)
             | ValueOperation::DecodedNumber
@@ -2945,6 +2948,19 @@ impl<'a> Query<'a> {
                     &mut BTreeSet::new(),
                 )
             }
+            ValueOperation::JoinedParts {
+                join_id: _,
+                unknown_writes: _,
+                input_path: _,
+                layers: _,
+            } if check == ScalarTextCheck::Contained && strict_string == Some(true) => {
+                Some(self.contents_with_mode(
+                    frozen,
+                    ContentsMode::Contained,
+                    depth + 1,
+                    &mut BTreeSet::new(),
+                ))
+            }
             ValueOperation::Trim | ValueOperation::Text(_) => self.scalar_check_text_transform(
                 check,
                 &derivation.operation,
@@ -2954,6 +2970,24 @@ impl<'a> Query<'a> {
             ),
             _ => None,
         }
+    }
+
+    fn scalar_check_empty_key_member(&mut self, source: &FrozenValue) -> TruthCondition {
+        if self.original_input(source)
+            && let Some(path) = source.value.identity()
+        {
+            let missing = Predicate::from(Guard::NotHasKey {
+                path: path.clone(),
+                key: String::new(),
+            });
+            return TruthCondition::from_subsets_with_memo(
+                Predicate::False,
+                missing,
+                false,
+                self.memo,
+            );
+        }
+        TruthCondition::Unknown
     }
 
     fn scalar_check_text_transform(
@@ -3176,6 +3210,35 @@ impl<'a> Query<'a> {
         frozen: &FrozenValue,
         depth: usize,
     ) -> TruthCondition {
+        let key = (
+            Rc::as_ptr(&frozen.value.node),
+            Rc::as_ptr(&frozen.heap),
+            check,
+            None,
+        );
+        if let Some((_, _, cached)) = self.scalar_checks.get(&key) {
+            return cached.clone();
+        }
+        let cond = self.scalar_check_formatted_uncached(check, frozen, depth);
+        if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
+            self.scalar_checks.insert(
+                key,
+                (
+                    Rc::clone(&frozen.value.node),
+                    Rc::clone(&frozen.heap),
+                    cond.clone(),
+                ),
+            );
+        }
+        cond
+    }
+
+    fn scalar_check_formatted_uncached(
+        &mut self,
+        check: ScalarTextCheck,
+        frozen: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
         if !self.charge(depth) {
             return TruthCondition::Unknown;
         }
@@ -3236,10 +3299,7 @@ impl<'a> Query<'a> {
         if value.operation_preimage().is_some() {
             return TruthCondition::Unknown;
         }
-        let concrete_float = check == ScalarTextCheck::Contained
-            && frozen.go_type() == super::kinds::GoType::Float64
-            && is_unmodified_scalar_input_leaf(frozen, path);
-        if concrete_float
+        if is_direct_input_leaf(frozen, path)
             || self.original_input(frozen)
             || self.original_path_or_member_unchanged(path, heap)
         {
@@ -3396,13 +3456,8 @@ impl<'a> Query<'a> {
         if let ScalarTextCheck::DecodedScalar { allow_bang } = check {
             return self.scalar_check_decoded_capture(check, graph, allow_bang, depth);
         }
-        if let Some(text) = graph.exact_text() {
-            let rendered = if strip_marker {
-                text.replace(HELM_MARKER_PATTERN, "")
-            } else {
-                text
-            };
-            return truth(check.literal_has_hazard(&rendered));
+        if let Some(text) = captured_text(graph, strip_marker) {
+            return truth(check.literal_has_hazard(&text));
         }
         let mut conds = Vec::new();
         let mut non_empty_parts = 0_usize;
@@ -3424,7 +3479,7 @@ impl<'a> Query<'a> {
                     {
                         return truth(true);
                     }
-                    if text.contains(HELM_MARKER_PATTERN) {
+                    if text.contains(REMOVED_MARKER) {
                         return if strip_marker {
                             TruthCondition::Unknown
                         } else {
@@ -3440,7 +3495,7 @@ impl<'a> Query<'a> {
                     }
                     bytes_since_dynamic_has_non_marker_byte |= text
                         .bytes()
-                        .any(|byte| !HELM_MARKER_PATTERN.as_bytes().contains(&byte));
+                        .any(|byte| !REMOVED_MARKER.as_bytes().contains(&byte));
                     bytes_ends_with_prefix = ends_with_marker_prefix(text);
                     prev_was_dynamic = false;
                 }
@@ -3546,7 +3601,7 @@ impl<'a> Query<'a> {
         }
         let unchanged = self.original_input(frozen)
             || self.original_path_or_member_unchanged(path, &frozen.heap);
-        let refined_scalar_leaf = is_unmodified_scalar_input_leaf(frozen, path);
+        let direct_input_leaf = is_direct_input_leaf(frozen, path);
         if matches!(check, ScalarTextCheck::DecodedScalar { .. }) && !unchanged {
             return TruthCondition::Unknown;
         }
@@ -3558,7 +3613,7 @@ impl<'a> Query<'a> {
                         .segments()
                         .any(helm_schema_core::Segment::is_each_member)
             } else {
-                unchanged || refined_scalar_leaf
+                unchanged || direct_input_leaf
             };
             if !allowed {
                 return TruthCondition::Unknown;
@@ -3566,7 +3621,7 @@ impl<'a> Query<'a> {
             if check == ScalarTextCheck::Marker {
                 return TruthCondition::Exact(Predicate::from(Guard::MatchesPattern {
                     path: path.clone(),
-                    pattern: HELM_MARKER_PATTERN.to_owned(),
+                    pattern: REMOVED_MARKER.to_owned(),
                     templated: false,
                 }));
             }
@@ -3597,7 +3652,7 @@ impl<'a> Query<'a> {
                 self.memo,
             );
         }
-        if unchanged {
+        if unchanged || direct_input_leaf {
             // Go `text/template` prints absent and `null` values as `<no value>`, and prints
             // slices/maps with space separators. Only booleans, numbers, and clean strings are
             // guaranteed safe.
@@ -4992,7 +5047,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
                 strict_flow_stable: false,
                 ..
             } => truth(key.contains('\\') || key.contains('!')),
-            ContentsMode::Marker => truth(key.contains(HELM_MARKER_PATTERN)),
+            ContentsMode::Marker => truth(key.contains(REMOVED_MARKER)),
             ContentsMode::Contained => truth(!ValuePattern::is_contained_key(key)),
         }
     }
@@ -5326,8 +5381,8 @@ impl ContentsFact<'_, '_, '_> {
     }
 
     /// Map-member writes (such as `merge` mutating a map in place) can never mutate a non-object
-    /// value (for same-path map writes) or a scalar value (for descendant map writes) read
-    /// directly from a concrete input path.
+    /// value (for same-path map writes) or a scalar value (for descendant or other-branch writes)
+    /// read directly from a concrete input path.
     fn examine_written_contained_identity(
         &self,
         frozen: &FrozenValue,
@@ -5336,8 +5391,12 @@ impl ContentsFact<'_, '_, '_> {
     ) -> Option<TruthCondition> {
         use super::heap_snapshot::InputWriteScope;
 
-        if self.mode != ContentsMode::Contained
-            || frozen.value.operation_preimage().is_some()
+        let check = match self.mode {
+            ContentsMode::Contained => ScalarTextCheck::Contained,
+            ContentsMode::Marker => ScalarTextCheck::Marker,
+            ContentsMode::Action { .. } | ContentsMode::YamlEscape { .. } => return None,
+        };
+        if frozen.value.operation_preimage().is_some()
             || path
                 .segments()
                 .any(helm_schema_core::Segment::is_each_member)
@@ -5351,28 +5410,41 @@ impl ContentsFact<'_, '_, '_> {
         {
             return None;
         }
-        let live_scope = self.live_heap.input_write_scope(path, excluded);
-        let frozen_scope = frozen.heap.input_write_scope(path, excluded);
-        let clean = match (live_scope, frozen_scope) {
-            (InputWriteScope::SameMapOnly, InputWriteScope::SameMapOnly) => Predicate::all(vec![
-                Predicate::from(Guard::TypeIs {
-                    path: path.clone(),
-                    schema_type: "object".to_owned(),
-                })
-                .negated(),
-                Predicate::Or(vec![
-                    Predicate::from(Guard::Absent { path: path.clone() }),
-                    Predicate::from(Guard::MatchesValue {
-                        path: path.clone(),
-                        pattern: ValuePattern::Contained.into(),
-                    }),
-                ]),
-            ]),
-            (
-                InputWriteScope::SameMapOnly | InputWriteScope::SameOrDescendantMapOnly,
-                InputWriteScope::SameMapOnly | InputWriteScope::SameOrDescendantMapOnly,
-            ) => scalar_input_clean_predicate(path, ScalarTextCheck::Contained, true),
-            _ => return None,
+        let clean = if self.mode == ContentsMode::Contained {
+            let live_scope = self.live_heap.input_write_scope(path, excluded);
+            let frozen_scope = frozen.heap.input_write_scope(path, excluded);
+            match (live_scope, frozen_scope) {
+                (InputWriteScope::SameMapOnly, InputWriteScope::SameMapOnly) => {
+                    Predicate::all(vec![
+                        Predicate::from(Guard::TypeIs {
+                            path: path.clone(),
+                            schema_type: "object".to_owned(),
+                        })
+                        .negated(),
+                        Predicate::Or(vec![
+                            Predicate::from(Guard::Absent { path: path.clone() }),
+                            Predicate::from(Guard::MatchesValue {
+                                path: path.clone(),
+                                pattern: ValuePattern::Contained.into(),
+                            }),
+                        ]),
+                    ])
+                }
+                (
+                    InputWriteScope::SameMapOnly | InputWriteScope::SameOrDescendantMapOnly,
+                    InputWriteScope::SameMapOnly | InputWriteScope::SameOrDescendantMapOnly,
+                ) => scalar_input_clean_predicate(path, check, true),
+                _ if is_direct_input_leaf(frozen, path)
+                    && !self.live_heap.store.has_unknown_write() =>
+                {
+                    scalar_input_clean_predicate(path, check, true)
+                }
+                _ => return None,
+            }
+        } else if is_direct_input_leaf(frozen, path) && !self.live_heap.store.has_unknown_write() {
+            scalar_input_clean_predicate(path, check, true)
+        } else {
+            return None;
         };
         Some(TruthCondition::from_subsets_with_memo(
             Predicate::False,
@@ -5728,10 +5800,12 @@ fn yaml_escape_free_unknown_input(path: &helm_schema_core::ValuesPath) -> Predic
     ])
 }
 
-fn is_unmodified_scalar_input_leaf(
-    frozen: &FrozenValue,
-    path: &helm_schema_core::ValuesPath,
-) -> bool {
+/// Whether `frozen` is a direct, unmodified leaf read from input `path`.
+///
+/// A concrete input leaf carries no prior write on this branch.
+/// Callers that require scalar-only or format-invariant predicates can safely rely on it even
+/// when another branch or key of the parent map was written.
+fn is_direct_input_leaf(frozen: &FrozenValue, path: &helm_schema_core::ValuesPath) -> bool {
     !path
         .segments()
         .any(helm_schema_core::Segment::is_each_member)
@@ -5740,13 +5814,9 @@ fn is_unmodified_scalar_input_leaf(
         && matches!(
             frozen.value.node.as_ref(),
             ValueNode::Leaf(Leaf {
-                datum: Datum::Scalar { .. }
-                    | Datum::Unknown(super::UnknownValue {
-                        types: super::TypeCoverage::Scalar(_),
-                        aliases: _,
-                    }),
-                origin: _,
-            })
+                datum: Datum::Scalar { .. } | Datum::Unknown(_),
+                origin,
+            }) if origin.identity.as_ref() == Some(path) && origin.lost.is_none()
         )
 }
 
@@ -5827,7 +5897,7 @@ fn scalar_string_clean_guard(
     match check {
         ScalarTextCheck::Marker => Predicate::from(Guard::MatchesPattern {
             path: path.clone(),
-            pattern: HELM_MARKER_PATTERN.to_owned(),
+            pattern: REMOVED_MARKER.to_owned(),
             templated: false,
         })
         .negated(),
@@ -6211,27 +6281,10 @@ pub(super) fn copy_value_unchanged(
 }
 
 const ACTION_OPENER_PATTERN: &str = r"\{\{";
-const HELM_MARKER_PATTERN: &str = "<no value>";
 const JSON_DECODE_UNSAFE_PATTERN: &str = r"\{\{|\\u007[bB]";
 const YAML_ESCAPE_PATTERN: &str = r"\\|!";
 const UNCONTAINED_STRING_PATTERN: &str =
     "<no value>|[\u{7f}-\u{9f}\u{2028}\u{2029}\u{fffe}\u{ffff}]|^\\n|^ [^\\n]*\\n";
-
-fn ends_with_marker_prefix(text: &str) -> bool {
-    (1..HELM_MARKER_PATTERN.len()).any(|len| {
-        HELM_MARKER_PATTERN
-            .get(..len)
-            .is_some_and(|prefix| text.ends_with(prefix))
-    })
-}
-
-fn starts_with_marker_suffix(text: &str) -> bool {
-    (1..HELM_MARKER_PATTERN.len()).any(|start| {
-        HELM_MARKER_PATTERN
-            .get(start..)
-            .is_some_and(|suffix| text.starts_with(suffix))
-    })
-}
 
 pub(super) fn is_action_free_member_input(
     predicate: &Predicate,
