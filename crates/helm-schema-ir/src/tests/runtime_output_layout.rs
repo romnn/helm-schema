@@ -1547,3 +1547,22 @@ fn one_printed_map_costs_one_read_across_its_projections() -> eyre::Result<()> {
     sim_assert_eq!(have: work(&projected), want: work(&printed));
     Ok(())
 }
+
+#[test]
+fn repeated_splice_bounds_share_their_normal_form() {
+    let memo = PredicateMemo::new();
+    let active = super::Bounds::exact(Predicate::truthy_path("active"));
+    let item = Predicate::truthy_path("list");
+    let list = super::Bounds {
+        must: Predicate::Or(vec![item.clone(), item]),
+        may: Predicate::True,
+    };
+    let expected = super::Bounds::any(vec![!active.clone(), list.clone()]);
+    let first = super::exposed_before(active.clone(), list.clone(), &memo);
+    let next = super::exposed_before(active, list, &memo);
+    sim_assert_eq!(have: &first.must, want: &expected.must.normalize_boolean());
+    sim_assert_eq!(have: &first.may, want: &expected.may.normalize_boolean());
+    assert_ne!(first.must, first.may);
+    assert!(first.must.ptr_eq(&next.must));
+    sim_assert_eq!(have: next.may, want: first.may);
+}

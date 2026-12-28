@@ -6188,6 +6188,9 @@ fn serialization_sites(
     memo: &PredicateMemo,
     is_manifest: bool,
 ) -> Vec<SerializationSite> {
+    // Only sibling lookups share these answers. Warming the analysis memo here
+    // changes how much work later bounded proofs consume.
+    let siblings = PredicateMemo::new();
     let mut result = Vec::new();
     for segment in owned.skeleton.segments.iter().filter(|segment| {
         segment.placeholder
@@ -6228,8 +6231,14 @@ fn serialization_sites(
             let following_dash =
                 indentless_mapping_continuation(owned, index, node, site, selections);
             let block_node = block_parent(owned, node).is_some();
-            let (hosts, first) =
-                sequence_hosts(owned, &result, (index, segment.range), terms, selections);
+            let (hosts, first) = sequence_hosts(
+                owned,
+                &result,
+                (index, segment.range),
+                terms,
+                selections,
+                &siblings,
+            );
             let Some(term) = terms.get(segment.piece) else {
                 continue;
             };
@@ -6446,6 +6455,7 @@ fn sequence_hosts(
     (index, slot): (usize, Span),
     terms: &[NodeRef],
     selections: &[SelectedSpan],
+    siblings: &PredicateMemo,
 ) -> (Vec<(NodeIx, Bounds)>, Bounds) {
     let nowhere = (Vec::new(), Bounds::decided(false));
     let Some((node, preceding)) = owned.nodes.get(index).zip(owned.nodes.get(..index)) else {
@@ -6494,7 +6504,7 @@ fn sequence_hosts(
         if column(pair.span.start) == Some(splice_column) {
             host.push(value_node.map_or(Bounds::decided(true), |(value, _)| !present(value)));
         }
-        let host = normalized(Bounds::any(host));
+        let host = normalized(Bounds::any(host), Predicate::normalize_boolean);
         if host.may != Predicate::False {
             hosts.push((
                 NodeIx(previous),
@@ -6507,7 +6517,7 @@ fn sequence_hosts(
             .ok()
             .and_then(|slot| slots.get(slot))
             .map_or(Bounds::decided(false), |slot| slot.list.clone());
-        let exposed = normalized(Bounds::any(vec![!active, list]));
+        let exposed = exposed_before(active, list, siblings);
         if exposed.may == Predicate::False {
             return (hosts, exposed);
         }
@@ -6516,10 +6526,14 @@ fn sequence_hosts(
     (hosts, skipped)
 }
 
-fn normalized(Bounds { must, may }: Bounds) -> Bounds {
+fn exposed_before(active: Bounds, list: Bounds, siblings: &PredicateMemo) -> Bounds {
+    normalized(Bounds::any(vec![!active, list]), |p| siblings.normalize(p))
+}
+
+fn normalized(Bounds { must, may }: Bounds, normalize: impl Fn(Predicate) -> Predicate) -> Bounds {
     Bounds {
-        must: must.normalize_boolean(),
-        may: may.normalize_boolean(),
+        must: normalize(must),
+        may: normalize(may),
     }
 }
 
@@ -7496,13 +7510,16 @@ fn finish_serialization_transfer(
             alone
         });
     }
-    site.list = normalized(Bounds::all(vec![
-        Bounds::any(vec![first, site.continued_list()]),
-        Bounds {
-            must: memo.normalize(Predicate::Or(lists)),
-            may: memo.normalize(Predicate::Or(other).negated()),
-        },
-    ]));
+    site.list = normalized(
+        Bounds::all(vec![
+            Bounds::any(vec![first, site.continued_list()]),
+            Bounds {
+                must: memo.normalize(Predicate::Or(lists)),
+                may: memo.normalize(Predicate::Or(other).negated()),
+            },
+        ]),
+        Predicate::normalize_boolean,
+    );
     if aligned && preserved.is_empty() {
         return None;
     }
