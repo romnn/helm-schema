@@ -1153,69 +1153,6 @@
             "path": "architecture",
             "type": "eq",
             "value": "replication"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternalEgress",
-            "type": "not"
-          },
-          {
-            "path": "architecture",
-            "type": "eq",
-            "value": "replication"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -1235,59 +1172,6 @@
           {
             "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "networkPolicy.allowExternal",
-            "type": "not"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -1303,51 +1187,6 @@
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ],
-        [
-          {
-            "path": "networkPolicy.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -3875,52 +3714,6 @@
             "path": "architecture",
             "type": "eq",
             "value": "replication"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -3940,52 +3733,6 @@
           {
             "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -4001,52 +3748,6 @@
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -4383,52 +4084,6 @@
             "path": "architecture",
             "type": "eq",
             "value": "replication"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -4448,52 +4103,6 @@
           {
             "path": "networkPolicy.allowExternal",
             "type": "not"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],
@@ -4509,52 +4118,6 @@
           {
             "path": "networkPolicy.enabled",
             "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "yaml_flow_stable",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "object",
-            "type": "type_is"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
           }
         ]
       ],

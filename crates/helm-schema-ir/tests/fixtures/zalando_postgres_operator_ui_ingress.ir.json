@@ -291,6 +291,34 @@
           {
             "path": "ingress.enabled",
             "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.hosts"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.hosts"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
           },
           {
             "path": "ingress.hosts",
@@ -301,21 +329,7 @@
       "kind": "Serialized",
       "path": [],
       "resource": null,
-      "source_expr": "ingress.hosts"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "ingress.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "ingress.hosts"
+      "source_expr": "ingress.hosts.*.host"
     },
     {
       "condition": [
@@ -330,10 +344,10 @@
           }
         ]
       ],
-      "kind": "WidenedDependency",
+      "kind": "WidenedRegion",
       "path": [],
       "resource": null,
-      "source_expr": "ingress.hosts"
+      "source_expr": "ingress.hosts.*.host"
     },
     {
       "condition": [
@@ -341,13 +355,61 @@
           {
             "path": "ingress.enabled",
             "type": "truthy"
+          },
+          {
+            "path": "ingress.hosts",
+            "type": "range"
           }
         ]
       ],
       "kind": "WidenedRegion",
       "path": [],
       "resource": null,
-      "source_expr": "ingress.hosts"
+      "source_expr": "ingress.hosts.*.paths"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.hosts",
+            "type": "range"
+          },
+          {
+            "path": "ingress.hosts.*.paths",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.hosts.*.paths.*"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.hosts",
+            "type": "range"
+          },
+          {
+            "path": "ingress.hosts.*.paths",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.hosts.*.paths.*"
     },
     {
       "condition": [
@@ -423,28 +485,6 @@
           {
             "path": "ingress.enabled",
             "type": "truthy"
-          },
-          {
-            "path": "ingress.tls",
-            "type": "truthy"
-          },
-          {
-            "path": "ingress.tls",
-            "type": "range"
-          }
-        ]
-      ],
-      "kind": "Serialized",
-      "path": [],
-      "resource": null,
-      "source_expr": "ingress.tls"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "ingress.enabled",
-            "type": "truthy"
           }
         ]
       ],
@@ -463,28 +503,6 @@
           {
             "path": "ingress.tls",
             "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "ingress.tls"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "ingress.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "ingress.tls",
-            "type": "truthy"
-          },
-          {
-            "path": "ingress.tls",
-            "type": "range"
           }
         ]
       ],
@@ -510,6 +528,143 @@
       "path": [],
       "resource": null,
       "source_expr": "ingress.tls"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.tls.*.hosts"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "range"
+          },
+          {
+            "path": "ingress.tls.*.hosts",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.tls.*.hosts.*"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "ingress.tls.*.hosts",
+                  "schema_type": "array",
+                  "type": "type_is"
+                }
+              ],
+              [
+                {
+                  "path": "ingress.tls.*.hosts",
+                  "schema_type": "object",
+                  "type": "type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "range"
+          },
+          {
+            "path": "ingress.tls.*.hosts",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.tls.*.hosts.*"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "Serialized",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.tls.*.secretName"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "ingress.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "truthy"
+          },
+          {
+            "path": "ingress.tls",
+            "type": "range"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "ingress.tls.*.secretName"
     },
     {
       "condition": [
@@ -625,6 +780,10 @@
           {
             "path": "ingress.hosts",
             "type": "range"
+          },
+          {
+            "path": "ingress.hosts.*.paths",
+            "type": "range"
           }
         ]
       ],
@@ -656,6 +815,10 @@
           },
           {
             "path": "ingress.hosts",
+            "type": "range"
+          },
+          {
+            "path": "ingress.hosts.*.paths",
             "type": "range"
           }
         ]

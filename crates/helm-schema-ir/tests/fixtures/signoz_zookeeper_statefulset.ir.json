@@ -973,16 +973,101 @@
         [
           {
             "alternatives": [
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "truthy"
-                }
-              ],
+              [],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -1180,7 +1265,224 @@
     },
     {
       "condition": [
-        []
+        [
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.quorum.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.client.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.client.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.quorum.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.quorum.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "BasePath",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
       ],
       "kind": "WidenedDependency",
       "path": [],
@@ -1956,6 +2258,119 @@
     },
     {
       "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "autoGenerated",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "WidenedDependency",
@@ -2249,6 +2664,119 @@
                 {
                   "path": "auth.quorum.enabled",
                   "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "client",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -3188,16 +3716,101 @@
         [
           {
             "alternatives": [
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "truthy"
-                }
-              ],
+              [],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -4274,16 +4887,101 @@
         [
           {
             "alternatives": [
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "truthy"
-                }
-              ],
+              [],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -4779,6 +5477,119 @@
     },
     {
       "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "enabled",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "WidenedDependency",
@@ -4924,6 +5735,119 @@
                 {
                   "path": "existingConfigmap",
                   "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "existingSecret",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -6929,16 +7853,101 @@
         [
           {
             "alternatives": [
-              [
-                {
-                  "path": "existingConfigmap",
-                  "type": "truthy"
-                }
-              ],
+              [],
               [
                 {
                   "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
                   "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -7448,6 +8457,119 @@
                 {
                   "path": "existingConfigmap",
                   "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "quorum",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
                 }
               ]
             ],
@@ -8588,12 +9710,249 @@
     },
     {
       "condition": [
+        [
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.quorum.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.client.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.client.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.quorum.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.quorum.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [],
+              [
+                {
+                  "path": "configuration",
+                  "type": "truthy"
+                },
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "tls.quorum.passwordsSecretName",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      },
+                      {
+                        "paths": [
+                          "configuration",
+                          "existingConfigmap"
+                        ],
+                        "type": "or"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "tls.quorum.enabled",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.client.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.client.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      },
+                      {
+                        "alternatives": [
+                          [
+                            {
+                              "path": "auth.quorum.existingSecret",
+                              "type": "truthy"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "configuration",
+                              "type": "truthy"
+                            },
+                            {
+                              "path": "existingConfigmap",
+                              "type": "not"
+                            }
+                          ],
+                          [
+                            {
+                              "path": "auth.quorum.enabled",
+                              "type": "not"
+                            }
+                          ]
+                        ],
+                        "type": "any_of"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
         []
       ],
       "kind": "WidenedDependency",
       "path": [],
       "resource": null,
       "source_expr": "tls",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.client.autoGenerated",
       "validity": "f3c10d4c22cd1462"
     },
     {
@@ -8663,6 +10022,140 @@
     },
     {
       "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.client.enabled",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.quorum.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.client.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.client.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.quorum.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.quorum.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.client.existingSecret",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.client.existingSecret",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
         [
           {
             "alternatives": [
@@ -8856,6 +10349,16 @@
       "path": [],
       "resource": null,
       "source_expr": "tls.client.passwordsSecretName",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.quorum.autoGenerated",
       "validity": "f3c10d4c22cd1462"
     },
     {
@@ -8951,6 +10454,140 @@
       "path": [],
       "resource": null,
       "source_expr": "tls.quorum.enabled",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.quorum.enabled",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        [
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "configuration",
+                  "type": "not"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "tls.quorum.passwordsSecretName",
+                  "type": "truthy"
+                }
+              ],
+              [
+                {
+                  "path": "existingConfigmap",
+                  "type": "not"
+                },
+                {
+                  "paths": [
+                    "configuration",
+                    "existingConfigmap"
+                  ],
+                  "type": "or"
+                }
+              ],
+              [
+                {
+                  "path": "tls.quorum.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.client.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.client.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                },
+                {
+                  "alternatives": [
+                    [
+                      {
+                        "path": "auth.quorum.existingSecret",
+                        "type": "truthy"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "configuration",
+                        "type": "truthy"
+                      },
+                      {
+                        "path": "existingConfigmap",
+                        "type": "not"
+                      }
+                    ],
+                    [
+                      {
+                        "path": "auth.quorum.enabled",
+                        "type": "not"
+                      }
+                    ]
+                  ],
+                  "type": "any_of"
+                }
+              ]
+            ],
+            "type": "any_of"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.quorum.existingSecret",
+      "validity": "f3c10d4c22cd1462"
+    },
+    {
+      "condition": [
+        []
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "tls.quorum.existingSecret",
       "validity": "f3c10d4c22cd1462"
     },
     {

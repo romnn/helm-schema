@@ -31,13 +31,28 @@
                     "anyOf": [
                       {
                         "items": {
+                          "additionalProperties": {},
                           "properties": {
+                            "host": {},
                             "paths": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
+                              "anyOf": [
+                                {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalProperties": {},
+                                  "type": "object"
+                                },
+                                {
+                                  "type": [
+                                    "boolean",
+                                    "integer",
+                                    "null",
+                                    "number",
+                                    "string"
+                                  ]
+                                }
                               ]
                             }
                           },
@@ -47,13 +62,28 @@
                       },
                       {
                         "additionalProperties": {
+                          "additionalProperties": {},
                           "properties": {
+                            "host": {},
                             "paths": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
+                              "anyOf": [
+                                {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalProperties": {},
+                                  "type": "object"
+                                },
+                                {
+                                  "type": [
+                                    "boolean",
+                                    "integer",
+                                    "null",
+                                    "number",
+                                    "string"
+                                  ]
+                                }
                               ]
                             }
                           },
@@ -84,12 +114,32 @@
                     "anyOf": [
                       {
                         "items": {
+                          "properties": {
+                            "paths": {
+                              "type": [
+                                "array",
+                                "integer",
+                                "null",
+                                "object"
+                              ]
+                            }
+                          },
                           "type": "object"
                         },
                         "type": "array"
                       },
                       {
                         "additionalProperties": {
+                          "properties": {
+                            "paths": {
+                              "type": [
+                                "array",
+                                "integer",
+                                "null",
+                                "object"
+                              ]
+                            }
+                          },
                           "type": "object"
                         },
                         "type": "object"
@@ -112,6 +162,118 @@
     },
     {
       "if": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "ingress": {
+                "additionalProperties": {},
+                "properties": {
+                  "hosts": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "additionalProperties": {},
+                          "properties": {
+                            "host": {},
+                            "paths": {
+                              "anyOf": [
+                                {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalProperties": {},
+                                  "type": "object"
+                                },
+                                {
+                                  "type": [
+                                    "boolean",
+                                    "integer",
+                                    "null",
+                                    "number",
+                                    "string"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "additionalProperties": {
+                          "additionalProperties": {},
+                          "properties": {
+                            "host": {},
+                            "paths": {
+                              "anyOf": [
+                                {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalProperties": {},
+                                  "type": "object"
+                                },
+                                {
+                                  "type": [
+                                    "boolean",
+                                    "integer",
+                                    "null",
+                                    "number",
+                                    "string"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "service": {
+                "type": "object"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/helm-condition-3"
       },
       "then": {
@@ -126,15 +288,30 @@
                     "anyOf": [
                       {
                         "items": {
+                          "additionalProperties": {},
                           "properties": {
                             "hosts": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
+                              "anyOf": [
+                                {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalProperties": {},
+                                  "type": "object"
+                                },
+                                {
+                                  "type": [
+                                    "boolean",
+                                    "integer",
+                                    "null",
+                                    "number",
+                                    "string"
+                                  ]
+                                }
                               ]
-                            }
+                            },
+                            "secretName": {}
                           },
                           "type": "object"
                         },
@@ -142,15 +319,30 @@
                       },
                       {
                         "additionalProperties": {
+                          "additionalProperties": {},
                           "properties": {
                             "hosts": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
+                              "anyOf": [
+                                {
+                                  "items": {},
+                                  "type": "array"
+                                },
+                                {
+                                  "additionalProperties": {},
+                                  "type": "object"
+                                },
+                                {
+                                  "type": [
+                                    "boolean",
+                                    "integer",
+                                    "null",
+                                    "number",
+                                    "string"
+                                  ]
+                                }
                               ]
-                            }
+                            },
+                            "secretName": {}
                           },
                           "type": "object"
                         },
@@ -179,12 +371,32 @@
                     "anyOf": [
                       {
                         "items": {
+                          "properties": {
+                            "hosts": {
+                              "type": [
+                                "array",
+                                "integer",
+                                "null",
+                                "object"
+                              ]
+                            }
+                          },
                           "type": "object"
                         },
                         "type": "array"
                       },
                       {
                         "additionalProperties": {
+                          "properties": {
+                            "hosts": {
+                              "type": [
+                                "array",
+                                "integer",
+                                "null",
+                                "object"
+                              ]
+                            }
+                          },
                           "type": "object"
                         },
                         "type": "object"
@@ -207,6 +419,129 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "properties": {
+              "ingress": {
+                "properties": {
+                  "enabled": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "ingress": {
+                "properties": {
+                  "tls": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "tls"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ingress"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "properties": {
+              "tls": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": {},
+                      "properties": {
+                        "hosts": {
+                          "anyOf": [
+                            {
+                              "items": {},
+                              "type": "array"
+                            },
+                            {
+                              "additionalProperties": {},
+                              "type": "object"
+                            },
+                            {
+                              "type": [
+                                "boolean",
+                                "integer",
+                                "null",
+                                "number",
+                                "string"
+                              ]
+                            }
+                          ]
+                        },
+                        "secretName": {}
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "additionalProperties": {},
+                      "properties": {
+                        "hosts": {
+                          "anyOf": [
+                            {
+                              "items": {},
+                              "type": "array"
+                            },
+                            {
+                              "additionalProperties": {},
+                              "type": "object"
+                            },
+                            {
+                              "type": [
+                                "boolean",
+                                "integer",
+                                "null",
+                                "number",
+                                "string"
+                              ]
+                            }
+                          ]
+                        },
+                        "secretName": {}
+                      },
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/helm-condition-5"
       },
       "then": {
@@ -214,35 +549,6 @@
         "properties": {
           "nameOverride": {
             "type": "string"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "ingress": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "ingress"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "service": {
-            "type": "object"
           }
         }
       }
