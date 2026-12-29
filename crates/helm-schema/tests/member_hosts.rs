@@ -2509,12 +2509,11 @@ fn expected_range_members(
     } else {
         json!({"type": "object"})
     };
-    let collection = json!({"anyOf": [
-        {"additionalProperties": member.clone(), "type": "object"},
-        {"items": member, "type": "array"},
-        {"type": "null"}
-    ]});
-    let body = json!({"additionalProperties": {}, "properties": {host: collection}});
+    // A loop with two variables refuses every count itself; the row of its members lets one below 1
+    // pass, because no round reads a member then.
+    let iterable = json!({"additionalProperties": {}, "properties": {
+        host: {"type": ["array", "null", "object"]}
+    }});
     let member_domain = json!({"additionalProperties": {}, "properties": {host: {
         "anyOf": [
             {"additionalProperties": member.clone(), "type": "object"},
@@ -2546,16 +2545,16 @@ fn expected_range_members(
             }),
         );
         json!([
-            {"if": {"$ref": constraint_ref}, "then": body},
-            {"if": {"$ref": constraint_ref}, "then": {"allOf": [
-                member_domain,
-                {"additionalProperties": {}, "properties": {host: {"type": ["array", "null", "object"]}}}
-            ]}}
+            {"if": {"$ref": constraint_ref}, "then": iterable},
+            {
+                "if": {"anyOf": [{"$ref": constraint_ref}, {"$ref": constraint_ref}]},
+                "then": member_domain
+            }
         ])
     } else if allows_nil {
-        json!([body])
+        json!([member_domain, iterable])
     } else {
-        json!([body, member_domain])
+        json!([iterable, member_domain])
     };
     object.insert("allOf".to_owned(), all_of);
     Ok(schema)
