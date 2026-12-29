@@ -8337,6 +8337,67 @@ fn trimmed_helper_keeps_the_serialized_arm_beside_raw_text() -> eyre::Result<()>
     )
 }
 
+/// A quoted field of a member is one closed text, or nothing where the member has none. Either way
+/// the fields behind the loop keep their place.
+#[test]
+fn the_field_after_a_loop_that_prints_quoted_fields() -> eyre::Result<()> {
+    for printed in [
+        "value: {{ .text | quote }}",
+        "value: {{ .text | squote }}",
+        r#"value: {{ .text | default "x" | quote }}"#,
+        "{{ if .text }}value: {{ .text | quote }}{{ end }}",
+    ] {
+        let template = formatdoc! {"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: x}}
+            spec:
+              containers:
+              - name: c
+                image: nginx
+                env:
+                {{{{- range .Values.env }}}}
+                - name: A
+                  {printed}
+                {{{{- end }}}}
+              terminationGracePeriodSeconds: {{{{ .Values.grace }}}}
+        "};
+        let mut cases = vec![
+            ("no member".to_owned(), json!({}), true),
+            (
+                "no member, wrong field".to_owned(),
+                json!({"grace": "later"}),
+                false,
+            ),
+        ];
+        for (label, env) in [
+            ("a text", json!([{"text": "a"}])),
+            ("no text", json!([{}])),
+            ("null", json!([{"text": null}, {"text": "a"}])),
+            (
+                "a number and a list",
+                json!([{"text": 5}, {"text": ["a: b"]}]),
+            ),
+            ("indicators", json!([{"text": "a: b"}, {"text": "\"x\" #"}])),
+            ("lines", json!([{"text": "a\nb: c"}, {"text": "---"}])),
+        ] {
+            cases.push((label.to_owned(), json!({"env": env}), true));
+            cases.push((
+                format!("{label}, wrong field"),
+                json!({"env": env, "grace": "later"}),
+                false,
+            ));
+        }
+        check_chart(
+            printed,
+            &[("pod.yaml", &template)],
+            &json!({"env": [], "grace": 5}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}
+
 #[test]
 fn trim_can_expose_an_opening_quote() -> eyre::Result<()> {
     let source = indoc! {r#"

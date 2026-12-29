@@ -4969,7 +4969,8 @@ fn process_quoted_scalar(
             states.remove(&end);
         }
     }
-    let preserved = token_preservation(&mut states, style, closed);
+    // What every member of a loop passes has to be seen before the loop forgets which one it read.
+    let preserved = memo.normalize(token_preservation(&mut states, style, closed));
     record_unpreserved_scalar(owned, node.span, terms, &active, &preserved, memo);
     close_quoted_boundary(
         (owned, selections, doc_bound_ranges, memo),
