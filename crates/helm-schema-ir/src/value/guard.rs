@@ -3895,7 +3895,7 @@ fn normalize_projection(
 }
 
 fn charged_projection(predicate: Predicate, remaining: &mut usize) -> Option<Predicate> {
-    let Some(size) = predicate.node_work(*remaining) else {
+    let Some(size) = predicate.dag_size(*remaining) else {
         *remaining = 0;
         tracing::debug!(reason = ?super::BoundReason::BudgetPredicate, "widen guard projection");
         return None;

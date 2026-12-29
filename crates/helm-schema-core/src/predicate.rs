@@ -1117,6 +1117,8 @@ impl Predicate {
     /// Estimates node work using cached syntax size or a bounded DAG walk.
     ///
     /// The cached count certifies small inputs without allocating a visited set.
+    /// It counts a shared node once per occurrence, so an allowance shared by several formulas
+    /// has to be charged with [`Self::dag_size`] instead.
     #[must_use]
     pub fn node_work(&self, limit: usize) -> Option<usize> {
         if self.syntax_size() <= limit {

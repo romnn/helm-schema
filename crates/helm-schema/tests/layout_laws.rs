@@ -9327,6 +9327,97 @@ fn a_map_written_on_one_branch_keeps_its_own_members() -> eyre::Result<()> {
     Ok(())
 }
 
+/// A pod prints the first context that a list of maps gives. An earlier file only tests one of
+/// them, which changes no value.
+#[test]
+fn a_test_in_another_file_keeps_the_checks_of_a_chosen_map() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "context" -}}
+        {{- $result := dict -}}
+        {{- range . -}}
+        {{- if and (hasKey . "contexts") (hasKey .contexts "pod") .contexts.pod -}}
+        {{- $result = .contexts.pod -}}
+        {{- break -}}
+        {{- end -}}
+        {{- if and (hasKey . "context") .context -}}
+        {{- $result = .context -}}
+        {{- break -}}
+        {{- end -}}
+        {{- end -}}
+        {{- if $result }}{{ toYaml $result }}{{ end -}}
+        {{- end -}}
+    "#};
+    let pod = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          securityContext: {{- include "context" (list .Values.own .Values) | nindent 4 }}
+          containers:
+            - name: c
+              image: nginx
+    "#};
+    let test = indoc! {"
+        {{- if .Values.context }}
+        # printed
+        {{- end }}
+    "};
+    let (wrong, right) = (json!({"runAsUser": "later"}), json!({"runAsUser": 5}));
+    let cases = [
+        ("defaults", json!({}), true),
+        ("own", json!({"own": {"context": right}}), true),
+        ("own as text", json!({"own": {"context": "later"}}), false),
+        ("own wrong", json!({"own": {"context": wrong}}), false),
+        (
+            "own unknown field",
+            json!({"own": {"context": {"runAsUsr": 5}}}),
+            false,
+        ),
+        (
+            "own pod wrong",
+            json!({"own": {"contexts": {"pod": wrong}}}),
+            false,
+        ),
+        (
+            "own wrong, its pod taken",
+            json!({"own": {"context": wrong, "contexts": {"pod": right}}}),
+            true,
+        ),
+        ("shared wrong", json!({"context": wrong}), false),
+        (
+            "shared wrong, own taken",
+            json!({"context": wrong, "own": {"context": right}}),
+            true,
+        ),
+        (
+            "shared pod wrong",
+            json!({"contexts": {"pod": wrong}}),
+            false,
+        ),
+        (
+            "shared wrong, its pod taken",
+            json!({"context": wrong, "contexts": {"pod": right}}),
+            true,
+        ),
+    ];
+    let defaults = json!({
+        "context": {},
+        "contexts": {"pod": {}},
+        "own": {"context": {}, "contexts": {"pod": {}}},
+    });
+    check_chart(
+        "a test in another file",
+        &[
+            ("_helpers.tpl", helpers),
+            ("pod.yaml", pod),
+            ("test.yaml", test),
+        ],
+        &defaults,
+        &cases,
+    )
+}
+
 /// Putting a map back into its own key changes no list inside it, so each item keeps its check.
 #[test]
 fn a_map_put_back_into_its_key_keeps_the_checks_of_its_items() -> eyre::Result<()> {

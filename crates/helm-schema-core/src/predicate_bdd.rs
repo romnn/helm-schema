@@ -165,7 +165,7 @@ impl PredicateMemo {
         allow_split: bool,
         alternatives: Alternatives,
     ) -> Option<Predicate> {
-        let Some(size) = predicate.node_work(*remaining) else {
+        let Some(size) = predicate.dag_size(*remaining) else {
             *remaining = 0;
             tracing::debug!("widen exhausted predicate traversal");
             return None;
@@ -181,7 +181,7 @@ impl PredicateMemo {
         }
         let shared = alternatives == Alternatives::Disjoint;
         if shared && let Some(cached) = self.normal_forms.borrow().get(&predicate).cloned() {
-            let Some(size) = cached.node_work(*remaining) else {
+            let Some(size) = cached.dag_size(*remaining) else {
                 *remaining = 0;
                 return None;
             };

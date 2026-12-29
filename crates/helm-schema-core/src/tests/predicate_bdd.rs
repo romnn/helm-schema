@@ -253,6 +253,25 @@ fn shared_predicate_dag_normalizes_without_unfolding_occurrences() -> eyre::Resu
     Ok(())
 }
 
+/// The unfolded formula fits the allowance too, and it would leave nothing of it.
+#[test]
+fn shared_predicate_nodes_consume_the_allowance_once() {
+    let leaf = guard(0);
+    let mut predicate = leaf.clone();
+    for level in 0..8 {
+        predicate = if level % 2 == 0 {
+            Predicate::And(vec![predicate.clone(), predicate])
+        } else {
+            Predicate::Or(vec![predicate.clone(), predicate])
+        };
+    }
+    let allowance = predicate.syntax_size();
+    assert!(allowance > 500);
+    let mut remaining = allowance;
+    sim_assert_eq!(have: PredicateMemo::new().normalize_bounded(predicate, &mut remaining), want: Some(leaf));
+    assert!(allowance - remaining < 100);
+}
+
 #[test]
 fn owned_compound_guard_payloads_consume_the_input_allowance() {
     let predicate = Predicate::Guard(Guard::AnyOf {
