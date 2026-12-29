@@ -5186,6 +5186,190 @@ fn a_quoted_print_stays_in_its_comment() -> eyre::Result<()> {
     )
 }
 
+/// Quoting prints nothing or one closed scalar, whatever a lookup returns, so the fields behind it
+/// keep their places.
+#[test]
+fn a_quoted_lookup_keeps_the_fields_behind_it() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+          annotations:
+            port: {{ quote (index .Values.ports .Values.entry).port }}
+        immutable: {{ .Values.flag }}
+    "};
+    let defaults = json!({
+        "ports": {"web": {"port": 80}, "metrics": {"port": "a\"\nb: ["}, "bare": {"port": null}},
+        "entry": "web",
+        "flag": false,
+    });
+    let mut cases = Vec::new();
+    for entry in ["web", "metrics", "bare", "unknown"] {
+        cases.push((entry.to_owned(), json!({"entry": entry}), true));
+        cases.push((
+            format!("{entry}, flag is a text"),
+            json!({"entry": entry, "flag": "later"}),
+            false,
+        ));
+    }
+    check_chart("lookup", &[("config.yaml", template)], &defaults, &cases)
+}
+
+/// `fromYaml | toYaml` sorts the fields of a text and spells them again. Each keeps its place, so it
+/// is checked like a field that is printed directly.
+#[test]
+fn a_map_decoded_and_printed_again_keeps_its_fields() -> eyre::Result<()> {
+    let defaults = json!({
+        "first": false,
+        "second": false,
+        "third": false,
+        "host": "",
+        "image": {"repository": "nginx", "tag": "1"},
+        "ports": {"web": {"port": 80}},
+        "resources": {},
+        "arg": "a",
+    });
+    let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+    for (name, values) in [
+        ("defaults", json!({})),
+        ("a host", json!({"host": "demo"})),
+        ("another port", json!({"ports": {"probe": {"port": 81}}})),
+        ("limits", json!({"resources": {"limits": {"cpu": 1}}})),
+        ("a comment behind a quote", json!({"arg": "a\" #"})),
+    ] {
+        cases.push((name.to_owned(), values.clone(), true));
+        cases.extend(wrong_types(&format!("{name}: "), &values));
+    }
+    cases.push((
+        "a text as port".to_owned(),
+        json!({"ports": {"web": {"port": "http"}}}),
+        false,
+    ));
+    let pod = indoc! {r#"
+        metadata:
+          labels: {app: demo}
+        spec:
+          hostPID: {{ .Values.first }}
+          {{- with .Values.host }}
+          hostname: {{ . }}
+          {{- end }}
+          containers:
+          - name: app
+            image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+            tty: {{ .Values.second }}
+            args:
+            - "{{ .Values.arg }}"
+            resources:
+              {{- toYaml .Values.resources | nindent WIDTH }}
+            ports:
+            {{- range $name, $port := .Values.ports }}
+            - name: {{ $name }}
+              containerPort: {{ $port.port }}
+            {{- end }}
+          hostNetwork: {{ .Values.third }}
+    "#};
+    for column in [0, 2, 4] {
+        let pod = pod
+            .replace("WIDTH", &(column + 6).to_string())
+            .lines()
+            .map(|line| format!("{:column$}{line}\n", ""))
+            .collect::<String>();
+        let template = formatdoc! {r#"
+            {{{{- define "pod" }}}}
+            {pod}{{{{- end }}}}
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata: {{name: demo}}
+            spec:
+              selector:
+                matchLabels: {{app: demo}}
+              template: {{{{ include "pod" . | fromYaml | toYaml | nindent 4 }}}}
+        "#};
+        check_chart(
+            &format!("column {column}"),
+            &[("deployment.yaml", &template)],
+            &defaults,
+            &cases,
+        )?;
+    }
+    Ok(())
+}
+
+/// Text that is no map decodes to `Error: …`, which a config map may hold. Then none of its fields
+/// is printed, not even one that stands before the mistake.
+#[test]
+fn a_decoded_text_with_a_mistake_prints_none_of_its_fields() -> eyre::Result<()> {
+    let defaults = json!({"text": "a", "data": "b", "flag": false});
+    let wrong_data = |text: &str| json!({"text": text, "data": true});
+    let cases = [
+        ("defaults", json!({}), true),
+        ("data is a flag", wrong_data("a"), false),
+        ("a comment behind the quote", wrong_data("a\" #"), false),
+        ("an open quote", wrong_data("a\"b"), true),
+        ("an escaped quote", wrong_data("a\\"), true),
+        ("only an open quote", json!({"text": "a\"b"}), true),
+        ("an open list", json!({"data": "["}), true),
+        (
+            "an open quote, and a wrong field outside",
+            json!({"text": "a\"b", "flag": "later"}),
+            false,
+        ),
+    ];
+    let quoted = r#"text: "{{ .Values.text }}""#;
+    let plain = "data: {{ .Values.data }}";
+    for (label, body) in [
+        ("behind it", format!("{quoted}\n{plain}")),
+        ("before it", format!("{plain}\n{quoted}")),
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- define "body" }}}}
+            {body}
+            {{{{- end }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data: {{{{- include "body" . | fromYaml | toYaml | nindent 2 }}}}
+            immutable: {{{{ .Values.flag }}}}
+        "#};
+        check_chart(label, &[("config.yaml", &template)], &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+/// A write between decoding and printing replaces what the text said.
+#[test]
+fn a_decoded_map_changed_before_it_is_printed_is_not_its_text() -> eyre::Result<()> {
+    let defaults = json!({"data": "b", "other": "c"});
+    for (write, other_is_replaced) in [
+        (r#"set $map "data" (dict "data" "x")"#, true),
+        (r#"set $map.data "data" "x""#, false),
+        (r#"unset $map.data "data""#, false),
+        (r#"set (get $map "data") "data" "x""#, false),
+    ] {
+        let cases = [
+            ("defaults", json!({}), true),
+            ("data is a flag", json!({"data": true}), true),
+            ("other is a flag", json!({"other": true}), other_is_replaced),
+        ];
+        let template = formatdoc! {r#"
+            {{{{- define "body" }}}}
+            data:
+              data: {{{{ .Values.data }}}}
+              other: {{{{ .Values.other }}}}
+            {{{{- end }}}}
+            {{{{- $map := include "body" . | fromYaml }}}}
+            {{{{- $_ := {write} }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            {{{{ toYaml $map }}}}
+        "#};
+        check_chart(write, &[("config.yaml", &template)], &defaults, &cases)?;
+    }
+    Ok(())
+}
+
 #[test]
 fn indented_collections_keep_the_following_field() -> eyre::Result<()> {
     let defaults = json!({"body":{"x":"abc"},"flag":false});

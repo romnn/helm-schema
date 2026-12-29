@@ -80,6 +80,9 @@ struct SelectedSpan {
     /// Document-suffix survival guard from an earlier nested serializer slot; guards later YAML
     /// placements without narrowing the template execution guard of later pieces.
     survival_suffix: bool,
+    /// Text that a template decoded and printed again. One token that cannot be read takes all of
+    /// it away, and Helm goes on without it.
+    decoded: bool,
 }
 
 impl SelectedSpan {
@@ -1220,12 +1223,26 @@ impl<'a> PlacedDocument<'a> {
         sequences
     }
 
+    /// Where `span` is read at its place: every token before it was, and so was the rest of a decoded
+    /// text that holds it.
     #[tracing::instrument(
         skip_all,
         level = "debug",
         target = "helm_schema_ir::value::placement_queries"
     )]
     fn prefix_guard(&self, span: Span) -> Predicate {
+        let texts = self
+            .document
+            .selections
+            .iter()
+            .filter(|selection| selection.decoded && selection.covers(span))
+            .map(|text| self.running_prefix(Span::new(text.range.end, text.range.end)));
+        texts.fold(self.running_prefix(span), |prefix, text| {
+            prefix::both(&prefix, &text)
+        })
+    }
+
+    fn running_prefix(&self, span: Span) -> Predicate {
         let mut consumed = 0;
         let mut guard = Predicate::True;
         for boundary in &self.document.boundaries {
@@ -1970,6 +1987,7 @@ fn seal_exit_placement(
                     local: false,
                     repeat: false,
                     survival_suffix: false,
+                    decoded: false,
                 }));
         }
     }
@@ -3882,15 +3900,19 @@ impl<'a> LexicalTransfers<'a> {
             _ => None,
         }
         .or_else(|| super::text::quote_nil_condition(value).map(Bounds::exact));
+        let Bounds { must, may } = nil.unwrap_or_else(Bounds::unknown);
         let mut result = States::new();
-        if let Some(Bounds { must, may }) = nil {
-            quoted::merge(&mut result, state, must, memo);
-            if matches!(
-                state,
-                LexicalState::PlainStart | LexicalState::FlowPlainStart
-            ) {
-                quoted::merge(&mut result, LexicalState::Closed, may.negated(), memo);
-            }
+        if state == LexicalState::PlainStart && must != may {
+            // It prints nothing or one closed scalar, and either stays on its line.
+            let undecided = Predicate::all(vec![may.clone(), must.negated()]);
+            quoted::merge(&mut result, LexicalState::Inline, undecided, memo);
+        }
+        quoted::merge(&mut result, state, must, memo);
+        if matches!(
+            state,
+            LexicalState::PlainStart | LexicalState::FlowPlainStart
+        ) {
+            quoted::merge(&mut result, LexicalState::Closed, may.negated(), memo);
         }
         result
     }
@@ -4786,6 +4808,8 @@ fn process_quoted_scalar(
     progress: (&mut usize, &mut QuotedState<'_>),
 ) {
     let (selections, doc_bound_ranges, memo, collect_scalar_failures) = context;
+    let collect_scalar_failures =
+        collect_scalar_failures && !in_decoded_text(selections, node.span);
     let (consumed, state) = progress;
     sync_repeat_scope(state, owned, selections, node.span, false);
     let closed = match style {
@@ -4841,14 +4865,16 @@ fn process_quoted_transfer(
     } = context;
     sync_repeat_scope(state, owned, selections, transfer.span, false);
     let active = selection_guard(selections, transfer.span);
-    let prefix = active_prefix(state).clone();
-    push_quoted_failure(
-        &mut state.invalid,
-        &prefix,
-        &active,
-        transfer.invalid.clone(),
-        memo,
-    );
+    if !in_decoded_text(selections, transfer.span) {
+        let prefix = active_prefix(state).clone();
+        push_quoted_failure(
+            &mut state.invalid,
+            &prefix,
+            &active,
+            transfer.invalid.clone(),
+            memo,
+        );
+    }
     close_quoted_boundary(
         (owned, selections, doc_bound_ranges, memo),
         transfer.span,
@@ -5451,6 +5477,13 @@ fn unterminated_tokens(states: &States) -> Predicate {
             .map(|(_, condition)| condition.clone())
             .collect(),
     )
+}
+
+/// Whether what cannot be read at `span` reaches only a decoder, which returns an error as a map.
+fn in_decoded_text(selections: &[SelectedSpan], span: Span) -> bool {
+    selections
+        .iter()
+        .any(|selection| selection.decoded && selection.covers(span))
 }
 
 fn selection_guard(selections: &[SelectedSpan], span: Span) -> Predicate {

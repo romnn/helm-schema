@@ -6,12 +6,14 @@ use std::rc::Rc;
 use ahash::{AHashMap, AHashSet};
 use helm_schema_core::Predicate;
 use helm_schema_syntax::{
-    ManifestChunk, OptionalSpan, ScalarStyle, Skeleton, SkeletonSegment, Span, YamlNode,
-    YamlNodeKind, YamlOwnership, neutral_block_text, neutral_group_parent, neutral_in_safe_text,
-    neutral_manifest_in_safe_text, split_manifest_ranges, text_is_safe_for_neutral,
+    HelmYamlDocument, ManifestChunk, OptionalSpan, ScalarStyle, Skeleton, SkeletonSegment, Span,
+    YamlNode, YamlNodeKind, YamlOwnership, helm_yaml_document, neutral_block_text,
+    neutral_group_parent, neutral_in_safe_text, neutral_manifest_in_safe_text,
+    split_manifest_ranges, text_is_safe_for_neutral,
 };
 
 use super::super::quoted::LexicalState;
+use super::super::relationship::RelationshipQuery;
 use super::super::text::TextTerm;
 use super::super::{
     Coverage, Datum, FileOutput, FrozenTest, FrozenValue, Leaf, ObservationId, OutputNode,
@@ -33,6 +35,8 @@ pub(super) const MAX_SKELETON_BYTES: usize = 256 * 1024;
 const MAX_PINNED_LAYOUTS: usize = 32;
 const MAX_PIN_STEPS: usize = 128;
 const PER_WALK_NODE_BUDGET: usize = 8192;
+/// Work that finding the unchanged text behind one printed map may take.
+const DECODED_TEXT_WORK: usize = 512;
 
 #[derive(Clone)]
 struct PinState {
@@ -152,6 +156,8 @@ enum LocalRegionKind {
     Arm(Rc<FrozenTest>, bool),
     Repeat(usize),
     Break,
+    /// The text of a map that is printed again, see [`SelectedSpan::decoded`].
+    Decoded,
 }
 
 struct LocalRegion {
@@ -359,6 +365,7 @@ impl LayoutBuilder<'_> {
                 local: false,
                 repeat: false,
                 survival_suffix: false,
+                decoded: false,
             });
         }
         if all_unknown != Predicate::False {
@@ -380,6 +387,7 @@ impl LayoutBuilder<'_> {
                 local: false,
                 repeat: false,
                 survival_suffix: false,
+                decoded: false,
             });
             context.condition = self.memo.normalize(Predicate::all(vec![ambient, covered]));
         }
@@ -391,6 +399,7 @@ impl LayoutBuilder<'_> {
                 local: true,
                 repeat: false,
                 survival_suffix,
+                decoded: false,
             });
         }
         if context.condition == Predicate::False {
@@ -504,6 +513,7 @@ impl LayoutBuilder<'_> {
             local,
             repeat: false,
             survival_suffix: false,
+            decoded: false,
         }
     }
 
@@ -903,6 +913,12 @@ impl LayoutBuilder<'_> {
         let mut first_widen: Option<StructuralOutcome> = None;
         for (region, in_block, selection) in outermost_first(sup, block_text) {
             let span = selection.range;
+            if matches!(region.kind, LocalRegionKind::Decoded) {
+                if !in_block && !parsed.refused(span) && !stands_alone(text, owned_docs, span) {
+                    first_widen.get_or_insert(StructuralOutcome::Widen(lost!(LayoutUnresolved)));
+                }
+                continue;
+            }
             // Nothing in a refused document is placed. Its last line break still decides whether
             // the separator behind it begins a line.
             let refused = parsed.refused(span);
@@ -1149,7 +1165,7 @@ fn pin_for_non_neutral_region(
                 empty: (Rc::clone(decision), *taken),
             }
         }
-        LocalRegionKind::Repeat(_) | LocalRegionKind::Break => {
+        LocalRegionKind::Repeat(_) | LocalRegionKind::Break | LocalRegionKind::Decoded => {
             let Some(inner) = enclosing
                 .iter()
                 .min_by_key(|arm| arm.span.end - arm.span.start)
@@ -1227,6 +1243,21 @@ impl SuperposeWalker<'_, '_> {
             return;
         }
         let is_text = matches!(self.builder.output, FileOutput::Text);
+        if !is_text && let Some(text) = self.unwrap_decoded(value) {
+            let (start, seg_start) = self.mark();
+            self.walk_capture(text, &node, frame);
+            let selection = SelectedSpan {
+                range: Span::new(start, self.state.context.skeleton.text.len()),
+                condition: Predicate::True,
+                capability: None,
+                local: true,
+                repeat: false,
+                survival_suffix: false,
+                decoded: true,
+            };
+            self.record_local_region(seg_start, selection, LocalRegionKind::Decoded, None);
+            return;
+        }
         if !is_text
             && let Some(detected) = spelling.serializer(value).cloned()
             && self.payload_slot_feasible(frame.ambient, &detected.unknown_guard)
@@ -1234,26 +1265,8 @@ impl SuperposeWalker<'_, '_> {
             self.push_payload_slot(node, detected, frame.ambient, false, None);
             return;
         }
-        if let Some(CaptureUnwrap {
-            graph,
-            prefix,
-            indentation: extra_indent,
-        }) = unwrap_capture(value, self.builder.output, &mut 64)
-        {
-            if !prefix.is_empty() && !self.state.context.append(&prefix, false, node.clone()) {
-                self.state.hit_limit = true;
-                return;
-            }
-            let occs = node.node().into_iter().flat_map(|o| &o.occurrences);
-            let child_ctx = Rc::new(node.context.iter().chain(occs).copied().collect());
-            self.walk_buffer(
-                &graph,
-                &Frame {
-                    indentation: node.indentation.saturating_add(extra_indent),
-                    context: &child_ctx,
-                    ..*frame
-                },
-            );
+        if let Some(capture) = unwrap_capture(value, self.builder.output, &mut 64) {
+            self.walk_capture(capture, &node, frame);
             return;
         }
         let at_block_start = self.at_line_start_or_indent();
@@ -1300,6 +1313,87 @@ impl SuperposeWalker<'_, '_> {
         } else {
             self.state.hit_limit |= !self.state.context.append("00000000", true, node);
         }
+    }
+
+    fn walk_capture(&mut self, capture: CaptureUnwrap, node: &NodeRef, frame: &Frame<'_>) {
+        let CaptureUnwrap {
+            graph,
+            prefix,
+            indentation,
+        } = capture;
+        if !prefix.is_empty() && !self.state.context.append(&prefix, false, node.clone()) {
+            self.state.hit_limit = true;
+            return;
+        }
+        let occs = node.node().into_iter().flat_map(|o| &o.occurrences);
+        let child_ctx = Rc::new(node.context.iter().chain(occs).copied().collect());
+        self.walk_buffer(
+            &graph,
+            &Frame {
+                indentation: node.indentation.saturating_add(indentation),
+                context: &child_ctx,
+                ..*frame
+            },
+        );
+    }
+
+    /// The text of a map that a template decoded and prints as it is. Printing sorts the fields and
+    /// spells them again, but each keeps its place, so the layout is that of the text itself.
+    fn unwrap_decoded(&self, value: &FrozenValue) -> Option<CaptureUnwrap> {
+        let mut width = 0_usize;
+        let mut prefix = String::new();
+        let mut printed = value;
+        let map = loop {
+            let ValueNode::Leaf(Leaf {
+                datum: Datum::Text(text),
+                origin: _,
+            }) = printed.value.node.as_ref()
+            else {
+                return None;
+            };
+            let term = match text.term() {
+                TextTerm::Resolved { term, literal: _ } => term.as_ref(),
+                term => term,
+            };
+            match term {
+                TextTerm::Yaml { value, pretty: _ } => break value,
+                TextTerm::Indent {
+                    value,
+                    width: added,
+                    newline,
+                } => {
+                    width = width.checked_add(*added)?;
+                    if *newline {
+                        prefix.insert(0, '\n');
+                    }
+                    printed = value;
+                }
+                _ => return None,
+            }
+        };
+        let mut query = RelationshipQuery::new(
+            self.builder.lexical.input_objects,
+            self.builder.memo,
+            DECODED_TEXT_WORK,
+        );
+        let CaptureUnwrap {
+            graph,
+            prefix: source_prefix,
+            indentation: 0,
+        } = unwrap_capture(query.decoded_text(map)?, self.builder.output, &mut 64)?
+        else {
+            return None;
+        };
+        if !source_prefix.is_empty() {
+            return None;
+        }
+        let indentation = width.checked_sub(root_column(&graph)?)?;
+        prefix.push_str(&" ".repeat(indentation));
+        Some(CaptureUnwrap {
+            graph,
+            prefix,
+            indentation,
+        })
     }
 
     /// Appends text as Helm writes it: a missing value prints `<no value>`, which Helm deletes
@@ -1723,6 +1817,7 @@ impl SuperposeWalker<'_, '_> {
                 local: true,
                 repeat: true,
                 survival_suffix: false,
+                decoded: false,
             };
             let kind = if repeatable {
                 LocalRegionKind::Repeat(group)
@@ -2647,6 +2742,69 @@ fn push_inline_select(
         yes: Rc::clone(yes),
         no: Rc::clone(no),
     });
+}
+
+/// The column of the block map that `graph` prints, if its first line is a literal field.
+fn root_column(graph: &TextBuffer) -> Option<usize> {
+    let mut column = 0;
+    for part in &graph.parts {
+        let TextPart::Bytes(bytes) = part.content() else {
+            return None;
+        };
+        let field = bytes.trim_start_matches([' ', '\n']);
+        let blank = bytes.strip_suffix(field)?;
+        column = match blank.rsplit_once('\n') {
+            Some((_, indentation)) => indentation.len(),
+            None => column + blank.len(),
+        };
+        let Some(line) = field.lines().next() else {
+            continue;
+        };
+        let is_field = !line.starts_with('{')
+            && matches!(
+                helm_yaml_document(line),
+                HelmYamlDocument::Decoded { value, unknown: _ } if value.is_object()
+            );
+        return is_field.then_some(column);
+    }
+    None
+}
+
+/// Whether `span` prints fields of one block map and nothing around it continues one of them, so
+/// that they are the fields a decoder finds in this text alone.
+fn stands_alone(text: &str, documents: &[DocumentLayout], span: Span) -> bool {
+    let Some(printed) = trimmed_non_ws_span(text, span) else {
+        return true;
+    };
+    documents
+        .iter()
+        .find(|document| document.offset <= printed.start && printed.end <= document.scope.end)
+        .is_some_and(|document| {
+            let nodes = &document.ownership.nodes;
+            let text = &document.ownership.skeleton.text;
+            let start = printed.start - document.offset;
+            let end = printed.end - document.offset;
+            let Some(map) = nodes
+                .iter()
+                .find(|node| node.kind == YamlNodeKind::Pair && node.span.start == start)
+                .and_then(|field| nodes.get(field.parent?))
+            else {
+                return false;
+            };
+            nodes
+                .iter()
+                .filter(|node| {
+                    (start..end).contains(&node.span.start)
+                        && node.kind != YamlNodeKind::Document
+                        && !std::ptr::eq(*node, map)
+                })
+                .all(|node| {
+                    node.span.start < map.span.end
+                        && text
+                            .get(end..node.span.end)
+                            .is_none_or(|rest| rest.trim().is_empty())
+                })
+        })
 }
 
 fn unwrap_capture(

@@ -614,6 +614,33 @@ struct RawFormatArm<'value> {
     value: &'value Value,
 }
 
+/// Whether a map still is what the decoder of an unreadable text returned: no field was written,
+/// and no member was taken out of it that a later write could have changed.
+fn is_unread_text(id: &super::ObjectId, heap: &HeapVersion) -> bool {
+    let unwritten = heap.borrowed_object(id).is_some_and(|object| {
+        matches!(
+            &object.data,
+            ObjectData::Map {
+                fields,
+                remainder: Remainder::Decoded {
+                    decoder: Decoder::YamlMap,
+                    source: _,
+                },
+            } if fields.is_empty()
+        )
+    });
+    unwritten
+        && heap.arena.upgrade().is_some_and(|arena| {
+            arena.aggregate_summary.get().is_none()
+                && arena
+                    .copy_children
+                    .borrow()
+                    .range((id.clone(), String::new(), 0)..)
+                    .take_while(|((parent, _, _), _)| parent == id)
+                    .all(|(_, child)| !heap.has_allocated_object(child))
+        })
+}
+
 /// Queries share a work budget across captures, branches, heap fields and claims.
 /// No heap or derivation is copied into an independent provenance store.
 pub(crate) struct RelationshipQuery<'a, 'inputs> {
@@ -1677,6 +1704,52 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             return self.derivation(derivation, datum, heap, members, depth);
         }
         self.input(datum, origin, heap, members, depth)
+    }
+
+    /// The text that `value` was decoded from, if no map of it changed since.
+    pub(super) fn decoded_text(&mut self, value: &'a FrozenValue) -> Option<&'a FrozenValue> {
+        let FrozenValue { heap, value } = value;
+        let mut decoded: Option<&FrozenValue> = None;
+        let mut pending = vec![value];
+        while let Some(value) = pending.pop() {
+            if !self.charge(1) {
+                return None;
+            }
+            let (id, derivation) = match value.node.as_ref() {
+                ValueNode::Select {
+                    decision: _,
+                    yes,
+                    no,
+                } => {
+                    pending.extend([yes, no]);
+                    continue;
+                }
+                ValueNode::Leaf(Leaf {
+                    datum:
+                        Datum::Map {
+                            target: Some(id),
+                            view: _,
+                        },
+                    origin,
+                }) => (id, origin.derivation.as_deref()?),
+                ValueNode::Leaf(_) => return None,
+            };
+            let unchanged = match derivation.operation {
+                ValueOperation::DecodeCapture {
+                    decoder: Decoder::YamlMap,
+                    sealed,
+                } => self.capture_tree_unchanged(id, heap, sealed),
+                ValueOperation::Decode(Decoder::YamlMap) => is_unread_text(id, heap),
+                _ => false,
+            };
+            let one_text = decoded
+                .replace(&derivation.source)
+                .is_none_or(|text| Rc::ptr_eq(&text.value.node, &derivation.source.value.node));
+            if !unchanged || !one_text {
+                return None;
+            }
+        }
+        decoded
     }
 
     fn capture_tree_unchanged(

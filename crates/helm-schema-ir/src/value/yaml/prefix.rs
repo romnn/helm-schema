@@ -41,6 +41,11 @@ pub(super) fn extend(
     Predicate::all(spelled)
 }
 
+/// The conditions of two prefixes of one document side by side.
+pub(super) fn both(left: &Predicate, right: &Predicate) -> Predicate {
+    Predicate::all([conjuncts(left), conjuncts(right)].concat())
+}
+
 /// Whether `prefix` entails `consequent`, asking only the conditions that read its inputs.
 pub(super) fn implies(prefix: &Predicate, consequent: &Predicate, memo: &PredicateMemo) -> bool {
     if *consequent == Predicate::True || prefix == consequent {
