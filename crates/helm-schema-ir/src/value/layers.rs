@@ -20,9 +20,8 @@ use super::operations::MapFields;
 use super::string_contents::StringContents;
 use super::work::WorkBudget;
 use super::{
-    Coverage, Datum, DecisionEdge, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity,
-    ObjectData, ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value,
-    ValueNode,
+    Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity, ObjectData,
+    ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value, ValueNode,
 };
 use crate::losses::lost;
 
@@ -677,7 +676,7 @@ impl State {
     }
 
     /// A member of a frozen map, read at the heap version it was frozen at.
-    pub(super) fn member_at(&mut self, frozen: &FrozenValue, key: &str) -> Field {
+    fn member_at(&mut self, frozen: &FrozenValue, key: &str) -> Field {
         self.member_of(
             &frozen.heap,
             &frozen.value,
@@ -5585,113 +5584,8 @@ fn layer_guard_bounds(
     (must_applies, may_applies, exact_guard)
 }
 
-/// Collects every key that frozen maps may hold under `guard`. Each step fails where a map lists no
-/// keys, naming the branch outcome that map stands behind, if it does.
-pub(super) struct KeyRead<'a> {
-    pub(super) guard: &'a super::guard::RuntimeGuard,
-    pub(super) budget: &'a mut WorkBudget,
-    pub(super) keys: BTreeSet<String>,
-}
-
-impl KeyRead<'_> {
-    pub(super) fn map(
-        &mut self,
-        map: &FrozenValue,
-        behind: Option<&DecisionEdge>,
-    ) -> Result<(), Option<DecisionEdge>> {
-        if !self.budget.charge(1) {
-            return Err(None);
-        }
-        let ValueNode::Leaf(Leaf {
-            datum: Datum::Map { view: _, target },
-            origin: _,
-        }) = map.value.node.as_ref()
-        else {
-            return Err(behind.cloned());
-        };
-        let Some(id) = target else {
-            return Ok(());
-        };
-        let Some(ObjectVersion {
-            revision: _,
-            multiplicity: _,
-            data: ObjectData::Map { fields, remainder },
-            strings: _,
-        }) = map.heap.borrowed_object(id)
-        else {
-            return Err(behind.cloned());
-        };
-        self.keys.extend(fields.keys().cloned());
-        match remainder {
-            Remainder::Closed => Ok(()),
-            Remainder::Layered(layers) => self.layers(layers, behind),
-            Remainder::Open
-            | Remainder::Input
-            | Remainder::Decoded {
-                decoder: _,
-                source: _,
-            }
-            | Remainder::Unknown { inputs: _ } => Err(behind.cloned()),
-        }
-    }
-
-    fn layers(
-        &mut self,
-        layers: &Layers,
-        behind: Option<&DecisionEdge>,
-    ) -> Result<(), Option<DecisionEdge>> {
-        match &layers.base {
-            Base::Closed => {}
-            Base::Copy { source, depth: _ } => self.map(source, behind)?,
-            Base::Select {
-                decision,
-                yes,
-                no,
-                unknown_inputs: _,
-            } => {
-                for (arm, taken) in [(yes, true), (no, false)] {
-                    let outcome = [(Rc::clone(decision), taken)];
-                    if !self.is_ruled_out(&outcome) {
-                        self.layers(arm, self.open_edge(&outcome).as_ref().or(behind))?;
-                    }
-                }
-            }
-            Base::Input
-            | Base::Unknown(_, _)
-            | Base::DecodedInput(_)
-            | Base::DecodedText {
-                decoder: _,
-                source: _,
-            } => return Err(behind.cloned()),
-        }
-        for layer in &layers.merges {
-            if !self.is_ruled_out(&layer.guard) {
-                let edge = self.open_edge(&layer.guard);
-                self.map(&layer.source, edge.as_ref().or(behind))?;
-            }
-        }
-        Ok(())
-    }
-
-    fn is_ruled_out(&self, outcomes: &[(Rc<FrozenTest>, bool)]) -> bool {
-        outcomes
-            .iter()
-            .any(|(test, taken)| self.guard.implies_test(test) == Some(!taken))
-    }
-
-    fn open_edge(&self, outcomes: &[(Rc<FrozenTest>, bool)]) -> Option<DecisionEdge> {
-        let (test, taken) = outcomes
-            .iter()
-            .find(|(test, _)| self.guard.implies_test(test).is_none())?;
-        Some(DecisionEdge {
-            test: Rc::clone(test),
-            taken: *taken,
-        })
-    }
-}
-
 /// Bounds on whether a merge source or copied map holds a member (with `include_nil` unset, a
-/// non-nil one), when it is a plain input, a nil map, a written map or itself a layered map.
+/// non-nil one), when it is a plain input, a nil map or itself a layered map.
 fn map_truth(
     source: &FrozenValue,
     include_nil: bool,
@@ -5713,87 +5607,27 @@ fn map_truth(
         return cached.clone();
     }
     let storage = source.heap.borrowed_object(&id)?;
-    let ObjectData::Map { fields, remainder } = &storage.data else {
+    let ObjectData::Map {
+        fields,
+        remainder: Remainder::Layered(layers),
+    } = &storage.data
+    else {
         return None;
     };
-    let unwritten = match remainder {
-        Remainder::Closed => Some(Bounds::decided(false)),
-        Remainder::Layered(layers) => layers_truth(
-            layers,
-            source.heap.input_paths.get(&id),
-            include_nil,
-            depth,
-            walk,
-        ),
-        Remainder::Input
-        | Remainder::Open
-        | Remainder::Decoded {
-            decoder: _,
-            source: _,
-        }
-        | Remainder::Unknown { inputs: _ } => None,
-    };
-    let bounds = if fields.is_empty() {
-        unwritten
-    } else {
-        // A written key may hide the only member the other keys hold.
-        let mut parts = vec![Bounds {
-            must: Predicate::False,
-            may: unwritten.map_or(Predicate::True, |Bounds { must: _, may }| may),
-        }];
-        for field in fields.values() {
-            parts.push(field_truth(field, &source.heap, include_nil, depth, walk)?);
-        }
-        Some(Bounds::any(parts))
-    };
+    if !fields.is_empty() {
+        return None;
+    }
+    let bounds = layers_truth(
+        layers,
+        source.heap.input_paths.get(&id),
+        include_nil,
+        depth,
+        walk,
+    );
     if !walk.exhausted {
         walk.memo.insert(key, bounds.clone());
     }
     bounds
-}
-
-/// Bounds on whether a written field holds a member, or with `include_nil` unset a non-nil one.
-fn field_truth(
-    field: &Field,
-    heap: &Rc<super::HeapVersion>,
-    include_nil: bool,
-    depth: usize,
-    walk: &mut LayeredTruthWalk<'_>,
-) -> Option<Bounds> {
-    if depth > MAX_MERGE_DEPTH || !walk.charge() {
-        return None;
-    }
-    Some(match field {
-        Field::Absent => Bounds::decided(false),
-        Field::Unknown => Bounds::unknown(),
-        Field::Present(_) if include_nil => Bounds::decided(true),
-        Field::Present(value) => {
-            let value = FrozenValue::at(Rc::clone(heap), value.clone());
-            non_nil(&value, depth + 1, walk)?
-        }
-        Field::Select { decision, yes, no } => {
-            let yes = field_truth(yes, heap, include_nil, depth + 1, walk)?;
-            let no = field_truth(no, heap, include_nil, depth + 1, walk)?;
-            Bounds::choose(decision, yes, no)
-        }
-    })
-}
-
-fn non_nil(value: &FrozenValue, depth: usize, walk: &mut LayeredTruthWalk<'_>) -> Option<Bounds> {
-    if depth > MAX_MERGE_DEPTH || !walk.charge() {
-        return None;
-    }
-    let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() else {
-        let nil = super::text::quote_nil_condition(value);
-        return Some(nil.map_or_else(Bounds::unknown, |nil| !Bounds::exact(nil)));
-    };
-    let mut arm = |arm: &Value| {
-        let arm = FrozenValue::at(Rc::clone(&value.heap), arm.clone());
-        non_nil(&arm, depth + 1, walk)
-    };
-    let yes = arm(yes)?;
-    let no = arm(no)?;
-    Some(Bounds::choose(decision, yes, no))
 }
 
 /// Where the merge source `source` holds no nil member, when it is a plain input or a nil map.

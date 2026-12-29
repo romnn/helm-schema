@@ -3048,9 +3048,6 @@ impl<'a> Query<'a> {
                     &mut BTreeSet::new(),
                 )
             }
-            ValueOperation::Join { separator } if check == ScalarTextCheck::Contained => {
-                Some(self.joined_contained(&derivation.source, separator, depth + 1))
-            }
             ValueOperation::Trim | ValueOperation::Text(_) => self.scalar_check_text_transform(
                 check,
                 &derivation.operation,
@@ -3060,71 +3057,6 @@ impl<'a> Query<'a> {
             ),
             _ => None,
         }
-    }
-
-    /// Whether joining the entries of a list may give a text that is not contained.
-    ///
-    /// No separator holds a character of the marker, so a marker stands inside one entry, and no
-    /// entry starts with a blank or a line break, so the joined text does not either.
-    fn joined_contained(
-        &mut self,
-        source: &FrozenValue,
-        separator: &str,
-        depth: usize,
-    ) -> TruthCondition {
-        if !self.charge(depth) {
-            return TruthCondition::Unknown;
-        }
-        if let ValueNode::Select { decision, yes, no } = source.value.node.as_ref() {
-            let [yes, no] = [yes, no].map(|arm| {
-                let arm = FrozenValue::at(Rc::clone(&source.heap), arm.clone());
-                self.joined_contained(&arm, separator, depth + 1)
-            });
-            return self.choose(decision, yes, no);
-        }
-        let Some(path) = source.identity() else {
-            return TruthCondition::Unknown;
-        };
-        if separator.is_empty()
-            || separator.starts_with('\n')
-            || separator.chars().any(|character| {
-                REMOVED_MARKER.contains(character)
-                    || ValuePattern::is_contained_forbidden_char(character)
-            })
-            || path
-                .segments()
-                .any(helm_schema_core::Segment::is_each_member)
-            || !self.original_path_or_member_unchanged(path, &source.heap)
-        {
-            return TruthCondition::Unknown;
-        }
-        let entry = ValuePattern::AnyOf(vec![
-            ValuePattern::Scalar,
-            ValuePattern::AllOf(vec![
-                ValuePattern::String {
-                    pattern: String::new(),
-                },
-                ValuePattern::Not(Box::new(ValuePattern::String {
-                    pattern: r"^[ \n]".to_owned(),
-                })),
-                ValuePattern::Contained,
-            ]),
-        ]);
-        let joined = ValuePattern::AnyOf(vec![
-            entry.clone(),
-            ValuePattern::Array {
-                prefix: Vec::new(),
-                items: Some(Box::new(entry)),
-            },
-        ]);
-        let clean = Predicate::Or(vec![
-            Predicate::from(Guard::Absent { path: path.clone() }),
-            Predicate::from(Guard::MatchesValue {
-                path: path.clone(),
-                pattern: joined.into(),
-            }),
-        ]);
-        TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
     }
 
     fn scalar_check_empty_key_member(&mut self, source: &FrozenValue) -> TruthCondition {
@@ -3514,16 +3446,11 @@ impl<'a> Query<'a> {
             {
                 self.scalar_check_serialized_contents(check, value, depth)
             }
-            TextTerm::Quote { value } => match check {
-                // The quotes pair up around a text that holds neither a quote nor a separator.
-                ScalarTextCheck::DecodedScalar { .. } => {
-                    let inner = self.scalar_check(check, value, depth + 1, false);
-                    self.only_false(&inner)
-                }
-                ScalarTextCheck::Marker | ScalarTextCheck::Contained => {
-                    self.scalar_check_formatted(check, value, depth + 1)
-                }
-            },
+            TextTerm::Quote { value }
+                if !matches!(check, ScalarTextCheck::DecodedScalar { .. }) =>
+            {
+                self.scalar_check_formatted(check, value, depth + 1)
+            }
             TextTerm::Indent {
                 value,
                 width,
@@ -3566,7 +3493,8 @@ impl<'a> Query<'a> {
                 pretty: _,
                 escape_html: _,
                 literal: _,
-            } => TruthCondition::Unknown,
+            }
+            | TextTerm::Quote { value: _ } => TruthCondition::Unknown,
         }
     }
 
@@ -3753,19 +3681,7 @@ impl<'a> Query<'a> {
         frozen: &FrozenValue,
         strict_string: bool,
     ) -> TruthCondition {
-        // A decoded or converted scalar holds what the input held, without being that input.
-        let content = match frozen.value.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Scalar {
-                        go_type: _,
-                        content: Some(ScalarContent::Identity(path)),
-                    },
-                origin: _,
-            }) => Some(path),
-            _ => None,
-        };
-        let Some(path) = frozen.value.identity().or(content) else {
+        let Some(path) = frozen.value.identity() else {
             return TruthCondition::Unknown;
         };
         if frozen.value.operation_preimage().is_some() {
@@ -3774,10 +3690,7 @@ impl<'a> Query<'a> {
         let unchanged = self.original_input(frozen)
             || self.original_path_or_member_unchanged(path, &frozen.heap);
         let direct_input_leaf = is_direct_input_leaf(frozen, path);
-        if matches!(check, ScalarTextCheck::DecodedScalar { .. })
-            && !unchanged
-            && !direct_input_leaf
-        {
+        if matches!(check, ScalarTextCheck::DecodedScalar { .. }) && !unchanged {
             return TruthCondition::Unknown;
         }
         let is_string = strict_string || frozen.go_type() == super::kinds::GoType::String;

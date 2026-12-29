@@ -1596,20 +1596,12 @@ fn attach_sequence_parts(
     state: &State,
 ) -> Value {
     let mut budget = 32_usize;
-    if !parts
-        .iter()
-        .all(|part| can_track_sequence_parts(part, 0, &mut budget))
-    {
-        // Past the bound the list keeps what holds of every string in its parts.
-        let strings = parts
+    if parts.is_empty()
+        || !parts
             .iter()
-            .map(|part| super::string_contents::StringContents::of(part, state))
-            .reduce(|held, added| held?.and(&added?, &state.heap.arena.predicate_memo))
-            .flatten();
-        return match strings {
-            Some(strings) => Rc::new(strings).describe(value, &state.heap),
-            None => value,
-        };
+            .all(|part| can_track_sequence_parts(part, 0, &mut budget))
+    {
+        return value;
     }
     value.derived(
         state.heap.freeze(&Value::sequence(parts.to_vec())),
@@ -2783,8 +2775,6 @@ fn deserialize_yaml_node_snapshot(
         yaml_inputs: BTreeSet::new(),
         unchanged_guards: Vec::new(),
         budget: super::work::WorkBudget::new(4096),
-        guard: state.heap.arena.path_guard(&state.active),
-        open: None,
     };
     let projected = projection.value(&operand.value, state, 0)?;
     let stable = projection.yaml_stability();
@@ -3035,38 +3025,9 @@ fn decoded_encoded_snapshot(
         yaml_inputs: BTreeSet::new(),
         unchanged_guards: Vec::new(),
         budget: super::work::WorkBudget::new(4096),
-        guard: state.heap.arena.path_guard(&state.active),
-        open: None,
     };
-    // A source without known keys costs only the branch outcome it was merged under.
-    let mut open = Vec::new();
-    let mut projected = loop {
-        if let Some(projected) = projection.result(&operand.value, frozen_outer, state) {
-            break projected;
-        }
-        let edge = projection.open.take()?;
-        let other = super::DecisionEdge {
-            test: Rc::clone(&edge.test),
-            taken: !edge.taken,
-        };
-        projection.guard = state.heap.arena.conjoin_edge(&projection.guard, &other);
-        if projection.guard.implies_test(&other.test) != Some(other.taken) {
-            return None;
-        }
-        open.push(edge);
-    };
+    let projected = projection.result(&operand.value, frozen_outer, state)?;
     let stable = projection.yaml_stability();
-    if open.is_empty() && stable == Predicate::True {
-        return Some(projected);
-    }
-    let unknown = unknown_decoded_from(decoder, function, frozen_outer, influences.clone(), state);
-    for edge in open.into_iter().rev() {
-        projected = if edge.taken {
-            Value::select(edge.test, unknown.clone(), projected)
-        } else {
-            Value::select(edge.test, projected, unknown.clone())
-        };
-    }
     if stable == Predicate::True {
         return Some(projected);
     }
@@ -3075,6 +3036,7 @@ fn decoded_encoded_snapshot(
             .heap
             .arena
             .decision(stable.clone(), stable.negated(), super::Coverage::Exact);
+    let unknown = unknown_decoded_from(decoder, function, frozen_outer, influences.clone(), state);
     Some(Value::select(decision, projected, unknown))
 }
 
@@ -3171,10 +3133,6 @@ struct DecodeSnapshot<'a> {
     yaml_inputs: BTreeSet<ValuesPath>,
     unchanged_guards: Vec<Predicate>,
     budget: super::work::WorkBudget,
-    /// What holds where the projection is read.
-    guard: super::guard::RuntimeGuard,
-    /// The branch outcome behind which a merged source lists no keys.
-    open: Option<super::DecisionEdge>,
 }
 
 impl DecodeSnapshot<'_> {
@@ -3487,14 +3445,11 @@ impl DecodeSnapshot<'_> {
             });
         }
         match value.node.as_ref() {
-            ValueNode::Select { decision, yes, no } => match self.guard.implies_test(decision) {
-                Some(taken) => self.value(if taken { yes } else { no }, state, depth + 1),
-                None => Some(Value::select(
-                    Rc::clone(decision),
-                    self.value(yes, state, depth + 1)?,
-                    self.value(no, state, depth + 1)?,
-                )),
-            },
+            ValueNode::Select { decision, yes, no } => Some(Value::select(
+                Rc::clone(decision),
+                self.value(yes, state, depth + 1)?,
+                self.value(no, state, depth + 1)?,
+            )),
             ValueNode::Leaf(Leaf { datum, origin: _ }) => match datum {
                 Datum::Map { view, target } => match view {
                     MapType::Interface | MapType::Values => match target {
@@ -3602,7 +3557,7 @@ impl DecodeSnapshot<'_> {
                     value
                         .operation_preimage()
                         .map(|derivation| &derivation.operation),
-                    Some(ValueOperation::DecodedNumber | ValueOperation::DecodedMember(_))
+                    Some(ValueOperation::DecodedNumber)
                 ) {
                     Some(value.clone())
                 } else {
@@ -3619,50 +3574,19 @@ impl DecodeSnapshot<'_> {
 
     fn map(&mut self, id: &super::ObjectId, state: &mut State, depth: usize) -> Option<Value> {
         let object = self.heap.borrowed_object(id)?;
-        let ObjectData::Map { fields, remainder } = &object.data else {
+        let ObjectData::Map {
+            fields,
+            remainder: Remainder::Closed,
+        } = &object.data
+        else {
             return None;
         };
         let mut decoded = BTreeMap::new();
-        match remainder {
-            Remainder::Closed => {
-                for (key, field) in fields.iter() {
-                    decoded.insert(key.clone(), self.field(field, state, depth)?);
-                }
+        for (key, field) in fields.iter() {
+            if matches!(self.decoder, Decoder::YamlMap | Decoder::YamlSequence) && key == "<<" {
+                return None;
             }
-            Remainder::Layered(_) => {
-                let map = super::FrozenValue::at(
-                    Rc::clone(self.heap),
-                    Value::leaf(Datum::Map {
-                        view: MapType::Interface,
-                        target: Some(id.clone()),
-                    }),
-                );
-                let mut read = super::layers::KeyRead {
-                    guard: &self.guard,
-                    budget: &mut self.budget,
-                    keys: BTreeSet::new(),
-                };
-                if let Err(open) = read.map(&map, None) {
-                    self.open = open;
-                    return None;
-                }
-                for key in read.keys {
-                    let field = state.member_at(&map, &key);
-                    decoded.insert(key, self.field(&field, state, depth)?);
-                }
-            }
-            Remainder::Open
-            | Remainder::Input
-            | Remainder::Decoded {
-                decoder: _,
-                source: _,
-            }
-            | Remainder::Unknown { inputs: _ } => return None,
-        }
-        if matches!(self.decoder, Decoder::YamlMap | Decoder::YamlSequence)
-            && decoded.contains_key("<<")
-        {
-            return None;
+            decoded.insert(key.clone(), self.field(field, state, depth)?);
         }
         Some(fresh_map(
             MapFields {
@@ -3708,14 +3632,11 @@ impl DecodeSnapshot<'_> {
             Field::Present(value) => Some(Field::Present(self.value(value, state, depth + 1)?)),
             Field::Absent => Some(Field::Absent),
             Field::Unknown => None,
-            Field::Select { decision, yes, no } => match self.guard.implies_test(decision) {
-                Some(taken) => self.field(if taken { yes } else { no }, state, depth + 1),
-                None => Some(Field::select(
-                    Rc::clone(decision),
-                    self.field(yes, state, depth + 1)?,
-                    self.field(no, state, depth + 1)?,
-                )),
-            },
+            Field::Select { decision, yes, no } => Some(Field::select(
+                Rc::clone(decision),
+                self.field(yes, state, depth + 1)?,
+                self.field(no, state, depth + 1)?,
+            )),
         }
     }
 }

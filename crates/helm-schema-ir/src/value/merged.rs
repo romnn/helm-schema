@@ -299,27 +299,6 @@ impl Bounds {
         }
     }
 
-    /// Bounds on what `decision` selects: `yes` where it holds, `no` where it does not.
-    pub(super) fn choose(decision: &FrozenTest, yes: Self, no: Self) -> Self {
-        let selected = match decision.certified_guards() {
-            Some([when_true, when_false]) => Self {
-                must: when_true.clone(),
-                may: when_false.negated(),
-            },
-            None => Self::unknown(),
-        };
-        let both = Predicate::all(vec![yes.must.clone(), no.must.clone()]);
-        Self::any(vec![
-            Self::all(vec![selected.clone(), yes]),
-            Self::all(vec![!selected, no]),
-            // Where both arms hold, the choice does not matter.
-            Self {
-                must: both,
-                may: Predicate::False,
-            },
-        ])
-    }
-
     pub(crate) fn any(parts: Vec<Self>) -> Self {
         let (must, may) = parts
             .into_iter()

@@ -755,8 +755,6 @@ field:value/namespace.rs:NamespaceBuild.namespace	V	namespace produced by source
 field:value/namespace.rs:NamespaceFailure.enabled	G	activation region of this startup failure	activation predicate on a namespace construction abort	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/namespace.rs:TemplateLookup.state	V	lookup alternative carrying canonical execution State	existing runtime branch and namespace resolution	keep		C04a source-owner reconciliation, 2026-10-26	
 field:value/operations.rs:DecodeSnapshot.heap	D	Heap version captured at serialization.	Operation-local read of the frozen heap.	keep		decoder member-read landing, 2026-11-25	
-field:value/operations.rs:DecodeSnapshot.guard	G	What holds where the projection is read.	Operation-local read of the frozen heap.	keep		stack32, 2026-12-28	
-field:value/operations.rs:DecodeSnapshot.open	D	The branch outcome behind which a merged source lists no keys.	Operation-local read of the frozen heap.	keep		stack32, 2026-12-28	
 field:value/operations.rs:DecodeSnapshot.unchanged_guards	D	Input-region guards required to treat decoded inputs as unmodified.	Operation-local accumulation of the decoder guard.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:DecodeSnapshot.yaml_inputs	D	Input regions that need a YAML stability proof.	Operation-local accumulation of the decoder guard.	keep		decoder member-read landing, 2026-11-25	
 field:value/operations.rs:MapFields.fields	D	derived runtime query/transfer/join plan MapFields.fields	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
@@ -1504,8 +1502,6 @@ field:value/yaml.rs:Judged.merged	D	merged maps a site already judged, with thei
 field:value/yaml.rs:LayoutBuilder.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	
 variant:value/layers.rs:PlainMap::Input	D	operation-local view of a merge source or copied map that reads one input map unchanged	transient return of plain_input inside map_truth and null_free	keep		merge-facts r2, 2026-12-18	
 field:value/layers.rs:LayeredTruthWalk.memo	D	operation-local memo of recursive layered map truth bounds by snapshot and object id	transient dedupe inside one State::layered_truth query	keep		merge-facts r3, 2026-12-18	
-field:value/layers.rs:KeyRead.guard	G	What holds where the keys of frozen maps are read.	Operation-local key read	keep		stack32, 2026-12-28	
-field:value/layers.rs:KeyRead.keys	D	Every key the read maps may hold under its guard.	Operation-local key read	keep		stack32, 2026-12-28	
 field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object index	untemplated serializer containment query borrows the arena index	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.selections	K	borrowed active layout selections during serialization transfer	ephemeral call-site context over owned layout selections	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.doc_bound_ranges	K	borrowed document-level bound range paths during serialization transfer	ephemeral call-site context scoping unbound EachMember under-approximation	keep		layout-s1	""
