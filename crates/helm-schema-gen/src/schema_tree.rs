@@ -130,7 +130,7 @@ impl SchemaDocument {
     ) {
         append_conditional_at_parts(
             &mut self.root,
-            ancestor_segments,
+            &legacy_path_segments(ancestor_segments),
             condition,
             then_schema,
             type_partition,
@@ -795,7 +795,7 @@ impl TypePartitionMemo {
 
 fn append_conditional_at_parts(
     node: &mut SchemaNode,
-    path_segments: &[String],
+    path_segments: &[Segment],
     condition: SchemaNode,
     then_schema: SchemaNode,
     type_partition: bool,
@@ -805,12 +805,7 @@ fn append_conditional_at_parts(
         return;
     };
 
-    // A `*` segment addresses EACH member value of a ranged map: the
-    // conditional lands inside the node's `additionalProperties` member
-    // slot, mirroring `insert_map_member_row` — a literal `"*"` property
-    // would constrain nothing a chart can render, silently dropping the
-    // guarded member contract (velero `schedules.*` rows).
-    if head == "*" {
+    if matches!(head, Segment::EachMember) {
         if node.is_empty_slot() {
             *node = SchemaNode::untyped_member_host();
         }
@@ -869,6 +864,9 @@ fn append_conditional_at_parts(
         return;
     }
 
+    let Segment::Literal(head) = head else {
+        return;
+    };
     // Pure navigation toward the conditional's anchor: a `with` chain skips
     // falsy ancestors, so every carrier level must hold vacuously for them
     // instead of asserting `type: object`.

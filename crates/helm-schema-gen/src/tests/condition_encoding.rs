@@ -2104,3 +2104,69 @@ fn validity_dag_handles_false_branches_siblings_and_reserved_definition_names() 
     }
     Ok(())
 }
+
+/// Condition fragments decode `Segment::encode_component` spellings so literal `*` and `\` keys
+/// match the actual JSON property names rather than `\*` or `\\`.
+#[test]
+fn condition_fragments_decode_literal_star_and_backslash_keys() -> eyre::Result<()> {
+    use helm_schema_core::Segment;
+
+    let empty = serde_yaml::Value::Null;
+    let roots = BTreeSet::new();
+    let absence = AbsenceDefaults {
+        runtime_defaults: &empty,
+        dependency_refill: &empty,
+        dependency_roots: &roots,
+    };
+
+    for (key, wrong_key) in [("*", r"\*"), (r"a\b", r"a\\b"), (r"\*", r"\\*")] {
+        let path = ValuesPath::from_segments([
+            Segment::Literal("routes".to_owned()),
+            Segment::Literal(key.to_owned()),
+        ]);
+        for guard in [
+            ConditionalGuard::Truthy { path: path.clone() },
+            ConditionalGuard::ContainsEquals {
+                path: path.clone(),
+                value: GuardValue::String("x".to_owned()),
+            },
+        ] {
+            let mut cache = test_truthy_cache();
+            let fragment = cache
+                .fragment(&guard, &[], &empty, absence, ConditionPolarity::Exact)
+                .ok_or_eyre("expected condition fragment")?;
+            let validator = fragment_validator(&cache, fragment)?;
+            sim_assert_eq!(
+                have: validator.is_valid(&json!({"routes": {key: ["x"]}})),
+                want: true,
+                "literal key {key:?} must match"
+            );
+            sim_assert_eq!(
+                have: validator.is_valid(&json!({"routes": {wrong_key: ["x"]}})),
+                want: false,
+                "escaped key {wrong_key:?} must not match"
+            );
+        }
+    }
+
+    let member_path = ValuesPath::from_segments([
+        Segment::Literal("*".to_owned()),
+        Segment::EachMember,
+        Segment::Literal("skip".to_owned()),
+    ]);
+    let negated = ConditionalGuard::Not(Arc::new(ConditionalGuard::Truthy { path: member_path }));
+    let mut cache = test_truthy_cache();
+    let fragment = cache
+        .fragment(&negated, &[], &empty, absence, ConditionPolarity::Exact)
+        .ok_or_eyre("expected negated member fragment")?;
+    let validator = fragment_validator(&cache, fragment)?;
+    sim_assert_eq!(
+        have: validator.is_valid(&json!({"*": [{"skip": true}]})),
+        want: false
+    );
+    sim_assert_eq!(
+        have: validator.is_valid(&json!({"*": [{"skip": false}]})),
+        want: true
+    );
+    Ok(())
+}

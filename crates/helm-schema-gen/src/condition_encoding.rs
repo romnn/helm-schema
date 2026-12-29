@@ -2662,7 +2662,12 @@ fn negated_member_guard_fragment(guard: &ConditionalGuard) -> Option<SchemaNode>
         "items": member,
     }));
     for segment in segments.get(..star)?.iter().rev() {
-        fragment = SchemaNode::object().property(segment.clone(), fragment);
+        let helm_schema_core::Segment::Literal(key) =
+            helm_schema_core::Segment::from_encoded_component(segment)
+        else {
+            return None;
+        };
+        fragment = SchemaNode::object().property(key, fragment);
     }
     Some(fragment)
 }
@@ -2682,17 +2687,20 @@ fn build_required_condition_fragment(
     // per-member dispatch, and an arm firing on fewer states than the real
     // condition is safe here (under a sibling `AtMostOneMember` bound the
     // universal test is exact — the signoz singleton env lane).
-    if head == "*" {
-        let child = child.into_value();
-        return Some(SchemaNode::foreign(serde_json::json!({
-            "additionalProperties": child,
-            "items": child,
-        })));
-    }
+    let head = match helm_schema_core::Segment::from_encoded_component(head) {
+        helm_schema_core::Segment::EachMember => {
+            let child = child.into_value();
+            return Some(SchemaNode::foreign(serde_json::json!({
+                "additionalProperties": child,
+                "items": child,
+            })));
+        }
+        helm_schema_core::Segment::Literal(head) => head,
+    };
     Some(
         SchemaNode::object()
             .require(head.clone())
-            .property(head.clone(), child),
+            .property(head, child),
     )
 }
 
