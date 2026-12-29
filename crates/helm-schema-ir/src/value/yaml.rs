@@ -2444,8 +2444,16 @@ fn seal_failure_proofs(
     certain_flow_abort(arena, exits, &mut failures_by_validity);
     // Order proofs from fewest validity atoms (`None` first) to most so any condition already
     // proved under a weaker (implied) validity is subtracted before emitting stronger proofs.
+    // A condition about one member has no document-level form in general, so it never shares a
+    // clause with the others.
     let mut entries: Vec<_> = failures_by_validity
         .into_iter()
+        .flat_map(|(validity, failures)| {
+            let (of_members, of_document): (Vec<_>, Vec<_>) = failures
+                .into_iter()
+                .partition(super::validity::predicate_about_one_round);
+            [(validity.clone(), of_document), (validity, of_members)]
+        })
         .map(|(validity, failures)| {
             let count = arena.validity_atom_count(validity.as_ref());
             (count, validity, failures)

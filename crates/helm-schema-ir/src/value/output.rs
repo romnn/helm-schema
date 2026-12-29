@@ -2345,7 +2345,6 @@ fn capture_map_argument(
                 .cloned(),
         );
         ranged.mark_member_identity(&collection);
-        ranged.mark_destructured(&collection);
         let mut parent = read.path.parent();
         for _ in 0..super::MAX_SCALAR_DISPATCH_STATES {
             let Some(path) = parent.filter(|path| {
@@ -2472,7 +2471,6 @@ fn capture_member_host(
     let mut ranged = crate::range_modes::RangeModes::default();
     if let Some(parent) = read.path.item_parent() {
         ranged.mark_member_identity(&parent);
-        ranged.mark_destructured(&parent);
     }
     let invalid_host = Predicate::from(helm_schema_core::Guard::TypeIs {
         path: read.path.clone(),

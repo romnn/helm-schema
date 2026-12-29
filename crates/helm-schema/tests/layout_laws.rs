@@ -6301,6 +6301,53 @@ fn a_loop_over_a_count_below_one_runs_no_round() -> eyre::Result<()> {
     Ok(())
 }
 
+/// The same holds where the body prints nothing of the member and only reads it.
+#[test]
+fn a_body_that_reads_a_member_runs_no_round_for_a_count_below_one() -> eyre::Result<()> {
+    for (range, body, counts) in [
+        ("range .Values.items", "{{- $_ := .name }}", true),
+        (
+            "range .Values.items",
+            r#"{{- $_ := hasKey . "name" }}"#,
+            true,
+        ),
+        (
+            "range .Values.items",
+            r#"{{- if eq .name "a" }}{{ "\n" }}  c: d{{ end }}"#,
+            true,
+        ),
+        (
+            "range $i, $item := .Values.items",
+            "{{- $_ := $item.name }}",
+            false,
+        ),
+    ] {
+        let template = formatdoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              a: b
+              {{{{- {range} }}}}
+              {body}
+              {{{{- end }}}}
+        "};
+        let cases = [
+            ("zero", json!(0), counts),
+            ("minus one", json!(-1), counts),
+            ("one", json!(1), false),
+            ("two", json!(2), false),
+            ("a list", json!([{"name": "a"}]), true),
+            ("no member", json!([]), true),
+            ("a text in a list", json!(["a"]), false),
+            ("null", json!(null), true),
+        ]
+        .map(|(name, items, helm)| (name.to_owned(), json!({ "items": items }), helm));
+        check_law(body, &template, &json!({"items": []}), &cases)?;
+    }
+    Ok(())
+}
+
 /// A number keeps the field after the loop wherever a round prints it as it is: in quotes, beside
 /// other text, and in or as a key.
 #[test]

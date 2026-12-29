@@ -96,7 +96,7 @@ pub(super) fn record_fail_conjunction(
             path,
             handled_kinds,
         } => {
-            record_member_access_capture(paths, capture, path, handled_kinds, range_modes);
+            record_member_access_capture(paths, capture, path, handled_kinds);
             return;
         }
         crate::observed_facts::CaptureKind::Fail => {}
@@ -418,19 +418,16 @@ pub(super) fn record_fail_conjunction(
     };
     let implication = ContractRequirementImplication::new(
         outer_guards,
-        ranged
-            .as_deref()
-            .map_or(ContractRequirementTarget::Value, |path| {
-                let mode = range_modes.mode(&helm_schema_core::ValuesPath::parse(path));
-                let allow_integer = !mode.destructured;
-                match member_field {
-                    Some(target_path) => ContractRequirementTarget::MembersAt {
-                        target_path,
-                        allow_integer,
-                    },
-                    None => ContractRequirementTarget::Members { allow_integer },
-                }
-            }),
+        match (&ranged, member_field) {
+            (None, _) => ContractRequirementTarget::Value,
+            (Some(_), Some(target_path)) => ContractRequirementTarget::MembersAt {
+                target_path,
+                allow_integer: true,
+            },
+            (Some(_), None) => ContractRequirementTarget::Members {
+                allow_integer: true,
+            },
+        },
         requirements,
     );
     let acc = path_accumulator(paths, &ValuesPath::parse(&target));
@@ -919,10 +916,10 @@ pub(super) fn record_value_requirement_capture(
                 })
                 .collect::<BTreeSet<_>>();
             if ranged_collections.iter().any(|path| {
-                let mode = capture
+                !capture
                     .ranged
-                    .mode(&helm_schema_core::ValuesPath::parse(path));
-                !mode.member_identity || !mode.destructured
+                    .mode(&helm_schema_core::ValuesPath::parse(path))
+                    .member_identity
             }) {
                 return;
             }
@@ -960,7 +957,7 @@ pub(super) fn record_value_requirement_capture(
                 outer_guards,
                 ContractRequirementTarget::MembersAt {
                     target_path,
-                    allow_integer: false,
+                    allow_integer: true,
                 },
                 vec![requirement],
             );
@@ -1051,12 +1048,10 @@ pub(super) fn record_value_requirement_capture(
         } else {
             requirement
         };
-        let allow_integer = {
-            let mode = capture
-                .ranged
-                .mode(&helm_schema_core::ValuesPath::parse(collection_path));
-            mode.member_identity && !mode.destructured
-        };
+        let allow_integer = capture
+            .ranged
+            .mode(&helm_schema_core::ValuesPath::parse(collection_path))
+            .member_identity;
         let target_path = helm_schema_core::split_value_path(member_suffix);
         let implication = ContractRequirementImplication::new(
             outer_guards,
@@ -1152,12 +1147,10 @@ pub(super) fn record_value_requirement_capture(
             alternatives.append(&mut dispatch_escapes);
             requirement = FailValueRequirement::AnyOf(alternatives);
         }
-        let allow_integer = {
-            let mode = capture
-                .ranged
-                .mode(&helm_schema_core::ValuesPath::parse(collection_path));
-            mode.member_identity && !mode.destructured
-        };
+        let allow_integer = capture
+            .ranged
+            .mode(&helm_schema_core::ValuesPath::parse(collection_path))
+            .member_identity;
         let target = match (prefix, member_selector) {
             (Some(prefix), _) => ContractRequirementTarget::MembersMatchingPrefix { prefix },
             // The requirement binds the member itself, so it needs no
@@ -1805,7 +1798,6 @@ pub(super) fn record_member_access_capture(
     capture: &crate::observed_facts::FailCapture,
     target: &ValuesPath,
     handled_kinds: &BTreeSet<String>,
-    range_modes: &crate::range_modes::RangeModes,
 ) {
     let incomplete = capture.contains_approximation();
     if let Some(parent) = target.item_parent()
@@ -1870,11 +1862,7 @@ pub(super) fn record_member_access_capture(
         let implication = ContractRequirementImplication::new(
             outer_guards,
             ContractRequirementTarget::Members {
-                allow_integer: {
-                    let mode = range_modes.mode(&parent);
-                    let capture_mode = capture.ranged.mode(&parent);
-                    !mode.destructured && !capture_mode.destructured
-                },
+                allow_integer: true,
             },
             vec![if handled_kinds.is_empty() {
                 FailValueRequirement::SchemaType("object".to_owned())

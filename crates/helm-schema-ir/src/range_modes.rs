@@ -17,10 +17,6 @@ pub(crate) struct RangeMode {
     /// path itself as the range input, for example a merged map whose
     /// values-backed layer supplies some of the visited members.
     pub(crate) member_identity: bool,
-    /// Iterated with key and value variables (`range $k, $v := …`):
-    /// integers iterate single-variable ranges only ("can't use 2 to
-    /// iterate over more than one variable").
-    pub(crate) destructured: bool,
 }
 
 /// The per-path range facts of one scope (an interpreter run, a helper
@@ -47,17 +43,12 @@ impl RangeModes {
         self.entry(path, |mode| mode.member_identity = true);
     }
 
-    pub(crate) fn mark_destructured(&mut self, path: &ValuesPath) {
-        self.entry(path, |mode| mode.destructured = true);
-    }
-
     /// Union the flags of both scopes per path.
     pub(crate) fn merge(&mut self, other: &RangeModes) {
         for (path, mode) in &other.modes {
             let merged = self.modes.entry(path.clone()).or_default();
             merged.input_identity |= mode.input_identity;
             merged.member_identity |= mode.member_identity;
-            merged.destructured |= mode.destructured;
         }
     }
 
@@ -71,7 +62,6 @@ impl RangeModes {
             let merged = self.modes.entry(path).or_default();
             merged.input_identity |= mode.input_identity;
             merged.member_identity |= mode.member_identity;
-            merged.destructured |= mode.destructured;
         }
     }
 
@@ -87,7 +77,6 @@ impl RangeModes {
         let merged = self.modes.entry(path.clone()).or_default();
         merged.input_identity |= mode.input_identity;
         merged.member_identity |= mode.member_identity;
-        merged.destructured |= mode.destructured;
     }
 
     /// Rewrite every path, unioning modes that collapse onto one target.
@@ -101,7 +90,6 @@ impl RangeModes {
             let merged = mapped.modes.entry(target).or_default();
             merged.input_identity |= mode.input_identity;
             merged.member_identity |= mode.member_identity;
-            merged.destructured |= mode.destructured;
         }
         *self = mapped;
     }
