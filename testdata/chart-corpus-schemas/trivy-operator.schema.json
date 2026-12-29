@@ -213,20 +213,175 @@
       }
     },
     {
+      "if": {
+        "$ref": "#/definitions/constrains~1operator.builtInTrivyServer:t"
+      },
+      "then": {
+        "properties": {
+          "trivy": {
+            "allOf": [
+              {
+                "if": {
+                  "$ref": "#/definitions/constrains~1existingSecret:t"
+                },
+                "then": {
+                  "properties": {
+                    "serverPassword": {
+                      "type": "string"
+                    },
+                    "serverUser": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "server": {
+                    "allOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "extraServerVolumes": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "serverServiceName": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/values~1allOf~1keywords~1if+then"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/values~1null;name-must-be-unique"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1string;pattern-no-value+string;pattern-t-1"
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1anyOf~1string;pattern-r-n+string;pattern-t-a-za-z0+string;pattern-t-a-za-z0-9+1more"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1string;name-must-be-unique"
+                          },
+                          {
+                            "$ref": "#/definitions/values~1allOf~1keywords~1pattern+string"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "properties": {
         "compliance": {
-          "properties": {
-            "specs": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "array"
+          "allOf": [
+            {
+              "properties": {
+                "specs": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array"
+                    }
+                  ]
                 }
-              ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "specs": {
+                    "anyOf": [
+                      {
+                        "contains": {
+                          "enum": [
+                            "k8s-pss-baseline-0.1"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "contains": {
+                          "enum": [
+                            "k8s-nsa-1.0"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "contains": {
+                          "enum": [
+                            "eks-cis-1.4"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "contains": {
+                          "enum": [
+                            "rke2-cis-1.24"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "contains": {
+                          "enum": [
+                            "k8s-pss-restricted-0.1"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "contains": {
+                          "enum": [
+                            "k8s-cis-1.23"
+                          ]
+                        },
+                        "type": "array"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "specs"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "cron": {
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "reportType": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "required": [
+                  "cron",
+                  "reportType"
+                ]
+              }
             }
-          }
+          ]
         },
         "fullnameOverride": {
           "$ref": "#/definitions/when~1any~1then~1any"
@@ -300,78 +455,6 @@
                 "$ref": "#/definitions/when~1any~1then~1any"
               }
             }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1operator.builtInTrivyServer:t"
-      },
-      "then": {
-        "properties": {
-          "trivy": {
-            "allOf": [
-              {
-                "if": {
-                  "$ref": "#/definitions/constrains~1existingSecret:t"
-                },
-                "then": {
-                  "properties": {
-                    "serverPassword": {
-                      "type": "string"
-                    },
-                    "serverUser": {
-                      "type": "string"
-                    }
-                  }
-                }
-              },
-              {
-                "properties": {
-                  "server": {
-                    "allOf": [
-                      {
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "extraServerVolumes": {
-                            "type": "object"
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  "serverServiceName": {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/values~1allOf~1keywords~1if+then"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "$ref": "#/definitions/values~1null;name-must-be-unique"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1string;pattern-no-value+string;pattern-t-1"
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1namespace:t~1anyOf~1anyOf~1string;pattern-r-n+string;pattern-t-a-za-z0+string;pattern-t-a-za-z0-9+1more"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1string;name-must-be-unique"
-                          },
-                          {
-                            "$ref": "#/definitions/values~1allOf~1keywords~1pattern+string"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
           }
         }
       }

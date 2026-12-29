@@ -835,12 +835,61 @@
       "condition": [
         [
           {
+            "path": "commonAnnotations",
+            "type": "truthy"
+          },
+          {
             "path": "metrics.enabled",
             "type": "truthy"
           },
           {
             "path": "metrics.prometheusRule.enabled",
             "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonAnnotations",
+            "schema_type": "string",
+            "type": "not_type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "443954fe344b831f"
+          }
+        ],
+        [
+          {
+            "path": "commonAnnotations",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "type": "validity",
+            "validity": "443954fe344b831f"
           }
         ]
       ],
