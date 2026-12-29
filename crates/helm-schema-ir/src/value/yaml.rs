@@ -8211,6 +8211,17 @@ impl PayloadStart {
             Self::Inline
         }
     }
+
+    /// Where a site behind `prefix` starts. An indent that encloses the site has written its blanks
+    /// before the first line and writes them before each later one, so these all begin alike.
+    fn at(prefix: &str, indentation: usize) -> Self {
+        let line = prefix.rsplit('\n').next().unwrap_or(prefix);
+        if line.len() == indentation && line.bytes().all(|byte| byte == b' ') {
+            Self::Line
+        } else {
+            Self::after(prefix)
+        }
+    }
 }
 
 /// Where an untemplated serializer site sits: in a flow node, at a line start, how deep a
@@ -8346,7 +8357,7 @@ fn untemplated_site_bounds(
     indentation: usize,
     flow_node: bool,
 ) -> Option<(PayloadStart, usize)> {
-    let start = PayloadStart::after(owned.skeleton.text.get(..site_start)?);
+    let start = PayloadStart::at(owned.skeleton.text.get(..site_start)?, indentation);
     let required = if flow_node {
         0
     } else {
@@ -8372,7 +8383,7 @@ fn untemplated_mapping_splice_bounds(
     node: &helm_schema_syntax::YamlNode,
     indentation: usize,
 ) -> Option<(PayloadStart, usize, usize, bool)> {
-    let start = PayloadStart::after(owned.skeleton.text.get(..site_start)?);
+    let start = PayloadStart::at(owned.skeleton.text.get(..site_start)?, indentation);
     let site_column = owned
         .skeleton
         .text

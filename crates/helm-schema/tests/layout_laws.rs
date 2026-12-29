@@ -4328,6 +4328,51 @@ fn a_chosen_name_keeps_the_fields_decoded_beside_it() -> eyre::Result<()> {
     )
 }
 
+/// `nindent` indents every line of a helper's text alike, so a map that the helper prints under a
+/// condition stays in its block, whether it is all of the block or its last members.
+#[test]
+fn a_map_a_helper_prints_under_a_condition_keeps_the_fields_beside_it() -> eyre::Result<()> {
+    for own in ["", "\n    own: b"] {
+        let template = formatdoc! {r#"
+            {{{{- define "optional" -}}}}
+            {{{{- if .Values.on -}}}}
+            {{{{- toYaml (dict "part" .Values.part) -}}}}
+            {{{{- end -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: demo
+              labels:{own}
+                {{{{- include "optional" . | nindent 4 }}}}
+            immutable: {{{{ .Values.flag }}}}
+        "#};
+        let defaults = json!({"on": true, "part": "x", "flag": false});
+        check_chart(
+            "optional map",
+            &[("config.yaml", &template)],
+            &defaults,
+            &[
+                ("defaults", json!({}), true),
+                ("a text as flag", json!({"flag": "later"}), false),
+                ("switched off", json!({"on": false}), true),
+                (
+                    "switched off, a text as flag",
+                    json!({"on": false, "flag": "later"}),
+                    false,
+                ),
+                ("two lines", json!({"part": "a\nb"}), true),
+                (
+                    "a list as part, a text as flag",
+                    json!({"on": false, "part": ["a"], "flag": "later"}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 /// A text that breaks a decoded document leaves an `Error` entry in place of its fields, so a file
 /// that reads one of them gets nothing, which every type accepts.
 #[test]
