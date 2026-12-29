@@ -1721,7 +1721,31 @@ fn default_range(
 ) -> Option<(DefaultRange, Predicate)> {
     use helm_schema_core::ValuePattern;
 
-    let frozen = state.heap.freeze(&state.consumed(value));
+    let snapshot = state.heap.freeze(&state.consumed(value));
+    let mut budget = super::work::WorkBudget::new(1024);
+    // A copy inherits its frozen source's keys except where a later write shadows a slot.
+    // Walking from the live map inward keeps the outermost write to each key.
+    let mut frozen = &snapshot;
+    let mut written = std::collections::BTreeMap::new();
+    while let Some(id) = super::query::map_object_id(&frozen.value)
+        && let Some(storage) = frozen.heap.borrowed_object(id)
+        && let ObjectData::Map {
+            fields,
+            remainder: Remainder::Layered(layers),
+        } = &storage.data
+        && let Some(source) = layers.deep_source().or_else(|| layers.shallow_source())
+    {
+        if storage.multiplicity != super::Multiplicity::Singleton
+            || frozen.heap.store.has_unknown_write()
+            || !budget.charge(1 + fields.len())
+        {
+            return None;
+        }
+        for (key, field) in fields.iter() {
+            written.entry(key).or_insert(field);
+        }
+        frozen = source;
+    }
     let ValueNode::Leaf(Leaf { datum, origin }) = frozen.value.node.as_ref() else {
         return None;
     };
@@ -1732,7 +1756,7 @@ fn default_range(
     let mut query = super::relationship::RelationshipQuery::new(
         &inputs,
         &state.heap.arena.predicate_memo,
-        1024,
+        budget.remaining,
     );
     let path = query.direct_input_path(datum, origin)?;
     let defaults = db.chart_default(&path)?;
@@ -1770,8 +1794,23 @@ fn default_range(
     }
     let mut keys = fields.keys().cloned().collect::<Vec<_>>();
     keys.sort_unstable();
+    // The range reads values from the live map, so only membership must agree.
+    let mut guards = vec![unchanged];
+    for (key, field) in written {
+        let present = super::query::field_presence_value(field.clone(), &Value::unknown());
+        let decision = state.test(&present);
+        let [yes, no] = decision.certified_guards()?;
+        let original = Predicate::from(Guard::HasKey {
+            path: path.clone(),
+            key: key.clone(),
+        });
+        guards.push(Predicate::Or(vec![
+            Predicate::all(vec![original.clone(), yes.clone()]),
+            Predicate::all(vec![original.negated(), no.clone()]),
+        ]));
+    }
     let known = Predicate::all(vec![
-        unchanged,
+        Predicate::all(guards),
         Predicate::from(Guard::TypeIs {
             path: path.clone(),
             schema_type: "object".to_owned(),

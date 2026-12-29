@@ -1312,6 +1312,11 @@ fn layered_missing_field(
         },
         BTreeSet::new(),
     );
+    if !heap.store.has_unknown_write()
+        && let Some(field) = layers.copied_input_slot(join.arena, key, &present)
+    {
+        return Some(field);
+    }
     Some(Field::Select {
         decision: join.arena.decision(
             helm_schema_core::Predicate::False,

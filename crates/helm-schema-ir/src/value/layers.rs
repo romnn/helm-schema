@@ -3141,7 +3141,7 @@ impl State {
                         aliases: _,
                     }),
                 origin,
-            }) => self.map_or_input(origin.identity.as_ref(), map),
+            }) => Self::map_or_input(&self.heap.arena, origin.identity.as_ref(), map),
             ValueNode::Leaf(Leaf {
                 datum: _,
                 origin: _,
@@ -3276,7 +3276,7 @@ impl State {
     }
 
     /// An input member that may be a map reads as the copy's own object when it is one.
-    fn map_or_input(&self, path: Option<&ValuesPath>, map: Value) -> Value {
+    fn map_or_input(arena: &super::Arena, path: Option<&ValuesPath>, map: Value) -> Value {
         let Some(path) = path else {
             return map;
         };
@@ -3284,10 +3284,7 @@ impl State {
             path: path.clone(),
             schema_type: "object".to_owned(),
         });
-        let decision = self
-            .heap
-            .arena
-            .decision(object.clone(), object.negated(), Coverage::Exact);
+        let decision = arena.decision(object.clone(), object.negated(), Coverage::Exact);
         let nonmap = Value {
             node: Rc::new(ValueNode::Leaf(Leaf {
                 datum: Datum::Unknown(UnknownValue {
@@ -3427,7 +3424,7 @@ impl State {
             Datum::Unknown(UnknownValue {
                 types: TypeCoverage::Unresolved,
                 aliases: _,
-            }) => self.map_or_input(origin.identity.as_ref(), map),
+            }) => Self::map_or_input(&self.heap.arena, origin.identity.as_ref(), map),
             Datum::Unknown(_)
             | Datum::Map { view: _, target: _ }
             | Datum::Text(_)
@@ -3762,6 +3759,41 @@ impl Layers {
         } else {
             None
         }
+    }
+
+    /// On the unwritten arm of a join the copy still has the input slot.
+    /// Keep the copy's own aliases for maps and the original identity for scalars.
+    pub(super) fn copied_input_slot(
+        &self,
+        arena: &super::Arena,
+        key: &str,
+        map: &Value,
+    ) -> Option<Field> {
+        let source = self.deep_source()?;
+        let PlainMap::Input(mut path) = plain_input(source)? else {
+            return None;
+        };
+        let inputs = arena.input_objects.borrow();
+        let mut query =
+            super::relationship::RelationshipQuery::new(&inputs, &arena.predicate_memo, 1024);
+        if key.is_empty()
+            || source.heap.unindexed_input_members_may_be_written(&path)
+            || query.original_unchanged_guard(&path, &source.heap)? != Predicate::True
+        {
+            return None;
+        }
+        let has_key = Predicate::from(Guard::HasKey {
+            path: path.clone(),
+            key: key.to_owned(),
+        });
+        let decision = arena.decision(has_key.clone(), has_key.negated(), Coverage::Exact);
+        path.push(key);
+        let value = State::map_or_input(arena, Some(&path), map.clone());
+        Some(Field::select(
+            decision,
+            Field::Present(value),
+            Field::Absent,
+        ))
     }
 
     pub(super) fn deep_source(&self) -> Option<&FrozenValue> {

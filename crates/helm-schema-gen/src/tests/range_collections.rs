@@ -568,3 +568,48 @@ fn wildcard_source_path_types_both_collection_lanes_without_empty_variant() {
         "no empty artifact arm may survive: {pull_secrets}"
     );
 }
+
+#[test]
+fn copied_range_reads_the_installed_map() {
+    let defaults = serde_json::json!({"repair": false, "monitors": {"main": {"enabled": true}}});
+    let mut wrong = defaults.clone();
+    wrong["monitors"]["main"] = serde_json::json!("wrong");
+    let mut repaired = wrong.clone();
+    repaired["repair"] = serde_json::json!(true);
+    // A replacement and a deletion both prevent the range from reading the bad scalar.
+    for update in [
+        r#"set .Values.monitors "main" (dict "enabled" true)"#,
+        r#"unset .Values.monitors "main""#,
+    ] {
+        let source = indoc::formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+              - name: app
+                image: example
+                {{{{- $_ := set . "Values" (deepCopy .Values) }}}}
+                {{{{- if .Values.repair }}}}
+                {{{{- $_ := {update} }}}}
+                {{{{- end }}}}
+                {{{{- range $key, $entry := .Values.monitors }}}}
+                {{{{- if $entry.enabled }}}}
+                args: ["ready"]
+                {{{{- end }}}}
+                {{{{- end }}}}
+        "#};
+        let ir = SymbolicIrContext::with_policy(
+            &DefineIndex::new(),
+            SymbolicPolicy {
+                chart_defaults: Some(std::sync::Arc::new(defaults.clone())),
+                ..SymbolicPolicy::default()
+            },
+        )
+        .generate_contract_ir(&source);
+        let schema = schema_for_values_yaml(ir, Some(&defaults.to_string()));
+        for (instance, accepts) in [(&defaults, true), (&repaired, true), (&wrong, false)] {
+            sim_assert_eq!(have: schema_accepts_instance(&schema, instance), want: accepts);
+        }
+    }
+}

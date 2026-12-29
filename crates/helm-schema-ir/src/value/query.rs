@@ -4141,7 +4141,7 @@ fn lookup_values_equivalent(left: &Value, right: &Value) -> bool {
     }
 }
 
-fn field_presence_value(field: Field, unknown: &Value) -> Value {
+pub(super) fn field_presence_value(field: Field, unknown: &Value) -> Value {
     match field {
         Field::Present(_) => Value::literal(GuardValue::Bool(true)),
         Field::Absent => Value::literal(GuardValue::Bool(false)),
