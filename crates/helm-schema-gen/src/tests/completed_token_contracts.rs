@@ -11,6 +11,37 @@ use super::{parse_ir, schema_accepts_instance, schema_for_values_yaml, schema_si
 #[path = "quoted_tpl_expectation.rs"]
 mod quoted_tpl_expectation;
 
+/// A numeric time format cannot introduce a new mapping before the probe.
+#[test]
+fn numeric_time_layout_preserves_the_next_field() {
+    for expression in [
+        r#"now | date "2006-01-02-15-04-05""#,
+        r#"dateInZone "150405.999-0700" now "UTC""#,
+        r#"date_in_zone "2006/01/02" now "UTC""#,
+    ] {
+        let src = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+              - name: app
+                image: example
+                workingDir: /data/{{{{ {expression} }}}}
+                readinessProbe:
+                  timeoutSeconds: {{{{ .Values.seconds }}}}
+        "#};
+        let schema = schema_for_values_yaml(parse_ir(&src), Some("seconds: 3"));
+        for (seconds, accepts) in [
+            (serde_json::json!(3), true),
+            (serde_json::json!("wrong"), false),
+        ] {
+            let values = serde_json::json!({ "seconds": seconds });
+            sim_assert_eq!(have: schema_accepts_instance(&schema, &values), want: accepts);
+        }
+    }
+}
+
 /// A literal-prefixed splice (`--log-level={{ … }}`) embeds ANY rendered
 /// value as argument text, so the `default "info"` fallback's string intent
 /// must not close the branch against maps or lists.

@@ -235,9 +235,8 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "urlParse" => Ok(transfer_url_parse(&input, state)),
         "lookup" => Ok(transfer_lookup(input, state)),
         "b64dec" => Ok(transfer_base64_decode(input, state)),
-        "randAlpha" | "randAlphaNum" | "randNumeric" | "randBytes" => {
-            Ok(transfer_random_string(input, state))
-        }
+        "date" | "dateInZone" | "date_in_zone" | "randAlpha" | "randAlphaNum" | "randNumeric"
+        | "randBytes" => Ok(transfer_string_domain(input, state)),
         _ => Ok(transfer_fallback(input, state)),
     }
     .map_err(TransferDemand::Abort)
@@ -280,9 +279,16 @@ fn transfer_encoded(
     value
 }
 
-/// A Sprig random-string generator whose character alphabet excludes template actions.
-fn transfer_random_string(input: TransferInput<'_>, state: &mut State) -> Value {
+/// Go can add a sign for a zone or year and drop fractional seconds. The separators
+/// here preserve a plain YAML word. A colon can leave it waiting for the next byte.
+fn transfer_string_domain(input: TransferInput<'_>, state: &mut State) -> Value {
     let pattern = match input.function {
+        "date" | "dateInZone" | "date_in_zone"
+            if matches!(input.first.constant(), Some(GuardValue::String(layout))
+                if layout.bytes().all(|b| b.is_ascii_digit() || b"+-./".contains(&b))) =>
+        {
+            "[-+./0-9]*"
+        }
         "randAlpha" => "[A-Za-z]*",
         "randAlphaNum" => "[0-9A-Za-z]*",
         "randNumeric" => "[0-9]*",
