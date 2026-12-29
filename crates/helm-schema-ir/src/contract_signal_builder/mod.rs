@@ -8,7 +8,7 @@ use helm_schema_core::{
     ConditionalPathOverlay, ContractPathSchemaEvidence, ContractRequirednessEvidence,
     ContractRequirementImplication, ContractRequirementTarget, ContractSchemaSignals,
     ContractValuePathFacts, FailValueRequirement, GuardDnf, GuardValue, MetadataFieldKind,
-    Predicate, RangeDomain, ValuesPath,
+    Predicate, ValuesPath,
 };
 
 mod conditional_overlays;

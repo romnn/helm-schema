@@ -437,6 +437,62 @@ fn serialized_input_lifts_direct_collection_members_and_abstains_on_nested_wildc
     Ok(())
 }
 
+/// After a loop, a printed field is known to be one safe word only if every member has a number or
+/// a safe text there.
+#[test]
+fn field_tests_of_one_round_hold_for_every_member_after_the_loop() -> eyre::Result<()> {
+    let mut port = ValuesPath::parse("ports");
+    port.push_each_member();
+    port.push("port");
+    let typed = |schema_type: &str| Guard::TypeIs {
+        path: port.clone(),
+        schema_type: schema_type.to_owned(),
+    };
+    let word = Guard::MatchesPattern {
+        path: port.clone(),
+        pattern: "^[a-z]+$".to_owned(),
+        templated: false,
+    };
+    let number = typed("number");
+    let lifted = all_members_match(&[&word, &number, &typed("null")]);
+    let [lifted] = lifted.as_slice() else {
+        eyre::bail!("the tests of one field join: {lifted:?}");
+    };
+    let helm_schema_core::PredicateKind::Guard(Guard::MatchesValue { path, pattern }) =
+        lifted.kind()
+    else {
+        eyre::bail!("expected a test of the collection: {lifted:?}");
+    };
+    sim_assert_eq!(have: path, want: &ValuesPath::parse("ports"));
+    for (ports, want) in [
+        (serde_json::json!([]), true),
+        (serde_json::json!([{"port": 80}]), true),
+        (
+            serde_json::json!([{"port": -5}, {"port": 1.5}, {"port": 1e6}]),
+            true,
+        ),
+        (serde_json::json!([{"port": 80}, {"port": "http"}]), true),
+        (
+            serde_json::json!({"a": {"port": 80}, "b": {"port": "http"}}),
+            true,
+        ),
+        // One member without the proof is enough to lose it.
+        (serde_json::json!([{"port": 80}, {"port": "a: b"}]), false),
+        (serde_json::json!([{"port": 80}, {"port": null}]), false),
+        (serde_json::json!([{"port": 80}, {"port": true}]), false),
+        (serde_json::json!([{"port": 80}, {"port": false}]), false),
+        (serde_json::json!([{"port": 80}, {"port": [80]}]), false),
+        (serde_json::json!([{"port": 80}, {}]), false),
+        (serde_json::json!([{"port": 80}, 80]), false),
+        (serde_json::json!(null), false),
+        (serde_json::json!(2), false),
+    ] {
+        sim_assert_eq!(have: pattern.matches(&ports), want: Some(want), "{ports}");
+    }
+    sim_assert_eq!(have: all_members_match(&[&typed("null"), &typed("boolean")]), want: vec![]);
+    Ok(())
+}
+
 #[test]
 fn closed_sublanguages_enforce_ascii_and_delimiters_for_whole_text_edits() {
     let run = |start: LexicalState, text: &str| text.chars().try_fold(start, LexicalState::step);

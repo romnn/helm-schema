@@ -24,8 +24,7 @@ pub use helm_schema_core::{
     CapabilityGuard, ConditionalGuard, ConditionalPathOverlay, ContractPathSchemaEvidence,
     ContractProvenance, ContractSchemaSignals, ContractValuePathFacts, Guard, GuardValue,
     GuardedValuesDefaultSource, HelperBranch, HelperBranchBody, MetadataFieldKind,
-    ProviderSchemaUse, RangeDomain, ResourceRef, SourceSpan, ValueKind, ValuesDefaultSource,
-    YamlPath,
+    ProviderSchemaUse, ResourceRef, SourceSpan, ValueKind, ValuesDefaultSource, YamlPath,
 };
 pub use symbolic::{
     ApiVersions, GraphContracts, SymbolicChart, SymbolicIrContext, SymbolicPolicy, SymbolicTemplate,

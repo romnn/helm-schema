@@ -87,17 +87,12 @@ pub(crate) fn derive_schema_signals_from_contract_parts(
         acc.referenced = true;
         acc.type_hints.extend(schema_types);
     }
-    finish_schema_signals(
-        paths,
-        terminal_clauses,
-        &observed_facts.consumptions,
-        predicate_memo,
-    )
-    .with_resource_observations(resource_observations(
-        observed_facts,
-        predicate_memo,
-        row_guards,
-    ))
+    finish_schema_signals(paths, terminal_clauses, &observed_facts.consumptions)
+        .with_resource_observations(resource_observations(
+            observed_facts,
+            predicate_memo,
+            row_guards,
+        ))
 }
 
 fn resource_observations<'a>(

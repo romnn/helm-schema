@@ -11,6 +11,7 @@ use ahash::AHashMap;
 use super::kinds::GoType;
 use super::relationship::TextTransform;
 
+use crate::function_semantics::number_value_pattern;
 use helm_schema_core::{Guard, Predicate, PredicateMemo, ValuePattern, ValuesPath};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -1921,36 +1922,15 @@ fn each_member_serialized(
             ));
         }
         if let Some(end) = num_end {
-            arms.entry(end).or_default().push(ValuePattern::AllOf(vec![
-                ValuePattern::Scalar,
-                ValuePattern::Not(Box::new(ValuePattern::Null)),
-                ValuePattern::Not(Box::new(ValuePattern::Literal(
-                    helm_schema_core::ValueLiteral::Scalar(helm_schema_core::GuardValue::Bool(
-                        false,
-                    )),
-                ))),
-                ValuePattern::Not(Box::new(ValuePattern::Literal(
-                    helm_schema_core::ValueLiteral::Scalar(helm_schema_core::GuardValue::Bool(
-                        true,
-                    )),
-                ))),
-            ]));
+            arms.entry(end).or_default().push(number_value_pattern());
         }
     }
     let mut result = States::new();
-    for (end, mut patterns) in arms {
-        let member = if patterns.len() == 1 {
-            let Some(single) = patterns.pop() else {
-                continue;
-            };
-            single
-        } else {
-            ValuePattern::AnyOf(patterns)
-        };
+    for (end, patterns) in arms {
         merge(
             &mut result,
             end,
-            all_members_guard(collection, member),
+            all_members_guard(collection, any_of(patterns)),
             memo,
         );
     }
@@ -2022,27 +2002,57 @@ pub(super) fn member_nil(path: &ValuesPath) -> Option<super::merged::Bounds> {
     })
 }
 
-/// A field test that remains true after the loop forgets which member it read.
-pub(super) fn all_members_match(guard: &Guard) -> Option<Predicate> {
-    let Guard::MatchesPattern {
-        path,
-        pattern,
-        templated: false,
-    } = guard
-    else {
-        return None;
-    };
-    let collection = direct_collection_member(&path.parent()?)?;
-    let key = path.segments().next_back()?.literal()?;
-    Some(all_members_guard(
-        &collection,
-        ValuePattern::Field {
-            key: key.to_owned(),
-            value: Box::new(ValuePattern::String {
-                pattern: pattern.clone(),
-            }),
-        },
-    ))
+/// The alternatives of one loop round that remain true after the loop forgets which member they
+/// read.
+///
+/// Tests of one field join, because each member may pass another one of them: the first port is a
+/// number, the second a name.
+pub(super) fn all_members_match(alternatives: &[&Guard]) -> Vec<Predicate> {
+    let mut fields = BTreeMap::<(ValuesPath, &str), Vec<ValuePattern>>::new();
+    for guard in alternatives {
+        let (path, value) = match guard {
+            Guard::MatchesPattern {
+                path,
+                pattern,
+                templated: false,
+            } => (
+                path,
+                ValuePattern::String {
+                    pattern: pattern.clone(),
+                },
+            ),
+            Guard::TypeIs { path, schema_type } if schema_type == "number" => {
+                (path, number_value_pattern())
+            }
+            _ => continue,
+        };
+        if let Some(member) = path.parent()
+            && let Some(collection) = direct_collection_member(&member)
+            && let Some(key) = path
+                .segments()
+                .next_back()
+                .and_then(helm_schema_core::Segment::literal)
+        {
+            fields.entry((collection, key)).or_default().push(value);
+        }
+    }
+    fields
+        .into_iter()
+        .map(|((collection, key), values)| {
+            let field = ValuePattern::Field {
+                key: key.to_owned(),
+                value: Box::new(any_of(values)),
+            };
+            all_members_guard(&collection, field)
+        })
+        .collect()
+}
+
+fn any_of(mut patterns: Vec<ValuePattern>) -> ValuePattern {
+    match patterns.len() {
+        1 => patterns.remove(0),
+        _ => ValuePattern::AnyOf(patterns),
+    }
 }
 
 fn all_members_guard(collection: &ValuesPath, member: ValuePattern) -> Predicate {
@@ -2104,19 +2114,11 @@ fn each_member_formatted(
         }
     }
     let mut result = States::new();
-    for (end, mut patterns) in arms {
-        let member = if patterns.len() == 1 {
-            let Some(single) = patterns.pop() else {
-                continue;
-            };
-            single
-        } else {
-            ValuePattern::AnyOf(patterns)
-        };
+    for (end, patterns) in arms {
         merge(
             &mut result,
             end,
-            all_members_guard(collection, member),
+            all_members_guard(collection, any_of(patterns)),
             memo,
         );
     }

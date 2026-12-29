@@ -255,7 +255,7 @@ fn execute_activated_file(
 /// run's checks then refine only its own files, as when every chart was a render of its own.
 fn leave_instance(states: &mut [State]) {
     for state in states {
-        if let Some(active) = state.active.without_survivals() {
+        if let Some(active) = state.active.without_survivals(0) {
             state.active = active;
         }
     }

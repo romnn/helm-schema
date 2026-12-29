@@ -599,11 +599,7 @@ pub(crate) fn collect_conditional_schemas(
                 evaluation: overlay_resolution.effective,
                 base_effect: Some(overlay_base_effect),
             };
-            let range_allows_integer = overlay
-                .evidence
-                .range_domain
-                .is_some_and(helm_schema_core::RangeDomain::allows_integer);
-            let mut range_domain = crate::runtime_iterable_schema(range_allows_integer);
+            let mut range_domain = crate::runtime_iterable_schema(false);
             let mut member_schemas = Vec::new();
             if let Some(member_schema) = member_descendant_projection(
                 target_segments.as_slice(),
@@ -633,7 +629,12 @@ pub(crate) fn collect_conditional_schemas(
                 // priority over a provider backprojection from the loop
                 // body, which describes the emitted value but cannot
                 // make the already-running range reject its subject.
-                crate::merge::union_schema_list(vec![resolved_overlay.schema, range_domain])
+                let mut accepted = vec![resolved_overlay.schema, range_domain];
+                if evidence.may_admit_integer_range() {
+                    // A count below 1 runs no round, so no demand of the body applies to it.
+                    accepted.push(serde_json::json!({ "type": "integer", "maximum": 0 }));
+                }
+                crate::merge::union_schema_list(accepted)
             } else {
                 resolved_overlay.schema
             };
@@ -745,7 +746,6 @@ fn is_read_type_permission(target: &ValuesPath, overlay: &ConditionalPathOverlay
     !evidence.facts.has_render_use
         && !evidence.facts.used_as_serialized
         && !evidence.facts.used_as_yaml_serialized
-        && evidence.range_domain.is_none()
         && evidence.provider_schema_uses.is_empty()
         && evidence.type_hints.is_empty()
         && evidence.metadata_field_kinds.is_empty()

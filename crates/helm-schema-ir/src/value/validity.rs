@@ -1906,6 +1906,22 @@ fn predicate_has_unbound_one_round(
     walk(predicate, bound_collections, &mut visited)
 }
 
+/// The guard of `predicate` if it tests one round of a loop outside `bound_collections`.
+fn one_round_test<'predicate>(
+    predicate: &'predicate Predicate,
+    bound_collections: Option<&BTreeSet<ValuesPath>>,
+) -> Option<&'predicate Guard> {
+    match predicate.kind() {
+        PredicateKind::Guard(guard)
+            if bound_collections.is_some()
+                && guard_speaks_about_one_round(guard, bound_collections) =>
+        {
+            Some(guard)
+        }
+        _ => None,
+    }
+}
+
 fn approx_with_polarity(
     predicate: &Predicate,
     over: bool,
@@ -1919,19 +1935,13 @@ fn approx_with_polarity(
     let resolved = match predicate.kind() {
         PredicateKind::True => Predicate::True,
         PredicateKind::False => Predicate::False,
-        PredicateKind::Guard(guard) => {
-            if let Some(bound) = bound_collections
-                && guard_speaks_about_one_round(guard, Some(bound))
-            {
-                if over {
-                    Predicate::True
-                } else {
-                    super::quoted::all_members_match(guard).unwrap_or(Predicate::False)
-                }
-            } else {
-                predicate.clone()
-            }
-        }
+        PredicateKind::Guard(_) => match one_round_test(predicate, bound_collections) {
+            None => predicate.clone(),
+            Some(_) if over => Predicate::True,
+            Some(test) => super::quoted::all_members_match(&[test])
+                .pop()
+                .unwrap_or(Predicate::False),
+        },
         PredicateKind::Approximate {
             marker: _,
             paths: _,
@@ -1965,7 +1975,12 @@ fn approx_with_polarity(
         }
         PredicateKind::Or(items) => {
             let mut resolved = Vec::with_capacity(items.len());
+            let mut round_tests = Vec::new();
             for item in items {
+                if !over && let Some(test) = one_round_test(item, bound_collections) {
+                    round_tests.push(test);
+                    continue;
+                }
                 let next = approx_with_polarity(item, over, bound_collections, cache);
                 if next == Predicate::True {
                     cache.insert(key, Predicate::True);
@@ -1975,6 +1990,7 @@ fn approx_with_polarity(
                     resolved.push(next);
                 }
             }
+            resolved.extend(super::quoted::all_members_match(&round_tests));
             match resolved.as_slice() {
                 [] => Predicate::False,
                 [single] => single.clone(),

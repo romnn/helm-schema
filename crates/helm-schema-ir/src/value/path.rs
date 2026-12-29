@@ -373,14 +373,35 @@ impl Path {
         path
     }
 
-    /// The same conditions without survival links (current- or prior-file), or `None` when none exist.
-    pub(super) fn without_survivals(&self) -> Option<Self> {
+    /// The same conditions without the survival links (current- or prior-file) after the first
+    /// `depth` links, or `None` when none exist.
+    pub(super) fn without_survivals(&self, depth: usize) -> Option<Self> {
+        self.without(|link| link.depth > depth && link.kind.is_survival())
+    }
+
+    /// The same conditions without the checks a loop member passed after the first `depth` links,
+    /// or `None` when none exist.
+    ///
+    /// The next member need not pass them, and no document or later file can state them.
+    pub(super) fn without_member_survivals(&self, depth: usize) -> Option<Self> {
+        let about_member = super::validity::predicate_about_one_round;
+        self.without(|link| {
+            let test = &link.edge.test;
+            link.depth > depth
+                && link.kind.is_survival()
+                && (test.is_opaque_choice()
+                    || about_member(&test.when_true)
+                    || about_member(&test.when_false))
+        })
+    }
+
+    fn without(&self, dropped: impl Fn(&PathLink) -> bool) -> Option<Self> {
         let links = self.links();
-        let first = links.iter().position(|link| link.kind.is_survival())?;
+        let first = links.iter().position(|link| dropped(link))?;
         let mut path = self.clone();
         path.truncate(first);
         for link in links.get(first..).unwrap_or_default() {
-            if !link.kind.is_survival() {
+            if !dropped(link) {
                 path.push_with_validity(link.edge.clone(), link.kind, link.validity.clone());
             }
         }

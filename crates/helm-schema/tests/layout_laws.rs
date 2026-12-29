@@ -5723,6 +5723,292 @@ fn the_field_after_a_loop_on_one_line() -> eyre::Result<()> {
     Ok(())
 }
 
+/// A number prints as one word, so the line after the loop keeps its place if every round prints a
+/// number or a safe text. One text that opens a second document moves that line there.
+#[test]
+fn the_field_after_a_loop_that_prints_numbers() -> eyre::Result<()> {
+    let moved = indoc! {"
+        80
+        ---
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: other}
+        data:
+          label: x"};
+    let sidecars = |ports: &[Value]| {
+        let members = ports
+            .iter()
+            .enumerate()
+            .map(|(index, port)| json!({"name": format!("s{index}"), "port": port}));
+        Value::from_iter(members)
+    };
+    let defaults = json!({
+        "probes": true,
+        "sidecars": sidecars(&[json!(8080), json!(8081)]),
+    });
+    let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+    for (name, ports) in [
+        ("numbers", sidecars(&[json!(80), json!(443)])),
+        ("a large number", sidecars(&[json!(1_000_000)])),
+        ("a negative number", sidecars(&[json!(-5), json!(80)])),
+        ("names", sidecars(&[json!("http"), json!("web")])),
+        ("a number and a name", sidecars(&[json!(80), json!("http")])),
+        ("no sidecars", json!([])),
+        ("a map of sidecars", json!({"a": {"name": "a", "port": 80}})),
+    ] {
+        cases.push((name.to_owned(), json!({"sidecars": ports}), true));
+        cases.push((
+            format!("{name}, third is a text"),
+            json!({"sidecars": ports, "third": "later"}),
+            false,
+        ));
+    }
+    cases.push((
+        "the last port opens a second document".to_owned(),
+        json!({"sidecars": sidecars(&[json!(80), json!(moved)]), "third": "later"}),
+        true,
+    ));
+    // Comparing the name aborts for a member that is no map, and behind the switch it may not run.
+    let end = "\n      {{- end }}";
+    for (label, open, close) in [
+        ("every round", "", ""),
+        ("by name", r#"{{ if ne .name "quiet" }}"#, end),
+        (
+            "by switch and name",
+            r#"{{ if and $.Values.probes (ne .name "quiet") }}"#,
+            end,
+        ),
+    ] {
+        let template = pod_with(&sidecar_loop("range .Values.sidecars", open, close), "");
+        check_law(label, &template, &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+/// A container with a probe for every round of the loop.
+fn sidecar_loop(range: &str, open: &str, close: &str) -> String {
+    formatdoc! {"
+        {{{{- {range} }}}}
+            - name: {{{{ .name }}}}
+              image: nginx{open}
+              livenessProbe:
+                httpGet:
+                  port: {{{{ .port }}}}{close}
+        {{{{- end }}}}
+    "}
+}
+
+/// A count below 1 runs no round, so no demand of the body applies to it; from 1 on the body asks
+/// an integer for its field.
+///
+/// Only `--set` passes a count: a values file holds floats, which `range` refuses. A loop with an
+/// index refuses every count.
+#[test]
+fn a_loop_over_a_count_below_one_runs_no_round() -> eyre::Result<()> {
+    let sidecar = json!({"name": "a", "port": 80});
+    let defaults = json!({"sidecars": [sidecar]});
+    let end = "\n      {{- end }}";
+    for (label, range, open, close, counts) in [
+        ("every round", "range .Values.sidecars", "", "", true),
+        (
+            "by name",
+            "range .Values.sidecars",
+            r#"{{ if eq .name "a" }}"#,
+            end,
+            true,
+        ),
+        (
+            "with an index",
+            "range $i, $sidecar := .Values.sidecars",
+            "",
+            "",
+            false,
+        ),
+    ] {
+        let cases = [
+            ("zero", json!(0), counts),
+            ("minus one", json!(-1), counts),
+            ("one", json!(1), false),
+            (
+                "a list",
+                json!([sidecar, {"name": "b", "port": "http"}]),
+                true,
+            ),
+            ("a map", json!({"b": sidecar}), true),
+            ("null", json!(null), true),
+        ]
+        .map(|(name, sidecars, helm)| (name.to_owned(), json!({ "sidecars": sidecars }), helm));
+        let template = pod_with(&sidecar_loop(range, open, close), "");
+        check_law(label, &template, &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+/// A number keeps the field after the loop wherever a round prints it as it is: in quotes, beside
+/// other text, and in or as a key.
+#[test]
+fn the_places_a_loop_prints_a_number_at() -> eyre::Result<()> {
+    let defaults = json!({"flag": false, "ports": [{"port": 80}]});
+    let numbers = json!([{"port": 80}, {"port": 1_000_000}, {"port": -5}, {"port": 1.5}]);
+    let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+    for (name, ports) in [("numbers", numbers), ("no ports", json!([]))] {
+        cases.push((name.to_owned(), json!({"ports": ports}), true));
+        cases.push((
+            format!("{name}, flag is a text"),
+            json!({"ports": ports, "flag": "later"}),
+            false,
+        ));
+    }
+    for line in [
+        r#"p{{ $i }}: "{{ $p.port }}""#,
+        r"p{{ $i }}: '{{ $p.port }}'",
+        r"p{{ $i }}: {{ $p.port }}Mi",
+        r"p{{ $i }}: x-{{ $p.port }}",
+        r"p{{ $i }}: {{ $p.port }}:80",
+        r"p{{ $i }}: v{{ $p.port | int }}",
+        r"p{{ $p.port }}: x",
+        r"{{ $p.port }}: x",
+    ] {
+        let template = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              a: b
+              {{{{- range $i, $p := .Values.ports }}}}
+              {line}
+              {{{{- end }}}}
+            immutable: {{{{ .Values.flag }}}}
+        "};
+        check_law(line, &template, &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+/// A round that prints nothing leaves a map open for the lines below it, a number closes it.
+#[test]
+fn a_loop_that_prints_nothing_before_nested_lines() -> eyre::Result<()> {
+    let template = indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+          annotations: {{ range .Values.items }}{{ .port }}{{ end }}
+            word: {{ .Values.word }}
+    "};
+    let cases = [
+        ("no items".to_owned(), json!({"items": []}), true),
+        ("no port".to_owned(), json!({"items": [{}]}), true),
+        (
+            "a null port".to_owned(),
+            json!({"items": [{"port": null}]}),
+            true,
+        ),
+        (
+            "an empty port".to_owned(),
+            json!({"items": [{"port": ""}]}),
+            true,
+        ),
+    ];
+    check_law(
+        "nested lines",
+        template,
+        &json!({"items": [], "word": "node"}),
+        &cases,
+    )
+}
+
+/// What one member of a loop passed says nothing about another file. A list printed at the column
+/// of its key still has to be a list there.
+#[test]
+fn a_loop_in_one_file_leaves_the_checks_of_another() -> eyre::Result<()> {
+    let workload = indoc! {r#"
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata: {name: demo}
+        spec:
+          serviceName: demo
+          selector: {matchLabels: {app: demo}}
+          template:
+            metadata:
+              labels: {app: demo}
+              annotations:
+                seed: x
+                {{- if .Values.secrets }}
+                hash: {{ include (print .Template.BasePath "/secrets.yaml") . | sha256sum | trunc 63 }}
+                {{- end }}
+            spec:
+              {{- with .Values.tolerations }}
+              tolerations:
+        {{ toYaml . | indent 6 }}
+              {{- end }}
+              containers: [{name: c, image: nginx}]
+    "#};
+    let secrets = |range: &str, file: &str, text: &str| {
+        formatdoc! {r#"
+            {{{{- if .Values.secrets }}}}
+            {{{{- {range} }}}}
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: {{{{ printf "x-%s" .name | quote }}}}
+            data:
+            {{{{- range $key, $value := .value }}}}
+              {{{{- if hasSuffix "file" $key }}}}
+              {{{{ $key }}}}: {{{{ {file} | quote }}}}
+              {{{{- else }}}}
+              {{{{ $key }}}}: {{{{ {text} | quote }}}}
+              {{{{- end }}}}
+            {{{{- end }}}}
+            {{{{- end }}}}
+            {{{{- end }}}}
+        "#}
+    };
+    let some = json!([{"name": "a", "value": {"k": "v"}}]);
+    let cases = [
+        ("defaults", json!({}), true),
+        ("a text", json!({"tolerations": "text"}), false),
+        ("secrets", json!({"secrets": some}), true),
+        (
+            "secrets and a text",
+            json!({"secrets": some, "tolerations": "text"}),
+            false,
+        ),
+        (
+            "secrets and a list",
+            json!({"secrets": some, "tolerations": [{"key": "a", "operator": "Exists"}]}),
+            true,
+        ),
+    ];
+    for (label, secrets) in [
+        (
+            "one variable",
+            secrets(
+                "range .Values.secrets",
+                "$.Files.Get $value | b64enc",
+                "$value | b64enc",
+            ),
+        ),
+        (
+            "two variables",
+            secrets(
+                "range $index, $secret := .Values.secrets",
+                "$.Files.Get $value",
+                "$value",
+            ),
+        ),
+    ] {
+        check_chart(
+            label,
+            &[("workload.yaml", workload), ("secrets.yaml", &secrets)],
+            &json!({"secrets": [], "tolerations": []}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}
+
 /// A key test speaks about one round of a map loop, not every round: a later sorted key can
 /// restore valid plain or double-quoted text on the same line.
 fn check_map_key_loop_recovery() -> eyre::Result<()> {

@@ -37,7 +37,7 @@ pub use contract_signals::{
     ConditionalPathOverlay, ContractPathSchemaEvidence, ContractRequirednessEvidence,
     ContractRequirementImplication, ContractRequirementTarget, ContractSchemaSignals,
     ContractValuePathFacts, FailValueRequirement, GuardedValuesDefaultSource, MetadataFieldKind,
-    RangeDomain, RequirementPattern, ResourceObservation, ValuesDefaultSource,
+    RequirementPattern, ResourceObservation, ValuesDefaultSource,
 };
 pub use contract_use::{ContractUse, MergeProjection, SplitSegmentUse};
 pub use guard::{CollectionDomain, CollectionQuantifier, Guard, GuardValue};

@@ -148,7 +148,6 @@ pub(super) fn finish_schema_signals(
     mut paths: AHashMap<ValuesPath, ContractPathAccumulator>,
     mut terminal_clauses: Vec<Vec<ConditionalGuard>>,
     consumptions: &[crate::value::FrozenConsumption],
-    predicate_memo: &helm_schema_core::PredicateMemo,
 ) -> ContractSchemaSignals {
     record_member_access_implications(&mut paths, &mut terminal_clauses);
     let mut terminal_clauses = terminal_clauses
@@ -203,7 +202,6 @@ pub(super) fn finish_schema_signals(
                 has_descendants,
                 has_item_descendants,
                 has_structured_item_descendants,
-                predicate_memo,
             );
             (value_path, evidence)
         })
@@ -296,7 +294,6 @@ impl ContractPathAccumulator {
         has_referenced_descendants: bool,
         has_item_descendants: bool,
         has_structured_item_descendants: bool,
-        predicate_memo: &helm_schema_core::PredicateMemo,
     ) -> ContractPathSchemaEvidence {
         let ContractPathAccumulator {
             referenced,
@@ -359,38 +356,6 @@ impl ContractPathAccumulator {
                     }
                     std::collections::btree_map::Entry::Vacant(entry) => {
                         entry.insert(branch.clone());
-                    }
-                }
-            }
-        }
-        // Rows inside a range may add guards beyond the header's own set.
-        // Inherit only when the row predicate exactly implies the range
-        // predicate, so complementary siblings cannot lend their runtime
-        // domain across the partition.
-        let range_domains = conditional_overlay_branches
-            .iter()
-            .filter_map(|(guards, branch)| {
-                branch.range_domain.map(|domain| {
-                    (
-                        helm_schema_core::Predicate::all(
-                            guards.iter().map(ConditionalGuard::predicate).collect(),
-                        ),
-                        domain,
-                    )
-                })
-            })
-            .collect::<Vec<_>>();
-        if !range_domains.is_empty() {
-            for (guards, branch) in &mut conditional_overlay_branches {
-                if branch.range_domain.is_some() {
-                    continue;
-                }
-                let branch_predicate = helm_schema_core::Predicate::all(
-                    guards.iter().map(ConditionalGuard::predicate).collect(),
-                );
-                for (range_predicate, range_domain) in &range_domains {
-                    if predicate_memo.exactly_implies(&branch_predicate, range_predicate) {
-                        branch.record_range_domain(*range_domain);
                     }
                 }
             }

@@ -94,9 +94,8 @@ impl LoopPass {
         entry: &State,
         collection: &ValuesPath,
         enter: &Rc<super::FrozenTest>,
-    ) -> bool {
+    ) {
         let condition = super::output::RuntimeCondition::at_requirement(entry);
-        let mut recorded = false;
         let backedge = &mut self.backedge;
         self.other.retain_mut(|exit| {
             if !matches!(
@@ -153,28 +152,17 @@ impl LoopPass {
                 &condition,
                 &entry.body_loops(),
             );
-            recorded = true;
             // The exact failure already belongs to the loop's entry proof.
             // Its observations survive without treating the failed body as a file-wide alternative.
             for next in backedge.iter_mut() {
                 next.state.retain_loop_facts(&exit.state);
+                // Without this exit no other path covers what the checks exclude.
+                if let Some(path) = next.state.active.without_survivals(entry.active.len()) {
+                    next.state.active = path;
+                }
             }
             backedge.is_empty()
         });
-        recorded
-    }
-
-    fn forget_member_survival(&mut self, entry: &super::path::Path) {
-        for exit in &mut self.backedge {
-            let super::path::Divergence {
-                common: _,
-                left,
-                right,
-            } = entry.diverge(&exit.state.active);
-            if left.is_empty() && right.iter().all(|link| link.kind().is_survival()) {
-                exit.state.active = entry.clone();
-            }
-        }
     }
 
     fn covers_repetition(&self, entry: &State, scope: super::loops::CarriedScope<'_>) -> bool {
@@ -274,6 +262,16 @@ impl LoopPass {
         for exit in backedge.iter_mut().chain(&mut other) {
             exit.state.retain_rendered_uses_since(entry);
         }
+        // What the member passed holds for its own round. The aborts keep it.
+        for exit in &mut backedge {
+            if let Some(path) = exit
+                .state
+                .active
+                .without_member_survivals(entry.active.len())
+            {
+                exit.state.active = path;
+            }
+        }
         other.extend(breaks);
         RangeExits {
             completed: other,
@@ -365,16 +363,10 @@ fn input_member_pass(
         key,
         value: Value::input(member.clone()),
     };
-    let first = entry.fork(Rc::clone(enter), true);
-    let first_path = first.active.clone();
-    let mut pass = run(first, &representative);
+    let mut pass = run(entry.fork(Rc::clone(enter), true), &representative);
     let stable = pass.covers_repetition(entry, scope);
     if stable && bindings.key.is_some() {
-        if pass.record_repeated_failures(entry, collection, enter) {
-            // The failing exits keep their guards.
-            // A repeating representative need not carry all of its successful checks past the loop.
-            pass.forget_member_survival(&first_path);
-        }
+        pass.record_repeated_failures(entry, collection, enter);
         return Some(pass);
     }
     let demands = pass.member_demands(&entry.consumptions, &member);
@@ -405,14 +397,18 @@ fn input_member_pass(
         );
         // A positive count that gets past index zero can print different text.
         if !first.always_aborts(entry, scope) {
+            let either =
+                single_var_range_pass(entry, collection, member.clone(), enter, scope, &run);
+            if either.is_some() {
+                return either;
+            }
             restrictions.push(Guard::NotTypeIs {
                 path: collection.clone(),
                 schema_type: "integer".to_owned(),
             });
         }
     }
-    if emits && restrictions.is_empty() {
-        pass.forget_member_survival(&first_path);
+    if stable && restrictions.is_empty() {
         return Some(pass);
     }
     if !stable {
@@ -479,24 +475,17 @@ fn single_var_range_pass(
         Value::input(member),
         Value::scalar(super::ScalarType::Int64, None),
     );
-    let selected_first = entry.fork(Rc::clone(enter), true);
-    let selected_path = selected_first.active.clone();
-    let mut selected_pass = run(
-        selected_first,
+    let selected_pass = run(
+        entry.fork(Rc::clone(enter), true),
         &RangeEntry {
             present: None,
             key: Value::unknown(),
             value: selected,
         },
     );
-    if selected_pass.covers_repetition(entry, scope)
-        && selected_pass.other.is_empty()
-        && selected_pass.breaks.is_empty()
-    {
-        selected_pass.forget_member_survival(&selected_path);
-        return Some(selected_pass);
-    }
-    None
+    selected_pass
+        .covers_repetition(entry, scope)
+        .then_some(selected_pass)
 }
 
 fn input_range_key(state: &State, collection: &ValuesPath, map_key: Value) -> Value {
