@@ -3244,6 +3244,48 @@ fn int_index_accepts_multibyte_utf8_strings_and_rejects_non_indexables() {
     }
 }
 
+/// Helm checks the argument to `tpl` only when the list contains the typed literal.
+#[test]
+fn list_membership_guards_the_selected_argument() {
+    for (call, string) in [
+        (r#"has "flag" .Values.keys"#, true),
+        ("mustHas true .Values.keys", false),
+    ] {
+        let src = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+              - name: app
+                image: example
+                {{{{- if {call} }}}}
+                args: [{{{{ tpl .Values.key $ | quote }}}}]
+                {{{{- end }}}}
+        "#};
+        let defaults = indoc! {"
+            keys: []
+            key: ''
+        "};
+        let schema = schema_for_values_yaml(parse_ir(&src), Some(defaults));
+        for (keys, selected) in [
+            (serde_json::json!([{}, "flag"]), string),
+            (serde_json::json!([0, true]), !string),
+            (serde_json::json!(["true", false, ["flag"]]), false),
+            (serde_json::json!([]), false),
+            (serde_json::Value::Null, false),
+        ] {
+            for (key, accepts) in [
+                (serde_json::json!("ok"), true),
+                (serde_json::json!(true), !selected),
+            ] {
+                let values = serde_json::json!({ "keys": keys, "key": key });
+                sim_assert_eq!(have: schema_accepts_instance(&schema, &values), want: accepts);
+            }
+        }
+    }
+}
+
 /// Sprig `has`/`mustHas` accept slices and nil (including nil ranged members) and abort on maps,
 /// strings, numbers, and booleans, even when reached through a `range` over a `ternary` choosing
 /// between a non-empty `split` map and a non-empty literal list (Helm 4.2.3 verified).

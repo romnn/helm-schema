@@ -1568,9 +1568,25 @@ fn membership_invocation(mut state: State, function: &str, arguments: &[Value]) 
             }]
         }
         GoType::Unknown => {
-            let value = unknown();
             let Some(path) = haystack.identity() else {
-                return normal(state, value);
+                let result = unknown();
+                return normal(state, result);
+            };
+            let value = match needle.constant() {
+                Some(literal @ (GuardValue::String(_) | GuardValue::Bool(_))) => {
+                    equality_predicate(
+                        &state,
+                        Guard::ContainsEquals {
+                            path: path.clone(),
+                            value: literal.clone(),
+                        }
+                        .into(),
+                        false,
+                    )
+                }
+                Some(GuardValue::Null | GuardValue::Int(_) | GuardValue::Float(_)) | None => {
+                    unknown()
+                }
             };
             let accepted = Predicate::Or(vec![
                 super::kinds::input_nil_predicate(path),
