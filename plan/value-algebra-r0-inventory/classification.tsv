@@ -549,7 +549,7 @@ field:value/heap_select.rs:MemberPartition.arms	V	The member values or absences 
 field:value/heap_select.rs:MemberPartition.guards	D	Bounded guard construction for one member query.	Existing DecisionStore through the scoped guard query	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberPartition.visits	K	Memo of computed guard pairs keyed by visited choice.	Per-member partition memo	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberScratch.guards	K	Reuses runtime guards by decision ID within one query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
-field:value/heap_select.rs:MemberScratch.paths	K	Counts the paths below each shared node once within one query.	Bounded member query workspace	keep		a-1-known-text review, 2026-12-28	
+field:value/heap_select.rs:MemberScratch.seen	K	Tracks distinct nodes against the query budget.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberScratch.visits	K	Reuses partition results for each choice within one query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
 field:value/heap_snapshot.rs:DropQueue.pending	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_store.rs:Epoch.inputs	V	canonical unknown-write input regions shared by both multiplicity views	immutable epoch input set; fallback object views share this same set	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
@@ -1390,9 +1390,6 @@ variant:value/relationship.rs:Preimage::Text	D	borrowed text preimage	canonical 
 variant:value/relationship.rs:ValueOperation::Capability	V	capability Boolean relation	one executed host query retained on its canonical result origin	keep		text transfer ownership audit, 2026-11-02	""
 variant:value/relationship.rs:ValueOperation::Format	V	executed formatting verb	canonical result origin owns one frozen formatting source and its verb	keep		text composition ownership audit, 2026-11-02	""
 variant:value/relationship.rs:ValueOperation::IntProgression	V	integer progression relation	canonical result origin retains the evaluated operands and slice entry decision	keep		Astra round 3 slice 1	""
-variant:value/relationship.rs:Item::MergedKey	V	key of one merged entry, bound to the layer that supplied it	canonical result origin shares the merge decisions of its value	keep		b-2-merged-range review, 2026-12-28	""
-variant:value/relationship.rs:Item::MergedValue	V	value of one merged entry, bound to the layer that supplied it	canonical result origin shares the merge decisions of its key	keep		b-2-merged-range review, 2026-12-28	""
-variant:value/relationship.rs:ValueOperation::Item	V	item selected from the collection frozen at the read	canonical result origin names the index, any item or merged entry	keep		b-2-merged-range review, 2026-12-28	""
 variant:value/relationship.rs:ValueOperation::Length	V	length result nonemptiness relation	One executed len query retains the operand's truth decision on its canonical result origin	keep		len operand landing, 2026-11-26	
 variant:value/scalar_value.rs:ScalarContent::RangeKey	R	bound map key origin	canonical scalar leaf owns the input collection path of the current map key	keep		r3 read-only range ownership audit	""
 variant:value/scalar_value.rs:ScalarContent::StringDomain	R	string content domain	canonical scalar leaf owns the string language and byte-length bounds	keep		template action host ownership audit, 2026-11-01	""
@@ -1519,8 +1516,6 @@ field:value/yaml/spelling.rs:DetectCache.buffers	D	memoized serializer detection
 field:value/yaml/spelling.rs:DetectCache.values	D	memoized serializer detections per value node and trailing-newline flag	ephemeral deduplication map dropped after detect_serializer	keep		layout-s1	""
 field:value/yaml/spelling.rs:DetectedSerializer.unknown_guard	G	over-approximation of inputs taking a non-serializer arm of a partial ValueNode::Select	transient envelope guard partitioned into OutputPlacement.unknown when outside a BlockScalar	keep		layout-s1	""
 field:value/yaml/spelling.rs:DetectedSerializer.prefix_safe_guard	G	sufficient guard under which folded non-serializer arms cannot emit unindented YAML line breaks or tpl actions	transient envelope guard scoping partial-serializer unknown coverage to the slot suffix when nested under a literal pair	keep		layout-s1	""
-field:value/yaml/superpose.rs:EnclosingArm.decision	K	Borrows the test of an arm being laid out, to settle choices inside its text.	Bounded layout walk frame	keep		gitea arm review, 2026-12-28	
-field:value/yaml/superpose.rs:Frame.arm	K	Links the arms around the text being laid out.	Bounded layout walk frame	keep		gitea arm review, 2026-12-28	
 field:value/yaml/superpose.rs:CaptureUnwrap.graph	D	unwrapped captured text buffer inlined during superposition	shared frozen capture graph projected without helper re-execution	keep		layout-s1	""
 field:value/yaml/superpose.rs:CertifiedLayout.context	D	certified superposed skeleton, terms, and selections ready for sealing	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
 field:value/yaml/superpose.rs:CertifiedLayout.documents	R	parsed manifest chunks of a certified superposed skeleton	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
@@ -1598,3 +1593,7 @@ field:value/text_actions.rs:Query.strict	K	the same bounded text query, admittin
 variant:value/relationship.rs:ValueOperation::Summarized	V	what holds of every string a summary stands for	canonical relationship payload	keep		tpl-lineage-s1	
 field:value/text_actions.rs:Query.walks	K	content walks in progress	bounded text query	keep		tpl-lineage-s1	
 field:value/text_actions.rs:Walks.heaps	K	heaps the content walks in progress read maps from	bounded text query	keep		tpl-lineage-s1	
+field:value/json_query.rs:Slot.own	K	input member behind an undecided field	borrowed view for one walk; the heap field and its remainder stay the owner	keep		map edited in one branch, 2026-12-28	
+field:value/operations.rs:MapJoin.choice	K	serializer operand while its undecided maps are joined	borrowed for one toYaml call	keep		map edited in one branch, 2026-12-28	
+field:value/operations.rs:MapJoin.decision	K	undecided choice between two maps	borrowed for one toYaml call	keep		map edited in one branch, 2026-12-28	
+field:value/operations.rs:MapJoin.map	K	the one map both sides print	the heap owns the joined map; this holds its value for one toYaml call	keep		map edited in one branch, 2026-12-28	

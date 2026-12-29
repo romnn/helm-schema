@@ -302,6 +302,7 @@ impl<'a> Transfer<'a> {
                 return Err(lost!(pullback Capability));
             }
             ValueOperation::Length { nonempty: _ } => return Err(lost!(pullback Length)),
+            ValueOperation::Keys => return Err(lost!(pullback Keys)),
             ValueOperation::Item(_) => return Err(lost!(flat Index)),
             ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
@@ -777,6 +778,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             }
             ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Keys
             | ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
                 decoder: _,

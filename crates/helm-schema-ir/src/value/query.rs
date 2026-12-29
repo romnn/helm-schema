@@ -2904,7 +2904,7 @@ pub(super) fn map_object_id(value: &Value) -> Option<&super::ObjectId> {
     target.as_ref()
 }
 
-fn field_needs_unknown(field: &Field) -> bool {
+pub(super) fn field_needs_unknown(field: &Field) -> bool {
     match field {
         Field::Unknown => true,
         Field::Absent | Field::Present(_) => false,

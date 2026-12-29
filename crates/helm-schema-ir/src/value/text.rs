@@ -1532,6 +1532,7 @@ fn derivation_text(
         ValueOperation::Format(_)
         | ValueOperation::Capability { decision: _ }
         | ValueOperation::Length { nonempty: _ }
+        | ValueOperation::Keys
         | ValueOperation::Decode(_)
         | ValueOperation::DecodeCapture {
             decoder: _,

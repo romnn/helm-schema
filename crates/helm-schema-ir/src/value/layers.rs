@@ -4366,6 +4366,19 @@ fn nearest_allocated_ancestor(
     (None, Vec::new())
 }
 
+/// `field` with `own` on the paths that do not write it.
+fn or_own_member(field: &Field, own: &Field) -> Field {
+    match field {
+        Field::Unknown => own.clone(),
+        Field::Absent | Field::Present(_) => field.clone(),
+        Field::Select { decision, yes, no } => Field::select(
+            Rc::clone(decision),
+            or_own_member(yes, own),
+            or_own_member(no, own),
+        ),
+    }
+}
+
 impl State {
     /// A map as the one source its unwritten keys read and the members written over it.
     ///
@@ -4409,9 +4422,34 @@ impl State {
             | Remainder::Unknown { inputs: _ } => false,
         };
         if !reads_one_source {
+            self.name_own_members(value, &mut view);
             view.remainder = shallow_map_remainder(self.heap.freeze(value));
         }
         Some(view)
+    }
+
+    /// Names the input member that a field written on some paths only still holds on the others.
+    /// The copy no longer tells which input its fields belong to.
+    fn name_own_members(&mut self, map: &Value, view: &mut MapFields) {
+        let MapFields { fields, remainder } = view;
+        let heap = Rc::clone(&self.heap.version);
+        let Some(path) = self
+            .map_target(map)
+            .and_then(|id| heap.input_paths.get(&id).cloned())
+        else {
+            return;
+        };
+        for (key, field) in fields {
+            if remainder.own_member(Some(&path), key).is_none()
+                || !super::query::field_needs_unknown(field)
+            {
+                continue;
+            }
+            let mut query = MemberRead::new(Some(key.as_str()));
+            query.slot = InputSlot::PreservePresence;
+            let own = self.input_slot(&heap, &path, &mut query);
+            *field = bounded_member(or_own_member(field, &own));
+        }
     }
 
     /// A lookup at a key known only as a value: over the keys the map can hold, the choice of the

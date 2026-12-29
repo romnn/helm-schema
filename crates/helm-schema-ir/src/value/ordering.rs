@@ -13,6 +13,9 @@ use super::relationship::ValueOperation;
 use super::{AbortReason, Coverage, Datum, Exit, Flow, Leaf, State, Value, ValueNode};
 use crate::losses::lost;
 
+/// Steps one comparison of a member count may take to find the input maps it counts.
+const MAX_COUNTED_MAP_WORK: usize = 512;
+
 /// One integer comparison against a literal bound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Order {
@@ -109,6 +112,29 @@ impl Order {
             Self::GreaterOrEqual => [above(previous), below(bound)],
             Self::Equal => [equal, different],
             Self::NotEqual => [different, equal],
+        })
+    }
+
+    /// Where the number of members of a map at `path` compares as asked against `bound`.
+    fn member_count(self, path: &helm_schema_core::ValuesPath, bound: i64) -> Option<Predicate> {
+        let at_least = |bound: i64| {
+            if bound <= 0 {
+                Predicate::True
+            } else {
+                Predicate::from(Guard::MinMembers {
+                    path: path.clone(),
+                    bound,
+                })
+            }
+        };
+        let next = bound.checked_add(1)?;
+        Some(match self {
+            Self::Less => at_least(bound).negated(),
+            Self::LessOrEqual => at_least(next).negated(),
+            Self::Greater => at_least(next),
+            Self::GreaterOrEqual => at_least(bound),
+            Self::Equal => Predicate::all(vec![at_least(bound), at_least(next).negated()]),
+            Self::NotEqual => Predicate::Or(vec![at_least(bound).negated(), at_least(next)]),
         })
     }
 }
@@ -235,7 +261,15 @@ pub(super) fn integer_comparison(
         exact: true,
         remaining: super::MAX_SCALAR_DISPATCH_STATES,
     };
-    integer_arm(&mut region, value, &Predicate::True, order, bound, false);
+    integer_arm(
+        state,
+        &mut region,
+        value,
+        &Predicate::True,
+        order,
+        bound,
+        false,
+    );
     let memo = &state.heap.arena.predicate_memo;
     let holds = memo.normalize(Predicate::Or(region.holds));
     let fails = memo.normalize(Predicate::Or(region.fails));
@@ -288,6 +322,7 @@ pub(super) fn certified_truth(
 
 /// Walks one alternative; `cast` marks values read through a Sprig integer cast.
 fn integer_arm(
+    state: &State,
     region: &mut Region,
     value: &Value,
     condition: &Predicate,
@@ -318,7 +353,7 @@ fn integer_arm(
             }
             for (taken, arm) in [(&decision.when_true, yes), (&decision.when_false, no)] {
                 let condition = Predicate::all(vec![condition.clone(), taken.clone()]);
-                integer_arm(region, arm, &condition, order, bound, cast);
+                integer_arm(state, region, arm, &condition, order, bound, cast);
             }
             return;
         }
@@ -357,9 +392,15 @@ fn integer_arm(
     }
     match origin.derivation.as_deref() {
         Some(super::relationship::Derivation {
+            source,
+            operation: ValueOperation::Length { nonempty: _ },
+        }) if bound != 0 || counted_keys(source).is_some() => {
+            member_count_arm(state, region, source, condition, order, bound);
+        }
+        Some(super::relationship::Derivation {
             source: _,
             operation: ValueOperation::Length { nonempty },
-        }) if bound == 0 => {
+        }) => {
             // Every positive length compares to zero like one.
             let empty_holds = order.holds(0, bound);
             let nonempty_holds = order.holds(1, bound);
@@ -385,6 +426,7 @@ fn integer_arm(
                 ) =>
         {
             integer_arm(
+                state,
                 region,
                 &derivation.source.value,
                 condition,
@@ -394,5 +436,60 @@ fn integer_arm(
             );
         }
         Some(_) | None => region.exact = false,
+    }
+}
+
+/// The map whose keys `value` lists.
+fn counted_keys(value: &super::FrozenValue) -> Option<&super::FrozenValue> {
+    let derivation = value.value.operation_preimage()?;
+    (derivation.operation == ValueOperation::Keys).then_some(&derivation.source)
+}
+
+/// Lifts the length of an input map, or of the list of its keys, to the number of its members.
+fn member_count_arm(
+    state: &State,
+    region: &mut Region,
+    operand: &super::FrozenValue,
+    condition: &Predicate,
+    order: Order,
+    bound: i64,
+) {
+    // `keys` aborts for everything but a map, so its result always counts members. `len` also
+    // takes lists and texts, whose lengths stay undecided.
+    let keys = counted_keys(operand);
+    let always_counts_members = keys.is_some();
+    let map = keys.unwrap_or(operand);
+    let inputs = state.heap.arena.input_objects.borrow();
+    let sources = super::relationship::RelationshipQuery::new(
+        &inputs,
+        &state.heap.arena.predicate_memo,
+        MAX_COUNTED_MAP_WORK,
+    )
+    .raw_format_inputs(map);
+    region.exact &= always_counts_members
+        && matches!(sources.as_slice(), [source] if source.condition == Predicate::True);
+    for super::relationship::RawFormatInput {
+        condition: unchanged,
+        path,
+    } in sources
+    {
+        let Some(holds) = order.member_count(&path, bound) else {
+            region.exact = false;
+            continue;
+        };
+        let mut counted = vec![condition.clone(), unchanged];
+        if !always_counts_members {
+            counted.push(Predicate::from(Guard::TypeIs {
+                path,
+                schema_type: "object".to_owned(),
+            }));
+        }
+        let counted = Predicate::all(counted);
+        region
+            .holds
+            .push(Predicate::all(vec![counted.clone(), holds.clone()]));
+        region
+            .fails
+            .push(Predicate::all(vec![counted, holds.negated()]));
     }
 }

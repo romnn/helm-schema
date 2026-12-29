@@ -318,7 +318,11 @@ pub(super) fn object<F: Fact>(
         if excluded.contains(key) {
             continue;
         }
-        results.push(field(child, key, source, depth + 1, active, fact));
+        let slot = Slot {
+            key,
+            own: remainder.own_member(heap.input_paths.get(target), key),
+        };
+        results.push(field(child, &slot, source, depth + 1, active, fact));
     }
     if let Some(decisive) = copy_children_contents(
         target,
@@ -386,21 +390,28 @@ fn copy_children_contents<F: Fact>(
     None
 }
 
+/// The place of a written field in its map.
+pub(super) struct Slot<'a> {
+    pub(super) key: &'a str,
+    /// The input member the field still holds where no write to it is known.
+    pub(super) own: Option<ValuesPath>,
+}
+
 pub(super) fn field<F: Fact>(
     source: &Field,
-    key: &str,
+    slot: &Slot<'_>,
     heap: &HeapRef<'_>,
     depth: usize,
     active: &mut BTreeSet<ObjectId>,
     fact: &mut F,
 ) -> F::Output {
     let mut memo = ahash::AHashMap::new();
-    field_memoized(source, key, heap, depth, active, fact, &mut memo)
+    field_memoized(source, slot, heap, depth, active, fact, &mut memo)
 }
 
 fn field_memoized<F: Fact>(
     source: &Field,
-    key: &str,
+    slot: &Slot<'_>,
     heap: &HeapRef<'_>,
     depth: usize,
     active: &mut BTreeSet<ObjectId>,
@@ -417,9 +428,15 @@ fn field_memoized<F: Fact>(
     }
     match source {
         Field::Absent => fact.join(Vec::new()),
-        Field::Unknown => fact.unknown(),
+        Field::Unknown => {
+            let Some(own) = &slot.own else {
+                return fact.unknown();
+            };
+            let own = Field::Present(Value::input(own.clone()));
+            field_memoized(&own, slot, heap, depth + 1, active, fact, memo)
+        }
         Field::Present(child) => {
-            let key = fact.key(key);
+            let key = fact.key(slot.key);
             if fact.decisive(&key) {
                 return key;
             }
@@ -428,8 +445,8 @@ fn field_memoized<F: Fact>(
         }
         Field::Select { decision, yes, no } => {
             let start_cycles = fact.cycles();
-            let yes = field_memoized(yes, key, heap, depth + 1, active, fact, memo);
-            let no = field_memoized(no, key, heap, depth + 1, active, fact, memo);
+            let yes = field_memoized(yes, slot, heap, depth + 1, active, fact, memo);
+            let no = field_memoized(no, slot, heap, depth + 1, active, fact, memo);
             let out = fact.select(decision, yes, no);
             if fact.cycles() == start_cycles {
                 memo.insert(std::ptr::from_ref(source), out.clone());

@@ -211,7 +211,14 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
             let mut length = Value::literal(GuardValue::Int(0));
             for argument in input.arguments {
                 let Some(next) = state.map_length(argument) else {
-                    return Ok(Value::influenced(input.influences, lost!(flat Keys)));
+                    let keys = Value::influenced(input.influences, lost!(flat Keys));
+                    return Ok(match input.arguments {
+                        [map] => {
+                            let map = state.heap.freeze(&state.consumed(map));
+                            keys.derived(map, ValueOperation::Keys)
+                        }
+                        _ => keys,
+                    });
                 };
                 length = super::query::add_lengths(&length, &next, &mut 255);
             }
@@ -2217,6 +2224,7 @@ fn transfer_serialize(
     if matches!(function, "toYaml" | "toYamlPretty") {
         // A serializer has one operand. Keep its choices in the value graph so every
         // reader sees the same frozen operand on a given arm without forking execution.
+        let first = with_undecided_maps_joined(&first, state, &mut ahash::AHashMap::new());
         return Ok(first.map_choices(|leaf| {
             let value = state.heap.freeze(leaf);
             let inputs = value.inputs();
@@ -5040,6 +5048,7 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::Format(_)
         | super::relationship::ValueOperation::Capability { decision: _ }
         | super::relationship::ValueOperation::Length { nonempty: _ }
+        | super::relationship::ValueOperation::Keys
         | super::relationship::ValueOperation::Decode(_)
         | super::relationship::ValueOperation::DecodeCapture {
             decoder: _,
@@ -7186,6 +7195,109 @@ fn select_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
         omit(&first, &keys, &influences, state, &mut budget)
     } else {
         pick(&first, &keys, &influences, state, 0)
+    }
+}
+
+/// `value` with each choice between maps that the input does not decide as one map, whose members
+/// carry the choice. Both print the same text, and a member the choice leaves alone keeps its
+/// source on either side.
+fn with_undecided_maps_joined(
+    value: &Value,
+    state: &mut State,
+    known: &mut ahash::AHashMap<*const ValueNode, Value>,
+) -> Value {
+    let ValueNode::Select { decision, yes, no } = value.node.as_ref() else {
+        return value.clone();
+    };
+    if let Some(result) = known.get(&Rc::as_ptr(&value.node)) {
+        return result.clone();
+    }
+    let sides = [yes, no].map(|side| with_undecided_maps_joined(side, state, known));
+    let [joined_yes, joined_no] = &sides;
+    let mut join = MapJoin {
+        choice: value,
+        decision,
+        map: None,
+        budget: super::work::WorkBudget::new(MAX_OMIT_WORK),
+    };
+    let joined = (decision.coverage != super::Coverage::Exact)
+        .then(|| join.over(sides.each_ref(), state))
+        .flatten()
+        .filter(|_| join.map.is_some());
+    let result = if let Some(joined) = joined {
+        joined
+    } else if Rc::ptr_eq(&joined_yes.node, &yes.node) && Rc::ptr_eq(&joined_no.node, &no.node) {
+        value.clone()
+    } else {
+        Value::select(Rc::clone(decision), joined_yes.clone(), joined_no.clone())
+    };
+    known.insert(Rc::as_ptr(&value.node), result.clone());
+    result
+}
+
+/// The one map an undecided choice between maps prints, made when a pair of maps needs it.
+struct MapJoin<'a> {
+    choice: &'a Value,
+    decision: &'a Rc<super::FrozenTest>,
+    map: Option<Value>,
+    budget: super::work::WorkBudget,
+}
+
+impl MapJoin<'_> {
+    /// The joined map where the input makes both sides maps, and the choice between them
+    /// elsewhere: an edit takes maps only, while the untouched side may hold any value.
+    fn over(&mut self, sides: [&Value; 2], state: &mut State) -> Option<Value> {
+        if !self.budget.charge(1) {
+            return None;
+        }
+        let [yes, no] = sides;
+        for side in sides {
+            if let ValueNode::Select {
+                decision: kind,
+                yes: _,
+                no: _,
+            } = side.node.as_ref()
+                && kind.coverage == super::Coverage::Exact
+            {
+                let mut taking =
+                    |taken| self.over([&yes.under(kind, taken), &no.under(kind, taken)], state);
+                let (when_true, when_false) = (taking(true)?, taking(false)?);
+                return Some(Value::select(Rc::clone(kind), when_true, when_false));
+            }
+        }
+        if !self.is_map(yes)? || !self.is_map(no)? {
+            return Some(Value::select(
+                Rc::clone(self.decision),
+                yes.clone(),
+                no.clone(),
+            ));
+        }
+        if self.map.is_none() {
+            let view = state.map_view(self.choice, &mut self.budget)?;
+            let influences = inputs(std::slice::from_ref(self.choice), state);
+            self.map = Some(fresh_map(view, influences, state));
+        }
+        self.map.clone()
+    }
+
+    fn is_map(&mut self, value: &Value) -> Option<bool> {
+        if !self.budget.charge(1) {
+            return None;
+        }
+        Some(match value.node.as_ref() {
+            ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } => self.is_map(yes)? && self.is_map(no)?,
+            ValueNode::Leaf(Leaf { datum, origin: _ }) => matches!(
+                datum,
+                Datum::Map {
+                    view: _,
+                    target: Some(_),
+                }
+            ),
+        })
     }
 }
 

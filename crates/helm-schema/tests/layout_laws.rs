@@ -8713,3 +8713,208 @@ fn a_joined_text_keeps_the_fields_beside_it() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// A block is printed only where its map has enough members. A wrong member counts as one, and
+/// says nothing where the map stays too small.
+#[test]
+fn a_member_count_decides_whether_a_map_is_printed() -> eyre::Result<()> {
+    for more_than_one in [
+        "gt (keys . | len) 1",
+        "ge (len (keys .)) 2",
+        "lt 1 (len .)",
+        "not (le (len .) 1)",
+        "not (or (eq (keys . | len) 0) (eq 1 (keys . | len)))",
+    ] {
+        let source = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              containers:
+                - name: c
+                  image: nginx
+                  {{{{- with .Values.context }}}}
+                  {{{{- if {more_than_one} }}}}
+                  securityContext:
+                    {{{{- omit . "enabled" | toYaml | nindent 8 }}}}
+                  {{{{- end }}}}
+                  {{{{- end }}}}
+        "#};
+        check_chart(
+            more_than_one,
+            &[("pod.yaml", &source)],
+            &json!({"context": {}}),
+            &[
+                ("no member", json!({}), true),
+                (
+                    "one wrong member",
+                    json!({"context": {"privileged": "later"}}),
+                    true,
+                ),
+                (
+                    "a wrong member and a right one",
+                    json!({"context": {"privileged": "later", "runAsUser": 5}}),
+                    false,
+                ),
+                (
+                    "a wrong member and one that is not printed",
+                    json!({"context": {"privileged": "later", "enabled": false}}),
+                    false,
+                ),
+                (
+                    "a wrong member and a null one",
+                    json!({"context": {"privileged": "later", "runAsUser": null}}),
+                    false,
+                ),
+                (
+                    "two right members",
+                    json!({"context": {"privileged": true, "runAsUser": 5}}),
+                    true,
+                ),
+                (
+                    "two unknown members",
+                    json!({"context": {"privilegd": true, "user": 5}}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// One branch edits a map and nobody can tell from the input whether it is taken. The members
+/// that no edit touches are the user's on both branches.
+#[test]
+fn a_map_edited_on_an_undecided_branch_keeps_its_other_members() -> eyre::Result<()> {
+    for edit in [
+        r#"$context = omit $context "runAsUser""#,
+        r#"$context = mergeOverwrite (deepCopy $context) (dict "runAsUser" 5)"#,
+        r#"$_ := set $context "runAsUser" 5"#,
+        r#"$_ := unset $context "runAsUser""#,
+    ] {
+        for print in [r#"omit $context "enabled""#, "$context"] {
+            let source = formatdoc! {r#"
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: x
+                spec:
+                  containers:
+                    - name: c
+                      image: nginx
+                      {{{{- $context := .Values.context }}}}
+                      {{{{- if or .Values.edit (.Capabilities.APIVersions.Has "example.org/v1") }}}}
+                      {{{{- {edit} }}}}
+                      {{{{- end }}}}
+                      securityContext:
+                        {{{{- {print} | toYaml | nindent 8 }}}}
+            "#};
+            check_chart(
+                &format!("{edit}, then {print}"),
+                &[("pod.yaml", &source)],
+                &json!({"edit": false, "context": {"runAsNonRoot": true}}),
+                &[
+                    ("defaults", json!({}), true),
+                    (
+                        "a flag",
+                        json!({"context": {"privileged": false, "runAsUser": 5}}),
+                        true,
+                    ),
+                    (
+                        "a null flag",
+                        json!({"context": {"privileged": null}}),
+                        true,
+                    ),
+                    (
+                        "a flag as text",
+                        json!({"context": {"privileged": "later"}}),
+                        false,
+                    ),
+                    (
+                        "a flag as text, edited",
+                        json!({"edit": true, "context": {"privileged": "later"}}),
+                        false,
+                    ),
+                    (
+                        "a default as text",
+                        json!({"context": {"runAsNonRoot": "later"}}),
+                        false,
+                    ),
+                    (
+                        "an unknown member",
+                        json!({"context": {"privilegd": false}}),
+                        false,
+                    ),
+                    (
+                        "a wrong member the edit takes away",
+                        json!({"edit": true, "context": {"runAsUser": "later"}}),
+                        true,
+                    ),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A chart writes one key into a map of the values where a switch is on. The other keys are the
+/// user's on both branches, and so is the written one where the switch is off.
+#[test]
+fn a_map_written_on_one_branch_keeps_its_own_members() -> eyre::Result<()> {
+    let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+    for read_only in [false, true] {
+        for (name, context, valid) in [
+            ("a flag", json!({"privileged": false}), true),
+            ("a null flag", json!({"privileged": null}), true),
+            ("a flag as text", json!({"privileged": "later"}), false),
+            ("an unknown field", json!({"privilegd": false}), false),
+            ("a list", json!(["a"]), false),
+            (
+                "the written key as text",
+                json!({"readOnlyRootFilesystem": "later"}),
+                read_only,
+            ),
+            (
+                "the written key as null",
+                json!({"readOnlyRootFilesystem": null}),
+                true,
+            ),
+        ] {
+            cases.push((
+                format!("{name}, switch {read_only}"),
+                json!({"readOnly": read_only, "context": context}),
+                valid,
+            ));
+        }
+    }
+    for (context, print) in [
+        (".Values.context", "$context"),
+        (".Values.context | default dict", "$context"),
+        (".Values.context", r#"omit $context "enabled""#),
+    ] {
+        let source = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              containers:
+                - name: c
+                  image: nginx
+                  {{{{- $context := {context} }}}}
+                  {{{{- if .Values.readOnly }}}}
+                  {{{{- $_ := set $context "readOnlyRootFilesystem" true }}}}
+                  {{{{- end }}}}
+                  securityContext:
+                    {{{{- {print} | toYaml | nindent 8 }}}}
+        "#};
+        check_chart(
+            &format!("{context}, {print}"),
+            &[("pod.yaml", &source)],
+            &json!({"readOnly": false, "context": {}}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}

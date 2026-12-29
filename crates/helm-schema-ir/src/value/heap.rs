@@ -626,6 +626,19 @@ impl HeapVersion {
 }
 
 impl Remainder {
+    /// The input's own member at `key`, which a field nobody knows to be written still holds.
+    ///
+    /// `path` is the input the map was read from. A join of a branch that writes the key with one
+    /// that does not leaves [`Field::Unknown`] on the second side.
+    pub(super) fn own_member(&self, path: Option<&ValuesPath>, key: &str) -> Option<ValuesPath> {
+        if *self != Self::Input || key.is_empty() {
+            return None;
+        }
+        let mut member = path?.clone();
+        member.push(key);
+        Some(member)
+    }
+
     pub(super) fn missing(&self) -> Field {
         match self {
             Self::Closed => Field::Absent,

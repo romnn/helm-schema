@@ -1092,6 +1092,7 @@ impl<'a> Query<'a> {
             ValueOperation::Copy
             | ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Keys
             | ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
                 decoder: _,
@@ -5146,9 +5147,13 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
                     continue;
                 }
                 if source_fields.get(key) != Some(live_field) {
+                    let slot = super::json_query::Slot {
+                        key,
+                        own: live_remainder.own_member(live_heap.input_paths.get(target), key),
+                    };
                     let extra_field = super::json_query::field(
                         live_field,
-                        key,
+                        &slot,
                         &live_ref,
                         depth + 1,
                         active,

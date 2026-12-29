@@ -267,6 +267,8 @@ pub(super) enum ValueOperation {
     Length {
         nonempty: Rc<super::FrozenTest>,
     },
+    /// The names of a map's members, in no particular order.
+    Keys,
     IntProgression {
         nonempty: Rc<super::FrozenTest>,
     },
@@ -322,6 +324,7 @@ impl ValueOperation {
         match self {
             Self::Capability { decision: _ } => lost!(flat Capability),
             Self::Length { nonempty: _ } => lost!(flat Length),
+            Self::Keys => lost!(flat Keys),
             Self::IntProgression { nonempty: _ } => lost!(flat Arithmetic),
             Self::Decode(_)
             | Self::DecodedMember(_)
@@ -1533,13 +1536,13 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         let mut view = Relationships::lost(lost!(LayeredMap));
         if let Some((key, rest)) = members.split_first() {
             if let Some(field) = fields.get(key) {
-                return Some(self.field(field, heap, rest, depth + 1));
+                return Some(self.field(field, None, heap, rest, depth + 1));
             }
         } else {
             if layers.has_merges() && fields.is_empty() {
                 self.selected_members(heap, id, &mut view);
             }
-            self.overlay(&mut view, fields, heap, depth + 1);
+            self.overlay(&mut view, fields, None, heap, depth + 1);
         }
         Some(view)
     }
@@ -1554,7 +1557,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
     ) -> Relationships<'a> {
         if let Some((key, rest)) = members.split_first() {
             if let Some(field) = fields.get(key) {
-                return self.field(field, heap, rest, depth + 1);
+                return self.field(field, None, heap, rest, depth + 1);
             }
             let mut source = Cow::Borrowed(path);
             for segment in members {
@@ -1596,7 +1599,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             unknown: condition.negated(),
             lost: Vec::new(),
         };
-        self.overlay(&mut view, fields, heap, depth + 1);
+        self.overlay(&mut view, fields, None, heap, depth + 1);
         view
     }
 
@@ -1678,7 +1681,8 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             && let Some((key, rest)) = members.split_first()
         {
             if let Some(field) = fields.get(key) {
-                return self.field(field, heap, rest, depth + 1);
+                let own = remainder.own_member(heap.input_paths.get(id), key);
+                return self.field(field, own.as_ref(), heap, rest, depth + 1);
             }
             if *remainder == Remainder::Closed && !fields.contains_key(key) {
                 return Relationships::none();
@@ -1690,13 +1694,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 .inputs
                 .get(path)
                 .and_then(|backing| heap.borrowed_object(&backing.object))
-            && let ObjectData::Map {
-                fields,
-                remainder: _,
-            } = &object.data
+            && let ObjectData::Map { fields, remainder } = &object.data
             && let Some(field) = fields.get(key)
         {
-            return self.field(field, heap, rest, depth + 1);
+            let own = remainder.own_member(Some(path), key);
+            return self.field(field, own.as_ref(), heap, rest, depth + 1);
         }
         if let Some(derivation) = &origin.derivation
             && !matches!(derivation.operation, ValueOperation::DecodeCapture { .. })
@@ -1998,10 +2000,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if let Some((key, rest)) = members.split_first()
             && let Some(field) = fields.get(key)
         {
-            return self.field(field, heap, rest, depth + 1);
+            return self.field(field, None, heap, rest, depth + 1);
         }
         let mut view = self.node(&source.value, &source.heap, members, depth + 1);
-        if members.is_empty() && !self.overlay(&mut view, fields, heap, depth + 1) {
+        if members.is_empty() && !self.overlay(&mut view, fields, None, heap, depth + 1) {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         self.refresh_aliases(&mut view, |query, arm| {
@@ -2026,7 +2028,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if let Some((key, rest)) = members.split_first()
             && let Some(field) = fields.get(key)
         {
-            return self.field(field, heap, rest, depth + 1);
+            return self.field(field, None, heap, rest, depth + 1);
         }
         let mut exhausted = false;
         if !heap.deep_copy_children_unchanged(id, || {
@@ -2040,7 +2042,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             });
         }
         let mut view = self.node(&source.value, &source.heap, members, depth + 1);
-        if members.is_empty() && !self.overlay(&mut view, fields, heap, depth + 1) {
+        if members.is_empty() && !self.overlay(&mut view, fields, None, heap, depth + 1) {
             return Relationships::lost(lost!(PlacementBudget, PlacementWork));
         }
         view
@@ -2121,7 +2123,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 remainder: _,
             } = &object.data
         {
-            self.overlay(&mut view, fields, heap, depth + 1);
+            self.overlay(&mut view, fields, None, heap, depth + 1);
         }
         view
     }
@@ -2204,11 +2206,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         };
         if let Some((key, rest)) = members.split_first() {
             return fields.get(key).map_or_else(Relationships::none, |field| {
-                self.field(field, heap, rest, depth + 1)
+                self.field(field, None, heap, rest, depth + 1)
             });
         }
         let mut view = Relationships::none();
-        self.overlay(&mut view, fields, heap, depth + 1);
+        self.overlay(&mut view, fields, None, heap, depth + 1);
         view
     }
 
@@ -2276,49 +2278,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 })
             );
         if let Some(path) = &path {
-            let mut source = path.clone();
-            for key in members {
-                if !self.charge(1) || !self.charge(Self::path_work(&source)) {
-                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
-                }
-                source.to_mut().push(key.clone());
-            }
-            let omitted = if scalar_copy {
-                self.scalar_or_unmutated_array_condition(&source, heap)
-                    .map(|condition| (condition, BTreeSet::new()))
-            } else {
-                self.omissions_guarded(&source, heap)
+            let Some(source) = self.input_member(path.clone(), members) else {
+                return Relationships::lost(lost!(PlacementBudget, PlacementWork));
             };
-            if let Some((region_guard, omitted_members)) = omitted {
-                if !self.charge(1) {
-                    return Relationships::lost(lost!(PlacementBudget, PlacementWork));
-                }
-                if region_guard != Predicate::True {
-                    view.join_lost(crate::losses::parts(lost!(AliasOmission), None));
-                }
-                let condition = if omitted_members.is_empty() {
-                    region_guard
-                } else {
-                    let mapping = Predicate::from(helm_schema_core::Guard::TypeIs {
-                        path: source.as_ref().clone(),
-                        schema_type: "object".to_owned(),
-                    });
-                    self.predicates
-                        .normalize(Predicate::all(vec![region_guard, mapping]))
-                };
-                view.unknown = condition.negated();
-                if condition != Predicate::False {
-                    view.known.push(Relationship {
-                        condition,
-                        source: Source::Input(source),
-                        output_path: Vec::new(),
-                        omitted_members,
-                        preimage: Vec::new(),
-                        capture: None,
-                    });
-                }
-            } else {
-                view.lose(lost!(AliasOmission));
+            view = self.input_region(source, scalar_copy, heap);
+            if self.remaining == 0 {
+                return view;
             }
         }
         if members.is_empty()
@@ -2332,7 +2297,10 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             if path.is_none() && *remainder != Remainder::Closed {
                 view.lose(lost!(OpenMap));
             }
-            self.overlay(&mut view, fields, heap, depth + 1);
+            let own = (*remainder == Remainder::Input)
+                .then(|| heap.input_paths.get(id))
+                .flatten();
+            self.overlay(&mut view, fields, own, heap, depth + 1);
             return view;
         }
         if path.is_none()
@@ -2359,10 +2327,74 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         view
     }
 
+    fn input_member(
+        &mut self,
+        mut path: Cow<'a, ValuesPath>,
+        members: &[String],
+    ) -> Option<Cow<'a, ValuesPath>> {
+        for key in members {
+            if !self.charge(1) || !self.charge(Self::path_work(&path)) {
+                return None;
+            }
+            path.to_mut().push(key.clone());
+        }
+        Some(path)
+    }
+
+    /// The input at `source` without the members written or removed since.
+    fn input_region(
+        &mut self,
+        source: Cow<'a, ValuesPath>,
+        scalar_copy: bool,
+        heap: &'a Rc<HeapVersion>,
+    ) -> Relationships<'a> {
+        let mut view = Relationships::none();
+        let omitted = if scalar_copy {
+            self.scalar_or_unmutated_array_condition(&source, heap)
+                .map(|condition| (condition, BTreeSet::new()))
+        } else {
+            self.omissions_guarded(&source, heap)
+        };
+        let Some((region_guard, omitted_members)) = omitted else {
+            view.lose(lost!(AliasOmission));
+            return view;
+        };
+        if !self.charge(1) {
+            return Relationships::lost(lost!(PlacementBudget, PlacementWork));
+        }
+        if region_guard != Predicate::True {
+            view.join_lost(crate::losses::parts(lost!(AliasOmission), None));
+        }
+        let condition = if omitted_members.is_empty() {
+            region_guard
+        } else {
+            let mapping = Predicate::from(helm_schema_core::Guard::TypeIs {
+                path: source.as_ref().clone(),
+                schema_type: "object".to_owned(),
+            });
+            self.predicates
+                .normalize(Predicate::all(vec![region_guard, mapping]))
+        };
+        view.unknown = condition.negated();
+        if condition != Predicate::False {
+            view.known.push(Relationship {
+                condition,
+                source: Source::Input(source),
+                output_path: Vec::new(),
+                omitted_members,
+                preimage: Vec::new(),
+                capture: None,
+            });
+        }
+        view
+    }
+
+    /// Puts the written `fields` over `view`; `own` is the input whose unwritten members they cover.
     fn overlay(
         &mut self,
         view: &mut Relationships<'a>,
         fields: &'a super::ObjectFields,
+        own: Option<&ValuesPath>,
         heap: &'a Rc<HeapVersion>,
         depth: usize,
     ) -> bool {
@@ -2378,7 +2410,8 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     arm.omitted_members.insert(key.clone());
                 }
             }
-            let mut member = self.field(field, heap, &[], depth + 1);
+            let own = Remainder::Input.own_member(own, key);
+            let mut member = self.field(field, own.as_ref(), heap, &[], depth + 1);
             for arm in &mut member.known {
                 arm.output_path.insert(0, key.clone());
             }
@@ -2393,9 +2426,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         true
     }
 
+    /// `own` is the input member the field still holds where no write to it is known.
     fn field(
         &mut self,
         field: &'a Field,
+        own: Option<&ValuesPath>,
         heap: &'a Rc<HeapVersion>,
         members: &[String],
         depth: usize,
@@ -2405,12 +2440,21 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
         match field {
             Field::Absent => Relationships::none(),
-            Field::Unknown => Relationships::lost(lost!(UnknownField)),
+            Field::Unknown => {
+                let Some(own) = own else {
+                    return Relationships::lost(lost!(UnknownField));
+                };
+                self.input_member(Cow::Owned(own.clone()), members)
+                    .map_or_else(
+                        || Relationships::lost(lost!(PlacementBudget, PlacementWork)),
+                        |source| self.input_region(source, false, heap),
+                    )
+            }
             Field::Present(value) => self.node(value, heap, members, depth + 1),
             Field::Select { decision, yes, no } => self.choice(
                 decision,
-                |query| query.field(yes, heap, members, depth + 1),
-                |query| query.field(no, heap, members, depth + 1),
+                |query| query.field(yes, own, heap, members, depth + 1),
+                |query| query.field(no, own, heap, members, depth + 1),
             ),
         }
     }
@@ -2927,7 +2971,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             if !frozen_slots {
                 for (key, field) in fields.iter() {
                     self.remaining = self.remaining.checked_sub(1)?;
-                    if key.contains("<no value>") || !self.serializable_field(field, heap) {
+                    let slot = super::json_query::Slot {
+                        key,
+                        own: remainder.own_member(Some(path), key),
+                    };
+                    if key.contains("<no value>") || !self.serializable_field(field, &slot, heap) {
                         return None;
                     }
                     self.remaining = self.remaining.checked_sub(key.len().div_ceil(64))?;
@@ -2962,7 +3010,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             push_unique_guard(&mut guards, remainder_input_guard(remainder)?);
             for (key, field) in fields.iter() {
                 self.remaining = self.remaining.checked_sub(1)?;
-                if key.contains("<no value>") || !self.serializable_field(field, heap) {
+                let slot = super::json_query::Slot {
+                    key,
+                    own: remainder.own_member(Some(candidate), key),
+                };
+                if key.contains("<no value>") || !self.serializable_field(field, &slot, heap) {
                     return None;
                 }
             }
@@ -2981,10 +3033,15 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             .then_some((combined, omitted))
     }
 
-    fn serializable_field(&mut self, field: &super::Field, heap: &HeapVersion) -> bool {
+    fn serializable_field(
+        &mut self,
+        field: &super::Field,
+        slot: &super::json_query::Slot<'_>,
+        heap: &HeapVersion,
+    ) -> bool {
         super::json_query::field(
             field,
-            "",
+            slot,
             &super::json_query::HeapRef::Borrowed(heap),
             0,
             &mut BTreeSet::new(),
@@ -3297,6 +3354,7 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 }
                 | ValueOperation::Capability { decision: _ }
                 | ValueOperation::Length { nonempty: _ }
+                | ValueOperation::Keys
                 | ValueOperation::Trim
                 | ValueOperation::Text(_)
                 | ValueOperation::IntProgression { nonempty: _ }
@@ -3856,6 +3914,7 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::DecodedNumber
         | ValueOperation::Descriptor { kind_only: _ } => MemberPresence::constant(false),
         ValueOperation::Trim
+        | ValueOperation::Keys
         | ValueOperation::Item(_)
         | ValueOperation::Member(_)
         | ValueOperation::Copy
@@ -4155,6 +4214,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             }
             ValueOperation::Capability { decision: _ }
             | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Keys
             | ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
                 decoder: _,

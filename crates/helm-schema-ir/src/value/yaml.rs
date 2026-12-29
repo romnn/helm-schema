@@ -3406,6 +3406,7 @@ impl<'a> LexicalTransfers<'a> {
             }
             | super::relationship::ValueOperation::Capability { decision: _ }
             | super::relationship::ValueOperation::Length { nonempty: _ }
+            | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::DecodedMember(_)
@@ -3754,6 +3755,7 @@ impl<'a> LexicalTransfers<'a> {
             }
             | super::relationship::ValueOperation::Capability { decision: _ }
             | super::relationship::ValueOperation::Length { nonempty: _ }
+            | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::Join { separator: _ }
