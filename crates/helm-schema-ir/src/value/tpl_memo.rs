@@ -68,17 +68,10 @@ pub(super) struct MemoTable {
     unmemoizable: AHashSet<ParsedProgramId>,
 }
 
-impl MemoTable {
-    /// Whether no run of `program` was cut short, random or writing.
-    pub(super) fn covers_every_run(&self, program: &ParsedProgram) -> bool {
-        !self.unmemoizable.contains(&program.id())
-    }
-}
-
 #[derive(Debug)]
 struct ScopeFrame {
-    watched_object: Option<u64>,
-    watched_object_read: bool,
+    watched: AHashSet<u64>,
+    watched_read: bool,
     nondeterministic: bool,
     truncated: bool,
 }
@@ -93,17 +86,17 @@ struct MemoScope {
 }
 
 struct ScopeOutcome {
-    watched_object_read: bool,
+    watched_read: bool,
     nondeterministic: bool,
     truncated: bool,
 }
 
 impl MemoScope {
-    fn enter(watched_object: Option<u64>) -> Self {
+    fn enter(watched: AHashSet<u64>) -> Self {
         ACTIVE_SCOPES.with(|scopes| {
             scopes.borrow_mut().push(ScopeFrame {
-                watched_object,
-                watched_object_read: false,
+                watched,
+                watched_read: false,
                 nondeterministic: false,
                 truncated: false,
             });
@@ -117,12 +110,12 @@ impl MemoScope {
         let frame = pop_scope();
         match frame {
             Some(frame) => ScopeOutcome {
-                watched_object_read: frame.watched_object_read,
+                watched_read: frame.watched_read,
                 nondeterministic: frame.nondeterministic,
                 truncated: frame.truncated,
             },
             None => ScopeOutcome {
-                watched_object_read: true,
+                watched_read: true,
                 nondeterministic: true,
                 truncated: true,
             },
@@ -146,9 +139,6 @@ fn pop_scope() -> Option<ScopeFrame> {
         if let Some(parent) = scopes.last_mut() {
             parent.nondeterministic |= frame.nondeterministic;
             parent.truncated |= frame.truncated;
-            if parent.watched_object.is_some() && parent.watched_object == frame.watched_object {
-                parent.watched_object_read |= frame.watched_object_read;
-            }
         }
         Some(frame)
     })
@@ -161,8 +151,8 @@ pub(super) fn note_object_read(ordinal: u64) {
     }
     ACTIVE_SCOPES.with(|scopes| {
         for frame in scopes.borrow_mut().iter_mut() {
-            if frame.watched_object == Some(ordinal) {
-                frame.watched_object_read = true;
+            if frame.watched.contains(&ordinal) {
+                frame.watched_read = true;
             }
         }
     });
@@ -209,6 +199,8 @@ impl Executor<'_> {
         let arena = Rc::clone(&state.heap.arena);
         if state.heap.version.store.has_unknown_write()
             || self.tpl_memo.borrow().unmemoizable.contains(&program.id())
+            // Such a run names the inputs of the defaults inside it for its own caller only.
+            || self.default_reads.borrow().is_running()
         {
             return self.execute_program_direct(program, state);
         }
@@ -229,7 +221,7 @@ impl Executor<'_> {
                             &entry.entry_heap,
                             &state.heap.version,
                             argument,
-                            entry.root_template_ignored.as_slice(),
+                            entry.root_template_ignored.as_ref(),
                         ))
                     .then(|| replay_summary(entry, &state))
                 })
@@ -248,7 +240,12 @@ impl Executor<'_> {
         };
         let entry_heap = Rc::clone(&state.heap.version);
         let root_template = root_template_watch(argument, &entry_heap, &arena);
-        let scope = MemoScope::enter(root_template.as_ref().map(|(_, template)| template.ordinal));
+        let scope = MemoScope::enter(
+            root_template
+                .iter()
+                .map(|(_, template)| template.ordinal)
+                .collect(),
+        );
         let summary_exits = self.execute_program_direct(program, summary_state);
         let outcome = scope.finish();
 
@@ -263,7 +260,7 @@ impl Executor<'_> {
             return self.execute_program_direct(program, state);
         }
 
-        let template_used = outcome.watched_object_read
+        let template_used = outcome.watched_read
             || root_template.as_ref().is_some_and(|(_, template)| {
                 summary_exits
                     .iter()
@@ -282,6 +279,32 @@ impl Executor<'_> {
             memo.total_entries += 1;
         }
         replayed
+    }
+
+    /// Whether `program`, run from `state`, leaves every map as it was on every exit, and runs no
+    /// unknown program that may not. A run that looks into one of `elsewhere` shows nothing.
+    pub(super) fn only_reads_from(
+        &self,
+        program: &Rc<ParsedProgram>,
+        state: State,
+        elsewhere: AHashSet<u64>,
+    ) -> bool {
+        let entry = Rc::clone(&state.heap.version);
+        let scope = MemoScope::enter(elsewhere);
+        let kept = !entry.store.has_unknown_write()
+            && self
+                .execute_program_direct(program, state)
+                .iter()
+                .all(|exit| {
+                    exit.state.validity.is_empty()
+                        && heap_is_readonly(&entry, &exit.state.heap.version)
+                });
+        let ScopeOutcome {
+            watched_read,
+            nondeterministic,
+            truncated,
+        } = scope.finish();
+        kept && !watched_read && !nondeterministic && !truncated
     }
 
     fn execute_program_direct(&self, program: &Rc<ParsedProgram>, state: State) -> Vec<Exit> {
@@ -663,11 +686,6 @@ fn root_template_watch(
     if !arena.instance_objects.borrow().contains_key(root_id) {
         return None;
     }
-    template_of(root_id, heap)
-}
-
-/// The chart root `root_id` with the map that names its running file.
-fn template_of(root_id: &ObjectId, heap: &HeapVersion) -> Option<(ObjectId, ObjectId)> {
     let ObjectData::Map {
         fields,
         remainder: _,
@@ -702,7 +720,7 @@ fn is_unmodified_input_map(version: &ObjectVersion) -> bool {
         )
 }
 
-pub(super) fn heap_is_readonly(entry: &HeapVersion, exit: &HeapVersion) -> bool {
+fn heap_is_readonly(entry: &HeapVersion, exit: &HeapVersion) -> bool {
     if std::ptr::eq(entry, exit) {
         return true;
     }
@@ -730,13 +748,11 @@ pub(super) fn heap_is_readonly(entry: &HeapVersion, exit: &HeapVersion) -> bool 
     true
 }
 
-/// Whether a program run on `entry` does the same on `caller`, where it reads none of the names
-/// `templates_ignored` gives the running file.
-pub(super) fn heap_compatible(
+fn heap_compatible(
     entry: &Rc<HeapVersion>,
     caller: &Rc<HeapVersion>,
     argument: &Value,
-    templates_ignored: &[(ObjectId, ObjectId)],
+    root_template_ignored: Option<&(ObjectId, ObjectId)>,
 ) -> bool {
     if Rc::ptr_eq(entry, caller) {
         return true;
@@ -751,7 +767,7 @@ pub(super) fn heap_compatible(
             if Rc::ptr_eq(before, after) {
                 continue;
             }
-            if templates_ignored.iter().any(|(root_id, _)| root_id == id)
+            if root_template_ignored.is_some_and(|(root_id, _)| root_id == id)
                 && maps_equal_except_template(entry, caller, before, after)
             {
                 continue;
@@ -766,10 +782,7 @@ pub(super) fn heap_compatible(
                 if entry.input_paths.get(id).is_some() && !is_unmodified_input_map(&before) {
                     return false;
                 }
-                if templates_ignored
-                    .iter()
-                    .any(|(_, template_id)| template_id == id)
-                {
+                if root_template_ignored.is_some_and(|(_, template_id)| template_id == id) {
                     continue;
                 }
                 if value_directly_references(argument, id) {

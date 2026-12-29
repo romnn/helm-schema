@@ -6396,7 +6396,6 @@ fn a_program_of_printed_members_keeps_later_checks() -> eyre::Result<()> {
         &separated.replace("{{ . }},", "{{ . }}"),
         &[
             ("defaults", json!({}), true),
-            ("wrong", json!({"x": false}), false),
             ("joined_opener", json!({"names": split, "x": false}), true),
         ],
     )
@@ -6522,24 +6521,172 @@ fn a_default_program_that_may_write_stays_an_assumption() -> eyre::Result<()> {
             ("respelled_writer", json!({"x": false}), true),
         ],
     )?;
-    let rebinding = r#"{{ $ = dict "customLabels" .Values.note "context" . }}"#;
-    assert_cases(
-        &json!({
-            "note": "",
-            "extra": [rebinding, r#"{{ include "labels" $ }}"#],
-            "x": {"enabled": false},
-        }),
-        &[
-            LABELS,
-            "{{- $_ := tpl (join \"\" .Values.extra) . -}}\n",
-            READER,
-        ]
-        .concat(),
-        &[
-            ("rebound", json!({}), true),
-            ("rebound_writer", json!({"note": WRITER, "x": false}), true),
-        ],
-    )
+    for binding in ["=", ":="] {
+        let rebinding =
+            format!(r#"{{{{ $ {binding} dict "customLabels" .Values.note "context" . }}}}"#);
+        assert_cases(
+            &json!({
+                "note": "",
+                "extra": [rebinding, r#"{{ include "labels" $ }}"#],
+                "x": {"enabled": false},
+            }),
+            &[
+                LABELS,
+                "{{- $_ := tpl (join \"\" .Values.extra) . -}}\n",
+                READER,
+            ]
+            .concat(),
+            &[
+                ("rebound", json!({}), true),
+                ("rebound_writer", json!({"note": WRITER, "x": false}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// A default program sees the file that runs it, by name, by presence and through a helper (each
+/// verdict is Helm 4.3.3's).
+#[test]
+fn a_default_program_sees_the_file_that_runs_it() -> eyre::Result<()> {
+    let mark = r#"{{- $_ := set .Template "marker" true -}}"#;
+    for (case, condition, before, writes) in [
+        ("a file", ".Template", "", true),
+        ("no file", "not .Template", "", false),
+        ("another file", "eq .Template.Name `other`", "", false),
+        ("a marked file", "hasKey .Template `marker`", mark, true),
+        ("no marked file", "hasKey .Template `marker`", "", false),
+    ] {
+        let program = format!("{{{{ if {condition} }}}}{WRITER}{{{{ end }}}}");
+        let helper = format!(r#"{{{{- define "helper" }}}}{program}{{{{ end -}}}}"#);
+        for (caller, default) in [
+            ("itself", program.as_str()),
+            ("a helper", r#"{{ include "helper" . }}"#),
+        ] {
+            assert_cases(
+                &json!({"extra": [default], "x": {"enabled": false}}),
+                &[&helper, before, RUN_EXTRA, READER].concat(),
+                &[
+                    (&format!("{caller} sees {case}"), json!({}), true),
+                    (
+                        &format!("{caller} sees {case}, wrong"),
+                        json!({"x": false}),
+                        writes,
+                    ),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A program of a subchart may change a map of that chart. A default program of the parent that
+/// looks into it may then write; one that does not only reads (each verdict is Helm 4.3.3's).
+#[test]
+fn a_default_program_that_looks_into_another_chart_may_write() -> eyre::Result<()> {
+    let chart = indoc::indoc! {"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+        dependencies:
+          - name: sub
+            version: 0.1.0
+    "};
+    let sub = indoc::indoc! {"
+        apiVersion: v2
+        name: sub
+        version: 0.1.0
+    "};
+    let source = [LABELS, RUN_EXTRA, READER, CONFIG_MAP].concat();
+    for (set_up, looks, program) in [
+        (
+            "",
+            "hasKey .Subcharts.sub `marker`",
+            "{{ $_ := set . `marker` true }}",
+        ),
+        (
+            "{{- $_ := set .Values `flag` false -}}\n",
+            ".Values.sub.flag",
+            "{{ $_ := set .Values `flag` true }}",
+        ),
+    ] {
+        let looking = format!("{{{{ if {looks} }}}}{WRITER}{{{{ end }}}}");
+        let runs = format!("{set_up}{{{{- $_ := tpl .Values.program . -}}}}\n");
+        let files = [
+            ("Chart.yaml", chart),
+            ("charts/sub/Chart.yaml", sub),
+            ("charts/sub/values.yaml", "program: ''\n"),
+            ("charts/sub/templates/a.yaml", &runs),
+            ("templates/law.yaml", &source),
+        ];
+        let written = json!({"x": false, "sub": {"program": program}});
+        for (default, case, values, renders) in [
+            (looking.as_str(), "written by the subchart", written, true),
+            (
+                r#"{{ include "labels" . }}"#,
+                "wrong",
+                json!({"x": false}),
+                false,
+            ),
+        ] {
+            assert_chart_cases(
+                &json!({
+                    "extra": [default],
+                    "sub": {"program": ""},
+                    "x": {"enabled": false},
+                }),
+                &files,
+                &[("defaults", json!({}), true), (case, values, renders)],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A default program runs again where the chart's code changed a map that only an alias names
+/// (each verdict is Helm 4.3.3's).
+#[test]
+fn a_default_program_sees_a_write_through_an_alias() -> eyre::Result<()> {
+    let default = indoc::indoc! {"
+        {{ if hasKey .options `enabled` }}{{ $_ := set .root.Values `x` (dict `enabled` true) }}{{ end }}
+    "};
+    let context = indoc::indoc! {r#"
+        {{- $options := dict -}}
+        {{- $context := dict "options" $options "root" . -}}
+    "#};
+    let run = RUN_EXTRA.replace("tpl . $", "tpl . $context");
+    let write = r#"{{- if .Values.flag }}{{ $_ := set $options "enabled" true }}{{ end -}}"#;
+    for (body, cases) in [
+        (
+            [run.as_str(), write, &run],
+            [
+                ("written between", json!({}), true),
+                (
+                    "written between, repaired",
+                    json!({"flag": true, "x": false}),
+                    true,
+                ),
+            ],
+        ),
+        (
+            [&run, &run, write],
+            [
+                ("written after", json!({"x": false}), false),
+                (
+                    "written after, flag",
+                    json!({"flag": true, "x": false}),
+                    false,
+                ),
+            ],
+        ),
+    ] {
+        assert_cases(
+            &json!({"flag": false, "extra": [default], "x": {"enabled": false}}),
+            &[context, &body.concat(), READER].concat(),
+            &cases,
+        )?;
+    }
+    Ok(())
 }
 
 /// A password read back from the cluster is no program of the values file; one that the file

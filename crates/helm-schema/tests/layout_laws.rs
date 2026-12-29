@@ -9883,3 +9883,88 @@ fn a_raw_text_at_the_place_of_a_collection_is_no_plain_word() -> eyre::Result<()
     }
     Ok(())
 }
+
+/// A chart that adds a printed text to a copied map and then runs every member keeps its later
+/// checks. The map either had the key or got it, so no condition may ask for both at once.
+#[test]
+fn a_text_added_to_a_map_that_runs_keeps_later_checks() -> eyre::Result<()> {
+    let config = indoc! {r#"
+        {{- $config := deepCopy .Values.config | merge (dict "core" dict) }}
+        {{- if semverCompare ">=3.0.0" .Values.version -}}
+        {{- if not (hasKey $config.core "url") -}}
+        {{- $_ := set $config.core "url" (printf "http://%s/" .Values.name) -}}
+        {{- end -}}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: config
+        data:
+          app.cfg: |-
+            {{- range $section, $settings := $config }}
+            [{{ $section }}]
+            {{- range $key, $value := $settings }}
+            {{ $key }} = {{ tpl ($value | toString) $ }}
+            {{- end }}
+            {{ end }}
+    "#};
+    let deployment = indoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: worker
+        spec:
+          replicas: {{ .Values.worker.replicas }}
+          selector:
+            matchLabels:
+              app: worker
+          template:
+            metadata:
+              labels:
+                app: worker
+            spec:
+              containers:
+                - name: main
+                  image: nginx
+    "};
+    let writer = r#"{{ $_ := set .Values.worker "replicas" 1 }}"#;
+    let mut cases = Vec::new();
+    for version in ["2.9.0", "3.2.0"] {
+        // Only a version that prints the name runs what the name holds.
+        let prints = version.starts_with('3');
+        for (case, values, valid) in [
+            ("defaults", json!({}), true),
+            ("replicas", json!({"worker": {"replicas": "abc"}}), false),
+            (
+                "replicas, another section",
+                json!({"config": {"api": {"port": 1}}, "worker": {"replicas": "abc"}}),
+                false,
+            ),
+            (
+                "a name that repairs the replicas",
+                json!({"name": writer, "worker": {"replicas": "abc"}}),
+                prints,
+            ),
+            (
+                "a member that repairs the replicas",
+                json!({"config": {"core": {"more": writer}}, "worker": {"replicas": "abc"}}),
+                true,
+            ),
+        ] {
+            let mut values = values;
+            values["version"] = json!(version);
+            cases.push((format!("{version}: {case}"), values, valid));
+        }
+    }
+    check_chart(
+        "a text added to a map that runs",
+        &[("z-config.yaml", config), ("deployment.yaml", deployment)],
+        &json!({
+            "version": "3.2.0",
+            "name": "",
+            "config": {"core": {"level": "info"}},
+            "worker": {"replicas": 1},
+        }),
+        &cases,
+    )
+}

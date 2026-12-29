@@ -28,8 +28,6 @@ pub(super) struct DefaultPrograms {
     programs: BTreeMap<String, Rc<ParsedTemplateSource>>,
     /// The programs that only read, by the templates they can include.
     read_only: RefCell<AHashMap<NamespaceId, Option<Rc<ReadOnlyDefaults>>>>,
-    /// Every set of admitted programs handed out so far.
-    sets: RefCell<Vec<Rc<ReadOnlyDefaults>>>,
 }
 
 /// The [`DefaultPrograms`] that only read in one template namespace.
@@ -53,7 +51,6 @@ impl DefaultPrograms {
             defaults: Arc::clone(defaults),
             programs,
             read_only: RefCell::default(),
-            sets: RefCell::default(),
         })
     }
 
@@ -80,7 +77,8 @@ impl DefaultPrograms {
         found.into_values().collect()
     }
 
-    /// The defaults that only read when `namespace` resolves their includes.
+    /// The defaults that only read when `namespace` resolves their includes. Namespaces that
+    /// agree on all of them share one result.
     pub(super) fn read_only(&self, namespace: &Namespace) -> Option<Rc<ReadOnlyDefaults>> {
         if let Some(known) = self.read_only.borrow().get(&namespace.id()) {
             return known.clone();
@@ -91,62 +89,49 @@ impl DefaultPrograms {
             .filter(|(_, program)| only_reads(program, namespace))
             .map(|(text, _)| text.clone())
             .collect();
-        let result = self.admitting(texts);
-        self.read_only
-            .borrow_mut()
-            .insert(namespace.id(), result.clone());
+        let mut read_only = self.read_only.borrow_mut();
+        let result = (!texts.is_empty()).then(|| {
+            read_only
+                .values()
+                .flatten()
+                .find(|known| known.texts == texts)
+                .map_or_else(
+                    || {
+                        Rc::new(ReadOnlyDefaults {
+                            defaults: Arc::clone(&self.defaults),
+                            texts,
+                            regions: RefCell::default(),
+                        })
+                    },
+                    Rc::clone,
+                )
+        });
+        read_only.insert(namespace.id(), result.clone());
         result
     }
 
-    /// The defaults that only read in `namespace`, and those of `reading`, which a run against
-    /// the call's own argument showed to write nothing.
+    /// The defaults of [`Self::read_only`], and those of `texts`, which the running call showed to
+    /// only read on its own maps. One that names a new `$` would run the next one on others.
     pub(super) fn read_only_with(
         &self,
         namespace: &Namespace,
-        reading: &BTreeSet<String>,
+        mut texts: BTreeSet<String>,
     ) -> Option<Rc<ReadOnlyDefaults>> {
-        let read_only = self.read_only(namespace);
-        // One of them printed before another would run it against a context no run has seen.
-        if !self
-            .programs
-            .values()
-            .all(|program| super::write_footprint::keeps_the_root(&program.root))
-        {
-            return read_only;
-        }
-        let known = read_only.as_ref().map(|known| &known.texts);
-        if reading
-            .iter()
-            .all(|text| known.is_some_and(|known| known.contains(text)))
-        {
-            return read_only;
-        }
-        self.admitting(
-            known
-                .into_iter()
-                .flatten()
-                .chain(reading)
-                .cloned()
-                .collect(),
-        )
-    }
-
-    /// The defaults with one of `texts`; calls that agree on them share one result.
-    fn admitting(&self, texts: BTreeSet<String>) -> Option<Rc<ReadOnlyDefaults>> {
+        let known = self.read_only(namespace);
         if texts.is_empty() {
-            return None;
+            return known;
         }
-        let mut sets = self.sets.borrow_mut();
-        if let Some(known) = sets.iter().find(|known| known.texts == texts) {
-            return Some(Rc::clone(known));
-        }
-        let admitted = Rc::new(ReadOnlyDefaults {
+        texts.extend(known.iter().flat_map(|known| known.texts.iter().cloned()));
+        texts.retain(|text| {
+            self.programs
+                .get(text)
+                .is_some_and(|program| super::write_footprint::keeps_the_root(&program.root))
+        });
+        Some(Rc::new(ReadOnlyDefaults {
             defaults: Arc::clone(&self.defaults),
             texts,
             regions: RefCell::default(),
-        });
-        sets.push(Rc::clone(&admitted));
-        Some(admitted)
+        }))
     }
 }
 
@@ -185,6 +170,15 @@ pub(super) fn closes_its_actions(program: &ParsedTemplateSource) -> bool {
 }
 
 impl ReadOnlyDefaults {
+    /// Whether every default of `other` is one of these.
+    pub(super) fn covers(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other) || self.texts.is_superset(&other.texts)
+    }
+
+    pub(super) fn admits(&self, text: &str) -> bool {
+        self.texts.contains(text)
+    }
+
     /// The values at the literal `path` whose every string and key holds no template action or
     /// is a default of that region that only reads; `None` when the region has no such default,
     /// where [`ValuePattern::TemplateActionFree`] says the same.

@@ -6241,6 +6241,47 @@ pub(super) fn executing_values_path(state: &State) -> Option<helm_schema_core::V
     instance_values_path(state.executing_root()?, state)
 }
 
+/// The maps of other charts that an unknown program may have written, under an assumption that
+/// what a call with `argument` writes would not carry.
+pub(super) fn maps_assumed_elsewhere(argument: &Value, state: &mut State) -> ahash::AHashSet<u64> {
+    if !state.validity.has_instance_scopes() {
+        return ahash::AHashSet::new();
+    }
+    let scopes = validity_scopes(argument, state);
+    let roots: Vec<_> = state
+        .heap
+        .arena
+        .instance_objects
+        .borrow()
+        .iter()
+        .filter(|(_, path)| {
+            state.validity.get(path).is_some()
+                && !scopes
+                    .iter()
+                    .all(|scope| scope == *path || scope.is_descendant_of(path))
+        })
+        .map(|(root, _)| root.clone())
+        .collect();
+    let mut values = Vec::new();
+    for root in &roots {
+        if let Some(object) = state.heap.version.object(root)
+            && let ObjectData::Map {
+                fields,
+                remainder: _,
+            } = &object.data
+            && let Some(field) = fields.get("Values")
+        {
+            values.extend(super::loops::field_values(field));
+        }
+    }
+    reached_objects(&values, state, ReachMode::ReadScopes)
+        .objects
+        .into_iter()
+        .chain(roots)
+        .map(|map| map.ordinal)
+        .collect()
+}
+
 /// The chart-instance validity scopes an assumed action-free `tpl` call against `argument` may
 /// write if the assumption fails.
 ///

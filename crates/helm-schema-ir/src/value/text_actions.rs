@@ -2129,7 +2129,7 @@ impl<'a> Query<'a> {
         }
         let guard = match mode {
             ContentsMode::Action { bytes_as_text: _ } => match (read_only, &self.admitted) {
-                (Some(contents), Some(admitted)) if Rc::ptr_eq(&contents.defaults, admitted) => {
+                (Some(contents), Some(admitted)) if admitted.covers(&contents.defaults) => {
                     &contents.condition
                 }
                 _ => action_free,

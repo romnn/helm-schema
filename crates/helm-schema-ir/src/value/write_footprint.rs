@@ -133,10 +133,13 @@ fn is_respelled_alike(text: &str) -> bool {
 
 /// Whether `$` names for the text after `program` what it named before.
 pub(super) fn keeps_the_root(program: &crate::analysis_db::ParsedProgram) -> bool {
-    every_expression(
-        program,
-        |expression| !matches!(expression, TemplateExpr::Assignment { name, value: _ } if local_name(name) == "$"),
-    )
+    every_expression(program, |expression| {
+        !matches!(
+            expression,
+            TemplateExpr::Assignment { name, value: _ }
+                | TemplateExpr::VariableDefinition { name, value: _ } if local_name(name) == "$"
+        )
+    })
 }
 
 fn every_expression(

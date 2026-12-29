@@ -371,7 +371,7 @@ impl Heads {
         self.0.keys().any(|scope| scope.segments().next().is_some())
     }
 
-    fn get(&self, scope: &ValuesPath) -> Option<&Validity> {
+    pub(super) fn get(&self, scope: &ValuesPath) -> Option<&Validity> {
         self.0.get(scope)
     }
 

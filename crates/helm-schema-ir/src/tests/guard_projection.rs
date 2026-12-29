@@ -1500,8 +1500,9 @@ fn conditional_set_of_computed_choice_preserves_map_read_only_guard() -> eyre::R
 
 /// Conditional `set` of a secret helper with a `lookup | b64dec` branch keeps the untouched
 /// inactive branch (`acl: false`) and the overwritten `honorProvidedValues` branch
-/// (`auth.password: "weblate"`) clean for a later `tpl`, while remaining sound when `acl: true`
-/// and both passwords are empty.
+/// (`auth.password: "weblate"`) clean for a later `tpl`. With `acl: true` and both passwords
+/// empty, the program is a generated password or one read back from the cluster, which ADR 0072
+/// §8 takes for data.
 #[test]
 fn conditional_set_with_lookup_branch_keeps_inactive_branch_clean_for_tpl() -> eyre::Result<()> {
     use serde_json::json;
@@ -1576,7 +1577,7 @@ fn conditional_set_with_lookup_branch_keeps_inactive_branch_clean_for_tpl() -> e
             (base(false, "", ""), true),
             (base(false, "plain", ""), true),
             (base(true, "weblate", ""), true),
-            (base(true, "", ""), false),
+            (base(true, "", ""), true),
             (base(false, change, ""), false),
             (base(false, "", change), false),
             (base(true, change, ""), false),
@@ -1661,7 +1662,8 @@ fn large_choice_not_fail_and_encoded_preserve_choices_for_tpl() -> eyre::Result<
 
 /// Repeated guarded `set` writes of a captured password helper keep each branch's exact choice
 /// even when text projection exceeds the join simplification budget, so a later `tpl` still
-/// proves the provided-password branch read-only.
+/// proves the provided-password branch read-only, and the one that stores a password read back
+/// from the cluster (ADR 0072 §8).
 #[test]
 fn repeated_guarded_set_of_captured_helper_keeps_branch_clean_for_tpl() -> eyre::Result<()> {
     use serde_json::json;
@@ -1723,7 +1725,7 @@ fn repeated_guarded_set_of_captured_helper_keeps_branch_clean_for_tpl() -> eyre:
             (base("standalone", true, "weblate", ""), true),
             (base("standalone", false, "", ""), true),
             (base("standalone", true, "", "plain"), true),
-            (base("standalone", true, "", ""), false),
+            (base("standalone", true, "", ""), true),
             (base("standalone", true, change, ""), false),
             (base("standalone", false, "", change), false),
         ],

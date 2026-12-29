@@ -1,4 +1,4 @@
-//! Runs the chart's default programs: which inputs they read, and whether they write.
+//! Names what the chart's default programs read, and which of them only read.
 //!
 //! An unknown `tpl` program may hold any of the default programs printed into it, beside text
 //! nothing knows. No execution of the whole program then names the inputs such a default reads,
@@ -6,10 +6,6 @@
 //! per chart root it sees, and only the keys it reads below a chart's root are kept: what a read
 //! demands, a map to hold the member it names included, holds only where the values still hold
 //! that default.
-//!
-//! A run that leaves every map as it was also proves that the default only reads there, whatever
-//! the values are. The function catalogue cannot say so for a helper whose writing branch needs a
-//! key that a chart's root does not have.
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -23,6 +19,7 @@ use super::eval::Executor;
 use super::helpers::{HelperBranch, HelperTarget};
 use super::namespace::NamespaceId;
 use super::operations::map_leaves;
+use super::read_only_defaults::{DefaultPrograms, ReadOnlyDefaults};
 use super::read_set::ReadSet;
 use super::{Field, FrozenValue, HeapVersion, ObjectData, ObjectId, ReadCoverage, State, Value};
 
@@ -39,17 +36,6 @@ struct DefaultNames {
     paths: BTreeSet<(ReadCoverage, ValuesPath)>,
     /// The default programs that unknown programs inside this one may hold.
     nested: Vec<DefaultRun>,
-    /// Whether the program wrote nothing and ran no program that may, spelled as a default or by
-    /// an encoder.
-    only_reads: bool,
-}
-
-/// What the default programs do that an unknown program may hold.
-#[derive(Default)]
-pub(super) struct DefaultUse {
-    pub(super) reads: ReadSet,
-    /// The ones that write nothing when the call executes them.
-    pub(super) reading: BTreeSet<String>,
 }
 
 struct DefaultCall {
@@ -69,40 +55,102 @@ pub(super) struct DefaultReads {
     nested: Option<Vec<DefaultCall>>,
 }
 
+impl DefaultReads {
+    /// Whether a default program is running on its own.
+    pub(super) fn is_running(&self) -> bool {
+        self.nested.is_some()
+    }
+}
+
 impl Executor<'_> {
-    /// What default programs under `program`'s own inputs do when the running call executes them
-    /// against `argument`. `executed` holds the programs the call runs in full.
-    pub(super) fn default_program_use(
+    /// The chart defaults that only read when `program` prints them and the call that `state`
+    /// has entered runs it. A default that the function catalogue cannot clear, such as a helper
+    /// whose writing branch needs a key that a chart's root does not have, runs on the call's own
+    /// maps, and what that run shows holds for this call alone.
+    pub(super) fn defaults_only_reading(
         &self,
         program: &FrozenValue,
         argument: &Value,
         state: &State,
         executed: &[Rc<ParsedProgram>],
-    ) -> DefaultUse {
-        let mut found = DefaultUse::default();
+    ) -> Option<Rc<ReadOnlyDefaults>> {
+        let defaults = state.heap.arena.default_programs.get()?;
+        let known = defaults.read_only(&state.namespace);
+        if self.default_reads.borrow().is_running() {
+            return known;
+        }
+        let reading = own_programs(defaults, program, executed)
+            .filter(|source| {
+                !known
+                    .as_ref()
+                    .is_some_and(|known| known.admits(source.root.source()))
+                    && self.only_reads_here(source, argument, state)
+            })
+            .map(|source| source.root.source().to_owned())
+            .collect();
+        defaults.read_only_with(&state.namespace, reading)
+    }
+
+    fn only_reads_here(
+        &self,
+        source: &Rc<ParsedTemplateSource>,
+        argument: &Value,
+        state: &State,
+    ) -> bool {
+        if !super::read_only_defaults::closes_its_actions(source)
+            || !super::write_footprint::is_safe_to_respell(&source.root)
+        {
+            return false;
+        }
+        let Some(mut probe) = state.detached() else {
+            return false;
+        };
+        // How deep the call is decides nothing it does.
+        probe.calls.clear();
+        let elsewhere = super::operations::maps_assumed_elsewhere(argument, &mut state.clone());
+        let text = probe.heap.freeze(&Value::string(source.root.source()));
+        self.default_reads.borrow_mut().nested = Some(Vec::new());
+        let only_reads = Self::tpl_program_branches(source, probe, &text)
+            .into_iter()
+            .all(|branch| {
+                let HelperBranch {
+                    mut state,
+                    target,
+                    tpl_source: _,
+                } = branch;
+                let call = target.call_key(&state, "tpl", None);
+                state.calls.push(call);
+                match target {
+                    HelperTarget::Program(program) => {
+                        self.only_reads_from(&program, state, elsewhere.clone())
+                    }
+                    HelperTarget::Abort(_) | HelperTarget::Unknown => false,
+                }
+            });
+        self.default_reads.borrow_mut().nested = None;
+        only_reads
+    }
+
+    /// The inputs that default programs under `program`'s own inputs read when the running call
+    /// executes them against `argument`. `executed` holds the programs the call runs in full.
+    pub(super) fn default_program_reads(
+        &self,
+        program: &FrozenValue,
+        argument: &Value,
+        state: &State,
+        executed: &[Rc<ParsedProgram>],
+    ) -> ReadSet {
+        let mut reads = ReadSet::default();
         let Some(defaults) = state.heap.arena.default_programs.get() else {
-            return found;
+            return reads;
         };
         // A context nothing knows may be the chart's own root.
         let known = !map_leaves(argument).is_empty();
         let Some(argument) = known.then_some(argument).or_else(|| state.executing_root()) else {
-            return found;
+            return reads;
         };
         let (heap, root) = default_scope(argument, state);
-        // The runs prove nothing about maps that the chart's own code changed since. The name of
-        // the running file is unknown to them.
-        let files = running_files(state);
-        let proves =
-            known && super::tpl_memo::heap_compatible(&heap, &state.heap.version, argument, &files);
-        let mut pending: Vec<DefaultCall> = defaults
-            .under(&program.inputs())
-            .into_iter()
-            // Another branch of the call runs the program these defaults make.
-            .filter(|source| {
-                !executed
-                    .iter()
-                    .any(|program| program.source().contains(source.root.source()))
-            })
+        let mut pending: Vec<DefaultCall> = own_programs(defaults, program, executed)
             .map(|source| DefaultCall {
                 run: DefaultRun {
                     program: source.root.id(),
@@ -117,29 +165,17 @@ impl Executor<'_> {
             .collect();
         if let Some(nested) = &mut self.default_reads.borrow_mut().nested {
             nested.append(&mut pending);
-            return found;
+            return reads;
         }
-        let programs: Vec<_> = pending
-            .iter()
-            .map(|pending| (pending.run.clone(), Rc::clone(&pending.source)))
-            .collect();
+        let mut runs: Vec<DefaultRun> = pending.iter().map(|pending| pending.run.clone()).collect();
         while let Some(next) = pending.pop() {
             pending.extend(self.run_default(next));
         }
-        let results = self.default_reads.borrow();
-        if proves {
-            found.reading.extend(
-                programs
-                    .iter()
-                    .filter(|(run, _)| results.named.get(run).is_some_and(|named| named.only_reads))
-                    .map(|(_, source)| source.root.source().to_owned()),
-            );
-        }
-        let mut runs: Vec<_> = programs.into_iter().map(|(run, _)| run).collect();
+        let known = self.default_reads.borrow();
         let mut seen = AHashSet::new();
         let mut paths = BTreeSet::new();
         while let Some(run) = runs.pop() {
-            if let Some(named) = results.named.get(&run)
+            if let Some(named) = known.named.get(&run)
                 && seen.insert(run)
             {
                 paths.extend(named.paths.iter().cloned());
@@ -157,11 +193,9 @@ impl Executor<'_> {
                 .filter(|(kind, _)| *kind == coverage)
                 .map(|(_, path)| path.clone())
                 .collect();
-            found
-                .reads
-                .insert_batch(covered, coverage, &condition, None);
+            reads.insert_batch(covered, coverage, &condition, None);
         }
-        found
+        reads
     }
 
     /// Runs one default program unless its reads are known, and returns the ones its own
@@ -188,9 +222,6 @@ impl Executor<'_> {
         self.default_reads.borrow_mut().nested = Some(Vec::new());
         let text = probe.heap.freeze(&Value::string(source.root.source()));
         let mut paths = BTreeSet::new();
-        let mut only_reads = super::read_only_defaults::closes_its_actions(&source)
-            && super::write_footprint::is_safe_to_respell(&source.root)
-            && !probe.heap.version.store.has_unknown_write();
         for branch in Self::tpl_program_branches(&source, probe, &text) {
             let HelperBranch {
                 mut state,
@@ -199,12 +230,8 @@ impl Executor<'_> {
             } = branch;
             let call = target.call_key(&state, "tpl", None);
             state.calls.push(call);
-            only_reads &= !matches!(target, HelperTarget::Unknown);
             if let HelperTarget::Program(program) = target {
-                let entry = Rc::clone(&state.heap.version);
                 for exit in self.execute_memoized_tpl(&program, state, &argument) {
-                    only_reads &= exit.state.validity.is_empty()
-                        && super::tpl_memo::heap_is_readonly(&entry, &exit.state.heap.version);
                     let charts = exit.state.heap.arena.instance_objects.borrow();
                     paths.extend(exit.state.reads.iter_recorded().map(|read| {
                         let coverage = match read.coverage {
@@ -223,8 +250,6 @@ impl Executor<'_> {
                         (coverage, root_key(&read.path, charts.values()))
                     }));
                 }
-                // A cut run or one with a random choice has shown less than all its exits.
-                only_reads &= self.tpl_memo.borrow().covers_every_run(&program);
             }
         }
         let mut known = self.default_reads.borrow_mut();
@@ -233,7 +258,6 @@ impl Executor<'_> {
             run,
             DefaultNames {
                 paths,
-                only_reads,
                 nested: nested.iter().map(|pending| pending.run.clone()).collect(),
             },
         );
@@ -241,30 +265,21 @@ impl Executor<'_> {
     }
 }
 
-/// Each chart root with every map that names a file of it. A chart that a condition may leave out
-/// holds a choice there once its files have run.
-fn running_files(state: &State) -> Vec<(ObjectId, ObjectId)> {
-    let charts = state.heap.arena.instance_objects.borrow();
-    let mut files = Vec::new();
-    for root in charts.keys() {
-        let Some(object) = state.heap.version.object(root) else {
-            continue;
-        };
-        if let ObjectData::Map {
-            fields,
-            remainder: _,
-        } = &object.data
-            && let Some(template) = fields.get("Template")
-        {
-            files.extend(
-                super::loops::field_values(template)
-                    .iter()
-                    .flat_map(map_leaves)
-                    .map(|template| (root.clone(), template)),
-            );
-        }
-    }
-    files
+/// The default programs under `program`'s own inputs, without those that another branch of the
+/// call runs as the program they make.
+fn own_programs(
+    defaults: &DefaultPrograms,
+    program: &FrozenValue,
+    executed: &[Rc<ParsedProgram>],
+) -> impl Iterator<Item = Rc<ParsedTemplateSource>> {
+    defaults
+        .under(&program.inputs())
+        .into_iter()
+        .filter(move |source| {
+            !executed
+                .iter()
+                .any(|program| program.source().contains(source.root.source()))
+        })
 }
 
 /// The key directly below its chart's root through which `path` reads. Only a root refuses keys

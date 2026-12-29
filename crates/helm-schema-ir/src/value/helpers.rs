@@ -323,11 +323,12 @@ impl Executor<'_> {
         // validity chain of the scopes its context can write (ADR 0072 §2, §5). Where no
         // satisfiable atom can be stated, fall back to widening the subchart's `.Values`
         // or `argument`'s full reach.
-        let super::default_reads::DefaultUse { reads, reading } = program
-            .map(|program| self.default_program_use(program, argument, &state, executed))
+        let named = program
+            .map(|program| self.default_program_reads(program, argument, &state, executed))
             .unwrap_or_default();
         let write = program.map_or(super::state::OpaqueTplWrite::WidenArgument, |program| {
-            state.write_opaque_tpl(program, argument, &reading, self.db)
+            let read_only = self.defaults_only_reading(program, argument, &state, executed);
+            state.write_opaque_tpl(program, argument, read_only, self.db)
         });
         let states = if read_only_inputs {
             vec![state]
@@ -345,7 +346,7 @@ impl Executor<'_> {
         states
             .into_iter()
             .flat_map(|mut state| {
-                state.reads = state.reads.union(&reads);
+                state.reads = state.reads.union(&named);
                 let value = printed
                     .as_ref()
                     .and_then(|(encoder, strings)| {
