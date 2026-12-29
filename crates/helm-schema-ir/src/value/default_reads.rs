@@ -53,6 +53,9 @@ pub(super) struct DefaultReads {
     named: AHashMap<DefaultRun, DefaultNames>,
     /// Where a default program is running: the ones its own unknown programs may hold.
     nested: Option<Vec<DefaultCall>>,
+    /// The programs that one call's run did not show to only read. Later calls assume that they
+    /// may write, since a chart can print one large default at a thousand places.
+    may_write: AHashSet<(ParsedProgramId, NamespaceId)>,
 }
 
 impl DefaultReads {
@@ -97,7 +100,9 @@ impl Executor<'_> {
         argument: &Value,
         state: &State,
     ) -> bool {
-        if !super::read_only_defaults::closes_its_actions(source)
+        let program = (source.root.id(), state.namespace.helpers());
+        if self.default_reads.borrow().may_write.contains(&program)
+            || !super::read_only_defaults::closes_its_actions(source)
             || !super::write_footprint::is_safe_to_respell(&source.root)
         {
             return false;
@@ -127,7 +132,11 @@ impl Executor<'_> {
                     HelperTarget::Abort(_) | HelperTarget::Unknown => false,
                 }
             });
-        self.default_reads.borrow_mut().nested = None;
+        let mut known = self.default_reads.borrow_mut();
+        known.nested = None;
+        if !only_reads {
+            known.may_write.insert(program);
+        }
         only_reads
     }
 
