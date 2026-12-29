@@ -8306,6 +8306,55 @@ fn trimmed_helper_keeps_the_serialized_arm_beside_raw_text() -> eyre::Result<()>
     )
 }
 
+/// `fail` aborts whatever its message says: a message that names every key it found, in any
+/// combination, leaves the condition of the `fail` as it is.
+#[test]
+fn a_fail_whose_message_lists_what_it_found() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $found := list -}}
+        {{- if has .Values.driver.kind (list "ebpf" "gvisor") -}}
+          {{- $found = append $found (printf "driver.kind=%s" .Values.driver.kind) -}}
+        {{- end -}}
+        {{- range $key := list "ebpf" "gvisor" -}}
+          {{- if hasKey $.Values.driver $key -}}
+            {{- $found = append $found (printf "driver.%s" $key) -}}
+          {{- end -}}
+        {{- end -}}
+        {{- range $key := list "grpc" "grpc_output" -}}
+          {{- if hasKey $.Values.falco $key -}}
+            {{- $found = append $found (printf "falco.%s" $key) -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if gt (len $found) 0 -}}
+          {{- fail (printf "no longer supported: %s" (join ", " $found)) -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    let defaults = json!({"driver": {"kind": "auto"}, "falco": {"log": true}});
+    let cases = [
+        ("nothing removed", json!({}), true),
+        ("another key", json!({"driver": {"other": {}}}), true),
+        ("another kind", json!({"driver": {"kind": "kmod"}}), true),
+        ("kind", json!({"driver": {"kind": "ebpf"}}), false),
+        ("first key", json!({"driver": {"ebpf": {}}}), false),
+        ("second key", json!({"driver": {"gvisor": {}}}), false),
+        ("third key", json!({"falco": {"grpc": false}}), false),
+        ("fourth key", json!({"falco": {"grpc_output": {}}}), false),
+        (
+            "all of them",
+            json!({
+                "driver": {"kind": "gvisor", "ebpf": {}, "gvisor": {}},
+                "falco": {"grpc": false, "grpc_output": {}}
+            }),
+            false,
+        ),
+    ]
+    .map(|(name, values, helm)| (name.to_owned(), values, helm));
+    check_law("a list of removed keys", template, &defaults, &cases)
+}
+
 /// A quoted field of a member is one closed text, or nothing where the member has none. Either way
 /// the fields behind the loop keep their place.
 #[test]

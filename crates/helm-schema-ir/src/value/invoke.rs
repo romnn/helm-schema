@@ -40,7 +40,7 @@ fn transfers_values(invocation: &Invocation) -> bool {
     };
     if matches!(
         function.as_str(),
-        "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "has" | "mustHas"
+        "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "has" | "mustHas" | "fail"
     ) {
         return false;
     }
@@ -383,7 +383,7 @@ impl Executor<'_> {
             finish_value_plan(plan, state)
         } else if matches!(
             invocation.callee.function_name(),
-            Some("eq" | "ne" | "list" | "tuple" | "splitList")
+            Some("eq" | "ne" | "list" | "tuple" | "splitList" | "fail")
         ) {
             Self::transfer_invocation(&invocation, state, false, &mut remaining)
         } else {
@@ -740,6 +740,17 @@ impl Executor<'_> {
                     .and_then(|operand| operand.local_validity.as_ref()),
             ),
             "eq" | "ne" => comparison_invocation(state, &arguments, function == "ne"),
+            // It aborts whatever its message says, so the choices inside the message never divide
+            // the call.
+            "fail" => {
+                // Adapter for ABORT3's S5 `Exit::aborted`: a `fail` under a certified partial guard
+                // is a proved failure on its sufficient path, which placement alone drops.
+                state.record_failure(&Predicate::True);
+                vec![Exit {
+                    state,
+                    flow: Flow::Abort(AbortReason::Fail),
+                }]
+            }
             "has" | "mustHas" => membership_invocation(state, function, &arguments),
             "lt" | "le" | "gt" | "ge" => {
                 super::ordering::ordering_invocation(state, function, &arguments)
@@ -821,12 +832,6 @@ fn value_leaf(
     let value = match function.as_str() {
         "kindIs" | "typeIs" | "typeIsLike" | "kindOf" | "typeOf" => {
             super::kinds::descriptor(state, function, &arguments)
-        }
-        "fail" => {
-            // Adapter for ABORT3's S5 `Exit::aborted`: a `fail` under a certified partial guard
-            // is a proved failure on its sufficient path, which placement alone drops.
-            state.record_failure(&Predicate::True);
-            return Err(TransferDemand::Abort(AbortReason::Fail));
         }
         "not" | "empty" => Value::select(
             state.test_with_unknown(&first, queries.entry(0).or_default()),
