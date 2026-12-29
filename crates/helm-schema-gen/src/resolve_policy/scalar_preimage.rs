@@ -4,6 +4,7 @@ use super::{
     PLAIN_SCALAR_NULL_TOKEN_PATTERN, PLAIN_SCALAR_SPECIAL_FLOAT_TOKEN_PATTERN, SchemaNode, Value,
     is_annotation_keyword, merge_schema_list, schema_type, type_schema, union_schema_list,
 };
+use crate::schema_model::type_union_schema;
 use crate::schema_node::JsonSchemaType;
 
 /// Projects an integer slot's proved YAML failures through a selected segment.
@@ -47,6 +48,9 @@ pub(crate) fn split_segment_rejection_pattern(
 /// Text that is only a block scalar header: the scalar it opens is the empty string.
 const BLOCK_SCALAR_HEADER_PATTERN: &str = r"^[ \t]*[|>]([-+]?[1-9]?|[1-9][-+])[ \t]*(#.*)?$";
 
+/// Text that ends the document where it is printed in the first column.
+const DOCUMENT_MARKER_PATTERN: &str = r"^(---|\.\.\.)([ \t]|$)";
+
 // Go strips underscores after an initial digit or sign and can read a leading dot directly.
 // Length bounds prove conversion for string exclusions, but cannot rule it out for numeric fields.
 // An exponent can shift the decimal point arbitrarily, including rounding the result to zero.
@@ -88,7 +92,59 @@ pub(super) fn transformed_scalar_preimage(
     schema: Value,
     relation: &helm_schema_core::TextPreimage,
 ) -> Value {
-    relation.schema_preimage(&plain_scalar_readings(schema, r"[\r\n]"))
+    match collection_text_readings(&schema) {
+        // The readings of an unchanged text need no spelling of their own.
+        Some(readings) if *relation == helm_schema_core::TextPreimage::default() => readings,
+        Some(readings) => relation.schema_preimage(&readings),
+        None => relation.schema_preimage(&plain_scalar_readings(schema, r"[\r\n]")),
+    }
+}
+
+/// The demand of a place whose value the template serializes, or prints raw where it is a text.
+///
+/// `serialized` accepts of the texts only those that would not stay in their place either way.
+pub(super) fn text_or_serialized_preimage(schema: Value, serialized: Value) -> Value {
+    let text = stringified_plain_scalar_provider_preimage(schema);
+    if super::is_empty_schema(&text) {
+        return union_schema_list(vec![serialized, type_schema("string")]);
+    }
+    union_schema_list(vec![
+        serialized,
+        serde_json::json!({ "type": "string", "allOf": [text] }),
+    ])
+}
+
+/// What a raw text may be at a place that takes a map or a list, or `None` where the place takes
+/// neither.
+///
+/// The text can hold YAML of its own, so the members the place demands say nothing about it.
+/// Only a text that stays one scalar at every indentation is judged, by the scalars the place takes.
+/// Texts outside printable ASCII stay open: YAML breaks lines at some of them, and Helm trims others
+/// from the end of a file.
+fn collection_text_readings(schema: &Value) -> Option<Value> {
+    let takes = |kind| super::go_format::may_allow_type(schema, kind);
+    if !takes("array") && !takes("object") {
+        return None;
+    }
+    if takes("string") {
+        return Some(super::empty_schema());
+    }
+    // A text that spells null leaves the place empty.
+    let mut scalars = vec!["null"];
+    if takes("boolean") {
+        scalars.push("boolean");
+    }
+    if takes("integer") || takes("number") {
+        scalars.push("number");
+    }
+    let mut one_scalar = plain_scalar_structural_exclusions();
+    one_scalar.push(serde_json::json!({ "not": { "pattern": DOCUMENT_MARKER_PATTERN } }));
+    Some(union_schema_list(vec![
+        plain_scalar_readings(type_union_schema(scalars), r"[^\t -~]"),
+        serde_json::json!({ "type": "string", "not": { "allOf": one_scalar } }),
+        // Go prints a map or a list as text of its own, which `go_format` judges.
+        type_union_schema(["array", "object"]),
+    ]))
 }
 
 fn plain_scalar_readings(schema: Value, line_breaks: &str) -> Value {
@@ -114,11 +170,8 @@ fn plain_scalar_readings(schema: Value, line_breaks: &str) -> Value {
 }
 
 pub(super) fn stringified_plain_scalar_provider_preimage(schema: Value) -> Value {
-    // Raw strings may reparse as structured YAML; its members cannot type the source string.
-    if super::go_format::may_allow_type(&schema, "array")
-        || super::go_format::may_allow_type(&schema, "object")
-    {
-        return super::empty_schema();
+    if let Some(readings) = collection_text_readings(&schema) {
+        return readings;
     }
     let preserves_plain_string = schema_covers_strict_plain_scalar_string(&schema);
     let scalar_preimage = plain_scalar_provider_preimage(schema);

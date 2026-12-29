@@ -325,9 +325,20 @@ impl ResolvePolicy {
             // value only where the serialization is contained, so a typed provider sink
             // projects back through containment. Opaque fragment output does not provide that
             // identity guarantee; only a sequence placement is structurally load-bearing there.
-            ValueKind::YamlSerialized => Some(scalar_preimage::serialized_yaml_provider_preimage(
-                policy.spliced_members().necessary(schema.clone()),
-            )),
+            ValueKind::YamlSerialized => {
+                let serialized = scalar_preimage::serialized_yaml_provider_preimage(
+                    policy.spliced_members().necessary(schema.clone()),
+                );
+                Some(
+                    if policy.plain_scalar_placement
+                        == helm_schema_core::PlainScalarPlacement::TextOrSerialized
+                    {
+                        scalar_preimage::text_or_serialized_preimage(schema.clone(), serialized)
+                    } else {
+                        serialized
+                    },
+                )
+            }
             // A self-ranged FRAGMENT use renders loop-body ITEMS derived
             // from the members, so the slot's item schema types the
             // rendered items, never the source's members: rangeability

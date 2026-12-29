@@ -1305,25 +1305,94 @@ fn go_formatted_container_preimages_retain_only_proven_top_type_incompatibility(
     Ok(())
 }
 
+/// A raw text at the place of a map or a list can hold YAML of its own, so the members the place
+/// demands say nothing about it. A text that stays one scalar is judged by the scalars of the place.
 #[test]
-fn raw_stringified_structured_provider_preimages_abstain_from_source_shape() -> eyre::Result<()> {
-    for schema in [
-        serde_json::json!({ "type": "array", "items": { "type": "integer" } }),
-        serde_json::json!({ "type": "object", "required": ["x"], "properties": { "x": { "type": "integer" } } }),
-        serde_json::json!({ "oneOf": [{ "type": "string" }, { "type": "array", "minItems": 2 }] }),
-        serde_json::json!({ "$ref": "#/unknown" }),
+fn raw_stringified_structured_provider_preimages_judge_only_scalars() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let open = [
+        "",
+        "null",
+        "# none",
+        "a: 1",
+        "a:",
+        "- x",
+        "-",
+        "? a",
+        "[x]",
+        "{a: 1}",
+        "{{ .x }}",
+        "a\nb",
+        "&x",
+        "!!null",
+        "*x",
+        "---",
+        "...",
+        "<no value>",
+        // Helm trims wide blanks from the end of a file.
+        "\u{a0}",
+        "a:\u{a0}",
+    ];
+    for (schema, words) in [
+        (
+            json!({ "type": "array", "items": { "type": "integer" } }),
+            [false, false, false, false],
+        ),
+        (
+            json!({
+                "type": ["object", "null"],
+                "required": ["x"],
+                "properties": { "x": { "type": "integer" } },
+            }),
+            [false, false, false, false],
+        ),
+        (
+            json!({ "oneOf": [{ "type": "integer" }, { "type": "array", "minItems": 2 }] }),
+            [false, false, true, false],
+        ),
+        (
+            json!({ "anyOf": [{ "type": "boolean" }, { "type": "object" }] }),
+            [false, false, false, true],
+        ),
+        (
+            json!({ "oneOf": [{ "type": "string" }, { "type": "array", "minItems": 2 }] }),
+            [true, true, true, true],
+        ),
+        (json!({ "$ref": "#/unknown" }), [true, true, true, true]),
+        (
+            json!({ "description": "any value" }),
+            [true, true, true, true],
+        ),
     ] {
-        let policy = ProviderValueUsePolicy::new(
-            ValueKind::Scalar,
-            true,
-            false,
-            BTreeSet::new(),
-            None,
-            BTreeMap::new(),
-        );
-        let have = ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
-            .ok_or_eyre("missing structured-string preimage")?;
-        sim_assert_eq!(have: have, want: serde_json::json!({}), "provider={schema}");
+        for relation in [None, Some(helm_schema_core::TextPreimage::default())] {
+            let policy = ProviderValueUsePolicy::new(
+                ValueKind::Scalar,
+                true,
+                false,
+                BTreeSet::new(),
+                None,
+                BTreeMap::new(),
+            )
+            .with_text_preimage(relation);
+            let have = ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
+                .ok_or_eyre("missing structured-string preimage")?;
+            let validator = jsonschema::validator_for(&have)?;
+            let accepts = |text: &str| validator.is_valid(&json!(text));
+            sim_assert_eq!(
+                have: ["word", "'quoted'", "3", "true"].map(accepts),
+                want: words,
+                "provider={schema}"
+            );
+            sim_assert_eq!(
+                have: open.into_iter().filter(|text| !accepts(text)).collect::<Vec<_>>(),
+                want: Vec::<&str>::new(),
+                "provider={schema}"
+            );
+            for collection in [json!({ "a": "b" }), json!(["a"])] {
+                sim_assert_eq!(have: validator.is_valid(&collection), want: true, "provider={schema}");
+            }
+        }
     }
     Ok(())
 }

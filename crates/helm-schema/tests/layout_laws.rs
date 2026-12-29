@@ -9672,3 +9672,214 @@ fn a_map_written_after_its_merge_is_not_checked_as_the_user_set_it() -> eyre::Re
     }
     Ok(())
 }
+
+/// The cases of a slot that prints a map or a list, or a raw text through `tpl`. A text that stays
+/// one scalar however it is indented is none of `collections`.
+fn slot_text_cases(field: &str, collections: [Value; 3]) -> Vec<(String, Value, bool)> {
+    let accepted =
+        collections
+            .into_iter()
+            .chain([json!(""), json!("# none"), json!("{{/* none */}}")]);
+    let refused = [
+        json!("not-a-value"),
+        json!("3"),
+        json!("true"),
+        json!("a:b"),
+        json!("'a: b'"),
+        json!("one #two"),
+        json!("one two"),
+        json!(3),
+        json!(true),
+    ];
+    accepted
+        .map(|value| (value, true))
+        .chain(refused.map(|value| (value, false)))
+        .map(|(value, valid)| (format!("{field}: {value}"), json!({field: value}), valid))
+        .collect()
+}
+
+/// A raw text printed in the slot of a map or a list may hold YAML of its own. One that stays a
+/// scalar fills the slot with a scalar.
+#[test]
+fn a_text_in_the_slot_of_a_collection_is_no_plain_word() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+          {{- if .Values.annotations }}
+          annotations: {{- include "tplrender" (dict "value" .Values.annotations "context" $) | nindent 4 }}
+          {{- end }}
+        spec:
+          priority: {{ .Values.priority }}
+          {{- if .Values.nodeSelector }}
+          nodeSelector: {{- include "tplrender" (dict "value" .Values.nodeSelector "context" $) | nindent 4 }}
+          {{- end }}
+          tolerations:
+            {{- include "tplrender" (dict "value" .Values.tolerations "context" $) | nindent 4 }}
+          containers:
+            - name: app
+              image: nginx
+    "#};
+    let mut cases = vec![
+        ("defaults".to_owned(), json!({}), true),
+        (
+            "a wrong field".to_owned(),
+            json!({"priority": "wrong"}),
+            false,
+        ),
+        (
+            "a wrong field before a text".to_owned(),
+            json!({"priority": "wrong", "nodeSelector": "a: b"}),
+            false,
+        ),
+        (
+            "a quoted key".to_owned(),
+            json!({"nodeSelector": r#""a": b"#}),
+            true,
+        ),
+        // The program prints the colon that its own source does not show.
+        (
+            "a program that prints a map".to_owned(),
+            json!({"nodeSelector": r#"a{{ ":" }} b"#}),
+            true,
+        ),
+        (
+            "an empty node".to_owned(),
+            json!({"nodeSelector": "null", "tolerations": "~"}),
+            true,
+        ),
+        (
+            "flow collections".to_owned(),
+            json!({"nodeSelector": "{a: b}", "tolerations": "[]"}),
+            true,
+        ),
+    ];
+    for field in ["annotations", "nodeSelector"] {
+        cases.extend(slot_text_cases(
+            field,
+            [json!({"a": "b"}), json!("a: b"), json!("a:\n  b")],
+        ));
+    }
+    cases.extend(slot_text_cases(
+        "tolerations",
+        [
+            json!([{"key": "a"}]),
+            json!("- key: a"),
+            json!("-\n  key: a"),
+        ],
+    ));
+    check_chart(
+        "a text in the slot of a collection",
+        &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", source)],
+        &json!({"priority": 1, "annotations": {}, "nodeSelector": {}, "tolerations": []}),
+        &cases,
+    )
+}
+
+/// Whether a loop over a number runs is known only for some spellings of the number. Inside the loop
+/// a slot judges what it serializes and what it prints raw as it does outside.
+#[test]
+fn a_loop_over_a_number_keeps_the_demand_of_a_slot() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- range $round := until (int .Values.count) }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+        spec:
+          nodeSelector: {{- include "tplrender" (dict "value" $.Values.nodeSelector "context" $) | nindent 4 }}
+          priority: {{ $.Values.priority }}
+          containers:
+            - name: app
+              image: nginx
+        ---
+        {{- end }}
+    "#};
+    let mut cases = vec![(
+        "no round".to_owned(),
+        json!({"count": 0, "nodeSelector": "word"}),
+        true,
+    )];
+    cases.extend(slot_text_cases(
+        "nodeSelector",
+        [json!({"a": "b"}), json!("a: b"), json!("a:\n  b")],
+    ));
+    check_chart(
+        "a slot in a loop over a number",
+        &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", source)],
+        &json!({"count": 2, "priority": 1, "nodeSelector": {}}),
+        &cases,
+    )
+}
+
+/// Where not the type of the input decides how it is printed, a text can also be serialized, and
+/// then it is one scalar whatever it spells.
+#[test]
+fn a_serialized_text_in_the_slot_of_a_collection_is_a_scalar() -> eyre::Result<()> {
+    let source = indoc! {r"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+          labels: {{- ternary .Values.map (toYaml .Values.map) .Values.raw | nindent 4 }}
+    "};
+    check_chart(
+        "a flag chooses the raw text",
+        &[("configmap.yaml", source)],
+        &json!({"raw": false, "map": {}}),
+        &[
+            ("defaults", json!({}), true),
+            ("a serialized map", json!({"map": {"a": "b"}}), true),
+            ("a serialized text", json!({"map": "a: b"}), false),
+            ("a serialized word", json!({"map": "word"}), false),
+            ("a raw text", json!({"raw": true, "map": "a: b"}), true),
+            ("a raw word", json!({"raw": true, "map": "word"}), false),
+            ("a raw map", json!({"raw": true, "map": {"a": "b"}}), false),
+        ],
+    )
+}
+
+/// A place that takes a map or a list judges a raw text there alike, printed as it is or changed.
+#[test]
+fn a_raw_text_at_the_place_of_a_collection_is_no_plain_word() -> eyre::Result<()> {
+    for change in ["", " | lower"] {
+        let source = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+              labels: {{{{ .Values.line{change} }}}}
+              annotations: {{{{ .Values.block | lower | nindent 4 }}}}
+        "};
+        let first_column = formatdoc! {r"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: y
+            data:
+            {{{{ .Values.last{change} }}}}
+        "};
+        check_chart(
+            change,
+            &[
+                ("configmap.yaml", &source),
+                ("first-column.yaml", &first_column),
+            ],
+            &json!({"line": "{a: b}", "block": "a: b", "last": ""}),
+            &[
+                ("defaults", json!({}), true),
+                ("null", json!({"line": "null", "block": "null"}), true),
+                ("a flow map", json!({"block": "{a: b}"}), true),
+                ("a colon at the end", json!({"block": "a:"}), true),
+                ("a word", json!({"line": "word"}), false),
+                ("a number", json!({"line": "3"}), false),
+                ("a word in a block", json!({"block": "word"}), false),
+                // The marker ends the document, and the next one is empty.
+                ("a marker in the first column", json!({"last": "---"}), true),
+                ("an end in the first column", json!({"last": "..."}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}

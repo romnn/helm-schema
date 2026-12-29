@@ -278,7 +278,10 @@ impl<'a> Projection<'a, '_> {
         if guard == Predicate::False {
             return;
         }
-        let rows = self.serialized(index, path, &guard);
+        let text = self.document.slot_text_guard(index).map(|text| {
+            Predicate::all(vec![ambient.clone(), self.document.condition.clone(), text])
+        });
+        let rows = self.serialized(index, path, &guard, text.as_ref(), contract);
         if !rows.is_empty() {
             for row in rows {
                 contract.push(row);
@@ -334,7 +337,7 @@ impl<'a> Projection<'a, '_> {
         let mut payloads = pairs
             .iter()
             .filter_map(|pair| {
-                let rows = self.serialized(*pair, path, ambient);
+                let rows = self.serialized(*pair, path, ambient, None, contract);
                 (!rows.is_empty()).then_some((*pair, rows))
             })
             .collect::<BTreeMap<_, _>>();
@@ -551,7 +554,19 @@ impl<'a> Projection<'a, '_> {
         rows
     }
 
-    fn serialized(&self, node: NodeIx, path: &YamlPath, ambient: &Predicate) -> Vec<ContractUse> {
+    /// The rows of a value serialized at `node`.
+    ///
+    /// Where `text` holds, the slot prints a raw text instead. An input that comes in both forms gets
+    /// one row. The rows of other texts go to `contract`: they do not say that anything is known of a
+    /// serialized value.
+    fn serialized(
+        &self,
+        node: NodeIx,
+        path: &YamlPath,
+        ambient: &Predicate,
+        text: Option<&Predicate>,
+        contract: &mut Vec<ContractUse>,
+    ) -> Vec<ContractUse> {
         let Some(placement) = self.document.serialization(node) else {
             return Vec::new();
         };
@@ -584,7 +599,11 @@ impl<'a> Projection<'a, '_> {
         let mut captures = BTreeMap::new();
         for (guard, value) in alternatives {
             let mut containment_cache = None;
-            for arm in self.payload(value) {
+            let (mut texts, arms): (Vec<_>, Vec<_>) = self
+                .payload(value)
+                .into_iter()
+                .partition(|arm| text.is_some() && arm.prints_text());
+            for arm in arms {
                 if let Some((graph, _capture)) = arm.capture {
                     let target = path
                         .0
@@ -640,7 +659,48 @@ impl<'a> Projection<'a, '_> {
                     rows.extend(self.merged_rows(&arm, merged, conditions, path, &placement, node));
                     continue;
                 }
+                let shared = texts.iter().position(|other| arm.is_serialized(other));
+                // One row judges a text by what it prints raw, so no text may be serialized here.
+                if let Some(text) = text
+                    && let Some(index) = shared
+                    && placement.whole
+                    && placement.shape == PayloadShape::Mapping
+                    && !self.db.predicate_memo().may_be_true(Predicate::all(vec![
+                        guard.clone(),
+                        arm.condition.clone(),
+                        arm.text_condition(),
+                    ]))
+                {
+                    let printed = texts.swap_remove(index).condition;
+                    // Each form keeps a conjunction of its own: a row drops the one it cannot state
+                    // and keeps the other.
+                    let condition = GuardDnf::from_disjunction([
+                        vec![Predicate::all(conditions)],
+                        vec![Predicate::all(vec![
+                            text.clone(),
+                            guard.clone(),
+                            occurrence.clone(),
+                            printed,
+                        ])],
+                    ]);
+                    let mut row = serialized_row(&arm, path, condition, None);
+                    row.plain_scalar_placement =
+                        helm_schema_core::PlainScalarPlacement::TextOrSerialized;
+                    rows.extend(self.stamped_serialized(row, &placement, node));
+                    continue;
+                }
                 rows.extend(self.serialized_arm_rows(&arm, conditions, path, &placement, node));
+            }
+            if let Some(text) = text {
+                for arm in texts {
+                    let condition = Predicate::all(vec![
+                        text.clone(),
+                        guard.clone(),
+                        occurrence.clone(),
+                        arm.condition.clone(),
+                    ]);
+                    contract.extend(self.slot_text(arm, path, condition, &placement, node));
+                }
             }
         }
         for ((_, target, omitted), (graph, condition)) in captures {
@@ -648,6 +708,31 @@ impl<'a> Projection<'a, '_> {
         }
         rows.retain(|row| !row.condition.is_never());
         rows
+    }
+
+    /// The rows of a raw text that a slot for a serialized value prints as the whole value at `path`.
+    fn slot_text(
+        &self,
+        arm: crate::value::use_policy::RelationshipUse<'_>,
+        path: &YamlPath,
+        condition: Predicate,
+        placement: &PlacedSerialization<'_>,
+        node: NodeIx,
+    ) -> Vec<ContractUse> {
+        let mut row = ContractUse::with_condition_and_provenances(
+            arm.source.as_ref().clone(),
+            path.clone(),
+            ValueKind::Scalar,
+            self.db.guard_condition(condition),
+            None,
+            std::iter::empty(),
+        );
+        describe_text(&mut row, arm);
+        row.plain_scalar_placement = helm_schema_core::PlainScalarPlacement::BlockValue;
+        if row.condition.is_never() {
+            return Vec::new();
+        }
+        self.stamp(row, &placement.term, node, None)
     }
 
     fn serialized_arm_rows(
@@ -993,24 +1078,19 @@ impl<'a> Projection<'a, '_> {
             };
             let row_kind = policy.row_kind(occ_kind);
             let mut row = row_for(
-                policy.source.into_owned(),
+                policy.source.as_ref().clone(),
                 row_kind,
-                policy.condition,
+                policy.condition.clone(),
                 if occ_kind == ValueKind::PartialScalar {
                     Predicate::True
                 } else {
                     self.document.placement_guard(node)
                 },
             );
-            row.text_preimage = if whole_occ {
-                policy.text_preimage
-            } else {
-                None
-            };
-            row.split_segment = policy.split_segment.cloned();
-            row.stringified = true;
-            row.digest = policy.digest;
-            row.nil_omitting = policy.nil_omitting;
+            describe_text(&mut row, policy);
+            if !whole_occ {
+                row.text_preimage = None;
+            }
             contract.extend(stamp(row));
         }
         let Some(prints) = prints else { return };
@@ -1230,6 +1310,15 @@ impl<'a> Projection<'a, '_> {
             .map(|resource| apply_resource(row.clone(), resource))
             .collect()
     }
+}
+
+/// Records on `row` how the text it prints comes from its source.
+fn describe_text(row: &mut ContractUse, policy: crate::value::use_policy::RelationshipUse<'_>) {
+    row.text_preimage = policy.text_preimage;
+    row.split_segment = policy.split_segment.cloned();
+    row.stringified = true;
+    row.digest = policy.digest;
+    row.nil_omitting = policy.nil_omitting;
 }
 
 fn serialized_row(

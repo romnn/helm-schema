@@ -25,7 +25,7 @@ use super::spelling::{
 };
 use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
-    ParsedDocuments, REMOVED_MARKER, SelectedSpan, SerializerSpelling, SyntaxContexts,
+    ParsedDocuments, REMOVED_MARKER, SelectedSpan, SerializerSpelling, SlotGuard, SyntaxContexts,
     flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
     selection_guard, token, token_query,
 };
@@ -200,7 +200,7 @@ struct CertifiedLayout {
     all_unknown: Predicate,
     /// The documents known only under a condition of their own.
     known: Vec<(Span, Predicate)>,
-    suffix_guards: Vec<(Span, Predicate, bool)>,
+    slot_guards: Vec<(Span, Predicate, Option<SlotGuard>)>,
 }
 
 enum StructuralOutcome {
@@ -353,7 +353,7 @@ impl LayoutBuilder<'_> {
             partial_unknown,
             all_unknown,
             known,
-            suffix_guards,
+            slot_guards,
         } = certified;
         for (range, condition) in known {
             context.selections.push(SelectedSpan {
@@ -364,7 +364,7 @@ impl LayoutBuilder<'_> {
                 capability: None,
                 local: false,
                 repeat: false,
-                survival_suffix: false,
+                slot: None,
                 decoded: false,
             });
         }
@@ -386,19 +386,19 @@ impl LayoutBuilder<'_> {
                 capability: None,
                 local: false,
                 repeat: false,
-                survival_suffix: false,
+                slot: None,
                 decoded: false,
             });
             context.condition = self.memo.normalize(Predicate::all(vec![ambient, covered]));
         }
-        for (range, condition, survival_suffix) in suffix_guards {
+        for (range, condition, slot) in slot_guards {
             context.selections.push(SelectedSpan {
                 range,
                 condition,
                 capability: None,
                 local: true,
                 repeat: false,
-                survival_suffix,
+                slot,
                 decoded: false,
             });
         }
@@ -512,7 +512,7 @@ impl LayoutBuilder<'_> {
             capability,
             local,
             repeat: false,
-            survival_suffix: false,
+            slot: None,
             decoded: false,
         }
     }
@@ -609,7 +609,7 @@ impl LayoutBuilder<'_> {
             documents: known,
             anywhere,
         } = self.unknown_reach(&sup, ordinary_keys);
-        let (partial_unknown, all_unknown, mut suffix_guards) =
+        let (partial_unknown, all_unknown, mut slot_guards) =
             self.collect_partial_slot_guards(&sup, &parsed.chunks.owned, whole, anywhere);
         for slot in &sup.payload_slots {
             if let Some((decision, taken)) = &slot.select_guard
@@ -617,7 +617,7 @@ impl LayoutBuilder<'_> {
                 && seg.range.start < seg.range.end
             {
                 let sel = self.decision_arm_selection(decision, *taken, seg.range, true);
-                suffix_guards.push((seg.range, sel.condition, false));
+                slot_guards.push((seg.range, sel.condition, None));
             }
         }
         StructuralOutcome::Certified(Box::new(CertifiedLayout {
@@ -626,7 +626,7 @@ impl LayoutBuilder<'_> {
             partial_unknown,
             all_unknown,
             known,
-            suffix_guards,
+            slot_guards,
         }))
     }
 
@@ -779,8 +779,12 @@ impl LayoutBuilder<'_> {
         owned_docs: &[DocumentLayout],
         mut whole_unknown_parts: Vec<Predicate>,
         mut all_unknown_parts: Vec<Predicate>,
-    ) -> (Predicate, Predicate, Vec<(Span, Predicate, bool)>) {
-        let mut suffix_guards = Vec::new();
+    ) -> (
+        Predicate,
+        Predicate,
+        Vec<(Span, Predicate, Option<SlotGuard>)>,
+    ) {
+        let mut slot_guards = Vec::new();
         let total_len = sup.context.skeleton.text.len();
         for slot in &sup.payload_slots {
             if (slot.in_block_scalar && !slot.dropped_arm)
@@ -806,12 +810,16 @@ impl LayoutBuilder<'_> {
                     slot_unknown.clone(),
                     slot.detected.prefix_safe_guard.negated(),
                 ]));
-                suffix_guards.push((slot_range, slot.detected.unknown_guard.negated(), false));
+                slot_guards.push((
+                    slot_range,
+                    slot.detected.unknown_guard.negated(),
+                    Some(SlotGuard::Value),
+                ));
                 if slot_range.end < total_len {
-                    suffix_guards.push((
+                    slot_guards.push((
                         Span::new(slot_range.end, total_len),
                         slot_unknown.negated(),
-                        true,
+                        Some(SlotGuard::Rest),
                     ));
                 }
             } else {
@@ -821,7 +829,7 @@ impl LayoutBuilder<'_> {
         (
             self.memo.normalize(Predicate::Or(whole_unknown_parts)),
             self.memo.normalize(Predicate::Or(all_unknown_parts)),
-            suffix_guards,
+            slot_guards,
         )
     }
 
@@ -1252,7 +1260,7 @@ impl SuperposeWalker<'_, '_> {
                 capability: None,
                 local: true,
                 repeat: false,
-                survival_suffix: false,
+                slot: None,
                 decoded: true,
             };
             self.record_local_region(seg_start, selection, LocalRegionKind::Decoded, None);
@@ -1816,7 +1824,7 @@ impl SuperposeWalker<'_, '_> {
                 capability: None,
                 local: true,
                 repeat: true,
-                survival_suffix: false,
+                slot: None,
                 decoded: false,
             };
             let kind = if repeatable {

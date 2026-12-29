@@ -70,6 +70,19 @@ impl NodeRef {
     }
 }
 
+/// What a condition of a slot speaks about that prints a serialized value or, where the condition
+/// fails, a raw text.
+///
+/// Either one is the whole value of a literal key and stays below that key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SlotGuard {
+    /// The serialized value in the slot itself.
+    Value,
+    /// The rest of the document. This guards later YAML placements without narrowing the template
+    /// execution guard of later pieces.
+    Rest,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SelectedSpan {
     range: Span,
@@ -77,9 +90,7 @@ struct SelectedSpan {
     capability: Option<helm_schema_core::CapabilityGuard>,
     local: bool,
     repeat: bool,
-    /// Document-suffix survival guard from an earlier nested serializer slot; guards later YAML
-    /// placements without narrowing the template execution guard of later pieces.
-    survival_suffix: bool,
+    slot: Option<SlotGuard>,
     /// Text that a template decoded and printed again. One token that cannot be read takes all of
     /// it away, and Helm goes on without it.
     decoded: bool,
@@ -936,7 +947,7 @@ impl<'a> PlacedDocument<'a> {
         // nested serializer slots still govern completion past those slots.
         let mut parts = vec![self.prefix_guard(Span::new(end, end))];
         for selection in &self.document.selections {
-            if selection.survival_suffix && end <= selection.range.end {
+            if selection.slot == Some(SlotGuard::Rest) && end <= selection.range.end {
                 parts.push(selection.condition.clone());
             }
         }
@@ -1128,6 +1139,31 @@ impl<'a> PlacedDocument<'a> {
                 self.span_placement_guard(span),
             ])
         })
+    }
+
+    /// Where the text before the slot at `node` is read as laid out although the slot prints a raw
+    /// text. `None` where nothing is known of such a text.
+    pub(crate) fn slot_text_guard(&self, node: NodeIx) -> Option<Predicate> {
+        let site = self.serialization_site(node)?;
+        let span = self.span(node)?;
+        let selections = &self.document.selections;
+        let slot = selections.iter().position(|selection| {
+            selection.slot == Some(SlotGuard::Value) && selection.range == site.range
+        })?;
+        let mut guards = vec![
+            self.ancestor_selection_guard(node),
+            self.prefix_guard(Span::new(site.range.start, site.range.start)),
+        ];
+        guards.extend(
+            selections
+                .iter()
+                .enumerate()
+                .filter(|(index, selection)| {
+                    *index != slot && selection.local && selection.covers(span)
+                })
+                .map(|(_, selection)| selection.condition.clone()),
+        );
+        Some(Predicate::all(guards))
     }
 
     pub(crate) fn term_selection_guard(&self, term: &PlacedTerm<'_>) -> Predicate {
@@ -2043,7 +2079,7 @@ fn seal_exit_placement(
                     capability: Some(capability),
                     local: false,
                     repeat: false,
-                    survival_suffix: false,
+                    slot: None,
                     decoded: false,
                 }));
         }
@@ -2190,7 +2226,7 @@ fn collect_document_term_inputs(
     collector: &mut super::validity::ConditionalInputCollector<'_, '_, '_>,
 ) {
     let has_local_selections = document.selections.iter().any(|selection| {
-        selection.local && !selection.survival_suffix && selection.capability.is_none()
+        selection.local && selection.slot.is_none() && selection.capability.is_none()
     });
     let mut piece_ranges: AHashMap<usize, Vec<Span>> = AHashMap::new();
     if has_local_selections {
@@ -2283,7 +2319,7 @@ fn local_piece_guard(selections: &[SelectedSpan], ranges: &[Span]) -> Predicate 
                 .iter()
                 .filter(|selection| {
                     selection.local
-                        && !selection.survival_suffix
+                        && selection.slot.is_none()
                         && selection.capability.is_none()
                         && selection.range.start <= range.start
                         && range.end <= selection.range.end
@@ -5622,7 +5658,8 @@ fn inner_selection_guard(selections: &[SelectedSpan], span: Span, text: &str) ->
                 selection.local
                     && selection.range.start <= span.start
                     && span.end <= selection.range.end
-                    && !(selection.survival_suffix && text.len() <= selection.range.end)
+                    && !(selection.slot == Some(SlotGuard::Rest)
+                        && text.len() <= selection.range.end)
                     && !(selection.range.start <= doc_start && doc_end <= selection.range.end)
             })
             .map(|selection| selection.condition.clone())
