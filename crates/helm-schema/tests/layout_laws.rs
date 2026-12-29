@@ -10597,3 +10597,38 @@ fn two_branches_share_the_length_of_a_literal_split() -> eyre::Result<()> {
         ],
     )
 }
+
+#[test]
+fn writing_list_members_preserves_empty_iteration_in_a_later_template() -> eyre::Result<()> {
+    let init = indoc! {r#"
+        {{- range $index, $item := .Values.items }}
+        {{- $_ := set $item "tag" "ready" }}
+        {{- end }}
+    "#};
+    let pod = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            fixed: "1"
+            {{- range $index, $item := .Values.items }}
+            item-{{ $index }}: "yes"
+            {{- end }}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "write members before a two-variable range",
+        &[("z-init.yaml", init), ("pod.yaml", pod)],
+        &json!({"items": [], "grace": 10}),
+        &[
+            ("empty", json!({}), true),
+            ("empty, wrong grace", json!({"grace": "later"}), false),
+            ("one item", json!({"items": [{}]}), true),
+        ],
+    )
+}

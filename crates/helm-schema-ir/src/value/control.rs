@@ -1240,7 +1240,7 @@ impl Executor<'_> {
             pass.finish_input_range(state, value)
         } else {
             if first.is_none() {
-                let test = enter.unwrap_or_else(|| summary_range_enter(state, value));
+                let test = enter.unwrap_or_else(|| summary_range_enter(state, value, bindings));
                 let constant = test.constant_outcome();
                 if zero_iterations_possible && constant != Some(true) {
                     exits.extend(self.range_else(
@@ -1654,7 +1654,7 @@ fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {
 
 /// In Go `text/template`, `range` over a slice, map, or nil enters its body iff `isTrue(value)`
 /// (`len > 0` for slices and maps, `false` for nil). Integers differ (`range -1` has 0 iterations
-/// while `isTrue(-1)` is true), so only proven slice/map/nil trees use `state.test(value)`.
+/// while `isTrue(-1)` is true), so a single binding needs proof of the collection kind.
 fn range_enters_iff_truthy(state: &State, value: &Value, depth: usize) -> bool {
     let consumed = state.consumed(value);
     if let ValueNode::Select {
@@ -1673,8 +1673,14 @@ fn range_enters_iff_truthy(state: &State, value: &Value, depth: usize) -> bool {
     )
 }
 
-fn summary_range_enter(state: &State, value: &Value) -> Rc<super::FrozenTest> {
-    if range_enters_iff_truthy(state, value, 8) {
+fn summary_range_enter(
+    state: &State,
+    value: &Value,
+    bindings: &RangeBindings,
+) -> Rc<super::FrozenTest> {
+    // Two bindings rule out integers on every successful render, even after a write
+    // leaves the collection's concrete kind unknown.
+    if bindings.key.is_some() || range_enters_iff_truthy(state, value, 8) {
         return state.test(value);
     }
     state
