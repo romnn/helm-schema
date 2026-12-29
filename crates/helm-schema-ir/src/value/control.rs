@@ -1678,6 +1678,20 @@ fn summary_range_enter(
     value: &Value,
     bindings: &RangeBindings,
 ) -> Rc<super::FrozenTest> {
+    // A materialized map at this path cannot change the length of the non-map arm.
+    let consumed = state.consumed(value);
+    if let ValueNode::Leaf(Leaf {
+        datum:
+            Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::InputNonMap,
+                ..
+            }),
+        ..
+    }) = consumed.node.as_ref()
+        && let Some(path) = consumed.identity()
+    {
+        return input_range_enter(state, path);
+    }
     // Two bindings rule out integers on every successful render, even after a write
     // leaves the collection's concrete kind unknown.
     if bindings.key.is_some() || range_enters_iff_truthy(state, value, 8) {

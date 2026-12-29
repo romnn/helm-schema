@@ -265,7 +265,51 @@ pub(crate) struct Bounds {
     pub(crate) may: Predicate,
 }
 
+/// A sufficient condition for the selected arm to establish a fact.
+pub(super) fn combine_select_guards(
+    decision: &FrozenTest,
+    yes: Predicate,
+    no: Predicate,
+) -> Predicate {
+    if yes == no {
+        return yes;
+    }
+    let FrozenTest {
+        id: _,
+        when_true,
+        when_false,
+        coverage,
+        capability: _,
+        runtime: _,
+        string_check: _,
+    } = decision;
+    if *coverage == super::Coverage::Exact
+        && !when_true.contains_approximation()
+        && !when_false.contains_approximation()
+    {
+        return Predicate::Or(vec![
+            Predicate::all(vec![when_true.clone(), yes]),
+            Predicate::all(vec![when_false.clone(), no]),
+        ]);
+    }
+    let mut guards = vec![Predicate::all(vec![yes.clone(), no.clone()])];
+    if let Some([when_true, when_false]) = decision.certified_guards() {
+        guards.push(Predicate::all(vec![when_true.clone(), yes]));
+        guards.push(Predicate::all(vec![when_false.clone(), no]));
+    }
+    Predicate::Or(guards)
+}
+
 impl Bounds {
+    pub(super) fn select(decision: &FrozenTest, yes: Self, no: Self) -> Self {
+        Self {
+            must: combine_select_guards(decision, yes.must, no.must).normalize_boolean(),
+            may: combine_select_guards(decision, yes.may.negated(), no.may.negated())
+                .negated()
+                .normalize_boolean(),
+        }
+    }
+
     pub(crate) fn exact(predicate: Predicate) -> Self {
         Self {
             must: predicate.clone(),

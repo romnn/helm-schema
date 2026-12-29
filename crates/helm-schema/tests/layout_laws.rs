@@ -10632,3 +10632,90 @@ fn writing_list_members_preserves_empty_iteration_in_a_later_template() -> eyre:
         ],
     )
 }
+
+#[test]
+fn a_write_to_a_member_keeps_the_empty_arm_of_the_collection() -> eyre::Result<()> {
+    for edit in [r#"unset . "key""#, "merge . $.Values.defaults"] {
+        let source = formatdoc! {r#"
+            {{{{- if not .Values.read -}}}}
+              {{{{- if .Values.active -}}}}
+                {{{{- if .Values.entries -}}}}
+                  {{{{- range .Values.entries -}}}}
+                    {{{{- $_ := {edit} -}}}}
+                  {{{{- end -}}}}
+                {{{{- end -}}}}
+              {{{{- end -}}}}
+            {{{{- end -}}}}
+            {{{{- if .Values.read -}}}}
+              {{{{- if not .Values.entries -}}}}
+                {{{{- range .Values.values -}}}}{{{{- end -}}}}
+              {{{{- end -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: demo
+        "#};
+        check_chart(
+            edit,
+            &[("config.yaml", &source)],
+            &json!({"entries": {}, "defaults": {}, "values": [], "read": true, "active": true}),
+            &[
+                ("empty", json!({}), true),
+                ("empty, wrong values", json!({"values": "bad"}), false),
+                ("skipped", json!({"read": false, "values": "bad"}), true),
+                (
+                    "written",
+                    json!({"read": false, "entries": {"a": {"key": 1}}, "values": "bad"}),
+                    true,
+                ),
+                (
+                    "present",
+                    json!({"entries": {"a": {}}, "values": "bad"}),
+                    true,
+                ),
+                ("list", json!({"entries": [], "values": "bad"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_template_in_an_empty_range_cannot_replace_the_following_input() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- range .Values.entries -}}
+          {{- $_ := merge . $.Values.defaults -}}
+        {{- end -}}
+        {{- range .Values.entries -}}
+          {{- $_ := set $.Values "current" . -}}
+          {{- $_ := tpl .text $ -}}
+        {{- end -}}
+        {{- range .Values.values -}}{{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    check_chart(
+        "an empty range cannot write",
+        &[("config.yaml", source)],
+        &json!({"entries": {}, "defaults": {}, "values": []}),
+        &[
+            ("empty", json!({}), true),
+            ("empty, wrong values", json!({"values": "bad"}), false),
+            ("empty list", json!({"entries": []}), true),
+            (
+                "empty list, wrong values",
+                json!({"entries": [], "values": "bad"}),
+                false,
+            ),
+            ("present", json!({"entries": {"a": {"text": "ok"}}}), true),
+            (
+                "the program replaces values",
+                json!({"entries": {"a": {"text": "{{ $_ := set .Values \"values\" (list) }}"}}, "values": "bad"}),
+                true,
+            ),
+        ],
+    )
+}

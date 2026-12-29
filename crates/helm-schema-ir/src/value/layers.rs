@@ -5235,6 +5235,35 @@ fn select_layers(
     if Rc::ptr_eq(&yes, &no) {
         return Some(yes);
     }
+    // Every skipped write returns to the same untouched map. Share that leaf across
+    // nested choices so each enclosing condition costs just its decision.
+    let reuse = |leaf: &Rc<Layers>, sibling: &Layers| {
+        if leaf.merges.is_empty()
+            && let Base::Select { yes, no, .. } = &sibling.base
+        {
+            for arm in [yes, no] {
+                if arm.merges.is_empty()
+                    && matches!(
+                        (&leaf.base, &arm.base),
+                        (Base::Input, Base::Input) | (Base::Closed, Base::Closed)
+                    )
+                {
+                    return Rc::clone(arm);
+                }
+            }
+        }
+        Rc::clone(leaf)
+    };
+    let (yes, no) = (reuse(&yes, &no), reuse(&no, &yes));
+    bounded_selection(decision, yes, no, budget)
+}
+
+fn bounded_selection(
+    decision: &Rc<FrozenTest>,
+    yes: Rc<Layers>,
+    no: Rc<Layers>,
+    budget: &mut super::work::WorkBudget,
+) -> Option<Rc<Layers>> {
     let mut pending = vec![yes.as_ref(), no.as_ref()];
     let mut visited = ahash::AHashSet::new();
     let mut alternatives = Vec::new();
@@ -5435,6 +5464,7 @@ impl State {
         }
         let memo = &self.heap.arena.predicate_memo;
         let mut walk = LayeredTruthWalk {
+            active: self.heap.arena.path_guard(&self.active),
             predicates: memo,
             budget: MAX_MERGE_WORK,
             exhausted: false,
@@ -5471,6 +5501,7 @@ impl State {
 
 /// Shared work budget and node memo for one [`State::layered_truth`] query.
 struct LayeredTruthWalk<'a> {
+    active: super::guard::RuntimeGuard,
     predicates: &'a helm_schema_core::PredicateMemo,
     budget: usize,
     exhausted: bool,
@@ -5514,13 +5545,23 @@ fn layers_truth(
         | Base::DecodedText {
             decoder: _,
             source: _,
-        }
-        | Base::Select {
-            decision: _,
-            yes: _,
-            no: _,
-            unknown_inputs: _,
         } => return None,
+        Base::Select {
+            decision, yes, no, ..
+        } => {
+            let selected = walk.active.implies_test(decision);
+            let mut truth =
+                |arm: &Layers| layers_truth(arm, input_path, include_nil, depth + 1, walk);
+            match selected {
+                Some(true) => truth(yes)?,
+                Some(false) => truth(no)?,
+                None => Bounds::select(
+                    decision,
+                    truth(yes).unwrap_or_else(Bounds::unknown),
+                    truth(no).unwrap_or_else(Bounds::unknown),
+                ),
+            }
+        }
         Base::Input => Bounds::exact(input_map_truth(input_path?.clone(), include_nil)),
         Base::Copy { source, depth: _ } => map_truth(source, include_nil, depth + 1, walk)?,
         Base::DecodedInput(path) => Bounds::exact(input_map_truth(path.clone(), include_nil)),

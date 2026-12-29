@@ -24,7 +24,7 @@ use helm_schema_syntax::{
 };
 
 use super::guard::RuntimeGuard;
-use super::merged::Bounds;
+use super::merged::{Bounds, combine_select_guards};
 use super::output::FailureProof;
 use super::quoted::{self, LexicalState, States};
 use super::relationship::{Item, TextFormat, ValueOperation};
@@ -408,36 +408,6 @@ impl<'a> PlacedTerm<'a> {
             .node()
             .map_or_else(BTreeSet::new, OutputNode::inputs)
     }
-}
-
-fn combine_select_guards(decision: &FrozenTest, yes: Predicate, no: Predicate) -> Predicate {
-    if yes == no {
-        return yes;
-    }
-    let FrozenTest {
-        id: _,
-        when_true,
-        when_false,
-        coverage,
-        capability: _,
-        runtime: _,
-        string_check: _,
-    } = decision;
-    if *coverage == Coverage::Exact
-        && !when_true.contains_approximation()
-        && !when_false.contains_approximation()
-    {
-        return Predicate::Or(vec![
-            Predicate::all(vec![when_true.clone(), yes]),
-            Predicate::all(vec![when_false.clone(), no]),
-        ]);
-    }
-    let mut guards = vec![Predicate::all(vec![yes.clone(), no.clone()])];
-    if let Some([when_true, when_false]) = decision.certified_guards() {
-        guards.push(Predicate::all(vec![when_true.clone(), yes]));
-        guards.push(Predicate::all(vec![when_false.clone(), no]));
-    }
-    Predicate::Or(guards)
 }
 
 fn emitted_text_node<'a>(
@@ -7588,7 +7558,9 @@ fn serialization_transfer(
         } else {
             Predicate::False
         };
-        for arm in query.value(value, &[]).known {
+        let relationships = query.value(value, &[]);
+        crate::losses::record_parts(&relationships.lost, || value.inputs());
+        for arm in relationships.known {
             if arm.capture.is_some() || !arm.output_path.is_empty() {
                 continue;
             }
