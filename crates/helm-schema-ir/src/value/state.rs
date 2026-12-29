@@ -550,6 +550,10 @@ impl State {
             record_scopes.push(super::validity::shared_nested_global_scope());
         }
         let exact_reach = self.active.exported_coverage_exact();
+        let reach = match &ok {
+            Some(ok) => super::validity::reach_beside(&reach, ok, &self.heap.arena.predicate_memo),
+            None => reach,
+        };
         if self
             .heap
             .arena

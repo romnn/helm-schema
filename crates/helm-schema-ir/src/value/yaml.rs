@@ -1382,7 +1382,7 @@ impl OutputPlacement {
 
     fn layout_overlaps(&self, memo: &PredicateMemo) -> (Vec<Vec<usize>>, bool) {
         let mut overlaps = vec![Vec::new(); self.layouts.len()];
-        let mut disjoint = self.unknown == Predicate::False;
+        let mut disjoint = true;
         for (left, left_layout) in self.layouts.iter().enumerate() {
             if let Some(slot) = overlaps.get_mut(left) {
                 slot.push(left);
@@ -1418,7 +1418,6 @@ impl OutputPlacement {
         disjoint: bool,
         overlaps: &[Vec<usize>],
         memo: &PredicateMemo,
-        needs_cross_key: &mut bool,
     ) -> Predicate {
         let mut failures = Vec::new();
         let mut per_layout_inv = Vec::with_capacity(self.layouts.len());
@@ -1460,16 +1459,10 @@ impl OutputPlacement {
             }
         }
         let mut survivors = Vec::new();
-        if self.unknown != Predicate::False {
-            survivors.push(self.unknown.clone());
-        }
         for ((layout, inv), active_overlap) in
             self.layouts.iter().zip(per_layout_inv).zip(overlaps_active)
         {
             if active_overlap {
-                if inv == Predicate::False && !layout.invalid.is_empty() {
-                    *needs_cross_key = true;
-                }
                 survivors.push(Predicate::all(vec![
                     layout.condition.clone(),
                     inv.negated(),
@@ -1487,11 +1480,101 @@ impl OutputPlacement {
         }
     }
 
+    /// The proofs that the document fails on `exit`, which `premises` select.
+    ///
+    /// They hold where a layout of the text is known. That is one assumption about the file, so
+    /// the validity chain states it once and each proof it does not follow from refers to it.
+    fn failure_proofs(&self, exit: &Exit, premises: &[Predicate]) -> Vec<FailureProof> {
+        let arena = &exit.state.heap.arena;
+        let memo = &arena.predicate_memo;
+        let laid_out = memo.normalize(super::validity::under_approximate_unbound_wildcards(
+            &self.unknown.negated(),
+            &BTreeSet::new(),
+        ));
+        let under_premises =
+            |term: Predicate| Predicate::all(premises.iter().cloned().chain([term]).collect());
+        let where_laid_out = |validity: Option<Validity>| {
+            if laid_out == Predicate::True {
+                return validity;
+            }
+            Some(arena.state_conditions(validity.as_ref(), std::slice::from_ref(&laid_out)))
+        };
+        let mut proofs = Vec::new();
+        let refused = self.refused_in_every_layout();
+        if refused != Predicate::False && laid_out != Predicate::False {
+            let condition = under_premises(refused);
+            let validity = exit.state.validity_reading(&condition, BTreeSet::new);
+            proofs.push(FailureProof {
+                condition,
+                validity: where_laid_out(validity),
+            });
+        }
+        for term in self.invalid_proofs(memo) {
+            let condition = memo.normalize(under_premises(term));
+            if condition == Predicate::False {
+                continue;
+            }
+            let mut validity = exit.state.validity_reading(&condition, BTreeSet::new);
+            if memo.may_be_true(Predicate::all(vec![
+                condition.clone(),
+                self.unknown.clone(),
+            ])) {
+                if laid_out == Predicate::False {
+                    continue;
+                }
+                validity = where_laid_out(validity);
+            }
+            proofs.push(FailureProof {
+                condition,
+                validity,
+            });
+        }
+        proofs
+    }
+
+    /// Where every layout the document can take holds a token that fails, whichever that is, or
+    /// `False` for a single layout, whose failures need no selection. One layout that works is
+    /// enough to render, so a file is refused for none of its tokens alone.
+    ///
+    /// The layouts are named once for the file: stated per failing token, each statement names
+    /// every layout again. The formula stays as it is written, since its normal form spells the
+    /// layouts out.
+    fn refused_in_every_layout(&self) -> Predicate {
+        if self.layouts.len() < 2 || self.layouts.iter().all(|layout| layout.invalid.is_empty()) {
+            return Predicate::False;
+        }
+        let selected = self.layouts.iter().map(|layout| layout.condition.clone());
+        let refused = self.layouts.iter().map(|layout| {
+            let failures = layout
+                .invalid
+                .iter()
+                .map(|failure| failure.condition.clone());
+            Predicate::Or(
+                std::iter::once(layout.condition.negated())
+                    .chain(failures)
+                    .collect(),
+            )
+        });
+        super::validity::under_approximate_unbound_wildcards(
+            &Predicate::all(
+                std::iter::once(Predicate::Or(selected.collect()))
+                    .chain(refused)
+                    .collect(),
+            ),
+            &BTreeSet::new(),
+        )
+    }
+
+    /// The failures that [`Self::refused_in_every_layout`] does not state: those of a single
+    /// layout, and those of one member of a loop, which have no form for the whole document.
     fn invalid_proofs(&self, memo: &PredicateMemo) -> Vec<Predicate> {
+        let several = self.layouts.len() > 1;
         let mut keys = BTreeSet::new();
         for layout in &self.layouts {
             for failure in &layout.invalid {
-                keys.insert(failure.key.clone());
+                if !several || super::validity::predicate_about_one_round(&failure.condition) {
+                    keys.insert(failure.key.clone());
+                }
             }
         }
         if keys.is_empty() {
@@ -1499,18 +1582,10 @@ impl OutputPlacement {
         }
         let (overlaps, disjoint) = self.layout_overlaps(memo);
         let mut raw_proofs = Vec::with_capacity(keys.len());
-        let mut needs_cross_key = false;
         for key in &keys {
-            let proof =
-                self.key_invalid_proof(key, disjoint, &overlaps, memo, &mut needs_cross_key);
+            let proof = self.key_invalid_proof(key, disjoint, &overlaps, memo);
             if proof != Predicate::False {
                 raw_proofs.push(proof);
-            }
-        }
-        if needs_cross_key && keys.len() <= 4 {
-            let combined = self.invalid(memo);
-            if combined != Predicate::False {
-                raw_proofs.push(combined);
             }
         }
         pack_invalid_proofs(raw_proofs, memo)
@@ -1769,25 +1844,10 @@ impl FilePlacement {
                                 other_cond.clone(),
                             ]))
                     });
-                if reached_disjoint || condition_disjoint {
-                    for term in placement.invalid_proofs(memo) {
-                        let proof = if reached_disjoint {
-                            memo.normalize(Predicate::all(vec![reached.clone(), term]))
-                        } else {
-                            memo.normalize(Predicate::all(vec![
-                                reached.clone(),
-                                condition.clone(),
-                                term,
-                            ]))
-                        };
-                        if proof != Predicate::False {
-                            let validity = exit.state.validity_reading(&proof, BTreeSet::new);
-                            direct_proofs.push(FailureProof {
-                                condition: proof,
-                                validity,
-                            });
-                        }
-                    }
+                if reached_disjoint {
+                    direct_proofs.extend(placement.failure_proofs(exit, &[reached]));
+                } else if condition_disjoint {
+                    direct_proofs.extend(placement.failure_proofs(exit, &[reached, condition]));
                 } else {
                     let invalid = placement.invalid(memo);
                     failures.push(Predicate::all(vec![reached, invalid.clone()]));

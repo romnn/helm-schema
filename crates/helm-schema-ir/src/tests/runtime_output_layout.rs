@@ -307,7 +307,11 @@ fn partial_choices_only_preserve_states_proved_by_both_arms() {
         };
         let input_paths = fixture.state.heap.arena.input_paths.borrow();
         let input_objects = fixture.state.heap.arena.input_objects.borrow();
-        let mut transfers = super::LexicalTransfers::new(&input_paths, &input_objects);
+        let mut transfers = super::LexicalTransfers::new(
+            crate::value::FileOutput::Manifest,
+            &input_paths,
+            &input_objects,
+        );
         let states = transfers.part(&selected, LexicalState::Double, &[], &fixture.memo);
         sim_assert_eq!(have: states.get(&LexicalState::Double).cloned().map(|condition| fixture.memo.normalize(condition)), want: preserves.then_some(Predicate::True));
         sim_assert_eq!(have: states.len(), want: usize::from(preserves));
@@ -789,7 +793,11 @@ fn stringification_does_not_reapply_an_overwritten_input_members_text() -> eyre:
     let frozen = state.heap.freeze(&stringified);
     let input_paths = state.heap.arena.input_paths.borrow();
     let input_objects = state.heap.arena.input_objects.borrow();
-    let mut transfers = super::LexicalTransfers::new(&input_paths, &input_objects);
+    let mut transfers = super::LexicalTransfers::new(
+        crate::value::FileOutput::Manifest,
+        &input_paths,
+        &input_objects,
+    );
     // An original x containing a quote is overwritten before formatting, so it cannot
     // establish an invalid output quote through its old input identity.
     let states = transfers.value(&frozen, super::LexicalState::Double, &PredicateMemo::new());
@@ -818,7 +826,11 @@ fn lexical_transfers_keep_every_cached_key_alive() -> eyre::Result<()> {
         buffer.bytes(bytes);
         Rc::new(buffer)
     };
-    let mut lexical = LexicalTransfers::new(&input_paths, &input_objects);
+    let mut lexical = LexicalTransfers::new(
+        crate::value::FileOutput::Manifest,
+        &input_paths,
+        &input_objects,
+    );
 
     let state = State::new(Value::nil());
     let value = state.heap.freeze(&Value::input(ValuesPath::parse("value")));
@@ -839,11 +851,12 @@ fn lexical_transfers_keep_every_cached_key_alive() -> eyre::Result<()> {
         .find(|candidate| Rc::as_ptr(candidate) == address)
         .or(candidates.first())
         .ok_or_eyre("no candidate buffer")?;
-    let fresh = LexicalTransfers::new(&input_paths, &input_objects).buffer(
-        plain,
-        LexicalState::PlainStart,
-        &memo,
-    );
+    let fresh = LexicalTransfers::new(
+        crate::value::FileOutput::Manifest,
+        &input_paths,
+        &input_objects,
+    )
+    .buffer(plain, LexicalState::PlainStart, &memo);
     sim_assert_eq!(have: opened_states == fresh, want: false);
     sim_assert_eq!(
         have: lexical.buffer(plain, LexicalState::PlainStart, &memo),
@@ -1213,8 +1226,7 @@ fn merged_range_checks_keys_from_both_layers_and_quotes_the_winner() -> eyre::Re
     )
 }
 
-/// Multi-layout templates whose layouts overlap on an unexported runtime decision emit compact
-/// per-site YAML invalidation proofs instead of cross-multiplying independent sites in one BDD.
+/// Layouts that overlap on an unexported runtime decision keep the failure of each site.
 #[test]
 fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Result<()> {
     use serde_json::json;
@@ -1275,6 +1287,155 @@ fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Res
             ),
         ],
     )
+}
+
+/// The layouts of a file are named once for all its failing texts, and a rest that is not laid out
+/// limits only the failures of the file: what its sites state does not depend on it. Helm 4.3.3
+/// receipts: a double quote inside either text aborts under every choice.
+#[test]
+fn a_file_states_its_failures_once_over_all_its_layouts() -> eyre::Result<()> {
+    use std::fmt::Write as _;
+
+    use serde_json::json;
+
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    for (choices, complete) in [(2, true), (6, false)] {
+        let mut source = indoc::indoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: demo
+            data:
+        "}
+        .to_owned();
+        for choice in 0..choices {
+            writeln!(
+                source,
+                "  {{{{- if .Values.c{choice} }}}}\n  k{choice}: a\n  {{{{- else }}}}\n  k{choice}:\n    - a\n  {{{{- end }}}}"
+            )?;
+        }
+        source.push_str(concat!(
+            "  first: \"{{ .Values.first }}\"\n",
+            "  second: \"{{ .Values.second }}\"\n",
+        ));
+        let execution =
+            crate::value::tests::execute_document(&source, Some("templates/map.yaml"), &db);
+        let output = execution
+            .placement
+            .outputs
+            .first()
+            .ok_or_eyre("missing placement")?;
+        assert!(output.layouts.len() > 1);
+        sim_assert_eq!(have: output.unknown == Predicate::False, want: complete);
+        sim_assert_eq!(have: execution.placement.failures.len(), want: 1);
+        assert!(execution.sites().all(|site| site.validity().is_none()));
+        for chosen in [false, true] {
+            if !complete && !chosen {
+                continue;
+            }
+            let mut verdicts = Vec::new();
+            for (first, second, aborts) in [
+                ("x", "y", false),
+                (r#"x"y"#, "y", true),
+                ("x", r#"x"y"#, true),
+                (r#"x"y"#, r#"x"y"#, true),
+            ] {
+                let mut values = json!({"first": first, "second": second});
+                for choice in 0..choices {
+                    values[format!("c{choice}")] = json!(chosen);
+                }
+                verdicts.push((values, aborts));
+            }
+            crate::tests::guard_oracle::assert_helm_verdicts(
+                &execution.abort_predicate(),
+                &verdicts,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A file is refused only where every layout it can take fails, though each may fail in another
+/// text. The values do not tell which layout a cluster capability selects. Helm 4.3.3 receipts,
+/// rendered without and with `--api-versions example.com/v1`: both abort only where both texts hold
+/// a double quote, and with one of them the other layout renders.
+#[test]
+fn a_file_with_one_layout_that_works_is_not_refused() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc::indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          {{- if .Capabilities.APIVersions.Has "example.com/v1" }}
+          first: "{{ .Values.first }}"
+          {{- else }}
+          second:
+            - "{{ .Values.second }}"
+          {{- end }}
+    "#};
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution = crate::value::tests::execute_document(source, Some("templates/map.yaml"), &db);
+    let output = execution
+        .placement
+        .outputs
+        .first()
+        .ok_or_eyre("missing placement")?;
+    assert!(output.layouts.len() > 1);
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &execution.abort_predicate(),
+        &[
+            (json!({"first": "x", "second": "y"}), false),
+            (json!({"first": r#"x"y"#, "second": "y"}), false),
+            (json!({"first": "x", "second": r#"x"y"#}), false),
+            (json!({"first": r#"x"y"#, "second": r#"x"y"#}), true),
+        ],
+    )
+}
+
+/// Past the layout limit a rest of the file is unknown, and values that select it are not refused
+/// for what the known layouts do. Helm 4.3.3 receipts over all 64 choices: the file aborts exactly
+/// where `c0` prints the broken text.
+#[test]
+fn a_rest_that_is_not_laid_out_is_not_refused() -> eyre::Result<()> {
+    use std::fmt::Write as _;
+
+    let mut source = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\ndata:\n".to_owned();
+    for choice in 0..6 {
+        writeln!(
+            source,
+            "  {{{{- if .Values.c{choice} }}}}\n  k{choice}: a\n  {{{{- else }}}}\n  k{choice}:\n    - a\n  {{{{- end }}}}"
+        )?;
+    }
+    source.push_str(concat!(
+        "  {{- if .Values.c0 }}\n",
+        "  first: \"{{ .Values.first }}\"\n",
+        "  {{- end }}\n",
+    ));
+    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
+    let execution = crate::value::tests::execute_document(&source, Some("templates/map.yaml"), &db);
+    let output = execution
+        .placement
+        .outputs
+        .first()
+        .ok_or_eyre("missing placement")?;
+    assert!(output.unknown != Predicate::False);
+    let refused = execution.abort_predicate();
+    let mut proven = 0;
+    for choices in 0..64_u32 {
+        let mut values = serde_json::json!({"first": r#"x"y"#});
+        for choice in 0..6 {
+            values[format!("c{choice}")] = serde_json::json!(choices >> choice & 1 == 1);
+        }
+        let aborts = choices & 1 == 1;
+        let holds = crate::tests::guard_oracle::predicate_holds(&refused, &values)?;
+        assert!(aborts || !holds, "Helm renders {values}");
+        proven += u32::from(holds);
+    }
+    assert!(proven > 0);
+    Ok(())
 }
 
 /// Helm's standard `fullname` helper branches on `contains $name .Release.Name`, an inexact

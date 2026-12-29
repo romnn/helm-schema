@@ -74,6 +74,8 @@ pub(super) struct Chain {
     held: AHashMap<u64, Rc<[u32]>>,
     both_cache: AHashMap<(u64, u64), Validity>,
     atom_ids: AHashMap<(Predicate, bool, Option<Predicate>), u32>,
+    /// The atoms of each effect: those that share one `ok`.
+    effects: AHashMap<Option<Predicate>, Vec<u32>>,
     atoms: Vec<ValidityAtom>,
     reach_conditions: AHashMap<Predicate, Option<(ConditionalGuard, bool)>>,
     ok_conditions: AHashMap<Predicate, Option<(ConditionalGuard, bool)>>,
@@ -190,6 +192,7 @@ impl Chain {
             .entry((reach.clone(), exact_reach, ok.clone()))
             .or_insert(next);
         if id == next {
+            self.effects.entry(ok.clone()).or_default().push(id);
             let reach_conditions = &mut self.reach_conditions;
             let ok_conditions = &mut self.ok_conditions;
             let atom = ValidityAtom::new_with_polarity(
@@ -323,6 +326,29 @@ pub(super) struct Atom {
     pub(super) exact_reach: bool,
     /// Where the effect changes nothing, or `None` when that cannot be stated.
     pub(super) ok: Option<Predicate>,
+}
+
+/// `reach` without what the failing `ok` says itself: `reach ⇒ ok` is the same condition without
+/// it. A program that only runs where its text holds an action restates `ok` that way.
+pub(super) fn reach_beside(reach: &Predicate, ok: &Predicate, memo: &PredicateMemo) -> Predicate {
+    let failing = memo.normalize(ok.negated());
+    let parts = match reach.kind() {
+        PredicateKind::And(parts) => parts,
+        _ => std::slice::from_ref(reach),
+    };
+    let beside = parts
+        .iter()
+        .filter(|part| {
+            // What holds of some member of a loop says nothing about the member `reach` speaks of.
+            predicate_about_one_round(part) || !memo.exactly_implies(&failing, part)
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    if beside.len() == parts.len() {
+        reach.clone()
+    } else {
+        Predicate::all(beside)
+    }
 }
 
 /// The chain head of each chart instance whose objects an unknown effect may have written, by
@@ -657,9 +683,10 @@ impl super::Arena {
         head.unwrap_or_else(|| Validity::new(None, Vec::new()))
     }
 
-    /// Whether `heads` already holds an atom with the same `(reach, ok)` on every scope in
-    /// `scopes` (regardless of `exact_reach`, e.g. a loop's `rest_fixpoint` pass repeating an
-    /// already-recorded exact pass).
+    /// Whether the atoms `heads` holds on every scope in `scopes` already entail `reach ⇒ ok`
+    /// (regardless of `exact_reach`, e.g. a loop's `rest_fixpoint` pass repeating an
+    /// already-recorded exact pass). A program printed at many places is one such effect: it
+    /// writes nothing at a place whose reach the earlier places cover.
     pub(super) fn validity_covers_atom(
         &self,
         heads: &Heads,
@@ -671,24 +698,30 @@ impl super::Arena {
             return false;
         }
         let chain = self.validity.borrow();
-        let exact_id = chain
-            .atom_ids
-            .get(&(reach.clone(), true, ok.cloned()))
-            .copied();
-        let partial_id = chain
-            .atom_ids
-            .get(&(reach.clone(), false, ok.cloned()))
-            .copied();
-        if exact_id.is_none() && partial_id.is_none() {
+        let Some(stated) = chain.effects.get(&ok.cloned()) else {
             return false;
-        }
+        };
         scopes.iter().all(|scope| {
             let Some(head) = heads.get(scope) else {
                 return false;
             };
-            let atoms = chain.held_by(Some(head));
-            exact_id.is_some_and(|id| sorted_contains(&atoms, id))
-                || partial_id.is_some_and(|id| sorted_contains(&atoms, id))
+            let held = chain.held_by(Some(head));
+            let reaches = stated
+                .iter()
+                .filter(|id| sorted_contains(&held, **id))
+                .filter_map(|id| chain.atoms.get(*id as usize))
+                .map(|atom| atom.reach().clone())
+                .collect::<Vec<_>>();
+            !reaches.is_empty()
+                && (reaches.contains(reach)
+                    || self.predicate_memo.exactly_implies(
+                        &Predicate::all(
+                            std::iter::once(reach.clone())
+                                .chain(ok.map(Predicate::negated))
+                                .collect(),
+                        ),
+                        &Predicate::Or(reaches),
+                    ))
         })
     }
 

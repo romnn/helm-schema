@@ -17,8 +17,6 @@ use super::{Coverage, Datum, FrozenValue, Leaf, State, TextBuffer, TextPart, Val
 
 const MAX_QUERY_DEPTH: usize = 96;
 const MAX_MEMO_DEPTH: usize = 64;
-/// How large a condition may become before it leaves out which side of a decision is printed.
-const MAX_DECISION_WORK: usize = 64;
 
 #[derive(Clone)]
 struct TextShape {
@@ -762,9 +760,7 @@ impl<'a> Query<'a> {
         if yes == no {
             return yes;
         }
-        if self.harmless_only
-            || yes.when_true() == Predicate::False && no.when_true() == Predicate::False
-        {
+        if yes.when_true() == Predicate::False && no.when_true() == Predicate::False {
             let y_false = yes.when_false_with_memo(self.memo);
             let n_false = no.when_false_with_memo(self.memo);
             if y_false == Predicate::False && n_false == Predicate::False {
@@ -772,20 +768,10 @@ impl<'a> Query<'a> {
             }
             let s_true = selected.when_true();
             let s_false = selected.when_false_with_memo(self.memo);
-            let both_false = Predicate::all(vec![y_false.clone(), n_false.clone()]);
-            let mut when_false = Predicate::all(vec![
+            let when_false = Predicate::all(vec![
                 Predicate::Or(vec![s_false, y_false]),
                 Predicate::Or(vec![s_true, n_false]),
             ]);
-            // Both sides without an action is less than the taken one without, but it needs no
-            // word about the decision, which nested decisions multiply until none can be stated.
-            if self.harmless_only
-                && both_false != Predicate::False
-                && (when_false.contains_approximation()
-                    || when_false.node_work(MAX_DECISION_WORK).is_none())
-            {
-                when_false = both_false;
-            }
             return TruthCondition::from_subsets_with_memo(
                 Predicate::False,
                 when_false,
@@ -1375,7 +1361,17 @@ impl<'a> Query<'a> {
     /// The shape of the string at the input `path`.
     fn input_shape(&self, path: &helm_schema_core::ValuesPath) -> TextShape {
         let mut shape = input_shape(path);
-        if let Some((region, pattern)) = self.read_only_region(path) {
+        if self.harmless_only && super::heap::literal_prefix(path) == *path {
+            // A program states what it needs of its input as an encoder does, so the text and the
+            // encoded arm of one input are one condition. Of a loop's member the two are not: that
+            // its text is absent or holds no action has no common form for all members.
+            shape.opener = self.input_condition(
+                path,
+                ContentsMode::Action {
+                    bytes_as_text: false,
+                },
+            );
+        } else if let Some((region, pattern)) = self.read_only_region(path) {
             let clean = Predicate::Or(vec![
                 shape.opener.when_false_with_memo(self.memo),
                 Predicate::from(Guard::MatchesValue {

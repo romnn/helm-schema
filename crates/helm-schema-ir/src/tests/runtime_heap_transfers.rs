@@ -270,6 +270,69 @@ fn unknown_tpl_writer_attaches_one_validity_atom() -> eyre::Result<()> {
     Ok(())
 }
 
+/// A program that ran where nothing else can be reached without it assumes nothing new when it is
+/// printed again, however narrow the later place is.
+#[test]
+fn a_repeated_tpl_writer_is_assumed_action_free_once() -> eyre::Result<()> {
+    let db = IrAnalysisDb::new(&writer_defines());
+    let run = "{{ $_ := tpl (toString .Values.program) $d }}";
+    let source = format!(
+        r#"{{{{ $d := dict "x" 1 }}}}{{{{ if .Values.first }}}}{run}{{{{ end }}}}{run}{{{{ if .Values.later }}}}{run}{{{{ end }}}}{{{{ $d.x }}}}"#
+    );
+    let execution = execute_document(&source, Some("templates/test.yaml"), &db);
+    let site = execution.sites().last().ok_or_eyre("missing output site")?;
+    let validity = site.validity().ok_or_eyre("missing observation validity")?;
+    let atoms = validity
+        .ancestry()
+        .flat_map(helm_schema_core::Validity::atoms);
+    sim_assert_eq!(have: atoms.count(), want: 2);
+    let guard = helm_schema_core::Guard::Validity(validity.clone());
+    for selected in [false, true] {
+        for (program, holds) in [("plain", true), (r#"{{ $_ := set . "x" 2 }}"#, false)] {
+            sim_assert_eq!(
+                have: crate::tests::guard_oracle::guard_holds(
+                    &guard,
+                    &serde_json::json!({
+                        "first": selected, "later": selected, "program": program,
+                    }),
+                )?,
+                want: holds
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Two places that exclude each other both state the program they run.
+#[test]
+fn a_tpl_writer_in_two_arms_keeps_both_reaches() -> eyre::Result<()> {
+    let db = IrAnalysisDb::new(&writer_defines());
+    let run = "{{ $_ := tpl (toString .Values.program) $d }}";
+    let source = format!(
+        r#"{{{{ $d := dict "x" 1 }}}}{{{{ if .Values.first }}}}{run}{{{{ end }}}}{{{{ if .Values.later }}}}{run}{{{{ end }}}}{{{{ $d.x }}}}"#
+    );
+    let execution = execute_document(&source, Some("templates/test.yaml"), &db);
+    let site = execution.sites().last().ok_or_eyre("missing output site")?;
+    let validity = site.validity().ok_or_eyre("missing observation validity")?;
+    let guard = helm_schema_core::Guard::Validity(validity.clone());
+    for (first, later, holds) in [
+        (false, false, true),
+        (true, false, false),
+        (false, true, false),
+    ] {
+        sim_assert_eq!(
+            have: crate::tests::guard_oracle::guard_holds(
+                &guard,
+                &serde_json::json!({
+                    "first": first, "later": later, "program": r#"{{ $_ := set . "x" 2 }}"#,
+                }),
+            )?,
+            want: holds
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn slice_views_preserve_capacity_and_ignore_extra_indices() {
     sim_assert_eq!(

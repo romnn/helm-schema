@@ -489,6 +489,126 @@ fn statable_validity_atoms_stay_in_folded_failures() -> eyre::Result<()> {
     )
 }
 
+/// One program printed at several places is one effect: a later place adds nothing where the
+/// earlier ones were reached with it. The places stay apart where they exclude each other, where
+/// the input was written between them, where another round holds the text, and where a helper is
+/// called with another argument. Helm 4.3.3 receipts for every row: `fail` aborts unless a program
+/// that ran had set `flag`.
+#[test]
+fn a_program_printed_again_keeps_every_place_that_can_write() -> eyre::Result<()> {
+    use serde_json::json;
+    const RUN: &str = "{{- $_ := tpl .Values.text $ }}";
+    const FAIL: &str = r#"{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#;
+    const WRITES: &str = r#"{{ $_ := set $.Values "flag" "ok" }}"#;
+    let under = |key: &str| format!("{{{{- if .Values.{key} }}}}{RUN}{{{{- end }}}}");
+    let repeated = format!("{}{RUN}{}{FAIL}", under("first"), under("later"));
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(&repeated),
+        &[
+            (
+                json!({"flag": "bad", "text": "plain", "first": false, "later": false}),
+                true,
+            ),
+            (
+                json!({"flag": "bad", "text": "plain", "first": true, "later": true}),
+                true,
+            ),
+            (
+                json!({"flag": "bad", "text": WRITES, "first": false, "later": false}),
+                false,
+            ),
+            (
+                json!({"flag": "bad", "text": WRITES, "first": true, "later": true}),
+                false,
+            ),
+        ],
+    )?;
+    let excluded = format!("{}{}{FAIL}", under("first"), under("later"));
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(&excluded),
+        &[
+            (
+                json!({"flag": "bad", "text": WRITES, "first": false, "later": false}),
+                true,
+            ),
+            (
+                json!({"flag": "bad", "text": WRITES, "first": true, "later": false}),
+                false,
+            ),
+            (
+                json!({"flag": "bad", "text": WRITES, "first": false, "later": true}),
+                false,
+            ),
+        ],
+    )?;
+    let written = format!(r#"{RUN}{{{{- $_ := set .Values "text" .Values.other }}}}{RUN}{FAIL}"#);
+    let helper = format!(
+        r#"{{{{- define "run" }}}}{{{{ $_ := tpl .text .root }}}}{{{{- end }}}}{{{{- include "run" (dict "text" .Values.text "root" $) }}}}{{{{- include "run" (dict "text" .Values.other "root" $) }}}}{FAIL}"#
+    );
+    for source in [written, helper] {
+        crate::tests::guard_oracle::assert_helm_verdicts(
+            &folded_failures(&source),
+            &[
+                (
+                    json!({"flag": "bad", "text": "plain", "other": "plain"}),
+                    true,
+                ),
+                (
+                    json!({"flag": "bad", "text": "plain", "other": WRITES}),
+                    false,
+                ),
+                (
+                    json!({"flag": "bad", "text": WRITES, "other": "plain"}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    let rounds = format!(
+        "{{{{- range .Values.items }}}}{{{{- if .first }}}}{{{{ $_ := tpl .text $ }}}}{{{{- end }}}}{{{{- if .later }}}}{{{{ $_ := tpl .text $ }}}}{{{{- end }}}}{{{{- end }}}}{FAIL}"
+    );
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(&rounds),
+        &[
+            (
+                json!({"flag": "bad", "items": [{"first": true, "later": false, "text": "plain"}]}),
+                true,
+            ),
+            (
+                json!({"flag": "bad", "items": [
+                    {"first": true, "later": false, "text": "plain"},
+                    {"first": false, "later": true, "text": WRITES},
+                ]}),
+                false,
+            ),
+            (
+                json!({"flag": "bad", "items": [{"first": true, "later": true, "text": WRITES}]}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// The text and the YAML arm of a rendered value ask one thing of their input: that it holds no
+/// action (`common.tplvalues.render`). Helm 4.3.3 receipts for every row.
+#[test]
+fn a_program_chosen_by_its_type_reads_one_input() -> eyre::Result<()> {
+    use serde_json::json;
+    const WRITES: &str = r#"{{ $_ := set $.Values "flag" "ok" }}"#;
+    crate::tests::guard_oracle::assert_helm_verdicts(
+        &folded_failures(
+            r#"{{- define "render" }}{{- $text := typeIs "string" .value | ternary .value (.value | toYaml) }}{{- if contains "{{" (toJson .value) }}{{ tpl $text .context }}{{- else }}{{ $text }}{{- end }}{{- end }}{{- $_ := include "render" (dict "value" .Values.text "context" $) }}{{- if eq .Values.flag "bad" }}{{ fail "bad flag" }}{{ end }}"#,
+        ),
+        &[
+            (json!({"flag": "bad", "text": "plain"}), true),
+            (json!({"flag": "bad", "text": WRITES}), false),
+            (json!({"flag": "bad", "text": {"a": "plain"}}), true),
+            (json!({"flag": "bad", "text": {"a": WRITES}}), false),
+            (json!({"flag": "bad", "text": null}), true),
+        ],
+    )
+}
+
 /// A `regexMatch`-guarded failure folds with its pattern atom. Helm 4.2.3 receipts: `bad1`
 /// aborts at the `fail`; `good` and the empty string render.
 #[test]
