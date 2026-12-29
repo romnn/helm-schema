@@ -3,7 +3,8 @@ use std::rc::Rc;
 
 use super::eval::{Executor, normal};
 use super::namespace::{Namespace, TemplateLookup, TemplateResolution};
-use super::string_contents::{AssumedCall, StringContents};
+use super::relationship::{TextTransform, ValueOperation};
+use super::string_contents::{AssumedCall, CallResult, StringContents};
 use super::{
     AbortReason, CallKey, CallOutcome, Execution, Exit, Flow, FrozenValue, Invocation, LoopFrame,
     Origin, ScalarType, State, TextBuffer, Value, ValueNode,
@@ -349,14 +350,20 @@ impl Executor<'_> {
                 state.reads = state.reads.union(&named);
                 let value = printed
                     .as_ref()
-                    .and_then(|(encoder, strings)| {
-                        super::operations::encoded_strings(
-                            encoder,
-                            strings,
-                            influences.clone(),
-                            lost,
-                            &mut state,
-                        )
+                    .and_then(|result| match result {
+                        CallResult::Substring => Some(
+                            unknown_helper_text(influences.clone(), lost)
+                                .derived(state.heap.freeze(argument), ValueOperation::Substring),
+                        ),
+                        CallResult::Serialized { encoder, strings } => {
+                            super::operations::encoded_strings(
+                                encoder,
+                                strings,
+                                influences.clone(),
+                                lost,
+                                &mut state,
+                            )
+                        }
                     })
                     .unwrap_or_else(|| unknown_helper_text(influences.clone(), lost));
                 state.output.emit(state.heap.freeze(&value));
@@ -367,19 +374,26 @@ impl Executor<'_> {
 }
 
 impl Executor<'_> {
-    /// The encoder whose text is all a call of `program` with `argument` prints, and what holds
-    /// of the strings of the value it encodes; `program` calls itself and writes nothing outside.
+    /// A property preserved by every returning call of a read-only recursive helper.
     fn printed_by_recursion(
         &self,
         program: &ParsedProgram,
         argument: &Value,
         state: &State,
-    ) -> Option<(&'static str, Rc<StringContents>)> {
+    ) -> Option<CallResult> {
+        let string = state.heap.freeze(argument).go_type() == super::kinds::GoType::String;
         if let Some(assumed) = state.assumed_call(program.id()) {
-            return assumed
-                .strings
-                .cover(argument, state)
-                .then(|| (assumed.encoder, Rc::clone(&assumed.strings)));
+            let applies = match &assumed.result {
+                CallResult::Substring => string,
+                CallResult::Serialized {
+                    strings,
+                    encoder: _,
+                } => strings.cover(argument, state),
+            };
+            return applies.then(|| assumed.result.clone());
+        }
+        if string && self.prints_substring(program, state) {
+            return Some(CallResult::Substring);
         }
         let mut encoder = "toYaml";
         let mut strings = Rc::new(StringContents::of(argument, state)?);
@@ -387,12 +401,52 @@ impl Executor<'_> {
         for _ in 0..5 {
             let (printed_by, kept) = self.print_under(encoder, program, &strings, state)?;
             if printed_by == encoder && kept.states_as_much_as(&strings) {
-                return Some((encoder, strings));
+                return Some(CallResult::Serialized { encoder, strings });
             }
             encoder = printed_by;
             strings = Rc::new(kept);
         }
         None
+    }
+
+    /// A fresh parameter prevents an unrelated unknown string from proving the hypothesis.
+    fn prints_substring(&self, program: &ParsedProgram, state: &State) -> bool {
+        let parameter = state.heap.arena.snapshot();
+        let string = Value::scalar(ScalarType::String, None);
+        let argument = string.clone().derived(
+            state.heap.freeze(&string),
+            ValueOperation::StringParameter(parameter),
+        );
+        let mut returned = false;
+        let mut proof = SubstringProof {
+            parameter,
+            work: super::work::WorkBudget::new(64),
+        };
+        for exit in self.assuming(program, state, &argument, CallResult::Substring) {
+            match exit.flow {
+                Flow::Abort(_) => {}
+                Flow::Normal(_) if proof.buffer(&exit.state.output) => returned = true,
+                Flow::Normal(_) | Flow::Break(_) | Flow::Continue(_) => return false,
+            }
+        }
+        returned
+    }
+
+    fn assuming(
+        &self,
+        program: &ParsedProgram,
+        state: &State,
+        argument: &Value,
+        result: CallResult,
+    ) -> Vec<Exit> {
+        let mut state = state.clone();
+        state.enter_call(argument, None);
+        state.assume_call(AssumedCall {
+            program: program.id(),
+            result,
+        });
+        state.output = TextBuffer::default();
+        self.parsed_body(program, state)
     }
 
     /// Runs the body with an argument of which only `strings` are known, under the
@@ -405,23 +459,19 @@ impl Executor<'_> {
         strings: &Rc<StringContents>,
         state: &State,
     ) -> Option<(&'static str, StringContents)> {
-        let mut state = state.clone();
         let argument = super::operations::known_by_its_strings(
             strings,
             BTreeSet::new(),
             lost!(HelperRecursion, CallDepth),
-            &state,
+            state,
         );
-        state.enter_call(&argument, None);
-        state.assume_call(AssumedCall {
-            program: program.id(),
+        let assumed = CallResult::Serialized {
             strings: Rc::clone(strings),
             encoder,
-        });
-        state.output = TextBuffer::default();
+        };
         let mut printed_by = None;
         let mut kept = strings.as_ref().clone();
-        for exit in &self.parsed_body(program, state) {
+        for exit in &self.assuming(program, state, &argument, assumed) {
             let Exit { state, flow } = exit;
             match flow {
                 Flow::Abort(_) => {}
@@ -438,6 +488,69 @@ impl Executor<'_> {
             }
         }
         Some((printed_by?, kept))
+    }
+}
+
+struct SubstringProof {
+    parameter: super::SnapshotId,
+    work: super::work::WorkBudget,
+}
+
+impl SubstringProof {
+    fn buffer(&mut self, buffer: &TextBuffer) -> bool {
+        if !self.work.charge(1) {
+            return false;
+        }
+        let Some(node) = buffer.parts.single() else {
+            return buffer.parts.is_empty();
+        };
+        match node.content() {
+            super::TextPart::Frozen(value) => self.value(&value.value),
+            super::TextPart::Select {
+                yes,
+                no,
+                decision: _,
+            } => self.buffer(yes) && self.buffer(no),
+            super::TextPart::Bytes(_)
+            | super::TextPart::Unknown(_)
+            | super::TextPart::Repeat(_) => false,
+        }
+    }
+
+    fn value(&mut self, value: &Value) -> bool {
+        if !self.work.charge(1) {
+            return false;
+        }
+        if let Some(edit) = value.operation_preimage() {
+            if let ValueOperation::StringParameter(id) = edit.operation {
+                return id == self.parameter;
+            }
+            return matches!(
+                edit.operation,
+                ValueOperation::Substring
+                    | ValueOperation::Trim
+                    | ValueOperation::Text(
+                        TextTransform::TrimPrefix(_)
+                            | TextTransform::TrimSuffix(_)
+                            | TextTransform::TrimAll(_)
+                            | TextTransform::Truncate(_)
+                            | TextTransform::Cut(_)
+                    )
+            ) && self.value(&edit.source.value);
+        }
+        match value.node.as_ref() {
+            ValueNode::Select {
+                yes,
+                no,
+                decision: _,
+            } => self.value(yes) && self.value(no),
+            ValueNode::Leaf(super::Leaf { datum, origin: _ }) => {
+                let super::Datum::Text(text) = datum else {
+                    return false;
+                };
+                matches!(text.term(), super::text::TextTerm::Capture { graph, strip_marker: false } if self.buffer(graph))
+            }
+        }
     }
 }
 

@@ -10249,3 +10249,219 @@ fn a_text_added_to_a_map_that_runs_keeps_later_checks() -> eyre::Result<()> {
         &cases,
     )
 }
+
+#[test]
+fn suffix_after_a_compact_json_item_with_a_computed_key() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "ports" -}}
+        {{- $ports := dict -}}
+        {{- range .Values.servers -}}
+          {{- $_ := set $ports (toString .port) true -}}
+        {{- end -}}
+        {{- range $port, $_ := $ports -}}
+          {{- $item := dict "containerPort" ($port | int) "name" (printf "udp-%s" $port) -}}
+          {{- printf "- %s\n" (toJson $item) -}}
+        {{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+          - name: demo
+            image: nginx
+            ports:
+        {{ include "ports" . | indent 4 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "JSON item",
+        &[("pod.yaml", source)],
+        &json!({"servers": [{"port": 53}], "grace": 1}),
+        &[
+            ("integer", json!({}), true),
+            ("text", json!({"grace": "later"}), false),
+            ("escaped", json!({"servers": [{"port": "1\"\n#"}]}), true),
+            (
+                "escaped then text",
+                json!({"servers": [{"port": "1\"\n#"}], "grace": "later"}),
+                false,
+            ),
+        ],
+    )
+}
+
+fn suffix_after_text(expression: &str, helpers: &str) -> eyre::Result<()> {
+    let source = formatdoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          text: {expression}
+        immutable: {{{{ .Values.flag }}}}
+    "};
+    check_chart(
+        expression,
+        &[("config.yaml", &source), ("_helpers.tpl", helpers)],
+        &json!({"word": "demo.example--", "size": 20, "flag": false}),
+        &[
+            ("boolean", json!({}), true),
+            ("text", json!({"flag": "later"}), false),
+            ("changed", json!({"word": "other", "flag": true}), true),
+            (
+                "changed then text",
+                json!({"word": "other", "flag": "later"}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn suffix_after_a_recursive_string_edit() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "strip" -}}
+        {{- if hasSuffix "-" . -}}
+        {{- include "strip" (trimSuffix "-" .) -}}
+        {{- else -}}{{ . }}{{- end -}}
+        {{- end -}}
+    "#};
+    suffix_after_text(
+        r#"{{ include "strip" (printf "%s-%s" .Release.Namespace (.Values.word | replace "-" "--") | trunc 63) }}"#,
+        helpers,
+    )
+}
+
+#[test]
+fn suffix_after_a_literal_regex_replacement() -> eyre::Result<()> {
+    suffix_after_text(
+        r#""{{ printf "$(%s_SERVICE_HOST)" (regexReplaceAll "-" .Values.word "_") | upper }}""#,
+        "",
+    )
+}
+
+#[test]
+fn suffix_after_a_piece_of_a_digest() -> eyre::Result<()> {
+    suffix_after_text(
+        r#""{{ printf "%s-app-%s" .Values.word (substr 0 10 (.Values.word | sha256sum)) }}""#,
+        "",
+    )
+}
+
+#[test]
+fn suffix_after_a_printed_float() -> eyre::Result<()> {
+    suffix_after_text("--cache={{ print (mulf 5 .Values.size | floor) }}", "")
+}
+
+#[test]
+fn suffix_after_printing_each_piece_of_a_split() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "parts" -}}
+        {{- range $index, $part := split "." .Values.word -}}
+        dc={{ $part }},
+        {{- end -}}
+        {{- end -}}
+    "#};
+    suffix_after_text(r#"{{ include "parts" . | trimSuffix "," }}"#, helpers)
+}
+
+#[test]
+fn suffix_after_ten_edits_depends_on_all_ten_inputs() -> eyre::Result<()> {
+    let mut source = String::from(indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+    "});
+    let mut defaults = json!({"flag": false});
+    for i in 0..10 {
+        writeln!(source, "  text{i}: {{{{ substr 0 63 .Values.v{i} }}}}")?;
+        defaults[format!("v{i}")] = json!("word");
+    }
+    source.push_str("immutable: {{ .Values.flag }}\n");
+    check_chart(
+        "each edit",
+        &[("config.yaml", &source)],
+        &defaults,
+        &[
+            ("boolean", json!({}), true),
+            ("text", json!({"flag": "later"}), false),
+            (
+                "quote at start",
+                json!({"v0": "\"open", "flag": "end\""}),
+                true,
+            ),
+            (
+                "quote in middle",
+                json!({"v5": "'open", "flag": "end'"}),
+                true,
+            ),
+            (
+                "new line",
+                json!({"v9": "x\n  b: \"open", "flag": "end\""}),
+                true,
+            ),
+            ("block", json!({"v0": "|\n    a"}), true),
+            (
+                "headers",
+                json!({"v1":"!!str word", "v2":"&a x", "v3":"x # y", "v4":"---"}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn suffix_after_an_edit_can_belong_to_an_open_flow_value() -> eyre::Result<()> {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data: {{ substr 0 63 .Values.fields }}
+        immutable: {{ .Values.flag }}
+    "};
+    check_chart(
+        "flow value",
+        &[("config.yaml", source)],
+        &json!({"fields": "{key: x}", "flag": false}),
+        &[
+            ("closed", json!({}), true),
+            (
+                "open",
+                json!({"fields": "{key: \"open", "flag": "end\"}"}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_recursive_return_can_add_a_quote() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "label" -}}
+        {{- if hasSuffix "-" . -}}
+        {{- include "label" (trimSuffix "-" .) -}}
+        {{- else -}}"hello{{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          text: {{ include "label" (printf "%s-%s" .Release.Namespace .Values.word) }}
+        immutable: {{ .Values.flag }}
+    "#};
+    check_chart(
+        "quote inside recursion",
+        &[("config.yaml", source)],
+        &json!({"word": "demo--", "flag": "end\""}),
+        &[
+            ("two calls", json!({}), true),
+            ("no suffix", json!({"word": "word"}), true),
+        ],
+    )
+}

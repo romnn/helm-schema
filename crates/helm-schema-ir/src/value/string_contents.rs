@@ -52,8 +52,7 @@ impl PartialEq for ReadOnlyContents {
 
 impl Eq for ReadOnlyContents {}
 
-/// A statement about a helper that calls itself, for every argument whose strings `strings`
-/// describe: a call prints nothing but what `encoder` makes of a value of such strings.
+/// What a recursive helper prints on every return.
 ///
 /// It is assumed of the calls in the body while one call with an argument of which nothing else is
 /// known is run and checked. A call that returns made finitely many calls of itself, so the
@@ -61,8 +60,18 @@ impl Eq for ReadOnlyContents {}
 #[derive(Debug)]
 pub(super) struct AssumedCall {
     pub(super) program: crate::analysis_db::ParsedProgramId,
-    pub(super) strings: Rc<StringContents>,
-    pub(super) encoder: &'static str,
+    pub(super) result: CallResult,
+}
+
+#[derive(Clone, Debug)]
+pub(super) enum CallResult {
+    /// On any string input, the result is a substring of that very input.
+    Substring,
+    /// For an argument covered by `strings`, the result encodes a value also covered by them.
+    Serialized {
+        strings: Rc<StringContents>,
+        encoder: &'static str,
+    },
 }
 
 impl StringContents {

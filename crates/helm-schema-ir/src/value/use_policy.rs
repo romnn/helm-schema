@@ -309,7 +309,12 @@ impl<'a> Transfer<'a> {
                 decoder: _,
                 sealed: _,
             } => return Err(lost!(pullback Decode)),
-            ValueOperation::SplitLiteral { separator: _ } | ValueOperation::SplitSegment(_) => {
+            ValueOperation::Substring | ValueOperation::StringParameter(_) => {
+                return Err(lost!(pullback TextEdit));
+            }
+            ValueOperation::SplitMap
+            | ValueOperation::SplitLiteral { separator: _ }
+            | ValueOperation::SplitSegment(_) => {
                 return Err(lost!(pullback Split));
             }
             ValueOperation::IntProgression { nonempty: _ } => {
@@ -820,6 +825,9 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             }
             | ValueOperation::Format(_)
             | ValueOperation::IntProgression { nonempty: _ }
+            | ValueOperation::Substring
+            | ValueOperation::StringParameter(_)
+            | ValueOperation::SplitMap
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Join { separator: _ }

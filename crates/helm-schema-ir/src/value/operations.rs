@@ -193,6 +193,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         }
         "initial" | "mustInitial" => return transfer_initial(input, state),
         "concat" => transfer_concat(input, state),
+        "substr" => Ok(transfer_substring(input, state)),
         "split" | "splitn" => Ok(split_map(input.function, input.arguments, state)),
         "splitList" => Ok(transfer_split_list(input, state)),
         "regexSplit" => Ok(transfer_regex_split(input, state)),
@@ -4811,6 +4812,14 @@ fn printf_string_scalar_mismatch(
     (scalar, mismatch)
 }
 
+fn transfer_substring(input: TransferInput<'_>, state: &State) -> Value {
+    Value::scalar(super::ScalarType::String, None).derived_with_inputs(
+        state.heap.freeze(&input.last),
+        ValueOperation::Substring,
+        input.influences,
+    )
+}
+
 fn transfer_text_edit(input: TransferInput<'_>, state: &State) -> Value {
     use super::relationship::TextTransform;
     let transform = match (input.function, input.first.constant()) {
@@ -5139,6 +5148,9 @@ fn derivation_max_bytes(
             sealed: _,
         }
         | super::relationship::ValueOperation::IntProgression { nonempty: _ }
+        | super::relationship::ValueOperation::Substring
+        | super::relationship::ValueOperation::StringParameter(_)
+        | super::relationship::ValueOperation::SplitMap
         | super::relationship::ValueOperation::SplitLiteral { separator: _ }
         | super::relationship::ValueOperation::SplitSegment(_)
         | super::relationship::ValueOperation::Join { separator: _ }
@@ -5603,14 +5615,27 @@ fn transfer_regex_replace(input: TransferInput<'_>, state: &State) -> Value {
         return Value::influenced(input.influences, lost!(flat TextEdit));
     };
     let literal_replacement = input.function.ends_with("Literal");
-    let operation = ValueOperation::Text(TextTransform::RegexReplace {
-        pattern: pattern.clone(),
-        replacement: if literal_replacement {
-            replacement.replace('$', "$$")
+    let operation = ValueOperation::Text(
+        if pattern.len() == 1
+            && pattern.is_ascii()
+            && helm_schema_core::escape_regex_literal(pattern) == *pattern
+            && (literal_replacement || !replacement.contains('$'))
+        {
+            TextTransform::Replace {
+                from: pattern.clone(),
+                to: replacement.clone(),
+            }
         } else {
-            replacement.clone()
+            TextTransform::RegexReplace {
+                pattern: pattern.clone(),
+                replacement: if literal_replacement {
+                    replacement.replace('$', "$$")
+                } else {
+                    replacement.clone()
+                },
+            }
         },
-    });
+    );
     let value = if subject.identity().is_none()
         && let Some(GuardValue::String(text)) = subject.constant()
         && let Some(folded) = helm_schema_core::regex_replace_constant(
@@ -9190,7 +9215,8 @@ fn split_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
             super::layers::unknown_members(&Rc::new(influences.clone()), &super::Reach::empty()),
             influences,
             state,
-        );
+        )
+        .derived(state.heap.freeze(subject), ValueOperation::SplitMap);
     }
     let (Some(separator), Some(text)) = (separator, text) else {
         return unknown(state);

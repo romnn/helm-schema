@@ -1105,6 +1105,9 @@ impl<'a> Query<'a> {
                 sealed: _,
             }
             | ValueOperation::IntProgression { nonempty: _ }
+            | ValueOperation::Substring
+            | ValueOperation::StringParameter(_)
+            | ValueOperation::SplitMap
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Item(_)

@@ -93,6 +93,8 @@ pub(crate) enum LossSite {
     TokenBudget,
     /// The lexical transfer could not prove a scalar token preserved its boundaries.
     UnpreservedScalar,
+    /// An earlier token left no condition proving that this slot is still in place.
+    UnpreservedPrefix,
     /// A placed relationship whose transform no destination demand can be pulled back through.
     NoPullback(FlatOp),
 }
@@ -638,7 +640,8 @@ impl fmt::Display for LossSite {
             | Self::OutputBound
             | Self::HeapBound
             | Self::TokenBudget
-            | Self::UnpreservedScalar => write!(formatter, "{self:?}"),
+            | Self::UnpreservedScalar
+            | Self::UnpreservedPrefix => write!(formatter, "{self:?}"),
         }
     }
 }

@@ -3426,7 +3426,7 @@ impl<'a> LexicalTransfers<'a> {
         state: LexicalState,
         memo: &PredicateMemo,
     ) -> States {
-        if let Some(text) = derivation.split_text() {
+        if let Some(text) = derivation.substring_source() {
             return self.edited_value(text, state, quoted::EditedOp::Substring, &[], &[], memo);
         }
         match &derivation.operation {
@@ -3488,6 +3488,9 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Length { nonempty: _ }
             | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
+            | super::relationship::ValueOperation::Substring
+            | super::relationship::ValueOperation::StringParameter(_)
+            | super::relationship::ValueOperation::SplitMap
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::DecodedMember(_)
@@ -3809,7 +3812,7 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if let Some(text) = derivation.split_text() {
+        if let Some(text) = derivation.substring_source() {
             let piece = quoted::EditedOp::Substring;
             return self.edited_value(text, state, piece, &[], transforms, memo);
         }
@@ -3834,6 +3837,9 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Length { nonempty: _ }
             | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
+            | super::relationship::ValueOperation::Substring
+            | super::relationship::ValueOperation::StringParameter(_)
+            | super::relationship::ValueOperation::SplitMap
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Join { separator: _ }
@@ -4590,7 +4596,7 @@ fn scalar_type_states(
                 | LexicalState::TrimInlineStart
                 | LexicalState::TrimInline
         ),
-        super::ScalarType::Int | super::ScalarType::Int64 => matches!(
+        super::ScalarType::Int | super::ScalarType::Int64 | super::ScalarType::Float64 => matches!(
             state,
             LexicalState::Double
                 | LexicalState::DoubleSafe
@@ -4610,10 +4616,9 @@ fn scalar_type_states(
                 | LexicalState::TrimInlineStart
                 | LexicalState::TrimInline
         ),
-        super::ScalarType::Invalid
-        | super::ScalarType::Nil
-        | super::ScalarType::String
-        | super::ScalarType::Float64 => return None,
+        super::ScalarType::Invalid | super::ScalarType::Nil | super::ScalarType::String => {
+            return None;
+        }
     };
     safe.then(|| quoted::literal(initial.clone(), "0", memo))
 }
@@ -5044,12 +5049,7 @@ fn token_query<R>(
     let result = query(lexical);
     if lexical.remaining == 0 {
         crate::losses::record_with(lost!(TokenBudget, TokenWork), || {
-            let behind = Span::new(start, owned.skeleton.text.len());
-            segments_in(&owned.skeleton, behind)
-                .filter(|segment| segment.placeholder)
-                .filter_map(|segment| terms.get(segment.piece)?.node())
-                .flat_map(OutputNode::inputs)
-                .collect()
+            token_inputs(owned, terms, Span::new(start, owned.skeleton.text.len()))
         });
     }
     result
@@ -5145,10 +5145,44 @@ fn quoted_tokens(
         boundaries,
         invalid,
     } = state;
+    record_unpreserved_prefix(owned, terms, &boundaries, consumed);
     QuotedPrefix {
         invalid,
         boundaries,
     }
+}
+
+fn record_unpreserved_prefix(
+    owned: &YamlOwnership,
+    terms: &[NodeRef],
+    boundaries: &[PrefixBoundary],
+    consumed: usize,
+) {
+    if crate::losses::enabled() {
+        // A blocked parent can stop descent before a placement query sees its children.
+        // Each boundary governs the next token, until a local range restores the outer prefix.
+        let mut lost = token_inputs(owned, terms, Span::new(consumed, owned.skeleton.text.len()));
+        for (previous, next) in boundaries.iter().zip(boundaries.iter().skip(1)) {
+            if previous.preserved == Predicate::False && previous.span.end < next.span.end {
+                lost.extend(token_inputs(
+                    owned,
+                    terms,
+                    Span::new(previous.span.end, next.span.end),
+                ));
+            }
+        }
+        if !lost.is_empty() {
+            crate::losses::record(lost!(UnpreservedPrefix), &lost);
+        }
+    }
+}
+
+fn token_inputs(owned: &YamlOwnership, terms: &[NodeRef], span: Span) -> BTreeSet<ValuesPath> {
+    segments_in(&owned.skeleton, span)
+        .filter(|segment| segment.placeholder)
+        .filter_map(|segment| terms.get(segment.piece)?.node())
+        .flat_map(OutputNode::inputs)
+        .collect()
 }
 
 fn record_unpreserved_scalar(
@@ -5164,16 +5198,7 @@ fn record_unpreserved_scalar(
         && memo.normalize(preserved.clone()) == Predicate::False
     {
         crate::losses::record_with(lost!(UnpreservedScalar), || {
-            let mut inputs = BTreeSet::new();
-            for segment in segments_in(&owned.skeleton, span) {
-                if segment.placeholder
-                    && let Some(term) = terms.get(segment.piece)
-                    && let Some(output_node) = term.node()
-                {
-                    inputs.extend(output_node.inputs());
-                }
-            }
-            inputs
+            token_inputs(owned, terms, span)
         });
     }
 }
@@ -8209,6 +8234,12 @@ struct UntemplatedQuery<'q> {
     remaining: &'q mut usize,
 }
 
+impl UntemplatedQuery<'_> {
+    fn contained(&mut self, value: &FrozenValue) -> Predicate {
+        super::text_actions::serialized_contained(value, self.inputs, self.memo, self.remaining)
+    }
+}
+
 fn untemplated_serializer_preservation(
     value: &FrozenValue,
     site: UntemplatedSite,
@@ -8403,12 +8434,7 @@ fn untemplated_serializer_term_preservation(
                     .exact_column
                     .is_none_or(|column| site.indentation == column)) =>
         {
-            let contained = super::text_actions::serialized_contained(
-                value,
-                query.inputs,
-                query.memo,
-                query.remaining,
-            );
+            let contained = query.contained(value);
             if start == PayloadStart::Trimmed {
                 let edges = super::use_policy::trimmed_placement(
                     value,
@@ -8424,15 +8450,15 @@ fn untemplated_serializer_term_preservation(
         TextTerm::Json {
             value,
             pretty: false,
-            escape_html: _,
+            escape_html,
             literal: _,
         } if site.flow_node || (site.required == 0 && site.exact_column.is_none()) => {
-            super::text_actions::serialized_contained(
-                value,
-                query.inputs,
-                query.memo,
-                query.remaining,
-            )
+            // Escaped JSON encloses even a NEL inside a quoted string and escapes the
+            // marker Helm removes. A NEL may fold, so only the boundary follows from this.
+            if site.flow_node && *escape_html {
+                return Predicate::True;
+            }
+            query.contained(value)
         }
         TextTerm::Resolved { term, literal: _ } => {
             untemplated_serializer_term_preservation(term, site, query, depth + 1)

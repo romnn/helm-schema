@@ -280,6 +280,12 @@ pub(super) enum ValueOperation {
     },
     Format(TextFormat),
     Text(TextTransform),
+    /// Any contiguous part of the source, possibly empty.
+    Substring,
+    /// The arbitrary string bound while checking a recursive call.
+    StringParameter(super::SnapshotId),
+    /// A string map whose entries are pieces of the source.
+    SplitMap,
     SplitLiteral {
         separator: String,
     },
@@ -333,8 +339,9 @@ impl ValueOperation {
                 sealed: _,
             } => lost!(flat Decode),
             Self::Format(_) => lost!(flat Printf),
-            Self::Text(_) | Self::Trim => lost!(flat TextEdit),
-            Self::SplitLiteral { separator: _ } | Self::SplitSegment(_) => {
+            Self::StringParameter(_) => lost!(HelperRecursion, CallDepth),
+            Self::Text(_) | Self::Substring | Self::Trim => lost!(flat TextEdit),
+            Self::SplitMap | Self::SplitLiteral { separator: _ } | Self::SplitSegment(_) => {
                 lost!(flat Split)
             }
             Self::Join { separator: _ } => lost!(flat Join),
@@ -383,15 +390,15 @@ impl IntProgression<'_> {
 }
 
 impl Derivation {
-    /// The text of which this is one piece, where it is an entry of a text split at a literal.
-    pub(super) fn split_text(&self) -> Option<&FrozenValue> {
+    /// The text of which this value is one contiguous piece.
+    pub(super) fn substring_source(&self) -> Option<&FrozenValue> {
         match &self.operation {
-            ValueOperation::SplitSegment(_) => Some(&self.source),
+            ValueOperation::Substring | ValueOperation::SplitSegment(_) => Some(&self.source),
             ValueOperation::Item(_) => {
                 let list = self.source.value.operation_preimage()?;
                 matches!(
                     list.operation,
-                    ValueOperation::SplitLiteral { separator: _ }
+                    ValueOperation::SplitMap | ValueOperation::SplitLiteral { separator: _ }
                 )
                 .then_some(&list.source)
             }
@@ -2094,6 +2101,9 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                     input_path: _,
                     layers: _,
                 }
+                | ValueOperation::Substring
+                | ValueOperation::StringParameter(_)
+                | ValueOperation::SplitMap
                 | ValueOperation::Join { separator: _ }
                 | ValueOperation::DecodedMember(_)
                 | ValueOperation::Summarized(_)
@@ -3374,6 +3384,9 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                 | ValueOperation::Trim
                 | ValueOperation::Text(_)
                 | ValueOperation::IntProgression { nonempty: _ }
+                | ValueOperation::Substring
+                | ValueOperation::StringParameter(_)
+                | ValueOperation::SplitMap
                 | ValueOperation::SplitLiteral { separator: _ }
                 | ValueOperation::Join { separator: _ }
                 | ValueOperation::DecodedMember(_)
@@ -3941,6 +3954,9 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
             sealed: _,
         }
         | ValueOperation::IntProgression { nonempty: _ }
+        | ValueOperation::Substring
+        | ValueOperation::StringParameter(_)
+        | ValueOperation::SplitMap
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::Join { separator: _ }
         | ValueOperation::DecodedMember(_)
@@ -4238,6 +4254,9 @@ impl<'a> RelationshipQuery<'a, '_> {
             }
             | ValueOperation::Trim
             | ValueOperation::IntProgression { nonempty: _ }
+            | ValueOperation::Substring
+            | ValueOperation::StringParameter(_)
+            | ValueOperation::SplitMap
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::Join { separator: _ }
             | ValueOperation::DecodedMember(_)

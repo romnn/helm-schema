@@ -318,7 +318,7 @@ fn opaque(graph: &TextBuffer) -> bool {
         return false;
     };
     match node.content() {
-        super::TextPart::Unknown(_) | super::TextPart::Repeat(_) => true,
+        super::TextPart::Unknown(_) => true,
         super::TextPart::Frozen(value) => {
             value.identity().is_none()
                 && matches!(
@@ -342,6 +342,7 @@ fn opaque(graph: &TextBuffer) -> bool {
                 )
         }
         super::TextPart::Bytes(_)
+        | super::TextPart::Repeat(_)
         | super::TextPart::Select {
             decision: _,
             yes: _,
@@ -1538,6 +1539,9 @@ fn derivation_text(
             decoder: _,
             sealed: _,
         }
+        | ValueOperation::Substring
+        | ValueOperation::StringParameter(_)
+        | ValueOperation::SplitMap
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::DecodedMember(_)
         | ValueOperation::SplitSegment(_)

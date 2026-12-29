@@ -130,8 +130,9 @@ const LOSSY_TEMPLATE: &str = indoc! {"
     metadata:
       name: demo
     data:
-      snake: {{ .Values.name | snakecase }}
       exact: {{ .Values.kept | quote }}
+      snake: {{ .Values.name | snakecase }}
+      later: {{ .Values.later | quote }}
       {{- $config := merge (dict) .Values.config }}
       nested: {{ $config.child.leaf | quote }}
 "};
@@ -147,6 +148,16 @@ fn a_placed_uncatalogued_call_reports_its_operand_path() {
         sites_at(&report, "name")
     );
     sim_assert_eq!(have: sites_at(&report, "kept"), want: Vec::<String>::new());
+}
+
+#[test]
+fn an_unproved_token_names_the_later_input_that_lost_its_placement() {
+    let defines = DefineIndex::new();
+    let (_, report) =
+        collect(|| SymbolicIrContext::new(&defines).generate_contract_ir(LOSSY_TEMPLATE));
+    let lost = ["kept", "later"]
+        .map(|path| sites_at(&report, path).contains(&"UnpreservedPrefix".to_owned()));
+    sim_assert_eq!(have: lost, want: [false, true]);
 }
 
 #[test]
