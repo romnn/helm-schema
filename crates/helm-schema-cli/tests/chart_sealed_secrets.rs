@@ -45,15 +45,20 @@ fn sealed_secrets_ranged_namespaces_domain_holds() -> eyre::Result<()> {
             "range cannot iterate {value}"
         );
     }
-    assert!(
-        validator.is_valid(&chart_instances::with_override(
+    // `join` takes a text. The cluster role prints it as `resourceNames: ns-a` too: Helm 4.3.3
+    // renders that, and Kubernetes 1.29 wants a list there.
+    for (cluster_role, valid) in [(false, true), (true, false)] {
+        let instance = chart_instances::with_override(
             "sealed-secrets",
             serde_json::json!({
-                "rbac": { "namespacedRoles": false },
+                "rbac": { "namespacedRoles": false, "clusterRole": cluster_role },
                 "additionalNamespaces": "ns-a"
-            })
-        )?),
-        "outside the ranged branch only join consumes the value"
-    );
+            }),
+        )?;
+        assert!(
+            validator.is_valid(&instance) == valid,
+            "a text beside clusterRole: {cluster_role}"
+        );
+    }
     Ok(())
 }
