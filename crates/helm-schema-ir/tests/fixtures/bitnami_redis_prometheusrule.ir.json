@@ -40,6 +40,157 @@
       "condition": [
         [
           {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "17b286fe7bb3d1e5"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "17b286fe7bb3d1e5"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "17b286fe7bb3d1e5"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "17b286fe7bb3d1e5"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonLabels",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "commonLabels",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "commonLabels",
+            "schema_type": "string",
+            "type": "not_type_is"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "",
+      "validity": "17b286fe7bb3d1e5"
+    },
+    {
+      "condition": [
+        [
+          {
             "path": "commonAnnotations",
             "type": "truthy"
           },
@@ -57,7 +208,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -76,7 +227,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -95,7 +246,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -114,139 +265,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "4986a9548ae6d5c9"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "4986a9548ae6d5c9"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "4986a9548ae6d5c9"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "4986a9548ae6d5c9"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          },
-          {
-            "alternatives": [
-              [
-                {
-                  "path": "commonLabels",
-                  "type": "absent"
-                }
-              ],
-              [
-                {
-                  "path": "commonLabels",
-                  "pattern": "template_action_free",
-                  "type": "matches_value"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
-            "path": "commonLabels",
-            "schema_type": "string",
-            "type": "not_type_is"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -269,7 +288,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -292,7 +311,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -311,7 +330,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -353,7 +372,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -395,7 +414,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -455,7 +474,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -474,26 +493,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "",
-      "validity": "68c992d0337c1442"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -516,7 +516,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -539,7 +539,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -562,7 +562,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -634,7 +634,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -653,7 +653,7 @@
       "path": [],
       "resource": null,
       "source_expr": "",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -685,7 +685,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -708,7 +708,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -731,7 +731,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -759,7 +759,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -787,7 +787,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -806,7 +806,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -829,7 +829,34 @@
       "path": [],
       "resource": null,
       "source_expr": "commonAnnotations",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "YamlSerialized",
+      "path": [
+        "metadata",
+        "annotations"
+      ],
+      "plain_scalar_placement": "TextOrSerialized",
+      "resource": {
+        "api_version": "monitoring.coreos.com/v1",
+        "kind": "PrometheusRule"
+      },
+      "source_expr": "commonAnnotations",
+      "strip_marker": true,
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -848,7 +875,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -931,7 +958,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -996,7 +1023,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1020,7 +1047,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1062,7 +1089,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1127,7 +1154,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1210,7 +1237,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1234,7 +1261,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1276,7 +1303,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1295,7 +1322,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1337,7 +1364,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1379,7 +1406,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1439,7 +1466,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1458,7 +1485,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1477,7 +1504,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "4986a9548ae6d5c9"
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -1496,7 +1523,7 @@
       "path": [],
       "resource": null,
       "source_expr": "commonLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1542,7 +1569,7 @@
       "path": [],
       "resource": null,
       "source_expr": "fullnameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -1605,7 +1632,7 @@
       "path": [],
       "resource": null,
       "source_expr": "fullnameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -1624,7 +1651,7 @@
       "path": [],
       "resource": null,
       "source_expr": "fullnameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -1683,7 +1710,122 @@
       },
       "source_expr": "fullnameOverride",
       "stringified": true,
-      "validity": "68c992d0337c1442"
+      "validity": "9069b08aab66754b"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "fullnameOverride",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "^[\\x00-\\x7f]{0,63}$",
+            "templated": false,
+            "type": "matches_pattern"
+          },
+          {
+            "path": "fullnameOverride",
+            "pattern": "-$",
+            "type": "not_matches_pattern"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "metrics.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "metrics.prometheusRule.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "not_type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "fullnameOverride",
+                  "pattern": "^(?:(?:[\\x09\\x20-\\x21\\x23-\\x26\\x28-\\x3b\\x3d\\x3f-\\x5a\\x5c-\\x7a\\x7d-\\x7e])*)$",
+                  "templated": false,
+                  "type": "matches_pattern"
+                }
+              ],
+              [
+                {
+                  "path": "fullnameOverride",
+                  "pattern": "^(?:[\\x30-\\x39\\x41-\\x5a\\x61-\\x7a](?:[\\x20-\\x22\\x24-\\x39\\x3b\\x3d-\\x7e])*)$",
+                  "templated": false,
+                  "type": "matches_pattern"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "fullnameOverride",
+            "schema_type": "string",
+            "type": "type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "740f696e1233e5ae"
+          }
+        ]
+      ],
+      "kind": "Scalar",
+      "path": [
+        "spec",
+        "groups[*]",
+        "name"
+      ],
+      "plain_scalar_placement": "BlockValue",
+      "provenance": [
+        {
+          "helper_chain": [
+            "common.names.fullname"
+          ],
+          "span": {
+            "end": 871,
+            "start": 811
+          },
+          "template_path": "charts/common/templates/_names.tpl"
+        }
+      ],
+      "resource": {
+        "api_version": "monitoring.coreos.com/v1",
+        "kind": "PrometheusRule"
+      },
+      "source_expr": "fullnameOverride",
+      "stringified": true,
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -1715,7 +1857,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -1738,7 +1880,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1766,7 +1908,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1794,7 +1936,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1813,7 +1955,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -1836,7 +1978,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "f8f59030c61cc410"
+      "validity": "c82feb34956357ba"
     },
     {
       "condition": [
@@ -1859,7 +2001,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.additionalLabels",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2011,7 +2153,7 @@
       },
       "source_expr": "metrics.prometheusRule.namespace",
       "stringified": true,
-      "validity": "68c992d0337c1442"
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -2030,7 +2172,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.rules",
-      "validity": "68c992d0337c1442"
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -2049,7 +2191,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.rules",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2073,7 +2215,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.rules",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2097,7 +2239,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.rules",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2116,7 +2258,7 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.rules",
-      "validity": "68c992d0337c1442"
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -2135,7 +2277,91 @@
       "path": [],
       "resource": null,
       "source_expr": "metrics.prometheusRule.rules",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "commonAnnotations",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "metrics.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "metrics.prometheusRule.enabled",
+                  "type": "not"
+                }
+              ],
+              [
+                {
+                  "path": "commonAnnotations",
+                  "schema_type": "string",
+                  "type": "not_type_is"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "alternatives": [
+              [
+                {
+                  "path": "metrics.prometheusRule.rules",
+                  "type": "absent"
+                }
+              ],
+              [
+                {
+                  "path": "metrics.prometheusRule.rules",
+                  "pattern": "template_action_free",
+                  "type": "matches_value"
+                }
+              ]
+            ],
+            "type": "any_of"
+          },
+          {
+            "path": "metrics.prometheusRule.rules",
+            "schema_type": "string",
+            "type": "not_type_is"
+          },
+          {
+            "type": "validity",
+            "validity": "740f696e1233e5ae"
+          }
+        ]
+      ],
+      "kind": "YamlSerialized",
+      "path": [
+        "spec",
+        "groups[*]",
+        "rules"
+      ],
+      "resource": {
+        "api_version": "monitoring.coreos.com/v1",
+        "kind": "PrometheusRule"
+      },
+      "source_expr": "metrics.prometheusRule.rules",
+      "strip_marker": true,
+      "validity": "9069b08aab66754b"
     },
     {
       "condition": [
@@ -2184,7 +2410,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2221,7 +2447,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2240,7 +2466,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2318,6 +2544,25 @@
           {
             "path": "metrics.prometheusRule.enabled",
             "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedDependency",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "17b286fe7bb3d1e5"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
           },
           {
             "path": "nameOverride",
@@ -2333,7 +2578,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2356,7 +2601,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2375,26 +2620,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "4986a9548ae6d5c9"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedDependency",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2436,7 +2662,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2478,7 +2704,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2538,7 +2764,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2557,7 +2783,26 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
+    },
+    {
+      "condition": [
+        [
+          {
+            "path": "metrics.enabled",
+            "type": "truthy"
+          },
+          {
+            "path": "metrics.prometheusRule.enabled",
+            "type": "truthy"
+          }
+        ]
+      ],
+      "kind": "WidenedRegion",
+      "path": [],
+      "resource": null,
+      "source_expr": "nameOverride",
+      "validity": "17b286fe7bb3d1e5"
     },
     {
       "condition": [
@@ -2580,7 +2825,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "43230f0c6c912f73"
+      "validity": "8a55b42b71945e48"
     },
     {
       "condition": [
@@ -2599,26 +2844,7 @@
       "path": [],
       "resource": null,
       "source_expr": "nameOverride",
-      "validity": "4986a9548ae6d5c9"
-    },
-    {
-      "condition": [
-        [
-          {
-            "path": "metrics.enabled",
-            "type": "truthy"
-          },
-          {
-            "path": "metrics.prometheusRule.enabled",
-            "type": "truthy"
-          }
-        ]
-      ],
-      "kind": "WidenedRegion",
-      "path": [],
-      "resource": null,
-      "source_expr": "nameOverride",
-      "validity": "50ba43899feb673f"
+      "validity": "b884ad6e5367981d"
     },
     {
       "condition": [
@@ -2746,7 +2972,7 @@
       },
       "source_expr": "namespaceOverride",
       "stringified": true,
-      "validity": "68c992d0337c1442"
+      "validity": "9069b08aab66754b"
     }
   ],
   "version": 3

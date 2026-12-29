@@ -589,31 +589,17 @@
             "type": "truthy"
           },
           {
-            "alternatives": [
-              [
-                {
-                  "path": "ingress.tls.*.hosts",
-                  "schema_type": "array",
-                  "type": "type_is"
-                }
-              ],
-              [
-                {
-                  "path": "ingress.tls.*.hosts",
-                  "schema_type": "object",
-                  "type": "type_is"
-                }
-              ]
-            ],
-            "type": "any_of"
-          },
-          {
             "path": "ingress.tls",
             "type": "range"
           },
           {
             "path": "ingress.tls.*.hosts",
             "type": "range"
+          },
+          {
+            "path": "ingress.tls.*.hosts",
+            "schema_type": "integer",
+            "type": "not_type_is"
           }
         ]
       ],

@@ -17,409 +17,7 @@
     },
     {
       "if": {
-        "$ref": "#/definitions/helm-condition-0"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "hosts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "additionalProperties": {},
-                          "properties": {
-                            "host": {},
-                            "paths": {
-                              "anyOf": [
-                                {
-                                  "items": {},
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalProperties": {},
-                                  "type": "object"
-                                },
-                                {
-                                  "type": [
-                                    "boolean",
-                                    "integer",
-                                    "null",
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "additionalProperties": {},
-                          "properties": {
-                            "host": {},
-                            "paths": {
-                              "anyOf": [
-                                {
-                                  "items": {},
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalProperties": {},
-                                  "type": "object"
-                                },
-                                {
-                                  "type": [
-                                    "boolean",
-                                    "integer",
-                                    "null",
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "hosts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "properties": {
-                            "paths": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "properties": {
-                            "paths": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "ingress": {
-            "properties": {
-              "enabled": {
-                "$ref": "#/definitions/t"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "type": "object"
-          }
-        },
-        "required": [
-          "ingress"
-        ],
-        "type": "object"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "hosts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "additionalProperties": {},
-                          "properties": {
-                            "host": {},
-                            "paths": {
-                              "anyOf": [
-                                {
-                                  "items": {},
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalProperties": {},
-                                  "type": "object"
-                                },
-                                {
-                                  "type": [
-                                    "boolean",
-                                    "integer",
-                                    "null",
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "additionalProperties": {},
-                          "properties": {
-                            "host": {},
-                            "paths": {
-                              "anyOf": [
-                                {
-                                  "items": {},
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalProperties": {},
-                                  "type": "object"
-                                },
-                                {
-                                  "type": [
-                                    "boolean",
-                                    "integer",
-                                    "null",
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "service": {
-                "type": "object"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/helm-condition-3"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "additionalProperties": {},
-                          "properties": {
-                            "hosts": {
-                              "anyOf": [
-                                {
-                                  "items": {},
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalProperties": {},
-                                  "type": "object"
-                                },
-                                {
-                                  "type": [
-                                    "boolean",
-                                    "integer",
-                                    "null",
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              ]
-                            },
-                            "secretName": {}
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "additionalProperties": {},
-                          "properties": {
-                            "hosts": {
-                              "anyOf": [
-                                {
-                                  "items": {},
-                                  "type": "array"
-                                },
-                                {
-                                  "additionalProperties": {},
-                                  "type": "object"
-                                },
-                                {
-                                  "type": [
-                                    "boolean",
-                                    "integer",
-                                    "null",
-                                    "number",
-                                    "string"
-                                  ]
-                                }
-                              ]
-                            },
-                            "secretName": {}
-                          },
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "ingress": {
-                "additionalProperties": {},
-                "properties": {
-                  "tls": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "properties": {
-                            "hosts": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "additionalProperties": {
-                          "properties": {
-                            "hosts": {
-                              "type": [
-                                "array",
-                                "integer",
-                                "null",
-                                "object"
-                              ]
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "object"
-                      },
-                      {
-                        "maximum": 0,
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
+        "anyOf": [
           {
             "properties": {
               "ingress": {
@@ -440,23 +38,199 @@
             "type": "object"
           },
           {
+            "$ref": "#/definitions/helm-condition-0"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
             "properties": {
-              "ingress": {
+              "hosts": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": {},
+                      "properties": {
+                        "host": {},
+                        "paths": {
+                          "anyOf": [
+                            {
+                              "items": {},
+                              "type": "array"
+                            },
+                            {
+                              "additionalProperties": {},
+                              "type": "object"
+                            },
+                            {
+                              "type": [
+                                "boolean",
+                                "integer",
+                                "null",
+                                "number",
+                                "string"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "additionalProperties": {},
+                      "properties": {
+                        "host": {},
+                        "paths": {
+                          "anyOf": [
+                            {
+                              "items": {},
+                              "type": "array"
+                            },
+                            {
+                              "additionalProperties": {},
+                              "type": "object"
+                            },
+                            {
+                              "type": [
+                                "boolean",
+                                "integer",
+                                "null",
+                                "number",
+                                "string"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/helm-condition-0"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "properties": {
+              "hosts": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "properties": {
+                        "paths": {
+                          "type": [
+                            "array",
+                            "integer",
+                            "null",
+                            "object"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "properties": {
+                        "paths": {
+                          "type": [
+                            "array",
+                            "integer",
+                            "null",
+                            "object"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "allOf": [
+              {
                 "properties": {
-                  "tls": {
-                    "$ref": "#/definitions/t"
+                  "ingress": {
+                    "properties": {
+                      "enabled": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ],
+                    "type": "object"
                   }
                 },
                 "required": [
-                  "tls"
+                  "ingress"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "ingress": {
+                    "properties": {
+                      "tls": {
+                        "$ref": "#/definitions/t"
+                      }
+                    },
+                    "required": [
+                      "tls"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "ingress"
                 ],
                 "type": "object"
               }
-            },
-            "required": [
-              "ingress"
-            ],
-            "type": "object"
+            ]
+          },
+          {
+            "$ref": "#/definitions/helm-condition-3"
           }
         ]
       },
@@ -531,6 +305,68 @@
                     "type": "object"
                   },
                   {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/definitions/helm-condition-3"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "ingress": {
+            "additionalProperties": {},
+            "properties": {
+              "tls": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "properties": {
+                        "hosts": {
+                          "type": [
+                            "array",
+                            "integer",
+                            "null",
+                            "object"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "properties": {
+                        "hosts": {
+                          "type": [
+                            "array",
+                            "integer",
+                            "null",
+                            "object"
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "maximum": 0,
+                    "type": "integer"
+                  },
+                  {
                     "type": "null"
                   }
                 ]
@@ -549,6 +385,35 @@
         "properties": {
           "nameOverride": {
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ingress": {
+            "properties": {
+              "enabled": {
+                "$ref": "#/definitions/t"
+              }
+            },
+            "required": [
+              "enabled"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "ingress"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "service": {
+            "type": "object"
           }
         }
       }

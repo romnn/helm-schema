@@ -1884,6 +1884,21 @@
         }
       ]
     },
+    "values/ingress/anyOf/keywords/pattern+not/keywords/pattern": {
+      "anyOf": [
+        {
+          "pattern": "^[ \\t]*([^:\"' \\t]|:[^ \\t])([^:]|:[^ \\t])*[ \\t]#"
+        },
+        {
+          "pattern": "^[ \\t]*(\"([^\"\\\\]|\\\\([0abtnvfre \"'\\\\N_LP\\t]|x[0-9a-fA-F]{2}|u([0-9abcefA-CEF][0-9a-fA-F]|[dD][0-7])[0-9a-fA-F]{2}|U00(0[0-9a-fA-F]|10)[0-9a-fA-F]{4}))*\"|'([^']|'')*')[ \\t]*(#.*)?$"
+        },
+        {
+          "not": {
+            "pattern": "^[ \\t]*(\"([^\"\\\\]|\\\\.)*\"|'[^']*')|:[ \\t]|:$"
+          }
+        }
+      ]
+    },
     "values/ingress/anyOf/null,boolean,number+string": {
       "anyOf": [
         {
@@ -2031,7 +2046,7 @@
                 },
                 {
                   "not": {
-                    "pattern": "[\\r\\n]"
+                    "pattern": "[\\x00-\\x08\\x0a-\\x1f\\x7f]"
                   }
                 },
                 {
@@ -2047,16 +2062,7 @@
                   "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@2"
                 },
                 {
-                  "anyOf": [
-                    {
-                      "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
-                    },
-                    {
-                      "not": {
-                        "pattern": ":[ \\t]|:$"
-                      }
-                    }
-                  ]
+                  "$ref": "#/definitions/values~1ingress~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
                 }
               ],
               "type": "string"
@@ -2235,7 +2241,7 @@
                       },
                       {
                         "not": {
-                          "pattern": "[\\r\\n]"
+                          "pattern": "[\\x00-\\x08\\x0a-\\x1f\\x7f]"
                         }
                       },
                       {
@@ -2251,16 +2257,7 @@
                         "$ref": "#/definitions/values~1ingress~1not~1keywords~1pattern@2"
                       },
                       {
-                        "anyOf": [
-                          {
-                            "pattern": "^([^:]|:[^ \\t])*[ \\t]#"
-                          },
-                          {
-                            "not": {
-                              "pattern": ":[ \\t]|:$"
-                            }
-                          }
-                        ]
+                        "$ref": "#/definitions/values~1ingress~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
                       }
                     ],
                     "description": "ingressClassName is the name of an IngressClass cluster resource. Ingress controller implementations use this field to know whether they should be serving this Ingress resource, by a transitive connection (controller -> IngressClass -> Ingress resource). Although the `kubernetes.io/ingress.class` annotation (simple constant name) was never formally defined, it was widely supported by Ingress controllers to create a direct binding between Ingress controller and Ingress resources. Newly created Ingress resources should prefer using the field. However, even though the annotation is officially deprecated, for backwards compatibility reasons, ingress controllers should still honor that annotation if present.",
