@@ -815,6 +815,48 @@ fn a_dependency_global_condition_does_not_depend_on_where_its_negations_stand() 
     Ok(())
 }
 
+/// "The list is no list, or no member holds an action", with the negation in front of the whole
+/// condition, of its parts, and of the leaves.
+#[test]
+fn a_condition_on_every_member_does_not_depend_on_where_its_negations_stand() -> eyre::Result<()> {
+    let names = ValuesPath::parse("names");
+    let mut member = names.clone();
+    member.push_each_member();
+    let list = Predicate::from(Guard::TypeIs {
+        path: names,
+        schema_type: "array".to_owned(),
+    });
+    let absent = Predicate::from(Guard::Absent {
+        path: member.clone(),
+    });
+    let action_free = Predicate::from(Guard::MatchesValue {
+        path: member,
+        pattern: helm_schema_core::ValuePattern::TemplateActionFree.into(),
+    });
+    let forms = [
+        Predicate::all(vec![list.clone(), absent.negated(), action_free.negated()]).negated(),
+        Predicate::Or(vec![
+            list.negated(),
+            Predicate::all(vec![absent.negated(), action_free.negated()]).negated(),
+        ]),
+        Predicate::Or(vec![list.negated(), absent, action_free]),
+    ];
+    let verdicts = [
+        (serde_json::json!({"names": ["a", "b"]}), true),
+        (serde_json::json!({"names": []}), true),
+        (serde_json::json!({"names": 3}), true),
+        (serde_json::json!({"names": ["a", "{{ .x }}"]}), false),
+        (serde_json::json!({"names": [{"k": "{{ .x }}"}]}), false),
+    ];
+    for form in &forms {
+        let (bound, exact) =
+            super::validity_ok_condition(form).ok_or_eyre("a form that cannot be stated")?;
+        assert!(!exact, "{form:?}");
+        crate::tests::guard_oracle::assert_helm_verdicts(&bound.predicate(), &verdicts)?;
+    }
+    Ok(())
+}
+
 #[test]
 fn opaque_tpl_reach_preserves_secret_alternatives_across_dependency_globals() -> eyre::Result<()> {
     use helm_schema_core::{GuardValue, ValidityAtom};

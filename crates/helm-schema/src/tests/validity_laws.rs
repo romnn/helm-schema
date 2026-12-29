@@ -6367,3 +6367,167 @@ fn nested_tpl_default_program_quoted_accepts_enabled_defaults_and_rejects_non_st
         ],
     )
 }
+
+const WRITER: &str = "{{ $_ := set .Values `x` (dict `enabled` true) }}";
+
+/// A loop over an input of any type prints members and counts from one place. A program made of
+/// its text is harmless where no member holds an action (each verdict is Helm 4.3.3's).
+#[test]
+fn a_program_of_printed_members_keeps_later_checks() -> eyre::Result<()> {
+    let defaults = json!({"names": ["n"], "x": {"enabled": false}});
+    let separated = indoc::indoc! {r#"
+        {{- define "t" -}}{{ range .Values.names }}{{ . }},{{ end }}{{- end -}}
+        {{- $_ := tpl (include "t" .) . -}}
+        {{- $_ := .Values.x.enabled -}}
+    "#};
+    let split = json!(["{", "{ $_ := set .Values `x` (dict `enabled` true) }}"]);
+    assert_cases(
+        &defaults,
+        separated,
+        &[
+            ("defaults", json!({}), true),
+            ("wrong", json!({"x": false}), false),
+            ("writer", json!({"names": [WRITER], "x": false}), true),
+            ("split_opener", json!({"names": split, "x": false}), false),
+        ],
+    )?;
+    assert_cases(
+        &defaults,
+        &separated.replace("{{ . }},", "{{ . }}"),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong", json!({"x": false}), false),
+            ("joined_opener", json!({"names": split, "x": false}), true),
+        ],
+    )
+}
+
+const LABELS: &str = indoc::indoc! {r#"
+    {{- define "labels" -}}
+    {{- if and (hasKey . "customLabels") (hasKey . "context") -}}
+    {{ tpl .customLabels .context }}
+    {{- else -}}
+    app: {{ .Release.Name }}
+    {{- end -}}
+    {{- end -}}
+"#};
+const RUN_EXTRA: &str = "{{- range .Values.extra }}{{- $_ := tpl . $ -}}{{- end -}}\n";
+
+/// A default program that calls a helper only reads where the helper's writing branch needs keys
+/// that the chart's root does not have (each verdict is Helm 4.3.3's).
+#[test]
+fn a_default_program_that_writes_nothing_here_keeps_later_checks() -> eyre::Result<()> {
+    let defaults = json!({
+        "note": "",
+        "extra": [r#"{{ include "labels" . }}"#],
+        "x": {"enabled": false},
+    });
+    let own = r#"{{ include "labels" (dict "customLabels" .Values.note "context" .) }}"#;
+    assert_cases(
+        &defaults,
+        &[LABELS, RUN_EXTRA, READER].concat(),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong", json!({"x": false}), false),
+            ("writer", json!({"extra": [WRITER], "x": false}), true),
+            (
+                "helper_with_the_keys",
+                json!({"extra": [own], "note": WRITER, "x": false}),
+                true,
+            ),
+        ],
+    )?;
+    let keys = indoc::indoc! {r#"
+        {{- $_ := set . "customLabels" .Values.note -}}
+        {{- $_ := set . "context" . -}}
+    "#};
+    assert_cases(
+        &defaults,
+        &[LABELS, keys, RUN_EXTRA, READER].concat(),
+        &[
+            ("keys_on_the_root", json!({}), true),
+            (
+                "keys_on_the_root_writer",
+                json!({"note": WRITER, "x": false}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A default program may write under a flag, after an encoder changed one of its constants, or
+/// against another root than the one it has alone (each verdict is Helm 4.3.3's).
+#[test]
+fn a_default_program_that_may_write_stays_an_assumption() -> eyre::Result<()> {
+    let flagged = format!("{{{{ if .Values.flag }}}}{WRITER}{{{{ end }}}}");
+    assert_cases(
+        &json!({"flag": false, "extra": [flagged], "x": {"enabled": false}}),
+        &[RUN_EXTRA, READER].concat(),
+        &[
+            ("flag_off", json!({}), true),
+            ("flag_on", json!({"flag": true, "x": false}), true),
+        ],
+    )?;
+    let quoted = format!(r#"{{{{ if eq (len "it's") 5 }}}}{WRITER}{{{{ end }}}}"#);
+    assert_cases(
+        &json!({"extra": [quoted], "x": {"enabled": false}}),
+        &["{{- $_ := tpl (toYaml .Values.extra) . -}}\n", READER].concat(),
+        &[
+            ("respelled", json!({}), true),
+            ("respelled_writer", json!({"x": false}), true),
+        ],
+    )?;
+    let rebinding = r#"{{ $ = dict "customLabels" .Values.note "context" . }}"#;
+    assert_cases(
+        &json!({
+            "note": "",
+            "extra": [rebinding, r#"{{ include "labels" $ }}"#],
+            "x": {"enabled": false},
+        }),
+        &[
+            LABELS,
+            "{{- $_ := tpl (join \"\" .Values.extra) . -}}\n",
+            READER,
+        ]
+        .concat(),
+        &[
+            ("rebound", json!({}), true),
+            ("rebound_writer", json!({"note": WRITER, "x": false}), true),
+        ],
+    )
+}
+
+/// A password read back from the cluster is no program of the values file; one that the file
+/// spells in base64 may be (each verdict is Helm 4.3.3's, which finds no object offline).
+#[test]
+fn text_read_from_the_cluster_keeps_later_checks() -> eyre::Result<()> {
+    let password = indoc::indoc! {r#"
+        {{- $data := (lookup "v1" "Secret" .Release.Namespace "s").data -}}
+        {{- $password := .Values.password -}}
+        {{- if $data -}}{{- $password = index $data "password" | b64dec -}}{{- end -}}
+        {{- $_ := tpl ($password | toString) . -}}
+    "#};
+    assert_cases(
+        &json!({"password": "", "x": {"enabled": false}}),
+        &[password, READER].concat(),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong", json!({"x": false}), false),
+            ("writer", json!({"password": WRITER, "x": false}), true),
+        ],
+    )?;
+    // Base64 of `{{ $_ := set .Values "x" (dict "enabled" true) }}`.
+    let encoded = "e3sgJF8gOj0gc2V0IC5WYWx1ZXMgIngiIChkaWN0ICJlbmFibGVkIiB0cnVlKSB9fQ==";
+    assert_cases(
+        &json!({"encoded": "", "x": {"enabled": false}}),
+        &["{{- $_ := tpl (b64dec .Values.encoded) . -}}\n", READER].concat(),
+        &[
+            ("nothing_encoded", json!({}), true),
+            (
+                "encoded_writer",
+                json!({"encoded": encoded, "x": false}),
+                true,
+            ),
+        ],
+    )
+}

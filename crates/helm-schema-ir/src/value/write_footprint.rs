@@ -108,6 +108,55 @@ pub(super) fn local_targets(
     complete.then_some(targets)
 }
 
+/// Whether an encoder around `program` can only leave its string constants as they are or break
+/// the parse.
+pub(super) fn is_safe_to_respell(program: &crate::analysis_db::ParsedProgram) -> bool {
+    every_expression(program, |expression| match expression {
+        TemplateExpr::Literal(Literal::UnresolvedString(_)) | TemplateExpr::Unknown(_) => false,
+        TemplateExpr::Literal(literal) => literal.as_string().is_none_or(is_respelled_alike),
+        TemplateExpr::Field(_)
+        | TemplateExpr::Selector { .. }
+        | TemplateExpr::Variable(_)
+        | TemplateExpr::Call { .. }
+        | TemplateExpr::Pipeline(_)
+        | TemplateExpr::Parenthesized(_)
+        | TemplateExpr::VariableDefinition { .. }
+        | TemplateExpr::Assignment { .. } => true,
+    })
+}
+
+/// Whether every encoder writes `text` as itself.
+fn is_respelled_alike(text: &str) -> bool {
+    text.bytes()
+        .all(|byte| byte.is_ascii_graphic() && !b"'\"\\<>&".contains(&byte))
+}
+
+/// Whether `$` names for the text after `program` what it named before.
+pub(super) fn keeps_the_root(program: &crate::analysis_db::ParsedProgram) -> bool {
+    every_expression(
+        program,
+        |expression| !matches!(expression, TemplateExpr::Assignment { name, value: _ } if local_name(name) == "$"),
+    )
+}
+
+fn every_expression(
+    program: &crate::analysis_db::ParsedProgram,
+    holds: impl Fn(&TemplateExpr) -> bool,
+) -> bool {
+    program.syntax().is_some_and(|syntax| {
+        let mut all = true;
+        for action in syntax
+            .expressions
+            .starting_in(helm_schema_syntax::Span::new(0, program.source().len()))
+        {
+            for expression in action.expressions.iter() {
+                expression.walk(|expression| all &= holds(expression));
+            }
+        }
+        all
+    })
+}
+
 /// Proves that `program` (and every helper it can call in `namespace`) neither defines templates
 /// nor performs any heap-mutating operation.
 pub(super) fn program_is_read_only(
@@ -172,9 +221,7 @@ fn program_is_read_only_inner(
                                 return;
                             };
                             // An encoder can respell any other name into a different one.
-                            read_only &= name.bytes().all(|byte| {
-                                byte.is_ascii_graphic() && !b"'\"\\<>&".contains(&byte)
-                            });
+                            read_only &= is_respelled_alike(name);
                             callees.push(name.clone());
                         }
                         _ => {

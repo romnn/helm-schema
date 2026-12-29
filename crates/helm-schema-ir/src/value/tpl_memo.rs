@@ -68,6 +68,13 @@ pub(super) struct MemoTable {
     unmemoizable: AHashSet<ParsedProgramId>,
 }
 
+impl MemoTable {
+    /// Whether no run of `program` was cut short, random or writing.
+    pub(super) fn covers_every_run(&self, program: &ParsedProgram) -> bool {
+        !self.unmemoizable.contains(&program.id())
+    }
+}
+
 #[derive(Debug)]
 struct ScopeFrame {
     watched_object: Option<u64>,
@@ -222,7 +229,7 @@ impl Executor<'_> {
                             &entry.entry_heap,
                             &state.heap.version,
                             argument,
-                            entry.root_template_ignored.as_ref(),
+                            entry.root_template_ignored.as_slice(),
                         ))
                     .then(|| replay_summary(entry, &state))
                 })
@@ -656,6 +663,11 @@ fn root_template_watch(
     if !arena.instance_objects.borrow().contains_key(root_id) {
         return None;
     }
+    template_of(root_id, heap)
+}
+
+/// The chart root `root_id` with the map that names its running file.
+pub(super) fn template_of(root_id: &ObjectId, heap: &HeapVersion) -> Option<(ObjectId, ObjectId)> {
     let ObjectData::Map {
         fields,
         remainder: _,
@@ -690,7 +702,7 @@ fn is_unmodified_input_map(version: &ObjectVersion) -> bool {
         )
 }
 
-fn heap_is_readonly(entry: &HeapVersion, exit: &HeapVersion) -> bool {
+pub(super) fn heap_is_readonly(entry: &HeapVersion, exit: &HeapVersion) -> bool {
     if std::ptr::eq(entry, exit) {
         return true;
     }
@@ -718,11 +730,13 @@ fn heap_is_readonly(entry: &HeapVersion, exit: &HeapVersion) -> bool {
     true
 }
 
-fn heap_compatible(
+/// Whether a program run on `entry` does the same on `caller`, where it reads none of the names
+/// `templates_ignored` gives the running file.
+pub(super) fn heap_compatible(
     entry: &Rc<HeapVersion>,
     caller: &Rc<HeapVersion>,
     argument: &Value,
-    root_template_ignored: Option<&(ObjectId, ObjectId)>,
+    templates_ignored: &[(ObjectId, ObjectId)],
 ) -> bool {
     if Rc::ptr_eq(entry, caller) {
         return true;
@@ -737,7 +751,7 @@ fn heap_compatible(
             if Rc::ptr_eq(before, after) {
                 continue;
             }
-            if root_template_ignored.is_some_and(|(root_id, _)| root_id == id)
+            if templates_ignored.iter().any(|(root_id, _)| root_id == id)
                 && maps_equal_except_template(entry, caller, before, after)
             {
                 continue;
@@ -752,7 +766,10 @@ fn heap_compatible(
                 if entry.input_paths.get(id).is_some() && !is_unmodified_input_map(&before) {
                     return false;
                 }
-                if root_template_ignored.is_some_and(|(_, template_id)| template_id == id) {
+                if templates_ignored
+                    .iter()
+                    .any(|(_, template_id)| template_id == id)
+                {
                     continue;
                 }
                 if value_directly_references(argument, id) {

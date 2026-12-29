@@ -187,6 +187,26 @@ fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> 
         }
         PredicateKind::Or(items) => under_approx_wildcard_ok_or(items),
         PredicateKind::Not(inner) => {
+            // Negations move to the leaves first: a condition on a member may be written with
+            // them in front of the whole formula or in front of its parts.
+            let negated =
+                |items: &[Predicate]| items.iter().map(Predicate::negated).collect::<Vec<_>>();
+            match inner.kind() {
+                PredicateKind::And(items) => return under_approx_wildcard_ok_or(&negated(items)),
+                PredicateKind::Or(items) => {
+                    return under_approx_wildcard_ok(&Predicate::all(negated(items)));
+                }
+                PredicateKind::Not(inner) => return under_approx_wildcard_ok(inner),
+                PredicateKind::True
+                | PredicateKind::False
+                | PredicateKind::Guard(_)
+                | PredicateKind::Approximate {
+                    marker: _,
+                    paths: _,
+                    role: _,
+                    sound_subset: _,
+                } => {}
+            }
             if let PredicateKind::Guard(Guard::MatchesPattern {
                 path,
                 pattern,

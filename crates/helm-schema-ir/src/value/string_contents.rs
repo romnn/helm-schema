@@ -18,6 +18,8 @@ pub(super) struct StringContents {
     pub(super) yaml_escape_free: Option<Predicate>,
     /// `toYaml` writes every string as itself, inside the block its call site opens.
     pub(super) contained: Option<ContainedStrings>,
+    /// Whether the strings are data of the cluster, and with them what base64 decodes them to.
+    pub(super) from_cluster: bool,
     /// The last write of unknown extent that had run: a later one may have changed any map. A
     /// write that names what it reaches gives those maps new versions instead.
     pub(super) unbounded_writes: u64,
@@ -86,6 +88,7 @@ impl StringContents {
             read_only,
             yaml_escape_free,
             contained,
+            from_cluster,
             unbounded_writes,
             read_at,
         } = other;
@@ -124,6 +127,7 @@ impl StringContents {
                         keys: left.keys && right.keys,
                     })
                 }),
+            from_cluster: self.from_cluster && *from_cluster,
             unbounded_writes: *unbounded_writes,
             // A map changed since the earlier of the two is read again; so is one the branches
             // of a join left different, which the join gives a new version.
@@ -149,6 +153,7 @@ impl StringContents {
                 contained: pass
                     .contained
                     .filter(|known| self.contained.as_ref() == Some(known)),
+                from_cluster: pass.from_cluster && self.from_cluster,
                 ..pass
             })
     }
@@ -218,6 +223,7 @@ impl StringContents {
                     })
                 })
                 .cloned(),
+            from_cluster: self.from_cluster && found.from_cluster,
             unbounded_writes: self.unbounded_writes,
             read_at: self.read_at,
         })
@@ -228,6 +234,7 @@ impl StringContents {
         self.read_only.is_some() == other.read_only.is_some()
             && self.yaml_escape_free.is_some() == other.yaml_escape_free.is_some()
             && self.contained.is_some() == other.contained.is_some()
+            && self.from_cluster == other.from_cluster
     }
 
     /// `value` as a summary whose strings these facts describe.

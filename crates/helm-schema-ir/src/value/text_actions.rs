@@ -17,6 +17,8 @@ use super::{Coverage, Datum, FrozenValue, Leaf, State, TextBuffer, TextPart, Val
 
 const MAX_QUERY_DEPTH: usize = 96;
 const MAX_MEMO_DEPTH: usize = 64;
+/// How large a condition may become before it leaves out which side of a decision is printed.
+const MAX_DECISION_WORK: usize = 64;
 
 #[derive(Clone)]
 struct TextShape {
@@ -173,6 +175,7 @@ pub(super) fn string_contents(
                 },
             )
         },
+        from_cluster: false,
         unbounded_writes: value.heap.unbounded_writes,
         read_at: value.heap.id,
     })
@@ -252,6 +255,7 @@ pub(super) fn read_only_program(
     remaining: &mut usize,
 ) -> Predicate {
     let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false).admitting(read_only);
+    query.harmless_only = true;
     let initial = query.remaining;
     let condition = query.string(program, 0).opener;
     *remaining = remaining.saturating_sub(initial - query.remaining);
@@ -523,6 +527,8 @@ struct Query<'a> {
     admitted: Option<Rc<ReadOnlyDefaults>>,
     /// The same query, admitting no default.
     strict: Option<Box<Query<'a>>>,
+    /// Whether only the conditions under which a text holds no action are asked for.
+    harmless_only: bool,
     /// Whether an answer rests on a summary that does not cover its keys; `None` where no answer
     /// may.
     uncovered_keys: Option<bool>,
@@ -578,6 +584,7 @@ impl<'a> Query<'a> {
             memo,
             admitted: None,
             strict: None,
+            harmless_only: false,
             uncovered_keys: None,
             remaining,
             prefix_only,
@@ -616,6 +623,7 @@ impl<'a> Query<'a> {
             .take()
             .unwrap_or_else(|| Box::new(Self::new(self.inputs, self.memo, 0, self.prefix_only)));
         strict.remaining = self.remaining;
+        strict.harmless_only = self.harmless_only;
         std::mem::swap(&mut strict.walks, &mut self.walks);
         let answer = question(&mut strict);
         std::mem::swap(&mut strict.walks, &mut self.walks);
@@ -754,7 +762,9 @@ impl<'a> Query<'a> {
         if yes == no {
             return yes;
         }
-        if yes.when_true() == Predicate::False && no.when_true() == Predicate::False {
+        if self.harmless_only
+            || yes.when_true() == Predicate::False && no.when_true() == Predicate::False
+        {
             let y_false = yes.when_false_with_memo(self.memo);
             let n_false = no.when_false_with_memo(self.memo);
             if y_false == Predicate::False && n_false == Predicate::False {
@@ -762,10 +772,20 @@ impl<'a> Query<'a> {
             }
             let s_true = selected.when_true();
             let s_false = selected.when_false_with_memo(self.memo);
-            let when_false = Predicate::all(vec![
+            let both_false = Predicate::all(vec![y_false.clone(), n_false.clone()]);
+            let mut when_false = Predicate::all(vec![
                 Predicate::Or(vec![s_false, y_false]),
                 Predicate::Or(vec![s_true, n_false]),
             ]);
+            // Both sides without an action is less than the taken one without, but it needs no
+            // word about the decision, which nested decisions multiply until none can be stated.
+            if self.harmless_only
+                && both_false != Predicate::False
+                && (when_false.contains_approximation()
+                    || when_false.node_work(MAX_DECISION_WORK).is_none())
+            {
+                when_false = both_false;
+            }
             return TruthCondition::from_subsets_with_memo(
                 Predicate::False,
                 when_false,
@@ -2104,6 +2124,7 @@ impl<'a> Query<'a> {
             read_only,
             yaml_escape_free,
             contained,
+            from_cluster: _,
             unbounded_writes,
             read_at,
         } = strings;

@@ -249,6 +249,8 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "repeat" => Ok(transfer_repeat(input, state)),
         "semver" => transfer_semver(&input, state),
         "urlParse" => Ok(transfer_url_parse(&input, state)),
+        "lookup" => Ok(transfer_lookup(input, state)),
+        "b64dec" => Ok(transfer_base64_decode(input, state)),
         "randAlpha" | "randAlphaNum" | "randNumeric" | "randBytes" => {
             Ok(transfer_random_string(input, state))
         }
@@ -297,6 +299,54 @@ fn transfer_random_string(input: TransferInput<'_>, state: &mut State) -> Value 
         input.influences,
         crate::losses::uncatalogued_call(input.function),
     )
+}
+
+/// An object of the cluster, or nothing. No chart and no values put a template action into it, and
+/// Helm renders offline as if there were none.
+fn transfer_lookup(input: TransferInput<'_>, state: &State) -> Value {
+    let strings = super::string_contents::StringContents {
+        action_free: super::Predicate::True,
+        read_only: None,
+        yaml_escape_free: None,
+        contained: None,
+        from_cluster: true,
+        unbounded_writes: state.heap.version.unbounded_writes,
+        read_at: state.heap.version.id,
+    };
+    known_by_its_strings(
+        &Rc::new(strings),
+        input.influences,
+        crate::losses::uncatalogued_call(input.function),
+        state,
+    )
+}
+
+/// Decoded values may hold any action; a Secret's data is the cluster's before and after.
+fn transfer_base64_decode(input: TransferInput<'_>, state: &mut State) -> Value {
+    let Some(strings) = cluster_strings(&input.first) else {
+        return transfer_fallback(input, state);
+    };
+    known_by_its_strings(
+        &strings,
+        input.influences,
+        crate::losses::uncatalogued_call(input.function),
+        state,
+    )
+}
+
+/// What holds of the cluster's strings when `value` is one of them.
+fn cluster_strings(value: &Value) -> Option<Rc<super::string_contents::StringContents>> {
+    let mut derivation = value.operation_preimage()?;
+    while matches!(
+        derivation.operation,
+        ValueOperation::Member(_) | ValueOperation::Item(_)
+    ) {
+        derivation = derivation.source.value.operation_preimage()?;
+    }
+    let ValueOperation::Summarized(strings) = &derivation.operation else {
+        return None;
+    };
+    strings.from_cluster.then(|| Rc::clone(strings))
 }
 
 /// A call without an executed transfer: its catalog heap effect, and a result influenced by its

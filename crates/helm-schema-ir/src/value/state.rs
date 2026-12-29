@@ -430,14 +430,20 @@ impl State {
     }
 
     /// The condition under which `program` only reads, or `None` when it always does here.
+    /// `reading` holds the chart defaults whose own run by this call wrote nothing.
     fn opaque_tpl_read_only(
         &self,
         program: &super::FrozenValue,
+        reading: &std::collections::BTreeSet<String>,
     ) -> Option<helm_schema_core::Predicate> {
         let mut remaining = 16_384;
         let read_only = super::text_actions::read_only_program(
             program,
-            self.read_only_defaults(),
+            self.heap
+                .arena
+                .default_programs
+                .get()
+                .and_then(|defaults| defaults.read_only_with(&self.namespace, reading)),
             &self.heap.arena.input_objects.borrow(),
             &self.heap.arena.predicate_memo,
             &mut remaining,
@@ -509,9 +515,10 @@ impl State {
         &mut self,
         program: &super::FrozenValue,
         argument: &Value,
+        reading: &std::collections::BTreeSet<String>,
         db: &crate::analysis_db::IrAnalysisDb,
     ) -> OpaqueTplWrite {
-        let Some(action_free) = self.opaque_tpl_read_only(program) else {
+        let Some(action_free) = self.opaque_tpl_read_only(program, reading) else {
             return OpaqueTplWrite::Retained;
         };
         let ok = (action_free != helm_schema_core::Predicate::False
