@@ -7,7 +7,7 @@ use ahash::AHashMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::guard_algebra::minimize_disjunction_by;
-use crate::{ConditionalGuard, Conjunction, Guard, Predicate, PredicateKind};
+use crate::{ApproximationRole, ConditionalGuard, Conjunction, Guard, Predicate, PredicateKind};
 
 #[derive(Default)]
 struct DnfHasher(u64);
@@ -533,50 +533,42 @@ fn minimize_predicate_disjunction(keys: Vec<Vec<Predicate>>) -> Vec<Vec<Predicat
     // (`(A ∧ X) ∨ (¬A ∧ Y) ≡ (A ∧ X) ∨ (¬A ∧ Y) ∨ (X ∧ Y)`):
     // logically equivalent, and recovers exact guards that hold regardless of an inexact branch.
     for _ in 0..MAX_ROUNDS {
-        let mut positives: BTreeSet<&Predicate> = BTreeSet::new();
-        let mut complementary: Vec<Predicate> = Vec::new();
-        for lit in minimized.iter().flatten() {
-            if matches!(
-                lit.kind(),
-                PredicateKind::Approximate {
-                    marker: _,
-                    paths: _,
-                    role: crate::ApproximationRole::OutputBranch,
-                    sound_subset: None,
+        let literals: BTreeSet<&Predicate> = minimized
+            .iter()
+            .flatten()
+            .filter(|literal| literal.contains_approximation())
+            .collect();
+        let mut opposites = Vec::new();
+        for choice in literals
+            .iter()
+            .copied()
+            .filter(|literal| is_output_choice(literal))
+        {
+            for opposite in literals.iter().copied() {
+                if predicates_are_complementary(choice, opposite) {
+                    opposites.push((choice.clone(), opposite.clone()));
                 }
-            ) {
-                positives.insert(lit);
             }
         }
-        for lit in minimized.iter().flatten() {
-            if let PredicateKind::Not(inner) = lit.kind()
-                && positives.contains(inner)
-            {
-                complementary.push(inner.clone());
-            }
-        }
-        complementary.sort();
-        complementary.dedup();
-        if complementary.is_empty() {
+        if opposites.is_empty() {
             break;
         }
         let mut added = Vec::new();
-        'outer: for approx in &complementary {
-            let negated = approx.negated();
+        'outer: for (choice, opposite) in &opposites {
             let pos_rows: Vec<&Vec<Predicate>> = minimized
                 .iter()
-                .filter(|row| row.binary_search(approx).is_ok())
+                .filter(|row| row.binary_search(choice).is_ok())
                 .collect();
             let neg_rows: Vec<&Vec<Predicate>> = minimized
                 .iter()
-                .filter(|row| row.binary_search(&negated).is_ok())
+                .filter(|row| row.binary_search(opposite).is_ok())
                 .collect();
             for pos in &pos_rows {
                 for neg in &neg_rows {
                     let combined = pos
                         .iter()
-                        .filter(|lit| *lit != approx)
-                        .chain(neg.iter().filter(|lit| *lit != &negated))
+                        .filter(|lit| *lit != choice)
+                        .chain(neg.iter().filter(|lit| *lit != opposite))
                         .cloned();
                     let Some(resolved) = normalize_conjunction(combined) else {
                         continue;
@@ -861,7 +853,43 @@ fn predicates_are_contradictory(left: &Predicate, right: &Predicate) -> bool {
     }
 }
 
+/// Whether `predicate` is the positive side of an executed output decision, which holds or not
+/// wherever the decision runs.
+fn is_output_choice(predicate: &Predicate) -> bool {
+    matches!(
+        predicate.kind(),
+        PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: ApproximationRole::OutputBranch,
+            sound_subset: None,
+        } | PredicateKind::Approximate {
+            marker: _,
+            paths: _,
+            role: ApproximationRole::OutputSide { taken: true },
+            sound_subset: _,
+        }
+    )
+}
+
 fn predicates_are_complementary(left: &Predicate, right: &Predicate) -> bool {
+    if let (
+        PredicateKind::Approximate {
+            marker: left_marker,
+            paths: _,
+            role: ApproximationRole::OutputSide { taken: left_taken },
+            sound_subset: _,
+        },
+        PredicateKind::Approximate {
+            marker: right_marker,
+            paths: _,
+            role: ApproximationRole::OutputSide { taken: right_taken },
+            sound_subset: _,
+        },
+    ) = (left.kind(), right.kind())
+    {
+        return left_marker == right_marker && left_taken != right_taken;
+    }
     if let PredicateKind::Not(negated) = right.kind() {
         return left == negated;
     }

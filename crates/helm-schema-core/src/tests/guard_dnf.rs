@@ -1233,3 +1233,37 @@ fn complementary_approximate_consensus_recovers_exact_guards() {
         .collect();
     sim_assert_eq!(have: exact_subset, want: Vec::<&BTreeSet<Predicate>>::new());
 }
+
+/// The two sides of one executed decision are opposites, so what both of them print holds
+/// without the choice, and each side keeps the inputs that are known to select it.
+#[test]
+fn opposite_sides_with_known_inputs_merge() {
+    let side = |marker: &str, taken, known: &str| {
+        Predicate::Approximate(
+            marker.to_owned(),
+            BTreeSet::new(),
+            crate::ApproximationRole::OutputSide { taken },
+            Some(Box::new(truthy(known))),
+        )
+    };
+    let more = side("executed output 1", true, "s");
+    let last = side("executed output 1", false, "t");
+    let merged = GuardDnf::from_disjunction([
+        vec![more.clone(), truthy("p")],
+        vec![last.clone(), truthy("q")],
+    ]);
+    let row = |literals: Vec<Predicate>| literals.into_iter().collect::<BTreeSet<_>>();
+    sim_assert_eq!(
+        have: merged.disjuncts(),
+        want: &BTreeSet::from([
+            row(vec![more.clone(), truthy("p")]),
+            row(vec![last, truthy("q")]),
+            row(vec![truthy("p"), truthy("q")]),
+        ])
+    );
+
+    // Sides of different decisions say nothing about each other.
+    let other = side("executed output 2", false, "t");
+    let apart = GuardDnf::from_disjunction([vec![more, truthy("p")], vec![other, truthy("q")]]);
+    sim_assert_eq!(have: apart.disjuncts().len(), want: 2);
+}

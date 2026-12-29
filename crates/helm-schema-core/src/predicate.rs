@@ -21,6 +21,13 @@ pub enum ApproximationRole {
     OutputSelection,
     /// One outcome of an executed output decision whose input relation is unknown.
     OutputBranch,
+    /// One side of an executed output decision, with a subset of the inputs that select it.
+    ///
+    /// The same marker with the other side is its opposite.
+    OutputSide {
+        /// Whether the decision holds on this side.
+        taken: bool,
+    },
 }
 
 /// Borrowed shape of a typed Boolean formula.

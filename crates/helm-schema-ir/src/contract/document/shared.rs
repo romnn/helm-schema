@@ -60,6 +60,7 @@ enum Role {
     Control,
     OutputSelection,
     OutputBranch,
+    OutputSide { taken: bool },
 }
 
 impl From<ApproximationRole> for Role {
@@ -68,6 +69,7 @@ impl From<ApproximationRole> for Role {
             ApproximationRole::Control => Self::Control,
             ApproximationRole::OutputSelection => Self::OutputSelection,
             ApproximationRole::OutputBranch => Self::OutputBranch,
+            ApproximationRole::OutputSide { taken } => Self::OutputSide { taken },
         }
     }
 }
@@ -78,6 +80,7 @@ impl From<Role> for ApproximationRole {
             Role::Control => Self::Control,
             Role::OutputSelection => Self::OutputSelection,
             Role::OutputBranch => Self::OutputBranch,
+            Role::OutputSide { taken } => Self::OutputSide { taken },
         }
     }
 }

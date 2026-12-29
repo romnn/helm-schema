@@ -475,11 +475,21 @@ impl LayoutBuilder<'_> {
             );
             if taken { choice } else { choice.negated() }
         } else {
-            let approx = Predicate::approximate_with_sound_predicate(
-                format!("executed output {:016x}:{id} {taken}", self.decision_scope),
-                BTreeSet::new(),
-                guard.clone(),
-            );
+            let approx = if capability.is_some() {
+                Predicate::approximate_with_sound_predicate(
+                    format!("executed output {:016x}:{id} {taken}", self.decision_scope),
+                    BTreeSet::new(),
+                    guard.clone(),
+                )
+            } else {
+                Predicate::Approximate(
+                    format!("executed output {:016x}:{id}", self.decision_scope),
+                    BTreeSet::new(),
+                    helm_schema_core::ApproximationRole::OutputSide { taken },
+                    (*guard != Predicate::False && !guard.contains_approximation())
+                        .then(|| Box::new(guard.clone())),
+                )
+            };
             let possible = possible_layout_guard(decision, taken);
             if possible == Predicate::True {
                 approx

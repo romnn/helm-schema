@@ -6712,6 +6712,93 @@ fn plain_member_after_a_part_that_needs_text_to_print() -> eyre::Result<()> {
     Ok(())
 }
 
+/// A document printed once per round keeps its field checks, also when Helm can stop in a round or
+/// a round can be the last.
+/// Without a round there is nothing to check.
+#[test]
+fn a_document_printed_per_round_keeps_its_field_checks() -> eyre::Result<()> {
+    let defaults = json!({"copies": 1, "mode": "ok", "stop": false, "tolerations": []});
+    let wrong = json!({"key": "a"});
+    let right = json!([{"key": "a", "operator": "Exists"}]);
+    for (label, before, behind) in [
+        ("plain", "", ""),
+        (
+            "fails",
+            r#"{{- if eq $.Values.mode "bad" }}{{ fail "mode" }}{{ end }}"#,
+            "",
+        ),
+        ("stops", "", "{{- if $.Values.stop }}{{ break }}{{ end }}"),
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- $seen := "" }}}}
+            {{{{- range $index := until (int .Values.copies) }}}}
+            {before}
+            ---
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: demo-{{{{ $index }}}}
+              annotations: {{seen: {{{{ $seen | quote }}}}}}
+            spec:
+              containers: [{{name: app, image: nginx}}]
+              tolerations: {{{{- toYaml $.Values.tolerations | nindent 4 }}}}
+            {{{{- $seen = printf "demo-%d" $index }}}}
+            {behind}
+            {{{{- end }}}}
+        "#};
+        let cases = [
+            ("defaults", json!({}), true),
+            ("one", json!({"tolerations": right}), true),
+            ("one, wrong", json!({"tolerations": wrong}), false),
+            ("two", json!({"copies": 2, "tolerations": right}), true),
+            (
+                "two, wrong",
+                json!({"copies": 2, "tolerations": wrong}),
+                false,
+            ),
+            (
+                "last round, wrong",
+                json!({"copies": 3, "stop": true, "tolerations": wrong}),
+                false,
+            ),
+            (
+                "none, wrong",
+                json!({"copies": 0, "tolerations": wrong}),
+                true,
+            ),
+        ];
+        check_chart(label, &[("pods.yaml", &template)], &defaults, &cases)?;
+    }
+
+    // Only the second round prints the field, so one copy accepts whatever it holds.
+    let second = indoc! {r#"
+        {{- $seen := "" }}
+        {{- range $index := until (int .Values.copies) }}
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo-{{ $index }}
+        spec:
+          containers: [{name: app, image: nginx}]
+          {{- if $seen }}
+          tolerations: {{- toYaml $.Values.tolerations | nindent 4 }}
+          {{- end }}
+        {{- $seen = printf "demo-%d" $index }}
+        {{- end }}
+    "#};
+    let cases = [
+        ("defaults", json!({}), true),
+        ("one copy", json!({"tolerations": wrong}), true),
+        (
+            "two copies",
+            json!({"copies": 2, "tolerations": right}),
+            true,
+        ),
+    ];
+    check_chart("second round", &[("pods.yaml", second)], &defaults, &cases)
+}
+
 #[test]
 fn an_opener_assembled_across_a_choice_can_still_write() -> eyre::Result<()> {
     let template = indoc! {r#"

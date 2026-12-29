@@ -292,7 +292,7 @@ pub(super) fn record_contract_use(
             .into_iter()
             .map(|predicate| match predicate.kind() {
                 helm_schema_core::PredicateKind::Approximate {
-                    role: ApproximationRole::Control,
+                    role: ApproximationRole::Control | ApproximationRole::OutputSide { taken: _ },
                     sound_subset: Some(sound_subset),
                     ..
                 } if at_most_one_member_predicate(sound_subset)
