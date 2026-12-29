@@ -136,7 +136,7 @@ fn single_trailing_each_member_prefix(path: &ValuesPath) -> Option<ValuesPath> {
 }
 
 fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> {
-    use helm_schema_core::PredicateKind;
+    use helm_schema_core::{PredicateKind, ValuePattern};
 
     if !crate::value::validity::predicate_about_one_round(predicate) {
         return Some((predicate.clone(), true));
@@ -147,19 +147,19 @@ fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> 
             if schema_type == "string"
                 && let Some(prefix) = single_trailing_each_member_prefix(path) =>
         {
-            let string_pattern = helm_schema_core::ValuePattern::String {
+            let string_pattern = ValuePattern::String {
                 pattern: String::new(),
             };
             Some((
                 Predicate::from(Guard::MatchesValue {
                     path: prefix,
-                    pattern: helm_schema_core::ValuePattern::AnyOf(vec![
-                        helm_schema_core::ValuePattern::Array {
+                    pattern: ValuePattern::AnyOf(vec![
+                        ValuePattern::Array {
                             prefix: Vec::new(),
                             items: Some(Box::new(string_pattern.clone())),
                         },
-                        helm_schema_core::ValuePattern::Object {
-                            keys: Box::new(helm_schema_core::ValuePattern::Any),
+                        ValuePattern::Object {
+                            keys: Box::new(ValuePattern::Any),
                             values: Box::new(string_pattern),
                         },
                     ])
@@ -215,11 +215,9 @@ fn under_approx_wildcard_ok(predicate: &Predicate) -> Option<(Predicate, bool)> 
                 && let Some(prefix) = literal_prefix_before_each_member(path)
             {
                 let value_pattern = match pattern.as_str() {
-                    r"\{\{" => Some(helm_schema_core::ValuePattern::TemplateActionFree),
-                    "<no value>" => Some(helm_schema_core::ValuePattern::Contained),
-                    r"\\|!" | r"\{\{|\\u007[bB]" => {
-                        Some(helm_schema_core::ValuePattern::YamlFlowStable)
-                    }
+                    r"\{\{" => Some(ValuePattern::TemplateActionFree),
+                    "<no value>" => Some(ValuePattern::Contained),
+                    r"\\|!" | r"\{\{|\\u007[bB]" => Some(ValuePattern::YamlFlowStable),
                     _ => None,
                 };
                 if let Some(value_pattern) = value_pattern {

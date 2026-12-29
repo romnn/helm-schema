@@ -193,6 +193,9 @@ struct ExpandedSelect {
     extra_indent: usize,
 }
 
+/// The slots whose payload is judged only where the condition holds.
+type SlotGuards = Vec<(Span, Predicate, Option<SlotGuard>)>;
+
 struct CertifiedLayout {
     context: LayoutContext,
     documents: ManifestChunks,
@@ -200,7 +203,7 @@ struct CertifiedLayout {
     all_unknown: Predicate,
     /// The documents known only under a condition of their own.
     known: Vec<(Span, Predicate)>,
-    slot_guards: Vec<(Span, Predicate, Option<SlotGuard>)>,
+    slot_guards: SlotGuards,
 }
 
 enum StructuralOutcome {
@@ -779,11 +782,7 @@ impl LayoutBuilder<'_> {
         owned_docs: &[DocumentLayout],
         mut whole_unknown_parts: Vec<Predicate>,
         mut all_unknown_parts: Vec<Predicate>,
-    ) -> (
-        Predicate,
-        Predicate,
-        Vec<(Span, Predicate, Option<SlotGuard>)>,
-    ) {
+    ) -> (Predicate, Predicate, SlotGuards) {
         let mut slot_guards = Vec::new();
         let total_len = sup.context.skeleton.text.len();
         for slot in &sup.payload_slots {
@@ -984,16 +983,7 @@ impl LayoutBuilder<'_> {
                 group_ok,
                 header_conflict,
                 span = ?span,
-                token = ?owned_docs
-                    .iter()
-                    .find(|doc| doc.scope.start <= span.start && span.end <= doc.scope.end)
-                    .and_then(|doc| {
-                        let local = Span::new(
-                            span.start.checked_sub(doc.offset)?,
-                            span.end.checked_sub(doc.offset)?,
-                        );
-                        enclosing_token(&doc.ownership, local).map(|node| (node.kind, node.key))
-                    }),
+                token = ?token_around(owned_docs, span),
                 snippet = ?text.get(span.start..span.end.min(span.start + 160)),
                 "non-neutral local region"
             );
@@ -1005,6 +995,18 @@ impl LayoutBuilder<'_> {
         }
         first_widen
     }
+}
+
+/// The token around `span` in the document that holds it, for the trace.
+fn token_around(docs: &[DocumentLayout], span: Span) -> Option<impl std::fmt::Debug> {
+    let doc = docs
+        .iter()
+        .find(|doc| doc.scope.start <= span.start && span.end <= doc.scope.end)?;
+    let local = Span::new(
+        span.start.checked_sub(doc.offset)?,
+        span.end.checked_sub(doc.offset)?,
+    );
+    enclosing_token(&doc.ownership, local).map(|node| (node.kind, node.key))
 }
 
 /// The optional regions, each with whether it is block text. The outermost comes first: where its

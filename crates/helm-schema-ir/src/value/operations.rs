@@ -207,23 +207,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
             ));
         }
         "slice" | "mustSlice" => slice(input.arguments, state),
-        "keys" => {
-            let mut length = Value::literal(GuardValue::Int(0));
-            for argument in input.arguments {
-                let Some(next) = state.map_length(argument) else {
-                    let keys = Value::influenced(input.influences, lost!(flat Keys));
-                    return Ok(match input.arguments {
-                        [map] => {
-                            let map = state.heap.freeze(&state.consumed(map));
-                            keys.derived(map, ValueOperation::Keys)
-                        }
-                        _ => keys,
-                    });
-                };
-                length = super::query::add_lengths(&length, &next, &mut 255);
-            }
-            Ok(keys_with_length(&length, state, &mut 255))
-        }
+        "keys" => Ok(transfer_keys(input, state)),
         "len" => transfer_length(input, state),
         "toJson" | "mustToJson" | "toPrettyJson" | "toRawJson" | "mustToRawJson" | "toYaml"
         | "toYamlPretty" => return transfer_serialize(input, state),
@@ -257,6 +241,24 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         _ => Ok(transfer_fallback(input, state)),
     }
     .map_err(TransferDemand::Abort)
+}
+
+fn transfer_keys(input: TransferInput<'_>, state: &mut State) -> Value {
+    let mut length = Value::literal(GuardValue::Int(0));
+    for argument in input.arguments {
+        let Some(next) = state.map_length(argument) else {
+            let keys = Value::influenced(input.influences, lost!(flat Keys));
+            return match input.arguments {
+                [map] => {
+                    let map = state.heap.freeze(&state.consumed(map));
+                    keys.derived(map, ValueOperation::Keys)
+                }
+                _ => keys,
+            };
+        };
+        length = super::query::add_lengths(&length, &next, &mut 255);
+    }
+    keys_with_length(&length, state, &mut 255)
 }
 
 fn transfer_encoded(

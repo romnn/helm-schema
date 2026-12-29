@@ -382,12 +382,9 @@ fn integer_arm(
         && let Some([holds, fails]) = order.regions(path, bound)
     {
         region.exact = false;
-        region
-            .holds
-            .push(Predicate::all(vec![condition.clone(), holds]));
-        region
-            .fails
-            .push(Predicate::all(vec![condition.clone(), fails]));
+        for (guard, holds) in [(holds, true), (fails, false)] {
+            region.record(Predicate::all(vec![condition.clone(), guard]), holds);
+        }
         return;
     }
     match origin.derivation.as_deref() {
@@ -425,15 +422,8 @@ fn integer_arm(
                     ValueOperation::Numeric(super::ScalarType::Int | super::ScalarType::Int64)
                 ) =>
         {
-            integer_arm(
-                state,
-                region,
-                &derivation.source.value,
-                condition,
-                order,
-                bound,
-                true,
-            );
+            let source = &derivation.source.value;
+            integer_arm(state, region, source, condition, order, bound, true);
         }
         Some(_) | None => region.exact = false,
     }

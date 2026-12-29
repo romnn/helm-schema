@@ -522,11 +522,8 @@ impl State {
         .then_some(action_free);
         // The exported links give a necessary condition of reaching the call.
         // Keep the write-free predicate for lowering, where it can be encodable on its own.
-        let reach = self
-            .heap
-            .arena
-            .predicate_memo
-            .normalize(self.active.exported_predicate());
+        let memo = &self.heap.arena.predicate_memo;
+        let reach = memo.normalize(self.active.exported_predicate());
         if reach == helm_schema_core::Predicate::False {
             return OpaqueTplWrite::Retained;
         }

@@ -1292,14 +1292,15 @@ fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Res
 /// A map whose first `choices` entries each print a list or a map, which the reader cannot read
 /// side by side: every choice doubles the layouts of the file.
 fn map_of_choices(choices: usize, rest: &str) -> String {
-    let entries: String = (0..choices)
+    let entries = (0..choices)
         .map(|choice| {
             format!(
                 r#"  k{choice}: {{{{ if .Values.c{choice} }}}}[{{{{ else }}}}{{{{ "{{" }}}}{{{{ end }}}}a{{{{ if .Values.c{choice} }}}}]{{{{ else }}}}: b}}{{{{ end }}}}
 "#
             )
         })
-        .collect();
+        .collect::<Vec<_>>()
+        .concat();
     format!("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\ndata:\n{entries}{rest}")
 }
 

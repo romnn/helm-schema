@@ -702,10 +702,10 @@ impl super::Arena {
             return false;
         };
         scopes.iter().all(|scope| {
-            let Some(head) = heads.get(scope) else {
+            let Some(latest) = heads.get(scope) else {
                 return false;
             };
-            let held = chain.held_by(Some(head));
+            let held = chain.held_by(Some(latest));
             let reaches = stated
                 .iter()
                 .filter(|id| sorted_contains(&held, **id))

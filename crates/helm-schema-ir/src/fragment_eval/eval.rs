@@ -560,6 +560,10 @@ impl<'a> Projection<'a, '_> {
     /// Where `text` holds, the slot prints a raw text instead. An input that comes in both forms gets
     /// one row. The rows of other texts go to `contract`: they do not say that anything is known of a
     /// serialized value.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "keeping this semantic lowering operation together makes its state transitions easier to audit"
+    )]
     fn serialized(
         &self,
         node: NodeIx,

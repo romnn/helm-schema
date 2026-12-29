@@ -5095,10 +5095,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
                 }
             }
             for (key, live_field) in live_fields.iter() {
-                if excluded.contains(key) {
-                    continue;
-                }
-                if source_fields.get(key) != Some(live_field) {
+                if !excluded.contains(key) && source_fields.get(key) != Some(live_field) {
                     let slot = super::json_query::Slot {
                         key,
                         own: live_remainder.own_member(live_heap.input_paths.get(target), key),

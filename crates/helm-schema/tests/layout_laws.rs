@@ -5473,7 +5473,8 @@ fn a_map_decoded_and_printed_again_keeps_its_fields() -> eyre::Result<()> {
             .replace("WIDTH", &(column + 6).to_string())
             .lines()
             .map(|line| format!("{:column$}{line}\n", ""))
-            .collect::<String>();
+            .collect::<Vec<_>>()
+            .concat();
         let template = formatdoc! {r#"
             {{{{- define "pod" }}}}
             {pod}{{{{- end }}}}
@@ -7456,7 +7457,7 @@ fn an_empty_coalesce_costs_no_claim_behind_it() -> eyre::Result<()> {
         ],
     )?;
 
-    let plain = indoc! {r#"
+    let plain = indoc! {r"
         apiVersion: v1
         kind: Pod
         metadata:
@@ -7466,7 +7467,7 @@ fn an_empty_coalesce_costs_no_claim_behind_it() -> eyre::Result<()> {
         spec:
           containers: [{name: app, image: nginx}]
           terminationGracePeriodSeconds: {{ .Values.grace }}
-    "#};
+    "};
     check_chart(
         "plain",
         &[("pod.yaml", plain)],
@@ -7567,7 +7568,7 @@ fn a_parsed_url_is_a_map_of_known_texts() -> eyre::Result<()> {
         ],
     )?;
 
-    let members = indoc! {r#"
+    let members = indoc! {r"
         apiVersion: v1
         kind: Pod
         metadata:
@@ -7578,7 +7579,7 @@ fn a_parsed_url_is_a_map_of_known_texts() -> eyre::Result<()> {
         spec:
           containers: [{name: app, image: nginx}]
           terminationGracePeriodSeconds: {{ .Values.grace }}
-    "#};
+    "};
     check_chart(
         "members",
         &[("pod.yaml", members)],
@@ -9275,7 +9276,7 @@ fn a_test_in_another_file_keeps_the_checks_of_a_chosen_map() -> eyre::Result<()>
 /// Putting a map back into its own key changes no list inside it, so each item keeps its check.
 #[test]
 fn a_map_put_back_into_its_key_keeps_the_checks_of_its_items() -> eyre::Result<()> {
-    let printed = indoc! {r#"
+    let printed = indoc! {r"
         apiVersion: v1
         kind: ConfigMap
         metadata:
@@ -9284,7 +9285,7 @@ fn a_map_put_back_into_its_key_keeps_the_checks_of_its_items() -> eyre::Result<(
           {{- range $index, $item := .Values.agent.list }}
           i{{ $index }}: {{ $item.name | quote }}
           {{- end }}
-    "#};
+    "};
     for (case, put) in [
         (
             "always",
@@ -9688,6 +9689,10 @@ const MERGED_TEXTS: &str = indoc! {r#"
 "#};
 
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the complete fixture scenario is clearest as one contiguous test"
+)]
 fn labels_merged_from_decoded_maps_keep_their_type() -> eyre::Result<()> {
     let cases = [
         ("defaults", json!({}), true),
@@ -9757,7 +9762,7 @@ fn labels_merged_from_decoded_maps_keep_their_type() -> eyre::Result<()> {
             false,
         ),
     ] {
-        let source = formatdoc! {r#"
+        let source = formatdoc! {r"
             apiVersion: v1
             kind: Pod
             metadata:
@@ -9765,7 +9770,7 @@ fn labels_merged_from_decoded_maps_keep_their_type() -> eyre::Result<()> {
               labels: {{{{- {labels} | nindent 4 }}}}
             spec:
               containers: [{{name: c, image: nginx}}]
-        "#};
+        "};
         let mut cases = cases.to_vec();
         cases.push((
             "a flag behind a null member",
@@ -9899,7 +9904,7 @@ fn a_map_written_after_its_merge_is_not_checked_as_the_user_set_it() -> eyre::Re
         (r#"$merged.limits "cpu" "1""#, true),
         (r#"$own "limits" (dict "cpu" "1")"#, false),
     ] {
-        let source = formatdoc! {r#"
+        let source = formatdoc! {r"
             apiVersion: v1
             kind: Pod
             metadata:
@@ -9913,7 +9918,7 @@ fn a_map_written_after_its_merge_is_not_checked_as_the_user_set_it() -> eyre::Re
                   {{{{- $merged := merge dict $own }}}}
                   {{{{- $_ := set {written} }}}}
                   resources: {{{{- toYaml $merged | nindent 8 }}}}
-        "#};
+        "};
         check_chart(
             written,
             &[("pod.yaml", &source)],

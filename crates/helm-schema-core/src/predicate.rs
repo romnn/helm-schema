@@ -1437,6 +1437,8 @@ impl Predicate {
         self.map_paths_changed(map, Some(cache)).0
     }
 
+    /// The predicate with every path mapped, and whether any path moved. `cache` maps each shared
+    /// node once.
     pub(crate) fn map_paths_changed<F>(
         &self,
         map: &mut F,
@@ -1478,9 +1480,8 @@ impl Predicate {
                     })
                     .collect();
                 let mapped_subset = sound_subset.map(|predicate| {
-                    let (mapped, sub_changed) =
-                        predicate.map_paths_changed(map, cache.as_deref_mut());
-                    changed |= sub_changed;
+                    let (mapped, moved) = predicate.map_paths_changed(map, cache.as_deref_mut());
+                    changed |= moved;
                     Box::new(mapped)
                 });
                 if changed {
@@ -1513,9 +1514,8 @@ impl Predicate {
             PredicateKind::And(predicates) | PredicateKind::Or(predicates) => {
                 let mut mapped_items: Option<Vec<Self>> = None;
                 for (index, predicate) in predicates.iter().enumerate() {
-                    let (mapped, child_changed) =
-                        predicate.map_paths_changed(map, cache.as_deref_mut());
-                    if child_changed {
+                    let (mapped, moved) = predicate.map_paths_changed(map, cache.as_deref_mut());
+                    if moved {
                         let vec = mapped_items.get_or_insert_with(|| {
                             let mut prefix = Vec::with_capacity(predicates.len());
                             if let Some(unchanged) = predicates.get(..index) {
