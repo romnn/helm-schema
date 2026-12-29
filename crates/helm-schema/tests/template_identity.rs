@@ -158,7 +158,6 @@ fn a_shared_helper_resolves_each_charts_own_template() -> eyre::Result<()> {
             "properties": {
                 "global": {},
                 "kid": {
-                    "additionalProperties": {},
                     "properties": {
                         "childToken": {},
                         "global": {}
