@@ -207,30 +207,34 @@ fn plain_scalar_provider_preimage_with(
     }
 }
 
-/// The exclusions that keep a PLAIN (unquoted) YAML token intact. `interior`
-/// characters end the token wherever they appear; the leading-indicator rules
-/// apply only to text that OPENS the token.
-pub(crate) fn plain_scalar_structural_exclusions(token_initial: bool) -> Vec<Value> {
-    let mut exclusions = Vec::new();
-    if token_initial {
-        exclusions
-            .push(serde_json::json!({ "not": { "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]" } }));
-        exclusions.push(serde_json::json!({ "not": { "pattern": "^[ \\t]*[-?:]([ \\t]|$)" } }));
+/// Text that is one complete quoted scalar, alone or before a comment: the quotes keep every
+/// indicator inside them from being read. go-yaml ends the scalar at the closing quote, so the
+/// comment needs no blank before it.
+const QUOTED_SCALAR_PATTERN: &str = concat!(
+    r#"^[ \t]*("([^"\\]|\\([0abtnvfre "'\\N_LP\t]|x[0-9a-fA-F]{2}|"#,
+    r"u([0-9abcefA-CEF][0-9a-fA-F]|[dD][0-7])[0-9a-fA-F]{2}|U00(0[0-9a-fA-F]|10)[0-9a-fA-F]{4}))*",
+    r#""|'([^']|'')*')[ \t]*(#.*)?$"#
+);
+
+/// The exclusions that keep a text one scalar where it is the whole value of a block mapping entry
+/// or sequence item. A text that opens its own quotes has to close them and end there; one that
+/// never closes them is refused only for a colon, because a later text can close it.
+pub(crate) fn plain_scalar_structural_exclusions() -> Vec<Value> {
+    vec![
+        serde_json::json!({ "not": { "pattern": r"^[ \t]*[!&*#{}\[\],|>@`%]" } }),
+        serde_json::json!({ "not": { "pattern": r"^[ \t]*[-?:]([ \t]|$)" } }),
         // A colon opens a mapping, unless a comment has begun before it.
-        exclusions.push(serde_json::json!({ "anyOf": [
-            { "not": { "pattern": ":[ \\t]|:$" } },
-            { "pattern": "^([^:]|:[^ \\t])*[ \\t]#" },
-        ] }));
-    } else {
-        exclusions.push(serde_json::json!({ "not": { "pattern": ":[ \\t]|:$" } }));
-        exclusions.push(serde_json::json!({ "not": { "pattern": "[ \\t]#" } }));
-    }
-    exclusions.push(serde_json::json!({ "not": { "pattern": "[\\r\\n]" } }));
-    exclusions
+        serde_json::json!({ "anyOf": [
+            { "not": { "pattern": r#"^[ \t]*("([^"\\]|\\.)*"|'[^']*')|:[ \t]|:$"# } },
+            { "pattern": r#"^[ \t]*([^:"' \t]|:[^ \t])([^:]|:[^ \t])*[ \t]#"# },
+            { "pattern": QUOTED_SCALAR_PATTERN },
+        ] }),
+        serde_json::json!({ "not": { "pattern": r"[\x00-\x08\x0a-\x1f\x7f]" } }),
+    ]
 }
 
 pub(crate) fn strict_plain_scalar_string_schema() -> Value {
-    let mut exclusions = plain_scalar_structural_exclusions(true);
+    let mut exclusions = plain_scalar_structural_exclusions();
     exclusions.push(serde_json::json!({
         "not": { "pattern": PLAIN_SCALAR_NULL_TOKEN_PATTERN }
     }));
@@ -351,11 +355,12 @@ fn numeric_reading(schema: &Value, pattern: &str) -> Value {
 }
 
 /// Texts with quotes, white space or a comment around a scalar that may meet a string demand: the
-/// demand reads the scalar, and only listed spellings can be found inside the text.
+/// demand reads the scalar, and only listed spellings can be found inside the text. A numeric
+/// escape in double quotes can spell any character.
 fn surrounded_scalar_pattern(demand: &Value) -> String {
     match listed_values(demand) {
         Some(values) => format!(
-            r#"^[ \t]*["']?({})["']?([ \t]+(#.*)?)?$"#,
+            r#"^[ \t]*(["']?({})(["' \t][ \t]*(#.*)?)?$|"[^"]*\\[xuU])"#,
             values
                 .iter()
                 .filter_map(Value::as_str)

@@ -134,7 +134,7 @@ fn destructured_range_with_len_guard_preserves_shape_erased_members() {
                         "anyOf": [
                             {
                                 "propertyNames": {
-                                    "allOf": plain_token_exclusions(true),
+                                    "allOf": plain_token_exclusions(),
                                 },
                                 "type": "object",
                             },

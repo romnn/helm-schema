@@ -335,10 +335,11 @@ fn expected_plain_string_preimage() -> Value {
             {"not": {"pattern": r"^[ \t]*[!&*#{}\[\],|>@`%]"}},
             {"not": {"pattern": r"^[ \t]*[-?:]([ \t]|$)"}},
             {"anyOf": [
-                {"not": {"pattern": r":[ \t]|:$"}},
-                {"pattern": r"^([^:]|:[^ \t])*[ \t]#"}
+                {"not": {"pattern": r#"^[ \t]*("([^"\\]|\\.)*"|'[^']*')|:[ \t]|:$"#}},
+                {"pattern": r#"^[ \t]*([^:"' \t]|:[^ \t])([^:]|:[^ \t])*[ \t]#"#},
+                {"pattern": r#"^[ \t]*("([^"\\]|\\([0abtnvfre "'\\N_LP\t]|x[0-9a-fA-F]{2}|u([0-9abcefA-CEF][0-9a-fA-F]|[dD][0-7])[0-9a-fA-F]{2}|U00(0[0-9a-fA-F]|10)[0-9a-fA-F]{4}))*"|'([^']|'')*')[ \t]*(#.*)?$"#}
             ]},
-            {"not": {"pattern": r"[\r\n]"}},
+            {"not": {"pattern": r"[\x00-\x08\x0a-\x1f\x7f]"}},
             {"not": {"pattern": r"^[ \t]*(|~|null|Null|NULL|#.*)([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|y|Y|n|N)([ \t]+(#.*)?)?$"}},
             {"not": {"pattern": r"^[ \t]*(([+-]_*)?[0-9][0-9_]{0,50}(\.[0-9_]{0,50})?([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|[+-]_*\._*[0-9][0-9_]{0,50}([eE]_*[+-]?[0_]*([0-9]_*){1,2})?|\.[0-9]{1,50}([eE][+-]?[0-9]{1,2})?)([ \t]+(#.*)?)?$"}},

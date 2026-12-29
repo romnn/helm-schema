@@ -9340,3 +9340,110 @@ fn a_map_put_back_into_its_key_keeps_the_checks_of_its_items() -> eyre::Result<(
         ],
     )
 }
+
+/// A text can bring its own quotes. Between them no character is an indicator, and only blanks or
+/// a comment may follow the closing quote.
+#[test]
+fn a_text_in_its_own_quotes_is_one_scalar() -> eyre::Result<()> {
+    // Each text, and whether it is a value without quotes. The schema leaves open what follows a
+    // bare tag or anchor.
+    let texts = [
+        ("a: b", false),
+        ("a:", false),
+        (": a", false),
+        ("a #b", true),
+        ("- a: b", false),
+        ("? a: b", false),
+        ("[a: b", false),
+        ("{a: b", false),
+        ("&a", true),
+        ("*a", false),
+        ("!a", true),
+        ("| a: b", false),
+        ("> a: b", false),
+        ("%a: b", false),
+        ("@a: b", false),
+        ("`a: b", false),
+    ];
+    let mut cases = Vec::new();
+    for (text, bare) in texts {
+        cases.push((text.to_owned(), bare));
+        for quote in ['"', '\''] {
+            for (after, valid) in [
+                ("", true),
+                (" ", true),
+                ("# c", true),
+                ("\t# c: d", true),
+                (" x", false),
+                ("x", false),
+                (": x", false),
+            ] {
+                cases.push((format!("{quote}{text}{quote}{after}"), valid));
+            }
+        }
+    }
+    for (text, valid) in [
+        // Escapes exist only in double quotes, and a doubled single quote stands for one.
+        (r#""a\tb: c""#, true),
+        (r#""a\"b: c""#, true),
+        (r#""a: b\\""#, true),
+        (r#""a\x41\u00e9\U0001F600: c""#, true),
+        (r#""a\q: c""#, false),
+        (r#""a\x4: c""#, false),
+        (r#""a\ud800: c""#, false),
+        (r#""a: b\""#, false),
+        (r#""&a b: c""#, true),
+        (r#""!a b: c""#, true),
+        (r"'a\q: c'", true),
+        ("'it''s: x'", true),
+        ("'it's: x'", false),
+        ("it's: x", false),
+        ("\"a: b", false),
+        ("'a: b", false),
+        ("a: b\"", false),
+        ("x \"a: b\"", false),
+        ("\"a: b' ", false),
+        ("\"a\u{1}: b\"", false),
+    ] {
+        cases.push((text.to_owned(), valid));
+    }
+    for (place, template) in [
+        (
+            "a mapping entry",
+            indoc! {r"
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: x}
+                data:
+                  a: b
+                  text: {{ .Values.text }}
+            "},
+        ),
+        (
+            "a sequence item",
+            indoc! {r"
+                apiVersion: v1
+                kind: Pod
+                metadata: {name: x}
+                spec:
+                  containers:
+                  - name: c
+                    image: nginx
+                    args:
+                    - {{ .Values.text }}
+            "},
+        ),
+    ] {
+        let cases: Vec<_> = cases
+            .iter()
+            .map(|(text, valid)| (text, json!({"text": text}), *valid))
+            .collect();
+        check_chart(
+            place,
+            &[("text.yaml", template)],
+            &json!({"text": "a"}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}

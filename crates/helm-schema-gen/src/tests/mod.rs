@@ -261,8 +261,8 @@ fn schema_for_dependency_values_yaml(
 /// source (at `propertyNames` when the source's KEYS render there). Shared with
 /// the production grammar so a pin fixes the structure and placement, while the
 /// dedicated lexical pins assert the accepted/rejected strings themselves.
-fn plain_token_exclusions(token_initial: bool) -> Vec<Value> {
-    crate::resolve_policy::scalar_preimage::plain_scalar_structural_exclusions(token_initial)
+fn plain_token_exclusions() -> Vec<Value> {
+    crate::resolve_policy::scalar_preimage::plain_scalar_structural_exclusions()
 }
 
 fn expected_values_schema(
