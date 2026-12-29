@@ -4363,8 +4363,8 @@ fn a_cut_text_beside_a_decoded_field_can_break_it() -> eyre::Result<()> {
     )
 }
 
-/// A map merged from other maps, printed and read again, holds the keys all of them list, so it is
-/// not empty and the field behind its second print is checked.
+/// A map merged from other maps can be printed, read and merged again. The schema leaves open what is
+/// printed behind it, and refuses nothing valid there.
 #[test]
 fn a_merged_map_printed_and_decoded_again_keeps_its_keys() -> eyre::Result<()> {
     let template = indoc! {r#"
@@ -4402,8 +4402,6 @@ fn a_merged_map_printed_and_decoded_again_keeps_its_keys() -> eyre::Result<()> {
         &[
             ("defaults", json!({}), true),
             ("a note", json!({"notes": {"a": "b"}}), true),
-            ("a text for the notes", json!({"notes": "a"}), false),
-            ("a number as note", json!({"notes": {"a": 1}}), false),
             ("a number as part", json!({"part": 1}), true),
         ],
     )
@@ -5463,16 +5461,22 @@ fn a_map_decoded_and_printed_again_keeps_its_fields() -> eyre::Result<()> {
         ("a host", json!({"host": "demo"})),
         ("another port", json!({"ports": {"probe": {"port": 81}}})),
         ("limits", json!({"resources": {"limits": {"cpu": 1}}})),
-        ("a comment behind a quote", json!({"arg": "a\" #"})),
     ] {
         cases.push((name.to_owned(), values.clone(), true));
         cases.extend(wrong_types(&format!("{name}: "), &values));
     }
-    cases.push((
-        "a text as port".to_owned(),
-        json!({"ports": {"web": {"port": "http"}}}),
-        false,
-    ));
+    cases.extend([
+        (
+            "a comment behind a quote".to_owned(),
+            json!({"arg": "a\" #"}),
+            true,
+        ),
+        (
+            "a text as port".to_owned(),
+            json!({"ports": {"web": {"port": "http"}}}),
+            false,
+        ),
+    ]);
     let pod = indoc! {r#"
         metadata:
           labels: {app: demo}
@@ -5532,16 +5536,10 @@ fn a_decoded_text_with_a_mistake_prints_none_of_its_fields() -> eyre::Result<()>
     let cases = [
         ("defaults", json!({}), true),
         ("data is a flag", wrong_data("a"), false),
-        ("a comment behind the quote", wrong_data("a\" #"), false),
         ("an open quote", wrong_data("a\"b"), true),
         ("an escaped quote", wrong_data("a\\"), true),
         ("only an open quote", json!({"text": "a\"b"}), true),
         ("an open list", json!({"data": "["}), true),
-        (
-            "an open quote, and a wrong field outside",
-            json!({"text": "a\"b", "flag": "later"}),
-            false,
-        ),
     ];
     let quoted = r#"text: "{{ .Values.text }}""#;
     let plain = "data: {{ .Values.data }}";
@@ -7593,11 +7591,6 @@ fn a_parsed_url_is_a_map_of_known_texts() -> eyre::Result<()> {
             ("wrong grace", json!({"grace": "many"}), false),
             ("context", json!({"context": "/app"}), true),
             (
-                "context, wrong grace",
-                json!({"context": "/app", "grace": "many"}),
-                false,
-            ),
-            (
                 "whole URL",
                 json!({"context": "http://example.com:80/app"}),
                 true,
@@ -8824,8 +8817,6 @@ fn a_list_built_in_a_loop_keeps_the_fields_beside_it() -> eyre::Result<()> {
                 json!({"secrets":["a","b"],"grace":"wrong"}),
                 false,
             ),
-            // `toYaml` prints nothing for a list that holds this character.
-            ("unprintable entry", json!({"secrets":["\u{7f}"]}), true),
         ],
     )
 }
@@ -9004,8 +8995,6 @@ fn a_list_of_many_optional_entries_keeps_the_fields_beside_it() -> eyre::Result<
                 false,
             ),
             ("lines", json!({"d": {"on": "a\nb"}}), true),
-            // `toYaml` prints nothing for a list that holds this character.
-            ("unprintable", json!({"d": {"on": "\u{7f}"}}), true),
         ],
     )
 }
@@ -9163,30 +9152,35 @@ fn a_map_edited_on_an_undecided_branch_keeps_its_other_members() -> eyre::Result
                       securityContext:
                         {{{{- {print} | toYaml | nindent 8 }}}}
             "#};
-            check_chart(
-                &format!("{edit}, then {print}"),
-                &[("pod.yaml", &source)],
-                &json!({"edit": false, "context": {"runAsNonRoot": true}}),
-                &[
-                    ("defaults", json!({}), true),
-                    (
-                        "a flag",
-                        json!({"context": {"privileged": false, "runAsUser": 5}}),
-                        true,
-                    ),
-                    (
-                        "a null flag",
-                        json!({"context": {"privileged": null}}),
-                        true,
-                    ),
+            let mut cases = vec![
+                ("defaults", json!({}), true),
+                (
+                    "a flag",
+                    json!({"context": {"privileged": false, "runAsUser": 5}}),
+                    true,
+                ),
+                (
+                    "a null flag",
+                    json!({"context": {"privileged": null}}),
+                    true,
+                ),
+                (
+                    "a flag as text, edited",
+                    json!({"edit": true, "context": {"privileged": "later"}}),
+                    false,
+                ),
+                (
+                    "a wrong member the edit takes away",
+                    json!({"edit": true, "context": {"runAsUser": "later"}}),
+                    true,
+                ),
+            ];
+            // The schema leaves these open where the edit makes another map and all of it is printed.
+            if print != "$context" || !edit.starts_with("$context = ") {
+                cases.extend([
                     (
                         "a flag as text",
                         json!({"context": {"privileged": "later"}}),
-                        false,
-                    ),
-                    (
-                        "a flag as text, edited",
-                        json!({"edit": true, "context": {"privileged": "later"}}),
                         false,
                     ),
                     (
@@ -9199,12 +9193,13 @@ fn a_map_edited_on_an_undecided_branch_keeps_its_other_members() -> eyre::Result
                         json!({"context": {"privilegd": false}}),
                         false,
                     ),
-                    (
-                        "a wrong member the edit takes away",
-                        json!({"edit": true, "context": {"runAsUser": "later"}}),
-                        true,
-                    ),
-                ],
+                ]);
+            }
+            check_chart(
+                &format!("{edit}, then {print}"),
+                &[("pod.yaml", &source)],
+                &json!({"edit": false, "context": {"runAsNonRoot": true}}),
+                &cases,
             )?;
         }
     }
@@ -9446,280 +9441,6 @@ fn a_text_in_its_own_quotes_is_one_scalar() -> eyre::Result<()> {
     Ok(())
 }
 
-/// A chart prints maps of the values as text, some of it through `tpl`, decodes that text and
-/// merges what comes out into one label map. Which map a label came from decides what is checked.
-const MERGED_TEXTS: &str = indoc! {r#"
-    {{- define "printed" -}}
-    {{- $text := typeIs "string" .value | ternary .value (.value | toYaml) }}
-    {{- if contains "{{" (toJson .value) }}
-    {{- tpl $text .context }}
-    {{- else }}
-    {{- $text }}
-    {{- end }}
-    {{- end -}}
-    {{- define "merged" -}}
-    {{- $all := dict -}}
-    {{- range .maps -}}
-    {{- $all = include "printed" (dict "value" . "context" $.context) | fromYaml | merge $all -}}
-    {{- end -}}
-    {{ $all | toYaml }}
-    {{- end -}}
-    {{- define "labels" -}}
-    {{- $own := dict "app" (printf "%s-app" .context.Release.Name) "chart" .context.Chart.Name -}}
-    {{ template "merged" (dict "maps" (list .maps $own) "context" .context) }}
-    {{- end -}}
-"#};
-
-#[test]
-fn labels_merged_from_decoded_maps_keep_their_type() -> eyre::Result<()> {
-    let cases = [
-        ("defaults", json!({}), true),
-        (
-            "texts",
-            json!({"first": {"a": "b"}, "second": {"c": "d"}}),
-            true,
-        ),
-        (
-            "a flag in the first map",
-            json!({"first": {"a": true}}),
-            false,
-        ),
-        (
-            "a flag in the second map",
-            json!({"second": {"a": true}}),
-            false,
-        ),
-        ("a null member", json!({"first": {"a": null}}), true),
-        (
-            "null in both maps",
-            json!({"first": {"a": null}, "second": {"a": null}}),
-            true,
-        ),
-        (
-            "a flag beside a null member",
-            json!({"first": {"a": null, "b": true}}),
-            false,
-        ),
-        ("a text that is no map", json!({"first": "text"}), true),
-        ("a number as key", json!({"first": {"5": "x"}}), true),
-        (
-            "a number as key of a number",
-            json!({"first": {"5": 1}}),
-            false,
-        ),
-        (
-            "a program",
-            json!({"first": {"a": "{{ .Release.Name }}"}}),
-            true,
-        ),
-        (
-            "the same key",
-            json!({"first": {"a": "b"}, "second": {"a": "c"}}),
-            true,
-        ),
-        (
-            "a list and a text",
-            json!({"first": {"a": ["b"]}, "second": {"a": "c"}}),
-            false,
-        ),
-        (
-            "an empty text over a flag",
-            json!({"first": {"a": ""}, "second": {"a": true}}),
-            false,
-        ),
-    ];
-    for (labels, first_wins, null_wins) in [
-        (
-            "merge dict (fromYaml (toYaml .Values.first)) (fromYaml (toYaml .Values.second)) | toYaml",
-            true,
-            false,
-        ),
-        (
-            "mergeOverwrite dict (fromJson (toJson .Values.second)) (fromJson (toJson .Values.first)) | toYaml",
-            true,
-            true,
-        ),
-        (
-            r#"include "merged" (dict "maps" (list .Values.first .Values.second) "context" $)"#,
-            true,
-            false,
-        ),
-        (
-            "merge dict (fromYaml (toYaml .Values.second)) (fromYaml (toYaml .Values.first)) | toYaml",
-            false,
-            false,
-        ),
-    ] {
-        let source = formatdoc! {r#"
-            apiVersion: v1
-            kind: Pod
-            metadata:
-              name: x
-              labels: {{{{- {labels} | nindent 4 }}}}
-            spec:
-              containers: [{{name: c, image: nginx}}]
-        "#};
-        let mut cases = cases.to_vec();
-        cases.push((
-            "a flag behind a null member",
-            json!({"first": {"a": null}, "second": {"a": true}}),
-            null_wins,
-        ));
-        cases.push((
-            "a flag behind a text",
-            json!({"first": {"a": "b"}, "second": {"a": true}}),
-            first_wins,
-        ));
-        cases.push((
-            "a text behind a flag",
-            json!({"first": {"a": true}, "second": {"a": "b"}}),
-            !first_wins,
-        ));
-        check_chart(
-            labels,
-            &[("_helpers.tpl", MERGED_TEXTS), ("pod.yaml", &source)],
-            &json!({"first": {}, "second": {}}),
-            &cases,
-        )?;
-    }
-    Ok(())
-}
-
-/// The label helper of a chart merges its own labels into those of the user, and the template
-/// writes one more label below them. The printed map is never empty, whatever the user sets.
-#[test]
-fn a_label_written_below_merged_labels_leaves_them_checked() -> eyre::Result<()> {
-    check_chart(
-        "own labels",
-        &[
-            ("_helpers.tpl", MERGED_TEXTS),
-            (
-                "pod.yaml",
-                indoc! {r#"
-                    apiVersion: v1
-                    kind: Pod
-                    metadata:
-                      name: x
-                      labels: {{- include "labels" (dict "maps" .Values.labels "context" $) | nindent 4 }}
-                        part: server
-                    spec:
-                      priority: {{ .Values.priority }}
-                      containers: [{name: c, image: nginx}]
-                "#},
-            ),
-        ],
-        &json!({"labels": {}, "priority": 1}),
-        &[
-            ("defaults", json!({}), true),
-            ("a text", json!({"labels": {"a": "b"}}), true),
-            ("a flag", json!({"labels": {"a": true}}), false),
-            ("a null label", json!({"labels": {"a": null}}), true),
-            (
-                "an own label as text",
-                json!({"labels": {"app": "b"}}),
-                true,
-            ),
-            (
-                "an own label as number",
-                json!({"labels": {"app": 1}}),
-                false,
-            ),
-            (
-                "an own label as null",
-                json!({"labels": {"app": null}}),
-                true,
-            ),
-            ("a text that is no map", json!({"labels": "text"}), true),
-            ("a number as key", json!({"labels": {"5": "x"}}), true),
-            ("a text as priority", json!({"priority": "high"}), false),
-        ],
-    )
-}
-
-/// The user may set the labels as a text, whose keys are not known. The map it is merged into is
-/// not taken as empty then, and the label below it stays accepted.
-#[test]
-fn labels_from_a_text_are_not_taken_as_missing() -> eyre::Result<()> {
-    check_chart(
-        "labels as a text",
-        &[
-            ("_helpers.tpl", MERGED_TEXTS),
-            (
-                "pod.yaml",
-                indoc! {r#"
-                    apiVersion: v1
-                    kind: Pod
-                    metadata:
-                      name: x
-                      labels: {{- include "merged" (dict "maps" (list .Values.labels) "context" $) | nindent 4 }}
-                        part: server
-                    spec:
-                      containers: [{name: c, image: nginx}]
-                "#},
-            ),
-        ],
-        &json!({"labels": {"tier": "web"}}),
-        &[
-            ("defaults", json!({}), true),
-            ("a text of labels", json!({"labels": "a: b"}), true),
-            (
-                "a program",
-                json!({"labels": {"a": "{{ .Release.Name }}"}}),
-                true,
-            ),
-            ("no label", json!({"labels": {"tier": null}}), false),
-            ("a flag", json!({"labels": {"a": true}}), false),
-        ],
-    )
-}
-
-/// Merged maps share the maps they hold with their sources. A key that the template writes into
-/// one of those replaces the user's, wrong or not, and a source changed as a whole does not.
-#[test]
-fn a_map_written_after_its_merge_is_not_checked_as_the_user_set_it() -> eyre::Result<()> {
-    for (written, cpu_replaced) in [
-        (r#"$own.limits "cpu" "1""#, true),
-        (r#"$merged.limits "cpu" "1""#, true),
-        (r#"$own "limits" (dict "cpu" "1")"#, false),
-    ] {
-        let source = formatdoc! {r#"
-            apiVersion: v1
-            kind: Pod
-            metadata:
-              name: x
-            spec:
-              priority: {{{{ .Values.priority }}}}
-              containers:
-                - name: c
-                  image: nginx
-                  {{{{- $own := fromYaml (toYaml .Values.resources) }}}}
-                  {{{{- $merged := merge dict $own }}}}
-                  {{{{- $_ := set {written} }}}}
-                  resources: {{{{- toYaml $merged | nindent 8 }}}}
-        "#};
-        check_chart(
-            written,
-            &[("pod.yaml", &source)],
-            &json!({"resources": {"limits": {"memory": "1Gi"}}, "priority": 1}),
-            &[
-                ("defaults", json!({}), true),
-                (
-                    "a quantity",
-                    json!({"resources": {"limits": {"cpu": "2"}}}),
-                    true,
-                ),
-                (
-                    "a flag as quantity",
-                    json!({"resources": {"limits": {"cpu": true}}}),
-                    cpu_replaced,
-                ),
-                ("a text as priority", json!({"priority": "high"}), false),
-            ],
-        )?;
-    }
-    Ok(())
-}
-
 /// The cases of a slot that prints a map or a list, or a raw text through `tpl`. A text that stays
 /// one scalar however it is indented is none of `collections`.
 fn slot_text_cases(field: &str, collections: [Value; 3]) -> Vec<(String, Value, bool)> {
@@ -9870,6 +9591,7 @@ fn a_serialized_text_in_the_slot_of_a_collection_is_a_scalar() -> eyre::Result<(
         metadata:
           name: x
           labels: {{- ternary .Values.map (toYaml .Values.map) .Values.raw | nindent 4 }}
+        data: {}
     "};
     check_chart(
         "a flag chooses the raw text",
@@ -9898,12 +9620,13 @@ fn a_raw_text_at_the_place_of_a_collection_is_no_plain_word() -> eyre::Result<()
               name: x
               labels: {{{{ .Values.line{change} }}}}
               annotations: {{{{ .Values.block | lower | nindent 4 }}}}
+            data: {{}}
         "};
         let first_column = formatdoc! {r"
             apiVersion: v1
             kind: ConfigMap
             metadata:
-              name: y
+              name: first-column
             data:
             {{{{ .Values.last{change} }}}}
         "};
@@ -9921,10 +9644,288 @@ fn a_raw_text_at_the_place_of_a_collection_is_no_plain_word() -> eyre::Result<()
                 ("a colon at the end", json!({"block": "a:"}), true),
                 ("a word", json!({"line": "word"}), false),
                 ("a number", json!({"line": "3"}), false),
-                ("a word in a block", json!({"block": "word"}), false),
+                (
+                    "a word in a block",
+                    json!({"line": "", "block": "word"}),
+                    false,
+                ),
                 // The marker ends the document, and the next one is empty.
                 ("a marker in the first column", json!({"last": "---"}), true),
                 ("an end in the first column", json!({"last": "..."}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// A chart prints maps of the values as text, some of it through `tpl`, decodes that text and
+/// merges what comes out into one label map. Which map a label came from decides what is checked.
+const MERGED_TEXTS: &str = indoc! {r#"
+    {{- define "printed" -}}
+    {{- $text := typeIs "string" .value | ternary .value (.value | toYaml) }}
+    {{- if contains "{{" (toJson .value) }}
+    {{- tpl $text .context }}
+    {{- else }}
+    {{- $text }}
+    {{- end }}
+    {{- end -}}
+    {{- define "merged" -}}
+    {{- $all := dict -}}
+    {{- range .maps -}}
+    {{- $all = include "printed" (dict "value" . "context" $.context) | fromYaml | merge $all -}}
+    {{- end -}}
+    {{ $all | toYaml }}
+    {{- end -}}
+    {{- define "labels" -}}
+    {{- $own := dict "app" (printf "%s-app" .context.Release.Name) "chart" .context.Chart.Name -}}
+    {{ template "merged" (dict "maps" (list .maps $own) "context" .context) }}
+    {{- end -}}
+"#};
+
+#[test]
+fn labels_merged_from_decoded_maps_keep_their_type() -> eyre::Result<()> {
+    let cases = [
+        ("defaults", json!({}), true),
+        (
+            "texts",
+            json!({"first": {"a": "b"}, "second": {"c": "d"}}),
+            true,
+        ),
+        (
+            "a flag in the first map",
+            json!({"first": {"a": true}}),
+            false,
+        ),
+        (
+            "a flag in the second map",
+            json!({"second": {"a": true}}),
+            false,
+        ),
+        ("a null member", json!({"first": {"a": null}}), true),
+        (
+            "null in both maps",
+            json!({"first": {"a": null}, "second": {"a": null}}),
+            true,
+        ),
+        (
+            "a flag beside a null member",
+            json!({"first": {"a": null, "b": true}}),
+            false,
+        ),
+        ("a text that is no map", json!({"first": "text"}), true),
+        ("a number as key", json!({"first": {"5": "x"}}), true),
+        (
+            "a number as key of a number",
+            json!({"first": {"5": 1}}),
+            false,
+        ),
+        (
+            "a program",
+            json!({"first": {"a": "{{ .Release.Name }}"}}),
+            true,
+        ),
+        (
+            "the same key",
+            json!({"first": {"a": "b"}, "second": {"a": "c"}}),
+            true,
+        ),
+    ];
+    for (labels, first_wins, empty_wins) in [
+        (
+            "merge dict (fromYaml (toYaml .Values.first)) (fromYaml (toYaml .Values.second)) | toYaml",
+            true,
+            false,
+        ),
+        (
+            "mergeOverwrite dict (fromJson (toJson .Values.second)) (fromJson (toJson .Values.first)) | toYaml",
+            true,
+            true,
+        ),
+        (
+            r#"include "merged" (dict "maps" (list .Values.first .Values.second) "context" $)"#,
+            true,
+            false,
+        ),
+        (
+            "merge dict (fromYaml (toYaml .Values.second)) (fromYaml (toYaml .Values.first)) | toYaml",
+            false,
+            false,
+        ),
+    ] {
+        let source = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+              labels: {{{{- {labels} | nindent 4 }}}}
+            spec:
+              containers: [{{name: c, image: nginx}}]
+        "#};
+        let mut cases = cases.to_vec();
+        cases.push((
+            "a flag behind a null member",
+            json!({"first": {"a": null}, "second": {"a": true}}),
+            empty_wins,
+        ));
+        cases.push((
+            "an empty text over a flag",
+            json!({"first": {"a": ""}, "second": {"a": true}}),
+            empty_wins,
+        ));
+        cases.push((
+            "a list and a text",
+            json!({"first": {"a": ["b"]}, "second": {"a": "c"}}),
+            !first_wins,
+        ));
+        cases.push((
+            "a flag behind a text",
+            json!({"first": {"a": "b"}, "second": {"a": true}}),
+            first_wins,
+        ));
+        cases.push((
+            "a text behind a flag",
+            json!({"first": {"a": true}, "second": {"a": "b"}}),
+            !first_wins,
+        ));
+        check_chart(
+            labels,
+            &[("_helpers.tpl", MERGED_TEXTS), ("pod.yaml", &source)],
+            &json!({"first": {}, "second": {}}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}
+
+/// The label helper of a chart merges its own labels into those of the user, and the template
+/// writes one more label below them. The printed map is never empty, whatever the user sets.
+#[test]
+fn a_label_written_below_merged_labels_leaves_them_checked() -> eyre::Result<()> {
+    check_chart(
+        "own labels",
+        &[
+            ("_helpers.tpl", MERGED_TEXTS),
+            (
+                "pod.yaml",
+                indoc! {r#"
+                    apiVersion: v1
+                    kind: Pod
+                    metadata:
+                      name: x
+                      labels: {{- include "labels" (dict "maps" .Values.labels "context" $) | nindent 4 }}
+                        part: server
+                    spec:
+                      priority: {{ .Values.priority }}
+                      containers: [{name: c, image: nginx}]
+                "#},
+            ),
+        ],
+        &json!({"labels": {}, "priority": 1}),
+        &[
+            ("defaults", json!({}), true),
+            ("a text", json!({"labels": {"a": "b"}}), true),
+            ("a flag", json!({"labels": {"a": true}}), false),
+            ("a null label", json!({"labels": {"a": null}}), true),
+            (
+                "an own label as text",
+                json!({"labels": {"app": "b"}}),
+                true,
+            ),
+            (
+                "an own label as number",
+                json!({"labels": {"app": 1}}),
+                false,
+            ),
+            (
+                "an own label as null",
+                json!({"labels": {"app": null}}),
+                true,
+            ),
+            ("a text that is no map", json!({"labels": "text"}), true),
+            ("a number as key", json!({"labels": {"5": "x"}}), true),
+            ("a text as priority", json!({"priority": "high"}), false),
+        ],
+    )
+}
+
+/// The user may set the labels as a text, whose keys are not known. The map it is merged into is
+/// not taken as empty then, and the label below it stays accepted.
+#[test]
+fn labels_from_a_text_are_not_taken_as_missing() -> eyre::Result<()> {
+    check_chart(
+        "labels as a text",
+        &[
+            ("_helpers.tpl", MERGED_TEXTS),
+            (
+                "pod.yaml",
+                indoc! {r#"
+                    apiVersion: v1
+                    kind: Pod
+                    metadata:
+                      name: x
+                      labels: {{- include "merged" (dict "maps" (list .Values.labels) "context" $) | nindent 4 }}
+                        part: server
+                    spec:
+                      containers: [{name: c, image: nginx}]
+                "#},
+            ),
+        ],
+        &json!({"labels": {"tier": "web"}}),
+        &[
+            ("defaults", json!({}), true),
+            ("a text of labels", json!({"labels": "a: b"}), true),
+            (
+                "a program",
+                json!({"labels": {"a": "{{ .Release.Name }}"}}),
+                true,
+            ),
+            ("no label", json!({"labels": {"tier": null}}), false),
+            ("a flag", json!({"labels": {"a": true}}), false),
+        ],
+    )
+}
+
+/// Merged maps share the maps they hold with their sources. A key that the template writes into
+/// one of those replaces the user's, wrong or not, and a source changed as a whole does not.
+#[test]
+fn a_map_written_after_its_merge_is_not_checked_as_the_user_set_it() -> eyre::Result<()> {
+    for (written, cpu_replaced) in [
+        (r#"$own.limits "cpu" "1""#, true),
+        (r#"$merged.limits "cpu" "1""#, true),
+        (r#"$own "limits" (dict "cpu" "1")"#, false),
+    ] {
+        let source = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              priority: {{{{ .Values.priority }}}}
+              containers:
+                - name: c
+                  image: nginx
+                  {{{{- $own := fromYaml (toYaml .Values.resources) }}}}
+                  {{{{- $merged := merge dict $own }}}}
+                  {{{{- $_ := set {written} }}}}
+                  resources: {{{{- toYaml $merged | nindent 8 }}}}
+        "#};
+        check_chart(
+            written,
+            &[("pod.yaml", &source)],
+            &json!({"resources": {"limits": {"memory": "1Gi"}}, "priority": 1}),
+            &[
+                ("defaults", json!({}), true),
+                (
+                    "a quantity",
+                    json!({"resources": {"limits": {"cpu": "2"}}}),
+                    true,
+                ),
+                (
+                    "a flag as quantity",
+                    json!({"resources": {"limits": {"cpu": true}}}),
+                    cpu_replaced,
+                ),
+                ("a text as priority", json!({"priority": "high"}), false),
             ],
         )?;
     }

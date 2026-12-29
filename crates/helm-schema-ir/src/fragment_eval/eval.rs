@@ -13,6 +13,7 @@ use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 use crate::analysis_db::IrAnalysisDb;
 use crate::contract::ContractIr;
 use crate::resource_identity::PlacedResource;
+use crate::value::validity::{predicate_about_one_round, under_approximate};
 use crate::value::yaml::{PLACEMENT_ALLOWANCE, PayloadShape};
 
 use crate::value::yaml::{EmittedPiece, NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
@@ -670,20 +671,19 @@ impl<'a> Projection<'a, '_> {
                         arm.condition.clone(),
                         arm.text_condition(),
                     ]))
-                {
-                    let printed = texts.swap_remove(index).condition;
-                    // Each form keeps a conjunction of its own: a row drops the one it cannot state
-                    // and keeps the other.
-                    let condition = GuardDnf::from_disjunction([
-                        vec![Predicate::all(conditions)],
-                        vec![Predicate::all(vec![
+                    && let Some(printed) = texts.get(index)
+                    && let Some(either) = self.either_condition([
+                        Predicate::all(conditions.clone()),
+                        Predicate::all(vec![
                             text.clone(),
                             guard.clone(),
                             occurrence.clone(),
-                            printed,
-                        ])],
-                    ]);
-                    let mut row = serialized_row(&arm, path, condition, None);
+                            printed.condition.clone(),
+                        ]),
+                    ])
+                {
+                    texts.swap_remove(index);
+                    let mut row = serialized_row(&arm, path, self.db.guard_condition(either), None);
                     row.plain_scalar_placement =
                         helm_schema_core::PlainScalarPlacement::TextOrSerialized;
                     rows.extend(self.stamped_serialized(row, &placement, node));
@@ -708,6 +708,22 @@ impl<'a> Projection<'a, '_> {
         }
         rows.retain(|row| !row.condition.is_never());
         rows
+    }
+
+    /// Where one of two conditions holds, or `None` where one row for both would say less than a row
+    /// for each.
+    ///
+    /// A row reads the proved part of an approximate condition only where that stands beside its
+    /// other conditions, so each alternative is cut down to that part first. In the same way a
+    /// condition about one round of a loop needs its loop beside it.
+    fn either_condition(&self, alternatives: [Predicate; 2]) -> Option<Predicate> {
+        if alternatives.iter().any(predicate_about_one_round) {
+            return None;
+        }
+        let memo = self.db.predicate_memo();
+        let proved =
+            alternatives.map(|alternative| memo.normalize(under_approximate(&alternative)));
+        (!proved.contains(&Predicate::False)).then(|| memo.normalize(Predicate::Or(proved.into())))
     }
 
     /// The rows of a raw text that a slot for a serialized value prints as the whole value at `path`.

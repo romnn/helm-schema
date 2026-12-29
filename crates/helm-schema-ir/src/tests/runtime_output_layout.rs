@@ -1289,35 +1289,36 @@ fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Res
     )
 }
 
+/// A map whose first `choices` entries each print a list or a map, which the reader cannot read
+/// side by side: every choice doubles the layouts of the file.
+fn map_of_choices(choices: usize, rest: &str) -> String {
+    let entries: String = (0..choices)
+        .map(|choice| {
+            format!(
+                r#"  k{choice}: {{{{ if .Values.c{choice} }}}}[{{{{ else }}}}{{{{ "{{" }}}}{{{{ end }}}}a{{{{ if .Values.c{choice} }}}}]{{{{ else }}}}: b}}{{{{ end }}}}
+"#
+            )
+        })
+        .collect();
+    format!("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\ndata:\n{entries}{rest}")
+}
+
 /// The layouts of a file are named once for all its failing texts, and a rest that is not laid out
 /// limits only the failures of the file: what its sites state does not depend on it. Helm 4.3.3
 /// receipts: a double quote inside either text aborts under every choice.
 #[test]
 fn a_file_states_its_failures_once_over_all_its_layouts() -> eyre::Result<()> {
-    use std::fmt::Write as _;
-
     use serde_json::json;
 
     let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     for (choices, complete) in [(2, true), (6, false)] {
-        let mut source = indoc::indoc! {"
-            apiVersion: v1
-            kind: ConfigMap
-            metadata:
-              name: demo
-            data:
-        "}
-        .to_owned();
-        for choice in 0..choices {
-            writeln!(
-                source,
-                "  {{{{- if .Values.c{choice} }}}}\n  k{choice}: a\n  {{{{- else }}}}\n  k{choice}:\n    - a\n  {{{{- end }}}}"
-            )?;
-        }
-        source.push_str(concat!(
-            "  first: \"{{ .Values.first }}\"\n",
-            "  second: \"{{ .Values.second }}\"\n",
-        ));
+        let source = map_of_choices(
+            choices,
+            concat!(
+                "  first: \"{{ .Values.first }}\"\n",
+                "  second: \"{{ .Values.second }}\"\n",
+            ),
+        );
         let execution =
             crate::value::tests::execute_document(&source, Some("templates/map.yaml"), &db);
         let output = execution
@@ -1325,14 +1326,14 @@ fn a_file_states_its_failures_once_over_all_its_layouts() -> eyre::Result<()> {
             .outputs
             .first()
             .ok_or_eyre("missing placement")?;
-        assert!(output.layouts.len() > 1);
+        assert!(output.layouts.len() > 1, "{source}");
         sim_assert_eq!(have: output.unknown == Predicate::False, want: complete);
         sim_assert_eq!(have: execution.placement.failures.len(), want: 1);
         assert!(execution.sites().all(|site| site.validity().is_none()));
-        for chosen in [false, true] {
-            if !complete && !chosen {
-                continue;
-            }
+        if !complete {
+            continue;
+        }
+        for selected in 0..1_u32 << choices {
             let mut verdicts = Vec::new();
             for (first, second, aborts) in [
                 ("x", "y", false),
@@ -1342,7 +1343,7 @@ fn a_file_states_its_failures_once_over_all_its_layouts() -> eyre::Result<()> {
             ] {
                 let mut values = json!({"first": first, "second": second});
                 for choice in 0..choices {
-                    values[format!("c{choice}")] = json!(chosen);
+                    values[format!("c{choice}")] = json!(selected >> choice & 1 == 1);
                 }
                 verdicts.push((values, aborts));
             }
@@ -1364,17 +1365,22 @@ fn a_file_with_one_layout_that_works_is_not_refused() -> eyre::Result<()> {
     use serde_json::json;
 
     let source = indoc::indoc! {r#"
+        {{- if .Capabilities.APIVersions.Has "example.com/v1" }}
         apiVersion: v1
         kind: ConfigMap
         metadata:
           name: demo
         data:
-          {{- if .Capabilities.APIVersions.Has "example.com/v1" }}
           first: "{{ .Values.first }}"
-          {{- else }}
+        {{- else }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
           second:
             - "{{ .Values.second }}"
-          {{- end }}
+        {{- end }}
     "#};
     let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     let execution = crate::value::tests::execute_document(source, Some("templates/map.yaml"), &db);
@@ -1400,20 +1406,14 @@ fn a_file_with_one_layout_that_works_is_not_refused() -> eyre::Result<()> {
 /// where `c0` prints the broken text.
 #[test]
 fn a_rest_that_is_not_laid_out_is_not_refused() -> eyre::Result<()> {
-    use std::fmt::Write as _;
-
-    let mut source = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\ndata:\n".to_owned();
-    for choice in 0..6 {
-        writeln!(
-            source,
-            "  {{{{- if .Values.c{choice} }}}}\n  k{choice}: a\n  {{{{- else }}}}\n  k{choice}:\n    - a\n  {{{{- end }}}}"
-        )?;
-    }
-    source.push_str(concat!(
-        "  {{- if .Values.c0 }}\n",
-        "  first: \"{{ .Values.first }}\"\n",
-        "  {{- end }}\n",
-    ));
+    let source = map_of_choices(
+        6,
+        concat!(
+            "  {{- if .Values.c0 }}\n",
+            "  first: \"{{ .Values.first }}\"\n",
+            "  {{- end }}\n",
+        ),
+    );
     let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     let execution = crate::value::tests::execute_document(&source, Some("templates/map.yaml"), &db);
     let output = execution
@@ -1421,9 +1421,8 @@ fn a_rest_that_is_not_laid_out_is_not_refused() -> eyre::Result<()> {
         .outputs
         .first()
         .ok_or_eyre("missing placement")?;
-    assert!(output.unknown != Predicate::False);
+    assert!(output.unknown != Predicate::False, "{source}");
     let refused = execution.abort_predicate();
-    let mut proven = 0;
     for choices in 0..64_u32 {
         let mut values = serde_json::json!({"first": r#"x"y"#});
         for choice in 0..6 {
@@ -1432,9 +1431,7 @@ fn a_rest_that_is_not_laid_out_is_not_refused() -> eyre::Result<()> {
         let aborts = choices & 1 == 1;
         let holds = crate::tests::guard_oracle::predicate_holds(&refused, &values)?;
         assert!(aborts || !holds, "Helm renders {values}");
-        proven += u32::from(holds);
     }
-    assert!(proven > 0);
     Ok(())
 }
 

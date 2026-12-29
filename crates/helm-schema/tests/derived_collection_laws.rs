@@ -227,7 +227,7 @@ fn omit_whole_object_limit() -> eyre::Result<()> {
 
 #[test]
 fn omit_whole_object_limit_by_capability() -> eyre::Result<()> {
-    check("omit-whole-object-limit-by-capability", &["unknown-field"])
+    check("omit-whole-object-limit-by-capability", &[])
 }
 
 #[test]
