@@ -480,6 +480,7 @@ impl LexicalState {
                 | TextTransform::TrimSuffix(_)
                 | TextTransform::TrimAll(_)
                 | TextTransform::Cut(_)
+                | TextTransform::RegexFind(_)
                 | TextTransform::Upper
                 | TextTransform::Lower
                 | TextTransform::CodecRoundTrip,
@@ -576,6 +577,7 @@ impl LexicalState {
                         | TextTransform::TrimSuffix(_)
                         | TextTransform::TrimAll(_)
                         | TextTransform::Cut(_)
+                        | TextTransform::RegexFind(_)
                         | TextTransform::PathBase
                         | TextTransform::PathDir
                 ),
@@ -601,6 +603,7 @@ impl LexicalState {
                         | TextTransform::TrimSuffix(_)
                         | TextTransform::TrimAll(_)
                         | TextTransform::Cut(_)
+                        | TextTransform::RegexFind(_)
                 ),
             };
             return Some(if supported {
@@ -638,6 +641,7 @@ impl LexicalState {
                 | EditedOp::Text(
                     TextTransform::PathBase
                     | TextTransform::PathDir
+                    | TextTransform::RegexFind(_)
                     | TextTransform::Upper
                     | TextTransform::Lower
                     | TextTransform::Replace { from: _, to: _ }
@@ -675,6 +679,7 @@ impl LexicalState {
             EditedOp::Substring
             | EditedOp::Text(
                 TextTransform::PathBase
+                | TextTransform::RegexFind(_)
                 | TextTransform::Upper
                 | TextTransform::Lower
                 | TextTransform::Replace { from: _, to: _ }
@@ -820,6 +825,7 @@ impl LexicalState {
                 | TextTransform::TrimSuffix(_)
                 | TextTransform::TrimAll(_)
                 | TextTransform::Cut(_)
+                | TextTransform::RegexFind(_)
                 | TextTransform::PathBase
                 | TextTransform::PathDir
                 | TextTransform::Upper

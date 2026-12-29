@@ -1521,6 +1521,14 @@ fn derivation_text(
         ValueOperation::Copy => {
             value_text_with_format(&derivation.source, query, remaining, spelling)
         }
+        ValueOperation::Join { separator } => {
+            // Text formatting of the other kinds is not executed here.
+            let Json::Array(items) = query.yaml_value(&derivation.source, false, remaining)? else {
+                return Err(Unresolved::Unknown);
+            };
+            let items: Option<Vec<_>> = items.iter().map(Json::as_str).collect();
+            Ok(items.ok_or(Unresolved::Unknown)?.join(separator))
+        }
         ValueOperation::Format(_)
         | ValueOperation::Capability { decision: _ }
         | ValueOperation::Length { nonempty: _ }
@@ -1530,7 +1538,6 @@ fn derivation_text(
             sealed: _,
         }
         | ValueOperation::SplitLiteral { separator: _ }
-        | ValueOperation::Join { separator: _ }
         | ValueOperation::DecodedMember(_)
         | ValueOperation::SplitSegment(_)
         | ValueOperation::Numeric(_)

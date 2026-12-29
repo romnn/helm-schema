@@ -118,6 +118,7 @@ pub(super) fn text_preimage(transform: &TextTransform, output: &ValuePattern) ->
         | TextTransform::TrimAll(_)
         | TextTransform::PathBase
         | TextTransform::PathDir
+        | TextTransform::RegexFind(_)
         | TextTransform::Upper
         | TextTransform::Lower
         | TextTransform::CodecRoundTrip => None,

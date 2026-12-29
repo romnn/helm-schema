@@ -939,6 +939,7 @@ fn text_transform_identity_guard(
         | TextTransform::PathBase
         | TextTransform::PathDir
         | TextTransform::CodecRoundTrip
+        | TextTransform::RegexFind(_)
         | TextTransform::RegexReplace {
             pattern: _,
             replacement: _,

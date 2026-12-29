@@ -1521,7 +1521,8 @@ impl<'a> Query<'a> {
             | TextTransform::TrimAll(_)
             | TextTransform::PathBase
             | TextTransform::PathDir
-            | TextTransform::Cut(_) => {
+            | TextTransform::Cut(_)
+            | TextTransform::RegexFind(_) => {
                 // Taking a contiguous substring can destroy an opener, but cannot create one.
                 // In particular, byte truncation may split UTF-8 or cut between the two braces.
                 // Keep only the proven false domain instead of calling its complement exact.
@@ -3101,7 +3102,8 @@ impl<'a> Query<'a> {
                 | TextTransform::TrimAll(_)
                 | TextTransform::PathBase
                 | TextTransform::PathDir
-                | TextTransform::Cut(_),
+                | TextTransform::Cut(_)
+                | TextTransform::RegexFind(_),
             ) if check != ScalarTextCheck::Contained => {
                 let inner = self.scalar_check(check, source, depth + 1, true);
                 Some(self.only_false(&inner))
@@ -3924,7 +3926,8 @@ impl<'a> Query<'a> {
                     | TextTransform::TrimAll(_)
                     | TextTransform::PathBase
                     | TextTransform::PathDir
-                    | TextTransform::Cut(_) => self.only_false(&source),
+                    | TextTransform::Cut(_)
+                    | TextTransform::RegexFind(_) => self.only_false(&source),
                     TextTransform::Replace { from: _, to }
                     | TextTransform::RegexReplace {
                         pattern: _,

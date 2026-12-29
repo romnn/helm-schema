@@ -90,6 +90,7 @@ impl Prefix {
                     pattern: _,
                     replacement: _,
                 }
+                | TextTransform::RegexFind(_)
                 | TextTransform::TrimAll(_)
                 | TextTransform::PathBase
                 | TextTransform::PathDir

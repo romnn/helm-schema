@@ -446,6 +446,15 @@ fn transfer_find(input: TransferInput<'_>, state: &State) -> Value {
     // since zero and false both print nonempty text.
     let part = Value::scalar(super::ScalarType::String, None)
         .with_influences(input.influences, lost!(flat StringMatch));
+    let part = match input.first.constant() {
+        Some(GuardValue::String(pattern)) => part.derived(
+            state.heap.freeze(&input.last),
+            super::relationship::ValueOperation::Text(
+                super::relationship::TextTransform::RegexFind(pattern.clone()),
+            ),
+        ),
+        _ => part,
+    };
     Value::select(state.test(&input.last), part, Value::string(""))
 }
 
@@ -4811,6 +4820,7 @@ fn text_edit_ascii_transform(
         | TextTransform::PathBase
         | TextTransform::PathDir
         | TextTransform::Cut(_)
+        | TextTransform::RegexFind(_)
         | TextTransform::RegexReplace {
             pattern: _,
             replacement: _,
@@ -4894,6 +4904,7 @@ fn edit_keeps_every_spelling(
         | TextTransform::PathDir
         | TextTransform::Replace { from: _, to: _ }
         | TextTransform::Cut(_)
+        | TextTransform::RegexFind(_)
         | TextTransform::RegexReplace {
             pattern: _,
             replacement: _,
@@ -5001,7 +5012,8 @@ fn derivation_max_bytes(
         super::relationship::ValueOperation::Text(
             super::relationship::TextTransform::TrimPrefix(_)
             | super::relationship::TextTransform::TrimSuffix(_)
-            | super::relationship::TextTransform::TrimAll(_),
+            | super::relationship::TextTransform::TrimAll(_)
+            | super::relationship::TextTransform::RegexFind(_),
         )
         | super::relationship::ValueOperation::Trim => max_bytes(&derivation.source.value, budget),
         super::relationship::ValueOperation::Text(

@@ -6799,6 +6799,86 @@ fn a_document_printed_per_round_keeps_its_field_checks() -> eyre::Result<()> {
     check_chart("second round", &[("pods.yaml", second)], &defaults, &cases)
 }
 
+/// `regexFind` prints a part of its text, so the checks of the document hold wherever the whole
+/// text would keep it readable.
+#[test]
+fn a_regex_find_prints_a_part_of_its_text() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              args:
+                {{- range $key, $value := .Values.flags }}
+                - --{{ $key | mustRegexFind "^[^_]+" }}={{ $value }}
+                {{- end }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    let defaults = json!({"flags": {"verbose": 4, "level_two": "info"}, "grace": 5});
+    let cases = [
+        ("defaults", json!({}), true),
+        ("wrong grace", json!({"grace": "many"}), false),
+        ("other flag", json!({"flags": {"quiet": true}}), true),
+        (
+            "other flag, wrong grace",
+            json!({"flags": {"quiet": true}, "grace": "many"}),
+            false,
+        ),
+        ("no match", json!({"flags": {"_tail": 1}}), true),
+        (
+            "part behind the match",
+            json!({"flags": {"a_: b": 1}}),
+            true,
+        ),
+    ];
+    check_chart("flags", &[("pod.yaml", template)], &defaults, &cases)
+}
+
+/// The default list of a `join` is known text, so `tpl` runs it like any other default program.
+#[test]
+fn a_joined_default_list_is_a_known_program() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              args:
+                - --tags={{ tpl (join "," .Values.tags) . }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    let defaults = json!({
+        "tags": ["enabled", "{{ .Values.name }}"],
+        "name": "demo",
+        "grace": 5,
+    });
+    let writes = r#"{{ $_ := set .Values "grace" 10 }}own"#;
+    let cases = [
+        ("defaults", json!({}), true),
+        ("wrong grace", json!({"grace": "many"}), false),
+        ("other name", json!({"name": "other"}), true),
+        (
+            "other name, wrong grace",
+            json!({"name": "other", "grace": "many"}),
+            false,
+        ),
+        ("own tags", json!({"tags": ["a", "b"]}), true),
+        ("numbers", json!({"tags": [1, 2]}), true),
+        ("no tags", json!({"tags": []}), true),
+        (
+            "own tags correct the grace",
+            json!({"tags": [writes], "grace": "many"}),
+            true,
+        ),
+    ];
+    check_chart("tags", &[("pod.yaml", template)], &defaults, &cases)
+}
+
 #[test]
 fn an_opener_assembled_across_a_choice_can_still_write() -> eyre::Result<()> {
     let template = indoc! {r#"

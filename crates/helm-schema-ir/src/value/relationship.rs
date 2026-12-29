@@ -66,6 +66,8 @@ pub(super) enum TextTransform {
     },
     /// The text before the first occurrence of a separator (`(split SEP text)._0`).
     Cut(String),
+    /// The first match of a pattern in a text, or nothing (`regexFind PATTERN text`).
+    RegexFind(String),
     /// `regexReplaceAll PATTERN text REPLACEMENT`, with `$` expansion in the replacement.
     RegexReplace {
         pattern: String,
@@ -93,6 +95,7 @@ impl TextTransform {
             | Self::PathBase
             | Self::PathDir
             | Self::Cut(_)
+            | Self::RegexFind(_)
             | Self::RegexReplace {
                 pattern: _,
                 replacement: _,
@@ -123,6 +126,7 @@ impl TextTransform {
             // Unbounded or non-ASCII case mapping and Go's regexp classes and expansion are not executed here.
             Self::Upper
             | Self::Lower
+            | Self::RegexFind(_)
             | Self::RegexReplace {
                 pattern: _,
                 replacement: _,
