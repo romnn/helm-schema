@@ -631,15 +631,20 @@ impl Guard {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_value_paths_changed(map).0
+        self.map_value_paths_changed(map, None).0
     }
 
+    /// Rewrites the paths, sharing what `mapped` already holds when the mapping is deterministic.
     #[must_use]
     #[expect(
         clippy::too_many_lines,
         reason = "keeping the exhaustive path rewrite in one match makes variant coverage auditable"
     )]
-    pub(crate) fn map_value_paths_changed<F>(self, map: &mut F) -> (Self, bool)
+    pub(crate) fn map_value_paths_changed<F>(
+        self,
+        map: &mut F,
+        mapped: Option<&mut crate::PathMapping>,
+    ) -> (Self, bool)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
@@ -729,7 +734,8 @@ impl Guard {
                 (Guard::Or { paths }, changed)
             }
             Guard::AnyOf { alternatives } => {
-                let (alternatives, changed) = map_guard_alternatives_changed(alternatives, map);
+                let (alternatives, changed) =
+                    map_guard_alternatives_changed(alternatives, map, mapped);
                 (Guard::AnyOf { alternatives }, changed)
             }
             Guard::Range { path } => {
@@ -800,7 +806,7 @@ impl Guard {
                 (Guard::ContainsTruthyMember { path, member }, changed)
             }
             Guard::Validity(validity) => {
-                let (validity, changed) = validity.map_value_paths_changed(map);
+                let (validity, changed) = validity.map_value_paths_changed(map, mapped);
                 (Guard::Validity(validity), changed)
             }
         }
@@ -869,23 +875,25 @@ where
 fn map_guard_alternatives_changed<F>(
     alternatives: Vec<Vec<Guard>>,
     map: &mut F,
+    mut mapped: Option<&mut crate::PathMapping>,
 ) -> (Vec<Vec<Guard>>, bool)
 where
     F: FnMut(ValuesPath) -> ValuesPath,
 {
     let mut changed = false;
-    let mapped = alternatives
+    let alternatives = alternatives
         .into_iter()
         .map(|alternative| {
             alternative
                 .into_iter()
                 .map(|guard| {
-                    let (mapped, guard_changed) = guard.map_value_paths_changed(map);
+                    let (guard, guard_changed) =
+                        guard.map_value_paths_changed(map, mapped.as_deref_mut());
                     changed |= guard_changed;
-                    mapped
+                    guard
                 })
                 .collect()
         })
         .collect();
-    (mapped, changed)
+    (alternatives, changed)
 }

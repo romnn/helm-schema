@@ -193,7 +193,7 @@ impl RequirementGuard {
     #[must_use]
     pub fn map_value_paths(mut self, map: &mut impl FnMut(ValuesPath) -> ValuesPath) -> Self {
         for node in &mut self.decisions {
-            node.test = node.test.clone().map_value_paths_changed(map).0;
+            node.test = node.test.clone().map_value_paths(map);
         }
         self
     }
@@ -203,10 +203,14 @@ impl RequirementGuard {
     pub(crate) fn map_value_paths_if_changed(
         &self,
         map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+        mut mapped: Option<&mut crate::PathMapping>,
     ) -> Option<Self> {
         let mut decisions: Option<Vec<RequirementDecision>> = None;
         for (index, node) in self.decisions.iter().enumerate() {
-            let (mapped_test, changed) = node.test.clone().map_value_paths_changed(map);
+            let (mapped_test, changed) = node
+                .test
+                .clone()
+                .map_value_paths_changed(map, mapped.as_deref_mut());
             if changed {
                 let vec = decisions.get_or_insert_with(|| {
                     let mut prefix = Vec::with_capacity(self.decisions.len());

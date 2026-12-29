@@ -307,15 +307,10 @@ impl ContractIr {
             observed_facts,
             dependency_values_roots,
         } = self;
-        let mut mapped_validities = helm_schema_core::ValidityMapping::default();
-        let mut mapped_predicates = helm_schema_core::PredicateMapping::default();
+        let mut mapped = helm_schema_core::PathMapping::default();
         for contract_use in uses.iter_mut().chain(dependency_uses) {
             if shared {
-                contract_use.map_value_paths_with_caches(
-                    &mut *map,
-                    &mut mapped_validities,
-                    &mut mapped_predicates,
-                );
+                contract_use.map_value_paths_shared_in(&mut *map, &mut mapped);
             } else {
                 contract_use.map_value_paths(&mut *map);
             }
@@ -337,7 +332,7 @@ impl ContractIr {
                 ..root
             })
             .collect();
-        observed_facts.map_value_paths_in(&mut *map, shared, &mut mapped_validities);
+        observed_facts.map_value_paths_in(&mut *map, shared, &mut mapped);
     }
 
     /// Projects dependency `global.*` contracts through Helm's parent-first
@@ -480,9 +475,9 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
         .iter()
         .map(|source| helm_schema_core::ValuesPath::parse(source))
         .collect::<Vec<_>>();
-    let mut predicate_caches = targets
+    let mut path_mappings = targets
         .iter()
-        .map(|_| helm_schema_core::PredicateMapping::default())
+        .map(|_| helm_schema_core::PathMapping::default())
         .collect::<Vec<_>>();
     let mut projected = Vec::with_capacity(uses.len());
     for dependency_use in std::mem::take(uses) {
@@ -505,10 +500,10 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
             continue;
         };
 
-        for (source_index, ((global_source, to), predicate_cache)) in global_sources
+        for (source_index, ((global_source, to), path_mapping)) in global_sources
             .iter()
             .zip(&targets)
-            .zip(&mut predicate_caches)
+            .zip(&mut path_mappings)
             .enumerate()
         {
             let selection_source = helm_schema_core::join_encoded_value_path(
@@ -518,11 +513,9 @@ fn project_global_uses(uses: &mut Vec<ContractUse>, global_sources: &[String]) {
             );
             let mut selected_use = dependency_use.clone();
             let validity = selected_use.validity.take();
-            let mut empty_validity_map = helm_schema_core::ValidityMapping::default();
-            selected_use.map_value_paths_with_caches(
+            selected_use.map_value_paths_shared_in(
                 &mut |path| replace_value_path_prefix(path, from, to),
-                &mut empty_validity_map,
-                predicate_cache,
+                path_mapping,
             );
             selected_use.validity = validity;
             selected_use.condition =
@@ -624,9 +617,9 @@ fn project_global_fail_captures(
         .iter()
         .map(|source| helm_schema_core::ValuesPath::parse(source))
         .collect::<Vec<_>>();
-    let mut predicate_caches = targets
+    let mut path_mappings = targets
         .iter()
-        .map(|_| helm_schema_core::PredicateMapping::default())
+        .map(|_| helm_schema_core::PathMapping::default())
         .collect::<Vec<_>>();
     let mut projected = BTreeSet::new();
     for dependency_capture in std::mem::take(captures) {
@@ -661,10 +654,10 @@ fn project_global_fail_captures(
             continue;
         };
 
-        for (source_index, ((global_source, target), predicate_cache)) in global_sources
+        for (source_index, ((global_source, target), path_mapping)) in global_sources
             .iter()
             .zip(&targets)
-            .zip(&mut predicate_caches)
+            .zip(&mut path_mappings)
             .enumerate()
         {
             let selection_source = helm_schema_core::join_encoded_value_path(
@@ -681,7 +674,7 @@ fn project_global_fail_captures(
                         &mut |path| {
                             replace_value_path_prefix(path, &dependency_global_path, target)
                         },
-                        predicate_cache,
+                        path_mapping,
                     )
                 })
                 .collect();

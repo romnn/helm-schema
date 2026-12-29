@@ -1438,15 +1438,48 @@ impl ConditionalGuard {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_value_paths_changed(map).0
+        self.map_value_paths_changed(map, None).0
     }
 
+    /// Rewrites the paths, sharing what `mapped` already holds when the mapping is deterministic.
     #[must_use]
+    pub(crate) fn map_value_paths_changed<F>(
+        self,
+        map: &mut F,
+        mut mapped: Option<&mut crate::PathMapping>,
+    ) -> (Self, bool)
+    where
+        F: FnMut(ValuesPath) -> ValuesPath,
+    {
+        let identity = self.guard_identity();
+        if matches!(identity, GuardIdentity::Slot(_)) {
+            return self.rewrite_value_paths(map, mapped);
+        }
+        if let Some((_, rewritten)) = mapped
+            .as_deref()
+            .and_then(|mapped| mapped.guards.get(&identity))
+        {
+            return (rewritten.clone(), rewritten.guard_identity() != identity);
+        }
+        let original = self.clone();
+        let (rewritten, changed) = self.rewrite_value_paths(map, mapped.as_deref_mut());
+        if let Some(mapped) = mapped {
+            mapped
+                .guards
+                .insert(identity, (original, rewritten.clone()));
+        }
+        (rewritten, changed)
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "keeping the exhaustive path rewrite in one match makes variant coverage auditable"
     )]
-    pub(crate) fn map_value_paths_changed<F>(self, map: &mut F) -> (Self, bool)
+    fn rewrite_value_paths<F>(
+        self,
+        map: &mut F,
+        mapped: Option<&mut crate::PathMapping>,
+    ) -> (Self, bool)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
@@ -1545,33 +1578,33 @@ impl ConditionalGuard {
                 let (path, changed) = map_values_path_changed(path, map);
                 (Self::MinMembers { path, bound }, changed)
             }
-            Self::Decision(graph) => match graph.map_value_paths_if_changed(map) {
-                Some(mapped) => (Self::Decision(Arc::new(mapped)), true),
+            Self::Decision(graph) => match graph.map_value_paths_if_changed(map, mapped) {
+                Some(graph) => (Self::Decision(Arc::new(graph)), true),
                 None => (Self::Decision(graph), false),
             },
             Self::Requirement(graph) => {
-                let (mapped, changed) = graph.map_value_paths_changed(map);
-                (Self::Requirement(mapped), changed)
+                let (graph, changed) = graph.map_value_paths_changed(map, mapped);
+                (Self::Requirement(graph), changed)
             }
             Self::Validity(validity) => {
-                let (mapped, changed) = validity.map_value_paths_changed(map);
-                (Self::Validity(mapped), changed)
+                let (validity, changed) = validity.map_value_paths_changed(map, mapped);
+                (Self::Validity(validity), changed)
             }
             Self::Not(inner) => {
-                let (mapped, changed) = inner.as_ref().clone().map_value_paths_changed(map);
+                let (guard, changed) = inner.as_ref().clone().map_value_paths_changed(map, mapped);
                 if changed {
-                    (Self::Not(Arc::new(mapped)), true)
+                    (Self::Not(Arc::new(guard)), true)
                 } else {
                     (Self::Not(inner), false)
                 }
             }
             Self::AllOf(guards) => {
-                let (mapped, changed) = map_guard_arc_vec_changed(guards, map);
-                (Self::AllOf(mapped), changed)
+                let (guards, changed) = map_guard_arc_vec_changed(guards, map, mapped);
+                (Self::AllOf(guards), changed)
             }
             Self::AnyOf(guards) => {
-                let (mapped, changed) = map_guard_arc_vec_changed(guards, map);
-                (Self::AnyOf(mapped), changed)
+                let (guards, changed) = map_guard_arc_vec_changed(guards, map, mapped);
+                (Self::AnyOf(guards), changed)
             }
         }
     }
@@ -1651,27 +1684,30 @@ impl ConditionalGuard {
 fn map_guard_arc_vec_changed<F>(
     guards: Arc<Vec<ConditionalGuard>>,
     map: &mut F,
+    mut mapped: Option<&mut crate::PathMapping>,
 ) -> (Arc<Vec<ConditionalGuard>>, bool)
 where
     F: FnMut(ValuesPath) -> ValuesPath,
 {
-    let mut mapped_items: Option<Vec<ConditionalGuard>> = None;
+    let mut rewritten: Option<Vec<ConditionalGuard>> = None;
     for (index, guard) in guards.iter().enumerate() {
-        let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+        let (guard, changed) = guard
+            .clone()
+            .map_value_paths_changed(map, mapped.as_deref_mut());
         if changed {
-            let vec = mapped_items.get_or_insert_with(|| {
+            let vec = rewritten.get_or_insert_with(|| {
                 let mut prefix = Vec::with_capacity(guards.len());
                 if let Some(unchanged) = guards.get(..index) {
                     prefix.extend(unchanged.iter().cloned());
                 }
                 prefix
             });
-            vec.push(mapped);
-        } else if let Some(vec) = &mut mapped_items {
-            vec.push(mapped);
+            vec.push(guard);
+        } else if let Some(vec) = &mut rewritten {
+            vec.push(guard);
         }
     }
-    match mapped_items {
+    match rewritten {
         Some(items) => (Arc::new(items), true),
         None => (guards, false),
     }

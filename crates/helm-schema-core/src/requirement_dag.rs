@@ -430,13 +430,14 @@ impl RequirementCondition {
     /// Maps the tested values paths and rebuilds their structural identities.
     #[must_use]
     pub fn map_value_paths(&self, map: &mut impl FnMut(ValuesPath) -> ValuesPath) -> Self {
-        self.map_value_paths_changed(map).0
+        self.map_value_paths_changed(map, None).0
     }
 
     #[must_use]
     pub(crate) fn map_value_paths_changed(
         &self,
         map: &mut impl FnMut(ValuesPath) -> ValuesPath,
+        mut mapped: Option<&mut crate::PathMapping>,
     ) -> (Self, bool) {
         let reachable = self.reachable_ids();
         let mut mapped_guards: Option<Vec<(usize, ConditionalGuard)>> = None;
@@ -461,13 +462,13 @@ impl RequirementCondition {
                 | RequirementConditionNode::And(_)
                 | RequirementConditionNode::Or(_) => continue,
             };
-            let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+            let (guard, changed) = guard
+                .clone()
+                .map_value_paths_changed(map, mapped.as_deref_mut());
             if changed {
-                mapped_guards
-                    .get_or_insert_with(Vec::new)
-                    .push((id, mapped));
+                mapped_guards.get_or_insert_with(Vec::new).push((id, guard));
             } else if let Some(vec) = &mut mapped_guards {
-                vec.push((id, mapped));
+                vec.push((id, guard));
             }
         }
         let Some(mapped_guards) = mapped_guards else {

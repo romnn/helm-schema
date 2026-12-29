@@ -1329,7 +1329,7 @@ pub(crate) fn map_consumption_paths(
     consumptions: &mut [FrozenConsumption],
     map: &mut impl FnMut(ValuesPath) -> ValuesPath,
     shared: bool,
-    mapped_validities: &mut helm_schema_core::ValidityMapping,
+    mapped: &mut helm_schema_core::PathMapping,
 ) {
     let mut memo = ahash::AHashMap::new();
     for consumption in consumptions.iter_mut() {
@@ -1345,7 +1345,7 @@ pub(crate) fn map_consumption_paths(
         } = consumption;
         if let Some(node) = validity {
             *node = if shared {
-                node.map_value_paths_in(map, mapped_validities)
+                node.map_value_paths_in(map, mapped)
             } else {
                 node.map_value_paths(map)
             };
@@ -1354,12 +1354,12 @@ pub(crate) fn map_consumption_paths(
         if !shared {
             memo.clear();
         }
-        let mapped = guard.map_paths(map, &mut remaining, &mut memo).unwrap_or_else(|| {
+        let mapped_guard = guard.map_paths(map, &mut remaining, &mut memo).unwrap_or_else(|| {
             let _bound = tracing::debug_span!(target: "helm_schema_ir::counters", "requirement_mapping_bound").entered();
             std::sync::Arc::new(FrozenRequirementGuard::Unknown(scope_identity.clone()))
         });
         *path = map(path.clone());
-        *guard = mapped;
+        *guard = mapped_guard;
         *activation = std::mem::take(activation)
             .into_iter()
             .map(|guard| guard.map_value_paths(map))

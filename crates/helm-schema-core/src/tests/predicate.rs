@@ -75,6 +75,48 @@ fn validity_path_mapping_does_not_unfold_shared_conditions() {
     sim_assert_eq!(have: mapped.value_paths(), want: BTreeSet::from([path("mapped")]));
 }
 
+/// Contract rows name the same chain again and again, so its copies must stay one allocation.
+#[test]
+fn one_path_mapping_keeps_the_lowered_guards_of_a_chain_shared_across_rows() {
+    let mut lowered = crate::ConditionalGuard::Truthy { path: path("leaf") };
+    for level in 0..20 {
+        let parts = std::sync::Arc::new(vec![lowered.clone(), lowered]);
+        lowered = if level % 2 == 0 {
+            crate::ConditionalGuard::AllOf(parts)
+        } else {
+            crate::ConditionalGuard::AnyOf(parts)
+        };
+    }
+    let atom = crate::ValidityAtom::new(Predicate::truthy_path("leaf"), true, None, &mut |_| {
+        Some(lowered.clone())
+    });
+    let chain = crate::Validity::new(None, vec![atom]);
+    let mut visits = 0;
+    let mut mapping = crate::PathMapping::default();
+    let mut mapped_chain = || {
+        let row = Predicate::Guard(Guard::Validity(chain.clone())).map_value_paths_shared_in(
+            &mut |_| {
+                visits += 1;
+                path("mapped")
+            },
+            &mut mapping,
+        );
+        match row.kind() {
+            crate::PredicateKind::Guard(Guard::Validity(chain)) => Some(chain.clone()),
+            _ => None,
+        }
+    };
+    let first = mapped_chain();
+    let second = mapped_chain();
+    assert!(
+        first
+            .zip(second)
+            .is_some_and(|(first, second)| first.ptr_eq(&second))
+    );
+    // One visit for the paths of the chain, one for its reach, two for the innermost lowered pair.
+    sim_assert_eq!(have: visits, want: 4);
+}
+
 #[test]
 fn exhausted_contract_export_cannot_activate_a_fact_unconditionally() {
     let predicate = Predicate::And(

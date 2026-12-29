@@ -191,7 +191,7 @@ impl ContractUse {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        self.map_paths(map, false, &mut crate::ValidityMapping::default(), None);
+        self.map_paths(map, None);
     }
 
     /// Rewrites paths with a deterministic mapping, visiting shared predicate nodes once.
@@ -199,45 +199,20 @@ impl ContractUse {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        let mut predicates = crate::PredicateMapping::default();
-        self.map_paths(
-            map,
-            true,
-            &mut crate::ValidityMapping::default(),
-            Some(&mut predicates),
-        );
+        self.map_value_paths_shared_in(map, &mut crate::PathMapping::default());
     }
 
     /// [`Self::map_value_paths_shared`] for one deterministic mapping applied across many uses,
-    /// sharing rewritten validity chains through `mapped`.
-    pub fn map_value_paths_shared_in<F>(&mut self, map: &mut F, mapped: &mut crate::ValidityMapping)
+    /// sharing everything it rewrote through `mapped`.
+    pub fn map_value_paths_shared_in<F>(&mut self, map: &mut F, mapped: &mut crate::PathMapping)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        let mut predicates = crate::PredicateMapping::default();
-        self.map_paths(map, true, mapped, Some(&mut predicates));
+        self.map_paths(map, Some(mapped));
     }
 
-    /// [`Self::map_value_paths_shared`] sharing both rewritten validity chains and predicate nodes
-    /// across many uses.
-    pub fn map_value_paths_with_caches<F>(
-        &mut self,
-        map: &mut F,
-        mapped: &mut crate::ValidityMapping,
-        predicates: &mut crate::PredicateMapping,
-    ) where
-        F: FnMut(ValuesPath) -> ValuesPath,
-    {
-        self.map_paths(map, true, mapped, Some(predicates));
-    }
-
-    fn map_paths<F>(
-        &mut self,
-        map: &mut F,
-        shared: bool,
-        mapped: &mut crate::ValidityMapping,
-        predicates: Option<&mut crate::PredicateMapping>,
-    ) where
+    fn map_paths<F>(&mut self, map: &mut F, mut mapped: Option<&mut crate::PathMapping>)
+    where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
         let Self {
@@ -262,31 +237,26 @@ impl ContractUse {
             merge_operand: _,
         } = self;
         *source_expr = map(source_expr.clone());
-        if shared {
-            if let Some(predicates) = predicates {
-                condition.map_value_paths_shared_in(map, predicates);
-            } else {
-                condition.map_value_paths_shared(map);
-            }
-        } else {
-            condition.map_value_paths(map);
+        match mapped.as_deref_mut() {
+            Some(mapped) => condition.map_value_paths_shared_in(map, mapped),
+            None => condition.map_value_paths(map),
         }
         if let Some(head) = validity {
-            *head = if shared {
-                head.map_value_paths_in(map, mapped)
-            } else {
-                head.map_value_paths(map)
-            };
+            (*head, _) = head.map_value_paths_changed(map, mapped.as_deref_mut());
         }
         match merge_layers {
             Some(MergeProjection::Selected { member }) => {
-                *member = member.clone().map_value_paths(map);
+                (*member, _) = member
+                    .clone()
+                    .map_value_paths_changed(map, mapped.as_deref_mut());
             }
             None => {}
         }
         for retain_guards in omitted_members.values_mut() {
             for guard in retain_guards {
-                *guard = guard.clone().map_value_paths(map);
+                (*guard, _) = guard
+                    .clone()
+                    .map_value_paths_changed(map, mapped.as_deref_mut());
             }
         }
     }

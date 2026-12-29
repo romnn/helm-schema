@@ -20,7 +20,7 @@ impl ObservedResource {
         &mut self,
         map: &mut impl FnMut(ValuesPath) -> ValuesPath,
         shared: bool,
-        mapped: &mut helm_schema_core::ValidityMapping,
+        mapped: &mut helm_schema_core::PathMapping,
     ) {
         let Self {
             condition,
@@ -35,7 +35,7 @@ impl ObservedResource {
             };
         }
         *condition = if shared {
-            condition.clone().map_value_paths_shared(map)
+            condition.map_value_paths_shared_in(map, mapped)
         } else {
             condition.clone().map_value_paths(map)
         };
@@ -51,7 +51,7 @@ impl ObservedResource {
         } = resource;
         for helm_schema_core::KindBranch { predicate, kind: _ } in kind_branches {
             *predicate = if shared {
-                predicate.clone().map_value_paths_shared(map)
+                predicate.map_value_paths_shared_in(map, mapped)
             } else {
                 predicate.clone().map_value_paths(map)
             };
@@ -120,7 +120,7 @@ impl ObservedFacts {
         &mut self,
         map: &mut F,
         shared: bool,
-        mapped_validities: &mut helm_schema_core::ValidityMapping,
+        mapping: &mut helm_schema_core::PathMapping,
     ) where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
@@ -138,11 +138,11 @@ impl ObservedFacts {
             captures,
             consumptions,
         } = self;
-        crate::value::map_consumption_paths(consumptions, map, shared, mapped_validities);
+        crate::value::map_consumption_paths(consumptions, map, shared, mapping);
         *resources = std::mem::take(resources)
             .into_iter()
             .map(|mut resource| {
-                resource.map_value_paths(map, shared, mapped_validities);
+                resource.map_value_paths(map, shared, mapping);
                 resource
             })
             .collect();
@@ -177,7 +177,7 @@ impl ObservedFacts {
                     .collect(),
                 validity: fact.validity.map(|head| {
                     if shared {
-                        head.map_value_paths_in(map, mapped_validities)
+                        head.map_value_paths_in(map, mapping)
                     } else {
                         head.map_value_paths(map)
                     }
@@ -207,7 +207,7 @@ impl ObservedFacts {
                 source_path: map(fact.source_path),
             })
             .collect();
-        *captures = map_fail_captures(std::mem::take(captures), map, shared);
+        *captures = map_fail_captures(std::mem::take(captures), map, shared, mapping);
     }
 }
 
@@ -215,6 +215,7 @@ fn map_fail_captures<F>(
     captures: BTreeSet<FailCapture>,
     map: &mut F,
     shared: bool,
+    mapping: &mut helm_schema_core::PathMapping,
 ) -> BTreeSet<FailCapture>
 where
     F: FnMut(ValuesPath) -> ValuesPath,
@@ -227,7 +228,7 @@ where
                 .into_iter()
                 .map(|predicate| {
                     if shared {
-                        predicate.map_value_paths_shared(map)
+                        predicate.map_value_paths_shared_in(map, mapping)
                     } else {
                         predicate.map_value_paths(map)
                     }

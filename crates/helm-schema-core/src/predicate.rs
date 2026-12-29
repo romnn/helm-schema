@@ -1415,11 +1415,6 @@ impl Predicate {
     }
 }
 
-/// Predicate nodes one deterministic path mapping has rewritten, each held with its original so
-/// the allocation address stays unique while the mapping runs.
-#[derive(Default)]
-pub struct PredicateMapping(ahash::AHashMap<usize, (Predicate, Predicate)>);
-
 impl Predicate {
     /// Rewrites paths once per shared node for a deterministic path mapping.
     ///
@@ -1429,13 +1424,13 @@ impl Predicate {
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
-        let mut cache = PredicateMapping::default();
+        let mut cache = crate::PathMapping::default();
         self.map_paths_changed(map, Some(&mut cache)).0
     }
 
     /// Rewrites paths with a deterministic mapping, sharing rewritten nodes across calls via `cache`.
     #[must_use]
-    pub fn map_value_paths_shared_in<F>(&self, map: &mut F, cache: &mut PredicateMapping) -> Self
+    pub fn map_value_paths_shared_in<F>(&self, map: &mut F, cache: &mut crate::PathMapping) -> Self
     where
         F: FnMut(ValuesPath) -> ValuesPath,
     {
@@ -1445,7 +1440,7 @@ impl Predicate {
     pub(crate) fn map_paths_changed<F>(
         &self,
         map: &mut F,
-        mut cache: Option<&mut PredicateMapping>,
+        mut cache: Option<&mut crate::PathMapping>,
     ) -> (Self, bool)
     where
         F: FnMut(ValuesPath) -> ValuesPath,
@@ -1456,7 +1451,10 @@ impl Predicate {
             PredicateStorage::Shared(_) => {}
         }
         let node_id = self.node_id();
-        if let Some((original, mapped)) = cache.as_deref().and_then(|cache| cache.0.get(&node_id)) {
+        if let Some((original, mapped)) = cache
+            .as_deref()
+            .and_then(|cache| cache.predicates.get(&node_id))
+        {
             debug_assert!(original.ptr_eq(self));
             return (mapped.clone(), !mapped.ptr_eq(original));
         }
@@ -1495,7 +1493,9 @@ impl Predicate {
                 }
             }
             PredicateKind::Guard(guard) => {
-                let (mapped, changed) = guard.clone().map_value_paths_changed(map);
+                let (mapped, changed) = guard
+                    .clone()
+                    .map_value_paths_changed(map, cache.as_deref_mut());
                 if changed {
                     (Self::Guard(mapped), true)
                 } else {
@@ -1542,7 +1542,9 @@ impl Predicate {
             }
         };
         if let Some(cache) = cache {
-            cache.0.insert(node_id, (self.clone(), mapped.clone()));
+            cache
+                .predicates
+                .insert(node_id, (self.clone(), mapped.clone()));
         }
         (mapped, changed)
     }

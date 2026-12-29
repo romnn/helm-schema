@@ -815,7 +815,7 @@ fn requirement_path_mapping_is_local_to_each_consumption() -> eyre::Result<()> {
         &mut consumptions,
         &mut |path| path,
         false,
-        &mut helm_schema_core::ValidityMapping::default(),
+        &mut helm_schema_core::PathMapping::default(),
     );
     sim_assert_eq!(have: consumptions.len(), want: expected);
     assert!(

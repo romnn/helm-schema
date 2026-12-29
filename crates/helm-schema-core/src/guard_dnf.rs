@@ -358,7 +358,7 @@ impl GuardDnf {
     where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
-        self.map_paths(map, false, None);
+        self.map_paths(map, None);
     }
 
     /// Rewrites paths with a deterministic mapping, visiting shared predicate nodes once.
@@ -366,45 +366,29 @@ impl GuardDnf {
     where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
-        let mut cache = crate::PredicateMapping::default();
-        self.map_paths(map, true, Some(&mut cache));
+        self.map_paths(map, Some(&mut crate::PathMapping::default()));
     }
 
     /// Rewrites paths with a deterministic mapping, sharing rewritten predicates across calls via `cache`.
-    pub fn map_value_paths_shared_in<F>(&mut self, map: &mut F, cache: &mut crate::PredicateMapping)
+    pub fn map_value_paths_shared_in<F>(&mut self, map: &mut F, cache: &mut crate::PathMapping)
     where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
-        self.map_paths(map, true, Some(cache));
+        self.map_paths(map, Some(cache));
     }
 
-    fn map_paths<F>(
-        &mut self,
-        map: &mut F,
-        shared: bool,
-        mut cache: Option<&mut crate::PredicateMapping>,
-    ) where
+    fn map_paths<F>(&mut self, map: &mut F, mut cache: Option<&mut crate::PathMapping>)
+    where
         F: FnMut(crate::ValuesPath) -> crate::ValuesPath,
     {
         if self.is_never() || self.is_unconditional() {
             return;
         }
-        let mut local_cache;
-        let mut active_cache = if shared {
-            if let Some(existing) = cache.take() {
-                Some(existing)
-            } else {
-                local_cache = crate::PredicateMapping::default();
-                Some(&mut local_cache)
-            }
-        } else {
-            None
-        };
         let mut mapped_disjuncts: Option<Vec<Vec<Predicate>>> = None;
         for (conj_index, conjunction) in self.0.disjuncts.iter().enumerate() {
             let mut mapped_conj: Option<Vec<Predicate>> = None;
             for (pred_index, predicate) in conjunction.iter().enumerate() {
-                let (mapped, changed) = match active_cache.as_deref_mut() {
+                let (mapped, changed) = match cache.as_deref_mut() {
                     Some(mapping) => {
                         let mapped = predicate.map_value_paths_shared_in(map, mapping);
                         let changed = !mapped.ptr_eq(predicate);
