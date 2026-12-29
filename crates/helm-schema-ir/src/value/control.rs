@@ -1712,6 +1712,14 @@ fn loaded_number(state: &State, number: &serde_json::Number) -> Value {
     )
 }
 
+/// Freshly decoded list members can stand in for the live ones only if no write escapes.
+fn read_only_range(program: &Program<'_>, bindings: &RangeBindings) -> bool {
+    let span = Span::new(bindings.body.start, bindings.body.end);
+    !bindings.assignment
+        && super::write_footprint::local_targets_in(program.source, program.syntax, span, None)
+            .is_some_and(|targets| targets.is_empty())
+}
+
 fn default_range(
     state: &State,
     value: &Value,
@@ -1765,18 +1773,9 @@ fn default_range(
     }
     let unchanged = query.original_unchanged_guard(&path, &frozen.heap)?;
     if let Some(items) = defaults.as_array() {
-        // Only a read-only body with local bindings can use fresh storage for input maps.
-        let span = Span::new(bindings.body.start, bindings.body.end);
         if items.is_empty()
             || items.len() > MAX_RANGE_ENTRIES
-            || bindings.assignment
-            || !super::write_footprint::local_targets_in(
-                program.source,
-                program.syntax,
-                span,
-                None,
-            )?
-            .is_empty()
+            || !read_only_range(program, bindings)
         {
             return None;
         }

@@ -28,12 +28,10 @@ pub(super) fn local_targets(
     )
 }
 
-pub(super) fn local_targets_in(
-    source: &str,
+fn checked_expressions(
     syntax: &crate::analysis_db::ParsedProgramSyntax,
     span: helm_schema_syntax::Span,
-    recursive: Option<&Namespace>,
-) -> Option<BTreeSet<String>> {
+) -> Option<&[helm_schema_ast::ParsedAction]> {
     use helm_schema_syntax::{ActionKind, ControlKind};
 
     let start = syntax
@@ -58,7 +56,16 @@ pub(super) fn local_targets_in(
     {
         return None;
     }
-    let expressions = syntax.expressions.starting_in(span);
+    Some(syntax.expressions.starting_in(span))
+}
+
+pub(super) fn local_targets_in(
+    source: &str,
+    syntax: &crate::analysis_db::ParsedProgramSyntax,
+    span: helm_schema_syntax::Span,
+    recursive: Option<&Namespace>,
+) -> Option<BTreeSet<String>> {
+    let expressions = checked_expressions(syntax, span)?;
     let mut definitions = BTreeMap::new();
     let mut complete = true;
     for action in expressions {
