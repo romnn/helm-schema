@@ -383,6 +383,22 @@ impl IntProgression<'_> {
 }
 
 impl Derivation {
+    /// The text of which this is one piece, where it is an entry of a text split at a literal.
+    pub(super) fn split_text(&self) -> Option<&FrozenValue> {
+        match &self.operation {
+            ValueOperation::SplitSegment(_) => Some(&self.source),
+            ValueOperation::Item(_) => {
+                let list = self.source.value.operation_preimage()?;
+                matches!(
+                    list.operation,
+                    ValueOperation::SplitLiteral { separator: _ }
+                )
+                .then_some(&list.source)
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn int_progression(&self) -> Option<IntProgression<'_>> {
         let ValueOperation::IntProgression { nonempty } = &self.operation else {
             return None;

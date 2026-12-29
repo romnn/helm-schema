@@ -3417,6 +3417,9 @@ impl<'a> LexicalTransfers<'a> {
         state: LexicalState,
         memo: &PredicateMemo,
     ) -> States {
+        if let Some(text) = derivation.split_text() {
+            return self.edited_value(text, state, quoted::EditedOp::Substring, &[], &[], memo);
+        }
         match &derivation.operation {
             ValueOperation::Item(Item::MergedKey(merged)) => {
                 quoted::merged_range_key(state, merged)
@@ -3467,14 +3470,6 @@ impl<'a> LexicalTransfers<'a> {
                 &[],
                 memo,
             ),
-            super::relationship::ValueOperation::SplitSegment(_) => self.edited_value(
-                &derivation.source,
-                state,
-                quoted::EditedOp::Substring,
-                &[],
-                &[],
-                memo,
-            ),
             super::relationship::ValueOperation::Decode(_)
             | super::relationship::ValueOperation::DecodeCapture {
                 decoder: _,
@@ -3485,6 +3480,7 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
+            | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::DecodedMember(_)
             | super::relationship::ValueOperation::Numeric(_)
             | super::relationship::ValueOperation::Descriptor { kind_only: _ }
@@ -3804,19 +3800,15 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
+        if let Some(text) = derivation.split_text() {
+            let piece = quoted::EditedOp::Substring;
+            return self.edited_value(text, state, piece, &[], transforms, memo);
+        }
         match &derivation.operation {
             super::relationship::ValueOperation::Trim => self.edited_value(
                 &derivation.source,
                 state,
                 quoted::EditedOp::Trim,
-                &[],
-                transforms,
-                memo,
-            ),
-            super::relationship::ValueOperation::SplitSegment(_) => self.edited_value(
-                &derivation.source,
-                state,
-                quoted::EditedOp::Substring,
                 &[],
                 transforms,
                 memo,
@@ -3834,6 +3826,7 @@ impl<'a> LexicalTransfers<'a> {
             | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
+            | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Join { separator: _ }
             | super::relationship::ValueOperation::DecodedMember(_)
             | super::relationship::ValueOperation::Numeric(_)

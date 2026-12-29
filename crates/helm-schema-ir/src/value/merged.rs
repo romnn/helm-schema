@@ -21,7 +21,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use ahash::AHashMap;
+use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{
     Guard, GuardValue, Predicate, PredicateKind, ValueLiteral, ValuePattern, ValuesPath,
 };
@@ -63,8 +63,9 @@ const CLASSES: [MemberClass; 10] = [
 /// is unknown.
 const MAX_TUPLES: usize = 4096;
 
-/// Key-independent decisions one table splits on at most. Past it the member is unknown.
-const MAX_CONTEXT_DECISIONS: usize = 6;
+/// Assignments of the key-independent decisions one table splits on at most. Past it the member
+/// is unknown.
+const MAX_CONTEXTS: usize = 64;
 
 /// Node visits one capped member tree evaluation may take before widening remaining layers.
 const MAX_CAPPED_WORK: usize = 65_536;
@@ -634,8 +635,11 @@ impl MergedMember {
                 .iter()
                 .zip(outcomes)
                 .map(|(classes, outcome)| {
-                    if classes.iter().all(|class| *class == MemberClass::Absent) {
-                        // A key no layer holds is no member of the merged map.
+                    if *outcome != KeyOutcome::Unknown
+                        && classes.iter().all(|class| *class == MemberClass::Absent)
+                    {
+                        // A key no layer holds is no member of the merged map, unless a source
+                        // that is no layer may hold it.
                         Some(false)
                     } else {
                         fact(&MergedKey {
@@ -1054,57 +1058,77 @@ impl MergedMember {
 }
 
 /// The feasible assignments of the certified decisions in `member` that read no member wildcard;
-/// `None` past [`MAX_CONTEXT_DECISIONS`].
+/// `None` past [`MAX_CONTEXTS`].
+///
+/// An assignment decides only what it reaches.
+/// What one source is read from thus adds its own outcomes and does not double those of the rest.
 fn contexts(
     member: &Value,
     normalize: &mut impl FnMut(Predicate) -> Predicate,
 ) -> Option<Vec<MergeContext>> {
-    let mut decisions = Vec::new();
-    if !context_decisions(member, &mut decisions) {
-        return None;
-    }
     let mut contexts = Vec::new();
-    for assignment in 0..1_usize << decisions.len() {
-        let mut taken = Vec::with_capacity(decisions.len());
-        let mut must = Vec::with_capacity(decisions.len());
-        let mut may = Vec::with_capacity(decisions.len());
-        for (index, decision) in decisions.iter().enumerate() {
-            let outcome = assignment >> index & 1 == 1;
-            let [on, off] = decision.certified_guards()?;
-            taken.push((decision.id, outcome));
-            must.push(if outcome { on.clone() } else { off.clone() });
-            may.push(decision.possible_predicate(outcome));
-        }
-        let may = normalize(Predicate::all(may));
-        if may == Predicate::False {
+    let mut open = vec![MergeContext {
+        taken: Vec::new(),
+        must: Predicate::True,
+        may: Predicate::True,
+    }];
+    while let Some(context) = open.pop() {
+        let Some((decision, [on, off])) = open_decision(member, &context.taken) else {
+            contexts.push(context);
             continue;
+        };
+        if contexts.len() + open.len() + 2 > MAX_CONTEXTS {
+            return None;
         }
-        contexts.push(MergeContext {
-            taken,
-            must: normalize(Predicate::all(must)),
-            may,
-        });
+        let MergeContext { taken, must, may } = context;
+        for (outcome, guard) in [(true, on), (false, off)] {
+            let may = normalize(Predicate::all(vec![
+                may.clone(),
+                decision.possible_predicate(outcome),
+            ]));
+            if may == Predicate::False {
+                continue;
+            }
+            let mut taken = taken.clone();
+            taken.push((decision.id, outcome));
+            open.push(MergeContext {
+                taken,
+                must: normalize(Predicate::all(vec![must.clone(), guard.clone()])),
+                may,
+            });
+        }
     }
     Some(contexts)
 }
 
-/// Collects the certified decisions that do not speak about a single loop round; false past the
-/// bound.
-fn context_decisions<'v>(value: &'v Value, found: &mut Vec<&'v FrozenTest>) -> bool {
-    let ValueNode::Select { decision, yes, no } = value.node.as_ref() else {
-        return true;
-    };
-    if let Some([on, off]) = decision.certified_guards()
-        && !super::validity::predicate_about_one_round(on)
-        && !super::validity::predicate_about_one_round(off)
-        && !found.iter().any(|known| known.id == decision.id)
-    {
-        if found.len() == MAX_CONTEXT_DECISIONS {
-            return false;
+/// The first certified decision of `value` that `taken` reaches and leaves open. Decisions about
+/// a single loop round are no part of a context, and both their sides are reached.
+fn open_decision<'v>(
+    value: &'v Value,
+    taken: &[(u64, bool)],
+) -> Option<(&'v FrozenTest, [&'v Predicate; 2])> {
+    let mut seen = AHashSet::new();
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        let ValueNode::Select { decision, yes, no } = value.node.as_ref() else {
+            continue;
+        };
+        if !seen.insert(Rc::as_ptr(&value.node)) {
+            continue;
         }
-        found.push(decision);
+        if let Some((_, outcome)) = taken.iter().find(|(known, _)| *known == decision.id) {
+            pending.push(if *outcome { yes } else { no });
+            continue;
+        }
+        if let Some([on, off]) = decision.certified_guards()
+            && !super::validity::predicate_about_one_round(on)
+            && !super::validity::predicate_about_one_round(off)
+        {
+            return Some((decision, [on, off]));
+        }
+        pending.extend([no, yes]);
     }
-    context_decisions(yes, found) && context_decisions(no, found)
+    None
 }
 
 /// The truth of `guard` where `class_at` gives the class of each layer's wildcard member; `None`

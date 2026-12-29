@@ -1373,6 +1373,11 @@ fn transfer_int_index(
                 &Predicate::True,
                 super::query::RequirementKind::IntIndex { index },
             );
+            if index == 0
+                && let Some(piece) = first_piece(value)
+            {
+                return Ok(piece);
+            }
             let source = state.heap.freeze(value);
             match source.go_type() {
                 super::kinds::GoType::Nil
@@ -1414,6 +1419,23 @@ fn transfer_int_index(
     }
 }
 
+/// The first entry of a text split at a literal, which every text has.
+fn first_piece(list: &Value) -> Option<Value> {
+    let super::relationship::Derivation {
+        source,
+        operation: super::relationship::ValueOperation::SplitLiteral { separator },
+    } = list.operation_preimage()?
+    else {
+        return None;
+    };
+    Some(Value::scalar(super::ScalarType::String, None).derived(
+        source.clone(),
+        super::relationship::ValueOperation::Text(super::relationship::TextTransform::Cut(
+            separator.clone(),
+        )),
+    ))
+}
+
 fn transfer_sequence_edge(
     input: TransferInput<'_>,
     state: &mut State,
@@ -1443,6 +1465,11 @@ fn transfer_sequence_edge(
         return Ok(Value::nil());
     }
 
+    if function == "first"
+        && let Some(piece) = first_piece(&first)
+    {
+        return Ok(piece);
+    }
     if function == "last"
         && let Some(super::relationship::Derivation {
             source,

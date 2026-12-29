@@ -383,6 +383,18 @@ impl<'key> MemberRead<'key> {
         }
     }
 
+    /// The answer where `decision` picks one of two. No input tells the arms of an uncertified
+    /// decision apart, so an answer for every key is unknown as soon as one of them is.
+    fn choose(&self, decision: &Rc<FrozenTest>, yes: Field, no: Field) -> Field {
+        if self.key.is_none()
+            && decision.certified_guards().is_none()
+            && [&yes, &no].contains(&&Field::Unknown)
+        {
+            return Field::Unknown;
+        }
+        Field::select(Rc::clone(decision), yes, no)
+    }
+
     fn accepts_decision(&self, decision: &FrozenTest) -> bool {
         self.key.is_some()
             || [&decision.when_true, &decision.when_false]
@@ -506,6 +518,11 @@ impl State {
         match base {
             Base::Closed => Field::Absent,
             Base::Unknown(_, _) => Field::Unknown,
+            // The layout of the text is not known: no answer holds for every key.
+            Base::DecodedText {
+                decoder: _,
+                source: _,
+            } if query.key.is_none() => Field::Unknown,
             Base::DecodedText { decoder, source } => {
                 super::heap::decoded_missing_field(object, *decoder, source, &self.heap.arena)
             }
@@ -544,11 +561,11 @@ impl State {
                     depth + 1,
                 ),
                 None if !query.accepts_decision(decision) => Field::Unknown,
-                None => Field::select(
-                    Rc::clone(decision),
-                    self.resolve_layers_at(object, heap, path, yes, query, depth + 1),
-                    self.resolve_layers_at(object, heap, path, no, query, depth + 1),
-                ),
+                None => {
+                    let yes = self.resolve_layers_at(object, heap, path, yes, query, depth + 1);
+                    let no = self.resolve_layers_at(object, heap, path, no, query, depth + 1);
+                    query.choose(decision, yes, no)
+                }
             },
         }
     }
@@ -789,11 +806,9 @@ impl State {
                 },
                 &value.node,
                 |query| {
-                    Field::select(
-                        Rc::clone(decision),
-                        self.member_of(heap, yes, query, depth + 1),
-                        self.member_of(heap, no, query, depth + 1),
-                    )
+                    let yes = self.member_of(heap, yes, query, depth + 1);
+                    let no = self.member_of(heap, no, query, depth + 1);
+                    query.choose(decision, yes, no)
                 },
             ),
             ValueNode::Leaf(Leaf { datum, origin }) => match datum {
@@ -810,6 +825,11 @@ impl State {
                             TypeCoverage::InputNonMap
                             | TypeCoverage::Scalar(_)
                             | TypeCoverage::Sequence => Field::Absent,
+                            TypeCoverage::Unresolved | TypeCoverage::Map(_)
+                                if query.key.is_none() =>
+                            {
+                                Field::Unknown
+                            }
                             TypeCoverage::Unresolved | TypeCoverage::Map(_) => {
                                 super::heap::decoded_missing_field_with_aliases(
                                     aliases.clone(),
@@ -915,6 +935,10 @@ impl State {
                 .input_paths
                 .get(id)
                 .map_or(Field::Unknown, |path| self.input_slot(heap, path, query)),
+            Remainder::Decoded {
+                decoder: _,
+                source: _,
+            } if query.key.is_none() => Field::Unknown,
             Remainder::Decoded { decoder, source } => {
                 super::heap::decoded_missing_field(id, *decoder, source, &self.heap.arena)
             }
@@ -1003,10 +1027,8 @@ impl State {
             {
                 self.merge_opaque_optional(destination, source, overwrite)
             }
-            (Field::Present(value), Field::Unknown)
-                if !overwrite && known_nonempty_nonmap(value) =>
-            {
-                Field::Present(value.clone())
+            (Field::Present(value), Field::Unknown) if !overwrite => {
+                self.merge_unknown(value, payload)
             }
             // An unknown earlier member decides nothing `mergeOverwrite` writes over; an unknown
             // final member decides the key.
@@ -1229,6 +1251,36 @@ impl State {
             self.nil_test(source)
         };
         Field::select(skipped, kept, merged)
+    }
+
+    /// `merge` of an unknown source member into the destination member `value`: it leaves a
+    /// member alone that is neither empty nor a map, and a map that is not empty stays one.
+    fn merge_unknown(&self, value: &Value, payload: bool) -> Field {
+        if known_nonempty_nonmap(value) {
+            return Field::Present(value.clone());
+        }
+        if !payload {
+            return Field::Unknown;
+        }
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            return Field::select(
+                Rc::clone(decision),
+                self.merge_unknown(yes, payload),
+                self.merge_unknown(no, payload),
+            );
+        }
+        let Some(path) = value.identity() else {
+            return Field::Unknown;
+        };
+        Field::select(
+            self.input_decision(Guard::Truthy { path: path.clone() }),
+            Field::select(
+                self.map_test(value),
+                Field::Present(merged_map_member()),
+                Field::Present(value.clone()),
+            ),
+            Field::Unknown,
+        )
     }
 
     /// `mergeOverwrite` of one source leaf over an unknown destination member: it stays unknown
