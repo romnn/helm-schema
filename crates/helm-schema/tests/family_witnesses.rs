@@ -176,10 +176,10 @@ mod frozen {
 
 /// Whole-chart generation belongs to the integration profile throughout this module.
 mod live {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use color_eyre::eyre;
+    use color_eyre::eyre::{self, WrapErr as _};
 
     use super::{
         FAMILY_WITNESSES, Layout, ShippedOutput, assert_gate, default_cli_size, family_report,
@@ -189,16 +189,23 @@ mod live {
     const CHART: &str = "HELM_SCHEMA_FAMILY_SIZE_CHART";
     const SIZE_PREFIX: &str = "default-cli-size=";
     const TRACE_OUTPUT: &str = "HELM_SCHEMA_TRACE_OUTPUT";
+    /// Names a folder with the default output of this tree's command line program for every chart,
+    /// `<chart>.schema.json`. A landing writes these files anyway. Unset, the test generates them.
+    const CLI_OUTPUTS: &str = "HELM_SCHEMA_CLI_OUTPUTS";
 
     /// Live output generation and the complete family report run in the integration profile.
     #[test]
     fn generated_output_sizes_and_family_report() -> eyre::Result<()> {
         helm_schema_test_support::init_perfetto_from_env()?;
+        let shipped = std::env::var_os(CLI_OUTPUTS).map(PathBuf::from);
         let mut live_rows = Vec::new();
         for entry in FAMILY_WITNESSES {
             for obligation in entry.size_obligations {
                 if obligation.output == ShippedOutput::DefaultCli {
-                    let size = generate_size(obligation.chart)?;
+                    let size = match &shipped {
+                        Some(outputs) => shipped_size(outputs, obligation.chart)?,
+                        None => generate_size(obligation.chart)?,
+                    };
                     println!("{} {SIZE_PREFIX}{size}", obligation.chart);
                     live_rows.push(size_row(entry.family, obligation, size));
                 }
@@ -209,6 +216,14 @@ mod live {
         run.rows.extend(live_rows);
         println!("{}", family_report(FAMILY_WITNESSES, &run)?);
         assert_gate(&run.rows[first_live_row..])
+    }
+
+    /// The size of the file the command line program wrote for `chart`.
+    fn shipped_size(outputs: &Path, chart: &str) -> eyre::Result<usize> {
+        let path = outputs.join(format!("{chart}.schema.json"));
+        let metadata =
+            std::fs::metadata(&path).wrap_err_with(|| format!("read {}", path.display()))?;
+        Ok(usize::try_from(metadata.len())?)
     }
 
     fn generate_size(chart: &str) -> eyre::Result<usize> {
