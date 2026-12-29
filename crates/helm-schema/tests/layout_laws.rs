@@ -8543,6 +8543,41 @@ fn trimming_a_capture_keeps_quoted_and_plain_lexical_checks() -> eyre::Result<()
     Ok(())
 }
 
+/// `quote` always emits `""` or a double-quoted string, so piping it through `trim` is an
+/// identity and keeps checks on later siblings.
+#[test]
+fn trimmed_quoted_scalar_keeps_sibling_checks() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              env:
+                - name: LEVEL
+                  value: {{ .Values.level | quote | trim }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "trimmed quoted scalar",
+        &[("pod.yaml", pod)],
+        &json!({"level": "info", "grace": 10}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "later"}), false),
+            (
+                "surrounding spaces and nbsp",
+                json!({"level": " \u{a0}debug\u{a0} "}),
+                true,
+            ),
+            ("nil level", json!({"level": null}), true),
+        ],
+    )
+}
+
 #[test]
 fn cat_in_an_image_default_keeps_the_following_field() -> eyre::Result<()> {
     let source = indoc! {r#"

@@ -4057,7 +4057,14 @@ fn trim_value(source: &super::FrozenValue, remaining: &std::cell::Cell<usize>) -
             ..
         }) = leaf.node.as_ref()
         {
-            match text.term() {
+            let term = match text.term() {
+                TextTerm::Resolved { term, literal: _ } => term.as_ref(),
+                term => term,
+            };
+            match term {
+                // `quote` returns either `""` (for nil) or a Go double-quoted string `"..."`,
+                // so `trim` never removes any edge character.
+                TextTerm::Quote { value: _ } => return leaf.clone(),
                 TextTerm::Capture {
                     graph,
                     strip_marker: false,
