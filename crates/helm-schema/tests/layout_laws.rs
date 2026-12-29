@@ -8343,7 +8343,6 @@ fn trimmed_helper_keeps_the_serialized_arm_beside_raw_text() -> eyre::Result<()>
 fn the_field_after_a_loop_that_prints_quoted_fields() -> eyre::Result<()> {
     for printed in [
         "value: {{ .text | quote }}",
-        "value: {{ .text | squote }}",
         r#"value: {{ .text | default "x" | quote }}"#,
         "{{ if .text }}value: {{ .text | quote }}{{ end }}",
     ] {

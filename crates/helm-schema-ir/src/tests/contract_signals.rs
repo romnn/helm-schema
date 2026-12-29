@@ -1910,28 +1910,44 @@ fn direct_ranged_nested_sentinel_retains_its_member_contract() {
     );
 }
 
+/// `range` with a key refuses every count itself, so only its own row speaks of integers; the row of
+/// the members asks each of them for a map.
 #[test]
-fn get_on_destructured_range_value_requires_object_members() {
+fn get_on_destructured_range_value_requires_object_members() -> eyre::Result<()> {
+    use helm_schema_core::{ContractRequirementTarget, FailValueRequirement};
+
     let signals = signals_for_template(indoc! {r#"
         {{- range $name, $context := .Values.contexts }}
         {{- $_ := get $context "creds" }}
         {{- end }}
     "#});
+
+    sim_assert_eq!(
+        have: value_requirements_for(&signals, "contexts")?,
+        want: vec![helm_schema_core::ContractRequirementImplication::new(
+            Vec::new(),
+            ContractRequirementTarget::Value,
+            vec![FailValueRequirement::Iterable {
+                allow_integer: false,
+            }],
+        )]
+    );
     let evidence = signals
         .evidence_for(&conditional_path("contexts"))
-        .expect("direct range evidence");
-
-    assert!(evidence.requirement_implications.iter().any(|implication| {
-        matches!(
-            implication.target,
-            helm_schema_core::ContractRequirementTarget::Members {
-                allow_integer: false
-            }
-        ) && implication.requirements
-            == vec![helm_schema_core::FailValueRequirement::SchemaType(
-                "object".to_string(),
-            )]
-    }));
+        .ok_or_eyre("ranged path evidence")?;
+    assert!(
+        evidence.requirement_implications.iter().any(|implication| {
+            implication.outer_guards.is_empty()
+                && matches!(
+                    implication.target,
+                    ContractRequirementTarget::Members { .. }
+                )
+                && implication.requirements
+                    == vec![FailValueRequirement::SchemaType("object".to_owned())]
+        }),
+        "every member has to be a map: {evidence:#?}"
+    );
+    Ok(())
 }
 
 #[test]

@@ -658,42 +658,97 @@ fn guarded_tpl_probe_keeps_the_unchanged_copy_arm() {
     }
 }
 
+/// What each choice of a printed value is recognized as, inside the indentation all of them share.
+fn spellings(printed: &FrozenValue) -> Vec<Option<crate::value::yaml::DetectedSerializer>> {
+    use std::rc::Rc;
+
+    let mut found = Vec::new();
+    let mut pending = vec![printed.clone()];
+    while let Some(FrozenValue { value, heap }) = pending.pop() {
+        if let ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } = value.node.as_ref()
+        {
+            pending.extend([no, yes].map(|arm| FrozenValue::at(Rc::clone(&heap), arm.clone())));
+            continue;
+        }
+        if let ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) = value.node.as_ref()
+            && let TextTerm::Indent {
+                value: inner,
+                width,
+                newline,
+            } = text.term()
+            && let ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } = inner.value.node.as_ref()
+        {
+            pending.extend([no, yes].map(|arm| {
+                let term = TextTerm::Indent {
+                    value: FrozenValue::at(Rc::clone(&inner.heap), arm.clone()),
+                    width: *width,
+                    newline: *newline,
+                };
+                let line = crate::value::Value::frozen_text(term, arm.inputs());
+                FrozenValue::at(Rc::clone(&heap), line)
+            }));
+            continue;
+        }
+        found.push(crate::value::yaml::detect_serializer(&FrozenValue::at(
+            heap, value,
+        )));
+    }
+    found
+}
+
+/// A serialized probe keeps its one spelling across the call. Only where the defaults hold a
+/// program and it runs, the call prints that program's own text, which no serializer spelled.
 #[test]
 fn guarded_tpl_keeps_one_serialized_spelling_across_the_call() {
-    use crate::value::yaml::{DetectedSerializer, detect_serializer};
-
-    let db = IrAnalysisDb::with_policy(
-        &DefineIndex::new(),
-        crate::SymbolicPolicy {
-            chart_defaults: Some(std::sync::Arc::new(json!({
-                "probe": {"httpGet": {"path": "{{ .Values.path }}", "port": "http"}},
-            }))),
-            ..crate::SymbolicPolicy::default()
-        },
-    );
-    let execution = execute_document(
-        "{{ with .Values.probe }}{{ tpl (toYaml .) $ | nindent 8 }}{{ end }}",
-        Some("templates/probe.yaml"),
-        &db,
-    );
-    let mut rendered = 0;
-    for site in execution.sites().filter(|site| site.rendered()) {
-        rendered += 1;
-        sim_assert_eq!(
-            have: detect_serializer(site.value()),
-            want: Some(DetectedSerializer {
-                lead_prefix: "\n        ".to_owned(),
-                trail_suffix: String::new(),
-                indent_width: 8,
-                flow_node: false,
-                unknown_guard: helm_schema_core::Predicate::False,
-                prefix_safe_guard: helm_schema_core::Predicate::True,
-                non_serializer_indent: usize::MAX,
-                non_serializer_starts_newline: true,
-            })
+    let spelling = crate::value::yaml::DetectedSerializer {
+        lead_prefix: "\n        ".to_owned(),
+        trail_suffix: String::new(),
+        indent_width: 8,
+        flow_node: false,
+        unknown_guard: helm_schema_core::Predicate::False,
+        prefix_safe_guard: helm_schema_core::Predicate::True,
+        non_serializer_indent: usize::MAX,
+        non_serializer_starts_newline: true,
+    };
+    for (path, runs) in [("/live", false), ("{{ .Values.path }}", true)] {
+        let db = IrAnalysisDb::with_policy(
+            &DefineIndex::new(),
+            crate::SymbolicPolicy {
+                chart_defaults: Some(std::sync::Arc::new(json!({
+                    "probe": {"httpGet": {"path": path, "port": "http"}},
+                }))),
+                ..crate::SymbolicPolicy::default()
+            },
         );
+        let execution = execute_document(
+            "{{ with .Values.probe }}{{ tpl (toYaml .) $ | nindent 8 }}{{ end }}",
+            Some("templates/probe.yaml"),
+            &db,
+        );
+        let printed: Vec<_> = execution
+            .sites()
+            .filter(|site| site.rendered())
+            .flat_map(|site| spellings(site.value()))
+            .collect();
+        let mut serialized = 0;
+        for found in printed.iter().flatten() {
+            serialized += 1;
+            sim_assert_eq!(have: found, want: &spelling, "{path}");
+        }
+        assert!(serialized > 0, "{path}");
+        sim_assert_eq!(have: printed.contains(&None), want: runs, "{path}");
     }
-    assert!(rendered > 0);
 }
 
 #[test]
