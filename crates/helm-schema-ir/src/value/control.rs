@@ -565,6 +565,10 @@ fn enter_range_iteration(
 fn summarized_range_key(state: &State, input: Option<&ValuesPath>, source: &Value) -> Value {
     let described = |key| described_range_key(state, source, key);
     match input {
+        None if state.heap.freeze(source).go_type() == super::kinds::GoType::Map => described(
+            Value::scalar(super::ScalarType::String, None)
+                .with_influences(source.inputs(), lost!(flat Range)),
+        ),
         None => described(super::heap::unknown_member(
             &[],
             source.inputs(),
@@ -594,7 +598,7 @@ fn first_range_key(entry: &State, source: &Value, collection: &ValuesPath) -> Va
 /// A key of some entry of `collection`: it is one of the strings the collection holds.
 fn described_range_key(state: &State, collection: &Value, key: Value) -> Value {
     match super::string_contents::StringContents::of(collection, state) {
-        Some(strings) => Rc::new(strings).describe(key, &state.heap),
+        Some(strings) => Rc::new(strings.of_one_string()).describe(key, &state.heap),
         None => key,
     }
 }

@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use helm_schema_core::{Predicate, PredicateMemo};
+use helm_schema_core::{GuardValue, Predicate, PredicateMemo, ValuePattern};
 
 use super::read_only_defaults::ReadOnlyDefaults;
 use super::{FrozenValue, SnapshotId, State, Value, relationship::ValueOperation};
@@ -16,6 +16,8 @@ pub(super) struct StringContents {
     pub(super) read_only: Option<ReadOnlyContents>,
     /// No string holds a YAML escape or tag trigger.
     pub(super) yaml_escape_free: Option<Predicate>,
+    /// `toYaml` writes every string as itself, inside the block its call site opens.
+    pub(super) contained: Option<ContainedStrings>,
     /// The last write of unknown extent that had run: a later one may have changed any map. A
     /// write that names what it reaches gives those maps new versions instead.
     pub(super) unbounded_writes: u64,
@@ -29,6 +31,15 @@ pub(super) struct ReadOnlyContents {
     /// The defaults the condition admits: it says nothing where other templates are in scope.
     pub(super) defaults: Rc<ReadOnlyDefaults>,
     pub(super) condition: Predicate,
+}
+
+/// A condition under which `toYaml` writes every string of a value as itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct ContainedStrings {
+    pub(super) condition: Predicate,
+    /// Whether that also covers the keys. `<<` and a very long text print as themselves where they
+    /// are values, but not as a key.
+    pub(super) keys: bool,
 }
 
 impl PartialEq for ReadOnlyContents {
@@ -74,6 +85,7 @@ impl StringContents {
             action_free,
             read_only,
             yaml_escape_free,
+            contained,
             unbounded_writes,
             read_at,
         } = other;
@@ -102,6 +114,16 @@ impl StringContents {
                 .as_ref()
                 .zip(yaml_escape_free.as_ref())
                 .and_then(|(left, right)| both(left, right)),
+            contained: self
+                .contained
+                .as_ref()
+                .zip(contained.as_ref())
+                .and_then(|(left, right)| {
+                    Some(ContainedStrings {
+                        condition: both(&left.condition, &right.condition)?,
+                        keys: left.keys && right.keys,
+                    })
+                }),
             unbounded_writes: *unbounded_writes,
             // A map changed since the earlier of the two is read again; so is one the branches
             // of a join left different, which the join gives a new version.
@@ -124,8 +146,31 @@ impl StringContents {
                 yaml_escape_free: pass
                     .yaml_escape_free
                     .filter(|known| self.yaml_escape_free.as_ref() == Some(known)),
+                contained: pass
+                    .contained
+                    .filter(|known| self.contained.as_ref() == Some(known)),
                 ..pass
             })
+    }
+
+    /// The facts once the string `key`, which they describe as a value, names an entry of a map.
+    pub(super) fn with_entry_key(mut self, key: Option<&Value>) -> Self {
+        if let Some(contained) = &mut self.contained {
+            contained.keys &= matches!(
+                key.and_then(Value::constant),
+                Some(GuardValue::String(key)) if ValuePattern::is_contained_key(key)
+            );
+        }
+        self
+    }
+
+    /// The facts of a string that is one of those described: whether it was a key or a value, it
+    /// has no keys itself.
+    pub(super) fn of_one_string(mut self) -> Self {
+        if let Some(contained) = &mut self.contained {
+            contained.keys = true;
+        }
+        self
     }
 
     /// Whether every fact kept here also holds of the strings of `value`.
@@ -164,6 +209,15 @@ impl StringContents {
                         .is_some_and(|found| implies(known, found))
                 })
                 .cloned(),
+            contained: self
+                .contained
+                .as_ref()
+                .filter(|known| {
+                    found.contained.as_ref().is_some_and(|found| {
+                        (found.keys || !known.keys) && implies(&known.condition, &found.condition)
+                    })
+                })
+                .cloned(),
             unbounded_writes: self.unbounded_writes,
             read_at: self.read_at,
         })
@@ -173,6 +227,7 @@ impl StringContents {
     pub(super) fn states_as_much_as(&self, other: &Self) -> bool {
         self.read_only.is_some() == other.read_only.is_some()
             && self.yaml_escape_free.is_some() == other.yaml_escape_free.is_some()
+            && self.contained.is_some() == other.contained.is_some()
     }
 
     /// `value` as a summary whose strings these facts describe.

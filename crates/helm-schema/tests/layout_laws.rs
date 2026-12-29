@@ -7711,3 +7711,251 @@ fn a_trimmed_mapping_can_replace_an_earlier_key() -> eyre::Result<()> {
         )],
     )
 }
+
+/// A list that a loop builds one entry at a time prints as one node, so the fields beside it
+/// stay typed.
+#[test]
+fn a_list_built_in_a_loop_keeps_the_fields_beside_it() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $secrets := list -}}
+        {{- range .Values.secrets -}}
+          {{- $secrets = append $secrets (dict "name" .) -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          imagePullSecrets: {{- toYaml $secrets | nindent 4 }}
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "a list built in a loop keeps the fields beside it",
+        &[("pod.yaml", source)],
+        &json!({"secrets":[],"grace":10}),
+        &[
+            ("empty", json!({}), true),
+            ("empty, wrong field", json!({"grace":"wrong"}), false),
+            ("one round", json!({"secrets":["a"]}), true),
+            (
+                "one round, wrong field",
+                json!({"secrets":["a"],"grace":"wrong"}),
+                false,
+            ),
+            (
+                "two rounds, wrong field",
+                json!({"secrets":["a","b"],"grace":"wrong"}),
+                false,
+            ),
+            // `toYaml` prints nothing for a list that holds this character.
+            ("unprintable entry", json!({"secrets":["\u{7f}"]}), true),
+        ],
+    )
+}
+
+/// The strings of a loop's members go into numbered entries of a list, or become the keys of a
+/// map, whole or as a piece of a longer text. What is printed of them ends before the next field.
+#[test]
+fn texts_a_loop_numbers_or_makes_keys_keep_the_next_field() -> eyre::Result<()> {
+    let numbered = indoc! {r#"
+        {{- $mounts := list -}}
+        {{- $count := 0 -}}
+        {{- range $socket := .Values.sockets -}}
+        {{- $mounts = append $mounts (dict "name" (printf "s-%d" $count) "mountPath" (print "/host" $socket)) -}}
+        {{- $count = add $count 1 -}}
+        {{- end -}}
+        {{- if gt (len $mounts) 0 -}}
+        {{ toYaml $mounts }}
+        {{- end -}}"#};
+    let keys = |key: &str| {
+        formatdoc! {r#"
+            {{{{- $seen := dict -}}}}
+            {{{{- range $socket := .Values.sockets -}}}}
+            {{{{- $_ := set $seen {key} true -}}}}
+            {{{{- end -}}}}
+            {{{{- range $path, $_ := $seen -}}}}
+            {{{{ printf "- %s\n" (toJson (dict "name" "a" "mountPath" (print "/" $path))) }}}}
+            {{{{- end -}}}}"#}
+    };
+    let two = json!(["/run/a.sock", "/run/b.sock"]);
+    let inner_break = json!(["/run/a\n b: c"]);
+    let cases = [
+        ("one", json!({}), true),
+        ("one, wrong field", json!({"flag": "later"}), false),
+        ("two", json!({"sockets": two}), true),
+        (
+            "two, wrong field",
+            json!({"sockets": two, "flag": "later"}),
+            false,
+        ),
+        ("a line break inside", json!({"sockets": inner_break}), true),
+        ("a line break first", json!({"sockets": ["\n/run/a"]}), true),
+    ];
+    // A piece of a text with a line break may start at that break, so that check is lost.
+    let whole = (
+        "a line break inside, wrong field",
+        json!({"sockets": inner_break, "flag": "later"}),
+        false,
+    );
+    for (label, body, more) in [
+        ("numbered entries", numbered.to_owned(), Some(&whole)),
+        ("keys", keys("$socket"), Some(&whole)),
+        (
+            "pieces as keys",
+            keys(r#"(index (regexSplit ":" (toString $socket) -1) 0)"#),
+            None,
+        ),
+    ] {
+        let source = formatdoc! {r#"
+            {{{{- define "mounts" -}}}}
+            {body}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              containers:
+                - name: c
+                  image: nginx
+                  volumeMounts:
+                  {{{{- include "mounts" . | nindent 8 }}}}
+                    - name: last
+                      mountPath: /last
+              hostNetwork: {{{{ .Values.flag }}}}
+        "#};
+        check_chart(
+            label,
+            &[("pod.yaml", &source)],
+            &json!({"flag": false, "sockets": ["/run/a.sock"]}),
+            &cases.iter().chain(more).cloned().collect::<Vec<_>>(),
+        )?;
+    }
+    Ok(())
+}
+
+/// `toYaml` writes a long text or one with a line break differently as a key than as a value.
+#[test]
+fn a_map_keyed_by_a_loop_is_not_as_contained_as_its_values() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $seen := dict -}}
+        {{- range $socket := .Values.sockets -}}
+        {{- $_ := set $seen $socket "x" -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+          annotations:
+            first: a
+            {{- if $seen }}
+            {{- toYaml $seen | nindent 4 }}
+            {{- end }}
+        spec:
+          containers:
+            - name: c
+              image: nginx
+          hostNetwork: {{ .Values.flag }}
+    "#};
+    check_chart(
+        "a printed map keyed by a loop",
+        &[("pod.yaml", source)],
+        &json!({"flag": false, "sockets": ["a"]}),
+        &[
+            ("a key", json!({}), true),
+            ("a long key", json!({"sockets": ["k".repeat(200)]}), true),
+            ("a line break", json!({"sockets": ["a\n b: c"]}), true),
+        ],
+    )
+}
+
+/// `compact` and `uniq` only drop entries, and stop the render for anything but a list.
+#[test]
+fn compact_and_uniq_keep_the_fields_beside_their_list() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "secrets" -}}
+          {{- $names := default (list .Values.secret) .Values.secrets -}}
+          {{- $names = $names | compact | uniq -}}
+          {{- $secrets := list -}}
+          {{- range $name := $names -}}
+            {{- if kindIs "string" $name -}}
+              {{- $name = dict "name" $name -}}
+            {{- end -}}
+            {{- $secrets = append $secrets (dict "name" $name.name) -}}
+          {{- end -}}
+          {{- toYaml $secrets -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          imagePullSecrets: {{ include "secrets" . | nindent 4 }}
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "compact and uniq keep the fields beside their list",
+        &[("pod.yaml", source)],
+        &json!({"secret":null,"secrets":[],"grace":10}),
+        &[
+            ("none", json!({}), true),
+            ("none, wrong field", json!({"grace":"wrong"}), false),
+            ("one", json!({"secret":"a"}), true),
+            (
+                "one, wrong field",
+                json!({"secret":"a","grace":"wrong"}),
+                false,
+            ),
+            (
+                "texts and maps, wrong field",
+                json!({"secrets":["a","",{"name":"b"},"a"],"grace":"wrong"}),
+                false,
+            ),
+            (
+                "texts and maps",
+                json!({"secrets":["a","",{"name":"b"},"a"]}),
+                true,
+            ),
+            ("no list", json!({"secrets":"a"}), false),
+            ("a map for a list", json!({"secrets":{"a":"b"}}), false),
+        ],
+    )
+}
+
+/// `uniq` and `compact` take every list, a split text included, and stop at null.
+#[test]
+fn compact_and_uniq_take_every_list_and_no_null() -> eyre::Result<()> {
+    for function in ["compact", "mustCompact", "uniq", "mustUniq"] {
+        let source = formatdoc! {r#"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+            data:
+              {{{{- if .Values.split }}}}
+              split: {{{{ splitList "," "a,b,a" | {function} | toJson | quote }}}}
+              strings: {{{{ toStrings (list "a" "a") | {function} | toJson | quote }}}}
+              {{{{- end }}}}
+              list: {{{{ .Values.list | {function} | toJson | quote }}}}
+        "#};
+        check_chart(
+            function,
+            &[("configmap.yaml", &source)],
+            &json!({"split": false, "list": []}),
+            &[
+                ("empty", json!({}), true),
+                ("strings", json!({"split": true}), true),
+                ("a list", json!({"list": ["a", "a"]}), true),
+                ("null", json!({"list": null}), false),
+                ("a text", json!({"list": "a"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}

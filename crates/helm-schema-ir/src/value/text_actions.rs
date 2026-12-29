@@ -8,7 +8,7 @@ use helm_schema_core::{Guard, Predicate, PredicateMemo, ValuePattern};
 use super::read_only_defaults::ReadOnlyDefaults;
 use super::relationship::{HeapHandle, TextFormat, TextTransform, ValueOperation};
 use super::scalar_value::{ScalarContent, TruthCondition};
-use super::string_contents::{ReadOnlyContents, StringContents};
+use super::string_contents::{ContainedStrings, ReadOnlyContents, StringContents};
 use super::text::{
     REMOVED_MARKER, TextTerm, captured_text, ends_with_marker_prefix, starts_with_marker_suffix,
 };
@@ -162,6 +162,17 @@ pub(super) fn string_contents(
             })
         }),
         yaml_escape_free: contents(yaml_escape, None),
+        contained: {
+            let mut query = Query::new(inputs, memo, 2048, false);
+            query.uncovered_keys = Some(false);
+            let mode = ContentsMode::Contained;
+            stated(query.contents_with_mode(value, mode, 0, &mut BTreeSet::new())).map(
+                |condition| ContainedStrings {
+                    condition,
+                    keys: query.uncovered_keys == Some(false),
+                },
+            )
+        },
         unbounded_writes: value.heap.unbounded_writes,
         read_at: value.heap.id,
     })
@@ -512,6 +523,9 @@ struct Query<'a> {
     admitted: Option<Rc<ReadOnlyDefaults>>,
     /// The same query, admitting no default.
     strict: Option<Box<Query<'a>>>,
+    /// Whether an answer rests on a summary that does not cover its keys; `None` where no answer
+    /// may.
+    uncovered_keys: Option<bool>,
     remaining: usize,
     prefix_only: bool,
     /// Per-object content-walk memo keyed by `(read heap, live heap, mode, object)` with owned
@@ -564,6 +578,7 @@ impl<'a> Query<'a> {
             memo,
             admitted: None,
             strict: None,
+            uncovered_keys: None,
             remaining,
             prefix_only,
             content_objects: ahash::AHashMap::new(),
@@ -2086,6 +2101,7 @@ impl<'a> Query<'a> {
             action_free,
             read_only,
             yaml_escape_free,
+            contained,
             unbounded_writes,
             read_at,
         } = strings;
@@ -2103,7 +2119,14 @@ impl<'a> Query<'a> {
                 strict_flow_stable: _,
                 bytes_as_text: _,
             } => yaml_escape_free.as_ref()?,
-            ContentsMode::Marker | ContentsMode::Contained => return None,
+            ContentsMode::Contained => {
+                let ContainedStrings { condition, keys } = contained.as_ref()?;
+                if !keys {
+                    *self.uncovered_keys.as_mut()? = true;
+                }
+                condition
+            }
+            ContentsMode::Marker => return None,
         };
         let clean =
             self.summarized_guard(guard, (reachable, *read_at), heap, mode, depth, active)?;
@@ -2992,6 +3015,19 @@ impl<'a> Query<'a> {
                     depth + 1,
                     &mut BTreeSet::new(),
                 ))
+            }
+            ValueOperation::Summarized(strings)
+                if check == ScalarTextCheck::Contained
+                    && frozen.go_type() == super::kinds::GoType::String =>
+            {
+                self.summarized_contents(
+                    strings,
+                    &super::Reach::empty(),
+                    heap,
+                    ContentsMode::Contained,
+                    depth,
+                    &mut BTreeSet::new(),
+                )
             }
             ValueOperation::Trim | ValueOperation::Text(_) => self.scalar_check_text_transform(
                 check,
@@ -5769,7 +5805,14 @@ impl ContentsFact<'_, '_, '_> {
                     ContentsMode::YamlEscape { .. } => self
                         .query
                         .yaml_escape_string_input(&derivation.source, depth + 1),
-                    ContentsMode::Marker | ContentsMode::Contained => TruthCondition::Unknown,
+                    // A piece may start at a line break that the whole text keeps inside.
+                    ContentsMode::Contained => self.query.scalar_check(
+                        ScalarTextCheck::DecodedScalar { allow_bang: true },
+                        &derivation.source,
+                        depth + 1,
+                        true,
+                    ),
+                    ContentsMode::Marker => TruthCondition::Unknown,
                 };
                 Some(self.query.only_false(&inner))
             }

@@ -382,8 +382,8 @@ impl Executor<'_> {
         }
         let mut encoder = "toYaml";
         let mut strings = Rc::new(StringContents::of(argument, state)?);
-        // A round that fails names another encoder or drops one of the two facts beside the first.
-        for _ in 0..4 {
+        // A round that fails names another encoder or drops one of the three facts beside the first.
+        for _ in 0..5 {
             let (printed_by, kept) = self.print_under(encoder, program, &strings, state)?;
             if printed_by == encoder && kept.states_as_much_as(&strings) {
                 return Some((encoder, strings));

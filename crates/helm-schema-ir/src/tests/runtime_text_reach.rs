@@ -2,10 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use color_eyre::eyre::{self, OptionExt as _};
-use helm_schema_core::PredicateMemo;
+use helm_schema_core::{Predicate, PredicateMemo};
 use test_util::prelude::sim_assert_eq;
 
-use super::Query;
+use super::{Query, serialized_contained};
+use crate::value::string_contents::{ContainedStrings, StringContents};
 use crate::value::{Field, Reach, Remainder, State, Value};
 
 #[test]
@@ -81,5 +82,42 @@ fn shared_text_reach_distinguishes_inputs_even_at_the_last_charge() -> eyre::Res
     sim_assert_eq!(have: query.remaining, want: 0);
     assert!(!query.reach_unchanged(input(path), &old, live, None));
     assert!(query.reach_unchanged(input(ValuesPath::parse("other")), &old, live, None));
+    Ok(())
+}
+
+/// A text can print as itself where it is a value and not where it is a key. A map that a loop
+/// keyed by such texts still says it of each of them, but a print of the map may not rely on it.
+#[test]
+fn a_text_known_as_a_value_is_not_contained_as_a_key() -> eyre::Result<()> {
+    let keyed_by = |key: &str| -> eyre::Result<(ContainedStrings, bool)> {
+        let key = Value::string(key);
+        let mut state = State::new(Value::nil());
+        let map = state.heap.map(Remainder::Closed);
+        let id = state.map_target(&map).ok_or_eyre("map")?;
+        let strings = StringContents::of(&key, &state).ok_or_eyre("facts of the key")?;
+        state
+            .heap
+            .widen(BTreeSet::from([id.clone()]), Reach::empty(), Rc::default());
+        state
+            .heap
+            .state_strings(&id, strings.with_entry_key(Some(&key)));
+        let known = StringContents::of(&map, &state)
+            .and_then(|strings| strings.contained)
+            .ok_or_eyre("facts of the map")?;
+        let printed = serialized_contained(
+            &state.heap.freeze(&map),
+            &BTreeMap::new(),
+            &PredicateMemo::new(),
+            &mut 2048,
+        );
+        Ok((known, printed != Predicate::False))
+    };
+    let always = |keys| ContainedStrings {
+        condition: Predicate::True,
+        keys,
+    };
+    sim_assert_eq!(have: keyed_by("name")?, want: (always(true), true));
+    sim_assert_eq!(have: keyed_by("<<")?, want: (always(false), false));
+    sim_assert_eq!(have: keyed_by(&"k".repeat(200))?, want: (always(false), false));
     Ok(())
 }

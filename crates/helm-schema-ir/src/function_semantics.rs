@@ -421,7 +421,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         | "replace" => TRANSFORM.fixed(&[Text, Text, Text], Text),
         "mustToJson" | "mustToRawJson" | "mustToPrettyJson" | "toJson" | "toRawJson"
         | "toPrettyJson" => UNKNOWN.fixed(&[Unknown], Text).reading(InputRead::Contents),
-        "mustUniq" | "uniq" => PRESERVING_STRICT.fixed(&[Slice], Slice),
+        "mustUniq" | "uniq" => PRESERVING_STRICT.fixed(&[Unknown], Slice),
         "now" => UNKNOWN.fixed(&[], Unknown).nondeterministic(),
         "plural" => UNKNOWN.fixed(&[Text, Text, Int], Text),
         "print" | "println" => UNKNOWN

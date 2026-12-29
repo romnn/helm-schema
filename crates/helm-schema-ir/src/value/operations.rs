@@ -188,7 +188,9 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "first" | "last" => transfer_sequence_edge(input, state),
         "without" | "mustWithout" => return transfer_without(input, state),
         "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" | "reverse"
-        | "mustReverse" | "rest" | "mustRest" => transfer_sequence_edit(input, state),
+        | "mustReverse" | "rest" | "mustRest" | "compact" | "mustCompact" | "uniq" | "mustUniq" => {
+            transfer_sequence_edit(input, state)
+        }
         "initial" | "mustInitial" => return transfer_initial(input, state),
         "concat" => transfer_concat(input, state),
         "split" | "splitn" => Ok(split_map(input.function, input.arguments, state)),
@@ -1572,29 +1574,14 @@ fn transfer_sequence_edit(
         last,
     } = input;
 
-    if matches!(
-        function,
-        "append"
-            | "mustAppend"
-            | "push"
-            | "prepend"
-            | "mustPrepend"
-            | "initial"
-            | "mustInitial"
-            | "rest"
-            | "mustRest"
-            | "reverse"
-            | "mustReverse"
-    ) {
-        state.record_requirement(
-            &first,
-            &Predicate::True,
-            super::query::RequirementKind::StrictArgument {
-                kind: super::kinds::GoType::Slice,
-                allows_nil: false,
-            },
-        );
-    }
+    state.record_requirement(
+        &first,
+        &Predicate::True,
+        super::query::RequirementKind::StrictArgument {
+            kind: super::kinds::GoType::Slice,
+            allows_nil: false,
+        },
+    );
 
     let fallback = |state: &State| {
         let (parts, preservation) = match function {
@@ -1606,7 +1593,8 @@ fn transfer_sequence_edit(
                 vec![first.clone()],
                 super::relationship::SequencePartsPreservation::AllSlices,
             ),
-            "rest" | "mustRest" | "initial" | "mustInitial" => (
+            "rest" | "mustRest" | "initial" | "mustInitial" | "compact" | "mustCompact"
+            | "uniq" | "mustUniq" => (
                 vec![first.clone()],
                 super::relationship::SequencePartsPreservation::SubsetOrTransformed,
             ),
@@ -1640,6 +1628,12 @@ fn transfer_sequence_edit(
             }
             items.truncate(items.len().saturating_sub(1));
         }
+        "compact" | "mustCompact" | "uniq" | "mustUniq" => {
+            let Some(kept) = kept_entries(function, items, state) else {
+                return Ok(fallback(state));
+            };
+            items = kept;
+        }
         _ => {
             return Ok(Value::influenced(
                 influences.clone(),
@@ -1660,6 +1654,20 @@ fn transfer_sequence_edit(
             Value::sequence(items)
         },
     )
+}
+
+/// The entries `compact` or `uniq` keeps, where that is decided for each of them.
+fn kept_entries(function: &str, items: Vec<Value>, state: &State) -> Option<Vec<Value>> {
+    if matches!(function, "uniq" | "mustUniq") {
+        return (items.len() <= 1).then_some(items);
+    }
+    let mut kept = Vec::with_capacity(items.len());
+    for item in items {
+        if state.truth(&item)? {
+            kept.push(item);
+        }
+    }
+    Some(kept)
 }
 
 fn sequence_with_unknown_capacity(items: Vec<Value>) -> Value {
@@ -4464,7 +4472,13 @@ fn format_printf_values(
                         }
                     }
                     (PrintfVerb::Decimal, _) => {
-                        return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
+                        let Some(text) = printf_decimal(value, state) else {
+                            return Value::influenced(
+                                fallback_influences.clone(),
+                                lost!(flat Printf),
+                            );
+                        };
+                        graph.emit(state.heap.freeze(&text));
                     }
                 }
             }
@@ -4474,6 +4488,18 @@ fn format_printf_values(
         return Value::influenced(fallback_influences.clone(), lost!(flat Printf));
     }
     super::text::capture(&graph, false)
+}
+
+/// What `%d` prints of a value that may be no integer: `%!d(string=…)` around each string it
+/// holds.
+fn printf_decimal(value: &Value, state: &State) -> Option<Value> {
+    let strings = super::string_contents::StringContents {
+        yaml_escape_free: None,
+        ..super::string_contents::StringContents::of(value, state)?
+    };
+    let text = Value::scalar(super::ScalarType::String, None)
+        .with_influences(value.inputs(), lost!(flat Printf));
+    Some(Rc::new(strings.of_one_string()).describe(text, &state.heap))
 }
 
 /// What `%T` prints. Sprig's `typeOf` is `fmt.Sprintf("%T", value)` (`reflect.go`).
@@ -5543,12 +5569,15 @@ fn entry_strings(
     entry: &[Value],
     state: &State,
 ) -> Option<super::string_contents::StringContents> {
-    entry.iter().fold(kept, |kept, added| {
-        kept?.and(
-            &super::string_contents::StringContents::of(added, state)?,
-            &state.heap.arena.predicate_memo,
-        )
-    })
+    entry
+        .iter()
+        .fold(kept, |kept, added| {
+            kept?.and(
+                &super::string_contents::StringContents::of(added, state)?,
+                &state.heap.arena.predicate_memo,
+            )
+        })
+        .map(|strings| strings.with_entry_key(entry.first()))
 }
 
 fn widen_map(
@@ -7998,7 +8027,10 @@ fn move_strings(
 ) {
     let reached = reached_objects(targets, state, ReachMode::ForWrite);
     let owners = Vec::from_iter(executing_values_path(state));
-    let moved = MovedStrings::of(&reached, sources, state);
+    let mut moved = MovedStrings::of(&reached, sources, state);
+    moved.strings = moved
+        .strings
+        .map(|strings| strings.with_entry_key(sources.get(1)));
     write_reached(reached, sources, &owners, state, lost);
     moved.state(state);
 }
