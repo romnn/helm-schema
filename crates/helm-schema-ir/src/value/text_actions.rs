@@ -3030,6 +3030,9 @@ impl<'a> Query<'a> {
                     &mut BTreeSet::new(),
                 )
             }
+            ValueOperation::Join { separator } if check == ScalarTextCheck::Contained => {
+                Some(self.joined_contained(&derivation.source, separator, depth + 1))
+            }
             ValueOperation::Trim | ValueOperation::Text(_) => self.scalar_check_text_transform(
                 check,
                 &derivation.operation,
@@ -3039,6 +3042,68 @@ impl<'a> Query<'a> {
             ),
             _ => None,
         }
+    }
+
+    /// Whether joining the entries of a list may give a text that is not contained.
+    ///
+    /// No separator holds a character of the marker, so a marker stands inside one entry, and no
+    /// entry starts with a blank or a line break, so the joined text does not either.
+    fn joined_contained(
+        &mut self,
+        source: &FrozenValue,
+        separator: &str,
+        depth: usize,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        if let ValueNode::Select { decision, yes, no } = source.value.node.as_ref() {
+            let [yes, no] = [yes, no].map(|arm| {
+                let arm = FrozenValue::at(Rc::clone(&source.heap), arm.clone());
+                self.joined_contained(&arm, separator, depth + 1)
+            });
+            return self.choose(decision, yes, no);
+        }
+        let Some(path) = source.identity() else {
+            return TruthCondition::Unknown;
+        };
+        if separator.is_empty()
+            || separator.starts_with('\n')
+            || separator.chars().any(|character| {
+                REMOVED_MARKER.contains(character)
+                    || ValuePattern::is_contained_forbidden_char(character)
+            })
+            || path
+                .segments()
+                .any(helm_schema_core::Segment::is_each_member)
+            || !self.original_path_or_member_unchanged(path, &source.heap)
+        {
+            return TruthCondition::Unknown;
+        }
+        let entry = ValuePattern::AnyOf(vec![
+            ValuePattern::Scalar,
+            ValuePattern::AllOf(vec![
+                ValuePattern::String {
+                    pattern: r"^$|^[^ \n]".to_owned(),
+                },
+                ValuePattern::Contained,
+            ]),
+        ]);
+        let joined = ValuePattern::AnyOf(vec![
+            entry.clone(),
+            ValuePattern::Array {
+                prefix: Vec::new(),
+                items: Some(Box::new(entry)),
+            },
+        ]);
+        let clean = Predicate::Or(vec![
+            Predicate::from(Guard::Absent { path: path.clone() }),
+            Predicate::from(Guard::MatchesValue {
+                path: path.clone(),
+                pattern: joined.into(),
+            }),
+        ]);
+        TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
     }
 
     fn scalar_check_empty_key_member(&mut self, source: &FrozenValue) -> TruthCondition {

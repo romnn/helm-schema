@@ -893,14 +893,11 @@ impl<'a> DecodeCtx<'a> {
                 let holes = self.document.holes(node);
                 if let [hole] = holes.as_slice()
                     && self.document.covers(hole, node)
+                    && let Some(emitted) = hole.emitted_node()
+                    && let Some(decoded) =
+                        self.decode_output_node(emitted, OutputDecodeMode::PlainScalar, state, 0)
                 {
-                    let emitted = hole.emitted_node()?;
-                    return self.decode_output_node(
-                        emitted,
-                        OutputDecodeMode::PlainScalar,
-                        state,
-                        0,
-                    );
+                    return Some(decoded);
                 }
                 let inputs = self.node_hole_inputs(node);
                 Some(self.origin.unknown_scalar(state, inputs))

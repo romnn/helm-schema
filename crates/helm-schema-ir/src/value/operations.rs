@@ -1512,12 +1512,20 @@ fn attach_sequence_parts(
     state: &State,
 ) -> Value {
     let mut budget = 32_usize;
-    if parts.is_empty()
-        || !parts
-            .iter()
-            .all(|part| can_track_sequence_parts(part, 0, &mut budget))
+    if !parts
+        .iter()
+        .all(|part| can_track_sequence_parts(part, 0, &mut budget))
     {
-        return value;
+        // Past the bound the list keeps what holds of every string in its parts.
+        let strings = parts
+            .iter()
+            .map(|part| super::string_contents::StringContents::of(part, state))
+            .reduce(|held, added| held?.and(&added?, &state.heap.arena.predicate_memo))
+            .flatten();
+        return match strings {
+            Some(strings) => Rc::new(strings).describe(value, &state.heap),
+            None => value,
+        };
     }
     value.derived(
         state.heap.freeze(&Value::sequence(parts.to_vec())),

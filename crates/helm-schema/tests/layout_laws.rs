@@ -4182,6 +4182,149 @@ fn check_chart(
     Ok(())
 }
 
+/// A merge takes over every key of its sources whose value is not nil, so the merged map is
+/// printed where one source surely has such a key, and the fields behind it are checked.
+#[test]
+fn a_merged_map_is_empty_only_without_a_member() -> eyre::Result<()> {
+    let labels = indoc! {r#"
+        {{- define "labels" -}}
+        {{- $labels := dict -}}
+        {{- range list (printf "owner: %s" (quote .Values.owner)) "app: demo" -}}
+          {{- $labels = merge $labels (fromYaml .) -}}
+        {{- end -}}
+        {{- with $labels -}}
+          {{- toYaml . -}}
+        {{- end -}}
+        {{- end -}}
+        {{- if .Values.enabled }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+          labels:
+            {{- include "labels" . | nindent 4 }}
+          {{- with .Values.notes }}
+          annotations:
+            {{- toYaml . | nindent 4 }}
+          {{- end }}
+        {{- end }}
+    "#};
+    let member = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        {{- with merge dict (dict "owner" .Values.owner) }}
+        immutable: {{ $.Values.flag }}
+        {{- end }}
+    "#};
+    let defaults = json!({"enabled": true, "owner": "me", "notes": {}, "flag": false});
+    check_chart(
+        "labels",
+        &[("config.yaml", labels)],
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("a note", json!({"notes": {"a": "b"}}), true),
+            ("a text for the notes", json!({"notes": "a"}), false),
+            ("a number as note", json!({"notes": {"a": 1}}), false),
+            ("no owner", json!({"owner": null}), true),
+            (
+                "no owner, a number as note",
+                json!({"owner": null, "notes": {"a": 1}}),
+                false,
+            ),
+            (
+                "switched off, a number as note",
+                json!({"enabled": false, "notes": {"a": 1}}),
+                true,
+            ),
+        ],
+    )?;
+    check_chart(
+        "one member",
+        &[("config.yaml", member)],
+        &defaults,
+        &[
+            ("a member", json!({}), true),
+            ("a member, a text as flag", json!({"flag": "later"}), false),
+            (
+                "an empty member, a text as flag",
+                json!({"owner": "", "flag": "later"}),
+                false,
+            ),
+            (
+                "nil is left out, and so is the flag",
+                json!({"owner": null, "flag": "later"}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A name that a comparison chooses is one scalar of the decoded text, so the fields beside it stay
+/// known. A name that breaks the text leaves an `Error` entry in place of all of them.
+#[test]
+fn a_chosen_name_keeps_the_fields_decoded_beside_it() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "fullname" -}}
+        {{- $name := default "demo" .Values.name -}}
+        {{- if contains $name .Values.release -}}
+          {{- .Values.release | trunc 63 | trimSuffix "-" -}}
+        {{- else -}}
+          {{- printf "%s-%s" .Values.release $name | trunc 63 | trimSuffix "-" -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "body" -}}
+        name: {{ template "fullname" . }}
+        value: {{ .Values.value }}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          {{- merge (include "body" . | fromYaml) (dict "other" "x") | toYaml | nindent 2 }}
+        immutable: {{ .Values.flag }}
+    "#};
+    let mut cases = Vec::new();
+    for (name, values, is_text) in [
+        ("defaults", json!({}), true),
+        (
+            "the release holds the name",
+            json!({"release": "a-demo"}),
+            true,
+        ),
+        ("another name", json!({"name": "other"}), true),
+        ("a second key", json!({"release": "a: b"}), false),
+        ("an open list", json!({"release": "["}), false),
+    ] {
+        let with = |key: &str, value: Value| {
+            let mut values = values.clone();
+            values[key] = value;
+            values
+        };
+        cases.push((name.to_owned(), values.clone(), true));
+        cases.push((
+            format!("{name}, a flag as value"),
+            with("value", json!(true)),
+            !is_text,
+        ));
+        cases.push((
+            format!("{name}, a text as flag"),
+            with("flag", json!("later")),
+            false,
+        ));
+    }
+    let defaults = json!({"release": "rel", "value": "a", "flag": false});
+    check_chart(
+        "chosen name",
+        &[("config.yaml", template)],
+        &defaults,
+        &cases,
+    )
+}
+
 /// A map gets a key only where a condition says so, and its text is printed only where it is not
 /// empty. Whether that text is printed says nothing about the other fields of the document.
 #[test]
@@ -8449,6 +8592,122 @@ fn compact_and_uniq_take_every_list_and_no_null() -> eyre::Result<()> {
                 ("a list", json!({"list": ["a", "a"]}), true),
                 ("null", json!({"list": null}), false),
                 ("a text", json!({"list": "a"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// However many conditions add an entry to a list, it prints as one node, and the fields beside it
+/// stay typed.
+#[test]
+fn a_list_of_many_optional_entries_keeps_the_fields_beside_it() -> eyre::Result<()> {
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let entries = names
+        .iter()
+        .map(|name| {
+            formatdoc! {r#"
+                {{{{- with .Values.{name} -}}}}
+                  {{{{- $flags = append $flags (print "--{name}=" .) -}}}}
+                {{{{- end -}}}}
+            "#}
+        })
+        .collect::<String>();
+    let template = formatdoc! {r#"
+        {{{{- define "flags" -}}}}
+        {{{{- $flags := list "--first" -}}}}
+        {entries}
+        {{{{- toYaml $flags -}}}}
+        {{{{- end -}}}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              args:
+                {{{{- include "flags" . | nindent 8 }}}}
+              tty: {{{{ .Values.tty }}}}
+          hostNetwork: {{{{ .Values.host }}}}
+    "#};
+    let mut defaults = json!({"tty": false, "host": false});
+    for name in names {
+        defaults[name] = json!("x");
+    }
+    check_chart(
+        "many entries",
+        &[("pod.yaml", &template)],
+        &defaults,
+        &[
+            ("all", json!({}), true),
+            ("a text as tty", json!({"tty": "later"}), false),
+            ("a text as host", json!({"host": "later"}), false),
+            ("some", json!({"a": null, "h": ""}), true),
+            (
+                "some, a text as tty",
+                json!({"a": null, "h": "", "tty": "later"}),
+                false,
+            ),
+            ("lines", json!({"d": "a\nb"}), true),
+            // `toYaml` prints nothing for a list that holds this character.
+            ("unprintable", json!({"d": "\u{7f}"}), true),
+        ],
+    )
+}
+
+/// Joining the entries of a list gives one text, which `toYaml` keeps inside its block.
+#[test]
+fn a_joined_text_keeps_the_fields_beside_it() -> eyre::Result<()> {
+    for (label, text) in [
+        (
+            "behind a text",
+            r#"(print "--helpers=" (join "," .Values.helpers))"#,
+        ),
+        ("alone", r#"(join "," .Values.helpers)"#),
+    ] {
+        let template = formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+                  args:
+                    {{{{- toYaml (list {text}) | nindent 8 }}}}
+              terminationGracePeriodSeconds: {{{{ .Values.grace }}}}
+        "};
+        check_chart(
+            label,
+            &[("pod.yaml", &template)],
+            &json!({"helpers": ["a", "b"], "grace": 10}),
+            &[
+                ("two", json!({}), true),
+                (
+                    "two, a text as grace period",
+                    json!({"grace": "later"}),
+                    false,
+                ),
+                ("none", json!({"helpers": []}), true),
+                (
+                    "none, a text as grace period",
+                    json!({"helpers": [], "grace": "later"}),
+                    false,
+                ),
+                (
+                    "a number and a flag, a text as grace period",
+                    json!({"helpers": [1, true], "grace": "later"}),
+                    false,
+                ),
+                (
+                    "a blank and a line break",
+                    json!({"helpers": [" a", "b\nc"]}),
+                    true,
+                ),
+                ("a list in the list", json!({"helpers": [["a"]]}), true),
             ],
         )?;
     }

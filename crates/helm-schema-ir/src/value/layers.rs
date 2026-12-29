@@ -5486,7 +5486,7 @@ fn layer_guard_bounds(
 }
 
 /// Bounds on whether a merge source or copied map holds a member (with `include_nil` unset, a
-/// non-nil one), when it is a plain input, a nil map or itself a layered map.
+/// non-nil one), when it is a plain input, a nil map, a written map or itself a layered map.
 fn map_truth(
     source: &FrozenValue,
     include_nil: bool,
@@ -5508,27 +5508,87 @@ fn map_truth(
         return cached.clone();
     }
     let storage = source.heap.borrowed_object(&id)?;
-    let ObjectData::Map {
-        fields,
-        remainder: Remainder::Layered(layers),
-    } = &storage.data
-    else {
+    let ObjectData::Map { fields, remainder } = &storage.data else {
         return None;
     };
-    if !fields.is_empty() {
-        return None;
-    }
-    let bounds = layers_truth(
-        layers,
-        source.heap.input_paths.get(&id),
-        include_nil,
-        depth,
-        walk,
-    );
+    let unwritten = match remainder {
+        Remainder::Closed => Some(Bounds::decided(false)),
+        Remainder::Layered(layers) => layers_truth(
+            layers,
+            source.heap.input_paths.get(&id),
+            include_nil,
+            depth,
+            walk,
+        ),
+        Remainder::Input
+        | Remainder::Open
+        | Remainder::Decoded {
+            decoder: _,
+            source: _,
+        }
+        | Remainder::Unknown { inputs: _ } => None,
+    };
+    let bounds = if fields.is_empty() {
+        unwritten
+    } else {
+        // A written key may hide the only member the other keys hold.
+        let mut parts = vec![Bounds {
+            must: Predicate::False,
+            may: unwritten.map_or(Predicate::True, |Bounds { must: _, may }| may),
+        }];
+        for field in fields.values() {
+            parts.push(field_truth(field, &source.heap, include_nil, depth, walk)?);
+        }
+        Some(Bounds::any(parts))
+    };
     if !walk.exhausted {
         walk.memo.insert(key, bounds.clone());
     }
     bounds
+}
+
+/// Bounds on whether a written field holds a member, or with `include_nil` unset a non-nil one.
+fn field_truth(
+    field: &Field,
+    heap: &Rc<super::HeapVersion>,
+    include_nil: bool,
+    depth: usize,
+    walk: &mut LayeredTruthWalk<'_>,
+) -> Option<Bounds> {
+    if depth > MAX_MERGE_DEPTH || !walk.charge() {
+        return None;
+    }
+    Some(match field {
+        Field::Absent => Bounds::decided(false),
+        Field::Unknown => Bounds::unknown(),
+        Field::Present(_) if include_nil => Bounds::decided(true),
+        Field::Present(value) => {
+            let value = FrozenValue::at(Rc::clone(heap), value.clone());
+            non_nil(&value, depth + 1, walk)?
+        }
+        Field::Select { decision, yes, no } => {
+            let yes = field_truth(yes, heap, include_nil, depth + 1, walk)?;
+            let no = field_truth(no, heap, include_nil, depth + 1, walk)?;
+            Bounds::choose(decision, yes, no)
+        }
+    })
+}
+
+fn non_nil(value: &FrozenValue, depth: usize, walk: &mut LayeredTruthWalk<'_>) -> Option<Bounds> {
+    if depth > MAX_MERGE_DEPTH || !walk.charge() {
+        return None;
+    }
+    let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() else {
+        let nil = super::text::quote_nil_condition(value);
+        return Some(nil.map_or_else(Bounds::unknown, |nil| !Bounds::exact(nil)));
+    };
+    let mut arm = |arm: &Value| {
+        let arm = FrozenValue::at(Rc::clone(&value.heap), arm.clone());
+        non_nil(&arm, depth + 1, walk)
+    };
+    let yes = arm(yes)?;
+    let no = arm(no)?;
+    Some(Bounds::choose(decision, yes, no))
 }
 
 /// Where the merge source `source` holds no nil member, when it is a plain input or a nil map.
