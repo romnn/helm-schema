@@ -54,6 +54,7 @@ impl Drop for HeapVersion {
 
 #[derive(Clone, Copy)]
 pub(super) enum MemberRead {
+    /// The last segment of the path, read from the object the segments before it name.
     Slot,
     Contents,
 }
@@ -227,6 +228,7 @@ impl HeapVersion {
                         } => match (kind, key) {
                             // Replacing a slot does not modify the object it previously held.
                             (MemberRead::Contents, Some(_)) => false,
+                            (MemberRead::Slot, Some(_)) if read.next().is_some() => false,
                             (_, Some(Segment::Literal(key))) => fields.contains_key(key),
                             (_, Some(Segment::EachMember) | None) => !fields.is_empty(),
                         },

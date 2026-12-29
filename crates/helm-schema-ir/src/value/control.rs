@@ -156,10 +156,6 @@ impl LoopPass {
             // Its observations survive without treating the failed body as a file-wide alternative.
             for next in backedge.iter_mut() {
                 next.state.retain_loop_facts(&exit.state);
-                // Without this exit no other path covers what the checks exclude.
-                if let Some(path) = next.state.active.without_survivals(entry.active.len()) {
-                    next.state.active = path;
-                }
             }
             backedge.is_empty()
         });
@@ -261,16 +257,6 @@ impl LoopPass {
         } = self;
         for exit in backedge.iter_mut().chain(&mut other) {
             exit.state.retain_rendered_uses_since(entry);
-        }
-        // What the member passed holds for its own round. The aborts keep it.
-        for exit in &mut backedge {
-            if let Some(path) = exit
-                .state
-                .active
-                .without_member_survivals(entry.active.len())
-            {
-                exit.state.active = path;
-            }
         }
         other.extend(breaks);
         RangeExits {

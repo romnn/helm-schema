@@ -91,14 +91,7 @@ impl Executor<'_> {
         let (heap, root) = default_scope(argument, state);
         // The runs prove nothing about maps that the chart's own code changed since. The name of
         // the running file is unknown to them.
-        let files: Vec<_> = state
-            .heap
-            .arena
-            .instance_objects
-            .borrow()
-            .keys()
-            .filter_map(|root| super::tpl_memo::template_of(root, &state.heap.version))
-            .collect();
+        let files = running_files(state);
         let proves =
             known && super::tpl_memo::heap_compatible(&heap, &state.heap.version, argument, &files);
         let mut pending: Vec<DefaultCall> = defaults
@@ -246,6 +239,32 @@ impl Executor<'_> {
         );
         nested
     }
+}
+
+/// Each chart root with every map that names a file of it. A chart that a condition may leave out
+/// holds a choice there once its files have run.
+fn running_files(state: &State) -> Vec<(ObjectId, ObjectId)> {
+    let charts = state.heap.arena.instance_objects.borrow();
+    let mut files = Vec::new();
+    for root in charts.keys() {
+        let Some(object) = state.heap.version.object(root) else {
+            continue;
+        };
+        if let ObjectData::Map {
+            fields,
+            remainder: _,
+        } = &object.data
+            && let Some(template) = fields.get("Template")
+        {
+            files.extend(
+                super::loops::field_values(template)
+                    .iter()
+                    .flat_map(map_leaves)
+                    .map(|template| (root.clone(), template)),
+            );
+        }
+    }
+    files
 }
 
 /// The key directly below its chart's root through which `path` reads. Only a root refuses keys

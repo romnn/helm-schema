@@ -9273,3 +9273,70 @@ fn a_map_written_on_one_branch_keeps_its_own_members() -> eyre::Result<()> {
     }
     Ok(())
 }
+
+/// Putting a map back into its own key changes no list inside it, so each item keeps its check.
+#[test]
+fn a_map_put_back_into_its_key_keeps_the_checks_of_its_items() -> eyre::Result<()> {
+    let printed = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: x
+        data:
+          {{- range $index, $item := .Values.agent.list }}
+          i{{ $index }}: {{ $item.name | quote }}
+          {{- end }}
+    "#};
+    for (case, put) in [
+        (
+            "always",
+            r#"{{- $_ := set .Values "agent" .Values.agent }}"#,
+        ),
+        (
+            "on one path",
+            r#"{{- if .Values.on }}{{- $_ := set .Values "agent" .Values.agent }}{{- end }}"#,
+        ),
+        (
+            "after another map",
+            r#"{{- $agent := .Values.agent }}{{- $_ := set .Values "agent" .Values.other }}{{- $_ := set .Values "agent" $agent }}"#,
+        ),
+    ] {
+        check_chart(
+            case,
+            &[("configmap.yaml", &format!("{put}\n{printed}"))],
+            &json!({"on": true, "agent": {"list": []}, "other": {}}),
+            &[
+                ("defaults", json!({}), true),
+                ("items", json!({"agent": {"list": [{"name": "a"}]}}), true),
+                ("a text item", json!({"agent": {"list": ["a"]}}), false),
+                (
+                    "a text item after a map",
+                    json!({"agent": {"list": [{"name": "a"}, "b"]}}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    // The other map is what the loop reads once it stands at the key.
+    check_chart(
+        "another map at the key",
+        &[(
+            "configmap.yaml",
+            &format!("{{{{- $_ := set .Values \"agent\" .Values.other }}}}\n{printed}"),
+        )],
+        &json!({"agent": {"list": []}, "other": {"list": []}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "a text item, unread",
+                json!({"agent": {"list": ["a"]}}),
+                true,
+            ),
+            (
+                "a text item, read",
+                json!({"other": {"list": ["a"]}}),
+                false,
+            ),
+        ],
+    )
+}

@@ -6455,6 +6455,51 @@ fn a_default_program_that_writes_nothing_here_keeps_later_checks() -> eyre::Resu
     )
 }
 
+/// The files of a chart that a condition may leave out change no map that the program reads.
+#[test]
+fn a_default_program_after_an_optional_chart_keeps_later_checks() -> eyre::Result<()> {
+    let chart = indoc::indoc! {"
+        apiVersion: v2
+        name: law
+        version: 0.1.0
+        dependencies:
+          - name: optional
+            version: 0.1.0
+            condition: optional.enabled
+    "};
+    let optional = indoc::indoc! {"
+        apiVersion: v2
+        name: optional
+        version: 0.1.0
+    "};
+    let source = [LABELS, RUN_EXTRA, READER, CONFIG_MAP].concat();
+    assert_chart_cases(
+        &json!({
+            "extra": [r#"{{ include "labels" . }}"#],
+            "optional": {"enabled": true},
+            "x": {"enabled": false},
+        }),
+        &[
+            ("Chart.yaml", chart),
+            ("charts/optional/Chart.yaml", optional),
+            ("charts/optional/values.yaml", "a: 1\n"),
+            ("charts/optional/templates/a.yaml", "# {{ .Values.a }}\n"),
+            ("templates/law.yaml", &source),
+        ],
+        &[
+            ("defaults", json!({}), true),
+            ("left out", json!({"optional": {"enabled": false}}), true),
+            ("wrong", json!({"x": false}), false),
+            (
+                "left out, wrong",
+                json!({"optional": {"enabled": false}, "x": false}),
+                false,
+            ),
+            ("writer", json!({"extra": [WRITER], "x": false}), true),
+        ],
+    )
+}
+
 /// A default program may write under a flag, after an encoder changed one of its constants, or
 /// against another root than the one it has alone (each verdict is Helm 4.3.3's).
 #[test]

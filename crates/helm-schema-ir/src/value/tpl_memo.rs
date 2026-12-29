@@ -667,7 +667,7 @@ fn root_template_watch(
 }
 
 /// The chart root `root_id` with the map that names its running file.
-pub(super) fn template_of(root_id: &ObjectId, heap: &HeapVersion) -> Option<(ObjectId, ObjectId)> {
+fn template_of(root_id: &ObjectId, heap: &HeapVersion) -> Option<(ObjectId, ObjectId)> {
     let ObjectData::Map {
         fields,
         remainder: _,

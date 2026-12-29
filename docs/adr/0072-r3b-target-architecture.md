@@ -1,8 +1,8 @@
 # 0072. R3b target architecture: values as terms, three kinds of condition, one owner per operation, one render
 
 Status: Accepted (2026-11-10; amended 2026-11-17 after direction checks: §2 validity atoms, §5 effect log, §7 reader port,
-.Release.Namespace policy; amended 2026-12-22: §7 certified skeleton. The user asked for a first-principles redesign;
-the orchestrator decided after two independent reviews)
+.Release.Namespace policy; amended 2026-12-22: §7 certified skeleton; amended 2026-12-28: §8 text of cluster objects.
+The user asked for a first-principles redesign; the orchestrator decided after two independent reviews)
 Date: 2026-11-10 (schema-bug-hunt-v1 round 8)
 
 ## Context
@@ -144,7 +144,12 @@ behind that executor to the following. Each invariant names the cluster it makes
      Helm's sharing and copying. They are not aliases of root globals.
    - No contract paths are rewritten after analysis.
    - `lookup` and unresolved Capabilities are environment evidence: an authoritative answer or explicit uncertainty.
-   (G)
+     (G)
+   - The text `lookup` returns is assumed to hold no template action (amended 2026-12-28). Offline, Helm finds no
+     object, and online the text is a stored password far more often than a program. Without the assumption, one `tpl`
+     of a stored password removes every later check of the chart.
+     - It leaves out one case: a Secret whose data is an action that writes `.Values`, for example the password of an
+       earlier release. The schema can then refuse a file that renders on that cluster.
 
 9. **One fact type at the seam; policy evidence kept apart.**
    - The interpreter exports guarded demand rows (recovered constraints) and use evidence, which is one of: demanded,

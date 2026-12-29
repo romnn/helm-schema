@@ -581,7 +581,7 @@ fn summary_value(inputs: BTreeSet<ValuesPath>, aliases: Reach) -> Value {
 }
 
 /// The values a field may hold.
-fn field_values(field: &Field) -> Vec<Value> {
+pub(super) fn field_values(field: &Field) -> Vec<Value> {
     let mut values = Vec::new();
     let mut pending = vec![field];
     while let Some(field) = pending.pop() {

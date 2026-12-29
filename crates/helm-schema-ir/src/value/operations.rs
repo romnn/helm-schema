@@ -301,8 +301,8 @@ fn transfer_random_string(input: TransferInput<'_>, state: &mut State) -> Value 
     )
 }
 
-/// An object of the cluster, or nothing. No chart and no values put a template action into it, and
-/// Helm renders offline as if there were none.
+/// An object of the cluster, or nothing, as Helm finds offline.
+/// Its strings are assumed to hold no template action (ADR 0072 §8).
 fn transfer_lookup(input: TransferInput<'_>, state: &State) -> Value {
     let strings = super::string_contents::StringContents {
         action_free: super::Predicate::True,
