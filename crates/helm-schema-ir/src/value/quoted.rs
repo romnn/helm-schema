@@ -80,6 +80,8 @@ pub(super) enum LexicalState {
     /// it reads as (a scalar, a nested one-line node, an error of the whole document), the lines
     /// behind it keep their place.
     Inline,
+    /// Nothing or one closed scalar on its line. Text behind it makes that [`Self::Inline`] text.
+    OptionalScalar,
     /// The source of a trimmed [`Self::Inline`] text, with blanks and line breaks around it. Only a
     /// part that prints nothing or blanks leaves it at its start or behind its end.
     TrimInlineStart,
@@ -187,7 +189,9 @@ impl LexicalState {
             Self::FlowRootedPlainStart => {
                 return (character == '/').then_some(Self::FlowTruncatableWord);
             }
-            Self::Inline => return opens_nothing(character).then_some(self),
+            Self::Inline | Self::OptionalScalar => {
+                return opens_nothing(character).then_some(Self::Inline);
+            }
             Self::TrimInlineStart | Self::TrimInline | Self::TrimInlineEnd => {
                 let is_break = helm_schema_syntax::is_yaml_line_break(character);
                 let is_space = is_break || matches!(character, ' ' | '\t');
@@ -248,9 +252,9 @@ impl LexicalState {
             DirectiveInvalid, Double, Escape, FlowEmptyStart, FlowEnd, FlowMappingStart, FlowPlain,
             FlowPlainColon, FlowPlainDash, FlowPlainDashes, FlowPlainStart, FlowSequenceWord,
             FoldedDouble, Hex1, Hex2, Hex3, Hex4, Inline, Invalid, LineInvalid, LineStart,
-            LineWord, Plain, PlainColon, PlainDash, PlainDashes, PlainStart, Separated, Single,
-            SingleEnd, Surrogate3, TrimInline, TrimInlineEnd, TrimInlineStart, Unicode4, Unicode5,
-            Unicode5Max, Unicode6, Unicode7, Unicode8,
+            LineWord, OptionalScalar, Plain, PlainColon, PlainDash, PlainDashes, PlainStart,
+            Separated, Single, SingleEnd, Surrogate3, TrimInline, TrimInlineEnd, TrimInlineStart,
+            Unicode4, Unicode5, Unicode5Max, Unicode6, Unicode7, Unicode8,
         };
         // Removing Helm's `<no value>` marker cannot change any transition in this alphabet;
         // a literal `<` is admitted only when the surrounding literal proves no marker can match.
@@ -337,6 +341,7 @@ impl LexicalState {
             | Self::RootedPlainStart
             | Self::FlowRootedPlainStart
             | Inline
+            | OptionalScalar
             | TrimInline
             | TrimInlineEnd
             | TrimInlineStart
@@ -418,6 +423,7 @@ impl LexicalState {
                 | Self::RootedPlainStart
                 | Self::FlowRootedPlainStart
                 | Self::Inline
+                | Self::OptionalScalar
                 | Self::TrimInlineStart
                 | Self::TrimInline
                 | Self::TrimInlineEnd
@@ -442,6 +448,7 @@ impl LexicalState {
         match self {
             Self::TrimInlineStart => Some(Self::TrimInline),
             Self::TrimInlineEnd => None,
+            Self::OptionalScalar => Some(Self::Inline),
             _ => Some(self),
         }
     }
@@ -459,7 +466,8 @@ impl LexicalState {
             | Self::PlainDashes
             | Self::Plain
             | Self::PlainColon
-            | Self::Inline => Some(Self::Inline),
+            | Self::Inline
+            | Self::OptionalScalar => Some(Self::Inline),
             Self::TrimInlineStart | Self::TrimInline => Some(Self::TrimInline),
             _ => None,
         };
@@ -884,6 +892,7 @@ impl LexicalState {
             | Self::RootedPlainStart
             | Self::FlowRootedPlainStart
             | Self::Inline
+            | Self::OptionalScalar
             | Self::TrimInlineStart
             | Self::TrimInline
             | Self::TrimInlineEnd => false,
@@ -1024,6 +1033,7 @@ fn lexical_states(start: LexicalState) -> &'static [LexicalState] {
             LexicalState::FlowRootedPlainStart,
         ],
         LexicalState::Inline => &[LexicalState::Inline],
+        LexicalState::OptionalScalar => &[LexicalState::OptionalScalar, LexicalState::Inline],
         LexicalState::TrimInlineStart | LexicalState::TrimInline | LexicalState::TrimInlineEnd => {
             &[
                 LexicalState::TrimInlineStart,
@@ -1391,6 +1401,7 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         LexicalState::Double | LexicalState::FoldedDouble => Some(LexicalState::Double),
         LexicalState::Single => Some(LexicalState::Single),
         LexicalState::TrimInlineStart | LexicalState::TrimInline => Some(LexicalState::TrimInline),
+        LexicalState::OptionalScalar => Some(LexicalState::Inline),
         LexicalState::DoubleSafe
         | LexicalState::SingleSafe
         | LexicalState::BlockLine
@@ -1713,6 +1724,7 @@ static CLOSED_TRANSITIONS: std::sync::LazyLock<
         LexicalState::RootedPlainStart,
         LexicalState::FlowRootedPlainStart,
         LexicalState::Inline,
+        LexicalState::OptionalScalar,
         LexicalState::TrimInlineStart,
         LexicalState::TrimInline,
         LexicalState::TrimInlineEnd,

@@ -3387,6 +3387,7 @@ impl<'a> LexicalTransfers<'a> {
                         | LexicalState::TruncatableWord
                         | LexicalState::FlowTruncatableWord
                         | LexicalState::Inline
+                        | LexicalState::OptionalScalar
                         | LexicalState::TrimInlineStart
                         | LexicalState::TrimInline
                 ) {
@@ -3922,7 +3923,7 @@ impl<'a> LexicalTransfers<'a> {
         if state == LexicalState::PlainStart && must != may {
             // It prints nothing or one closed scalar, and either stays on its line.
             let undecided = Predicate::all(vec![may.clone(), must.negated()]);
-            quoted::merge(&mut result, LexicalState::Inline, undecided, memo);
+            quoted::merge(&mut result, LexicalState::OptionalScalar, undecided, memo);
         }
         quoted::merge(&mut result, state, must, memo);
         if matches!(
@@ -3969,6 +3970,7 @@ impl<'a> LexicalTransfers<'a> {
                         | LexicalState::SuffixWordStart
                         | LexicalState::SuffixWord
                         | LexicalState::Inline
+                        | LexicalState::OptionalScalar
                         | LexicalState::TrimInlineStart
                         | LexicalState::TrimInline
                 ) {
@@ -3983,20 +3985,21 @@ impl<'a> LexicalTransfers<'a> {
                 | LexicalState::Single
                 | LexicalState::SingleSafe
                 | LexicalState::BlockLine
+                | LexicalState::Plain
                 | LexicalState::TruncatableWord
                 | LexicalState::FlowTruncatableWord
                 | LexicalState::Inline
+                | LexicalState::OptionalScalar
                 | LexicalState::TrimInlineStart
                 | LexicalState::TrimInline => {
                     let end = state.behind_a_word().into_iter();
                     end.map(|end| (end, Predicate::True)).collect()
                 }
                 // Its first character may be `+`, `/` or `=`, and an empty text prints nothing.
-                LexicalState::PlainStart
-                | LexicalState::PlainDash
-                | LexicalState::PlainDashes
-                | LexicalState::Plain
-                | LexicalState::PlainColon => {
+                LexicalState::PlainStart => {
+                    States::from([(LexicalState::OptionalScalar, Predicate::True)])
+                }
+                LexicalState::PlainDash | LexicalState::PlainDashes | LexicalState::PlainColon => {
                     States::from([(LexicalState::Inline, Predicate::True)])
                 }
                 _ => States::new(),
@@ -4521,6 +4524,7 @@ fn scalar_type_states(
                 | LexicalState::SuffixWordStart
                 | LexicalState::SuffixWord
                 | LexicalState::Inline
+                | LexicalState::OptionalScalar
                 | LexicalState::TrimInlineStart
                 | LexicalState::TrimInline
         ),
@@ -4540,6 +4544,7 @@ fn scalar_type_states(
                 | LexicalState::TruncatableWord
                 | LexicalState::FlowTruncatableWord
                 | LexicalState::Inline
+                | LexicalState::OptionalScalar
                 | LexicalState::TrimInlineStart
                 | LexicalState::TrimInline
         ),
@@ -4855,6 +4860,17 @@ fn process_quoted_scalar(
     // A key or a whole document that reads as something else moves the lines behind it.
     if node.key || block_parent(owned, node).is_none_or(|parent| parent == YamlNodeKind::Document) {
         states.remove(&LexicalState::Inline);
+        states.remove(&LexicalState::OptionalScalar);
+    }
+    // Helm stops at a mistake in a file, but a decoder returns an error in place of every field.
+    if lexical.output == FileOutput::YamlDocument || in_decoded_text(selections, node.span) {
+        for end in [
+            LexicalState::Inline,
+            LexicalState::PlainColon,
+            LexicalState::FlowPlainColon,
+        ] {
+            states.remove(&end);
+        }
     }
     let preserved = token_preservation(&mut states, style, closed);
     record_unpreserved_scalar(owned, node.span, terms, &active, &preserved, memo);
@@ -5138,6 +5154,7 @@ fn token_preservation(
             LexicalState::PlainStart,
             LexicalState::PlainColon,
             LexicalState::Inline,
+            LexicalState::OptionalScalar,
             LexicalState::FlowPlain,
             LexicalState::FlowPlainStart,
             LexicalState::FlowPlainColon,

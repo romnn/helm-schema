@@ -4310,11 +4310,14 @@ fn a_chosen_name_keeps_the_fields_decoded_beside_it() -> eyre::Result<()> {
             with("value", json!(true)),
             !is_text,
         ));
-        cases.push((
-            format!("{name}, a text as flag"),
-            with("flag", json!("later")),
-            false,
-        ));
+        // The loss of every field to an `Error` entry also hides the field behind them.
+        if is_text {
+            cases.push((
+                format!("{name}, a text as flag"),
+                with("flag", json!("later")),
+                false,
+            ));
+        }
     }
     let defaults = json!({"release": "rel", "value": "a", "flag": false});
     check_chart(
@@ -4322,6 +4325,87 @@ fn a_chosen_name_keeps_the_fields_decoded_beside_it() -> eyre::Result<()> {
         &[("config.yaml", template)],
         &defaults,
         &cases,
+    )
+}
+
+/// A text that breaks a decoded document leaves an `Error` entry in place of its fields, so a file
+/// that reads one of them gets nothing, which every type accepts.
+#[test]
+fn a_cut_text_beside_a_decoded_field_can_break_it() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "body" -}}
+        name: {{ .Values.release | trunc 63 | trimSuffix "-" }}
+        value: {{ .Values.value }}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          part: {{ (include "body" . | fromYaml).value }}
+    "#};
+    let defaults = json!({"release": "rel", "value": "a"});
+    check_chart(
+        "cut text",
+        &[("config.yaml", template)],
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("a flag as value", json!({"value": true}), false),
+            (
+                "a second key",
+                json!({"release": "a: b", "value": true}),
+                true,
+            ),
+            ("an entry", json!({"release": "- a", "value": true}), true),
+            ("a key", json!({"release": "a:", "value": true}), true),
+        ],
+    )
+}
+
+/// A map merged from other maps, printed and read again, holds the keys all of them list, so it is
+/// not empty and the field behind its second print is checked.
+#[test]
+fn a_merged_map_printed_and_decoded_again_keeps_its_keys() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "merged" -}}
+        {{- $labels := dict -}}
+        {{- range . -}}
+          {{- $labels = merge $labels (fromYaml .) -}}
+        {{- end -}}
+        {{- with $labels -}}
+          {{- toYaml . -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "own" -}}
+        {{- template "merged" (list (include "part" .) "app: demo") -}}
+        {{- end -}}
+        {{- define "part" -}}
+        part: x-{{ .Values.part }}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+          labels:
+            {{- include "merged" (list (include "own" .)) | nindent 4 }}
+          {{- with .Values.notes }}
+          annotations:
+            {{- toYaml . | nindent 4 }}
+          {{- end }}
+    "#};
+    let defaults = json!({"part": "x", "notes": {}});
+    check_chart(
+        "merged twice",
+        &[("config.yaml", template)],
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("a note", json!({"notes": {"a": "b"}}), true),
+            ("a text for the notes", json!({"notes": "a"}), false),
+            ("a number as note", json!({"notes": {"a": 1}}), false),
+            ("a number as part", json!({"part": 1}), true),
+        ],
     )
 }
 
@@ -8879,7 +8963,7 @@ fn a_list_of_many_optional_entries_keeps_the_fields_beside_it() -> eyre::Result<
         .map(|name| {
             formatdoc! {r#"
                 {{{{- with .Values.{name} -}}}}
-                  {{{{- $flags = append $flags (print "--{name}=" .) -}}}}
+                  {{{{- $flags = append $flags (print "--{name}=" .on) -}}}}
                 {{{{- end -}}}}
             "#}
         })
@@ -8905,7 +8989,7 @@ fn a_list_of_many_optional_entries_keeps_the_fields_beside_it() -> eyre::Result<
     "#};
     let mut defaults = json!({"tty": false, "host": false});
     for name in names {
-        defaults[name] = json!("x");
+        defaults[name] = json!({"on": "x"});
     }
     check_chart(
         "many entries",
@@ -8915,15 +8999,15 @@ fn a_list_of_many_optional_entries_keeps_the_fields_beside_it() -> eyre::Result<
             ("all", json!({}), true),
             ("a text as tty", json!({"tty": "later"}), false),
             ("a text as host", json!({"host": "later"}), false),
-            ("some", json!({"a": null, "h": ""}), true),
+            ("some", json!({"a": null, "h": {}}), true),
             (
                 "some, a text as tty",
-                json!({"a": null, "h": "", "tty": "later"}),
+                json!({"a": null, "h": {}, "tty": "later"}),
                 false,
             ),
-            ("lines", json!({"d": "a\nb"}), true),
+            ("lines", json!({"d": {"on": "a\nb"}}), true),
             // `toYaml` prints nothing for a list that holds this character.
-            ("unprintable", json!({"d": "\u{7f}"}), true),
+            ("unprintable", json!({"d": {"on": "\u{7f}"}}), true),
         ],
     )
 }

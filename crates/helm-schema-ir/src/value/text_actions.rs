@@ -3106,8 +3106,11 @@ impl<'a> Query<'a> {
             ValuePattern::Scalar,
             ValuePattern::AllOf(vec![
                 ValuePattern::String {
-                    pattern: r"^$|^[^ \n]".to_owned(),
+                    pattern: String::new(),
                 },
+                ValuePattern::Not(Box::new(ValuePattern::String {
+                    pattern: r"^[ \n]".to_owned(),
+                })),
                 ValuePattern::Contained,
             ]),
         ]);
@@ -3515,11 +3518,16 @@ impl<'a> Query<'a> {
             {
                 self.scalar_check_serialized_contents(check, value, depth)
             }
-            TextTerm::Quote { value }
-                if !matches!(check, ScalarTextCheck::DecodedScalar { .. }) =>
-            {
-                self.scalar_check_formatted(check, value, depth + 1)
-            }
+            TextTerm::Quote { value } => match check {
+                // The quotes pair up around a text that holds neither a quote nor a separator.
+                ScalarTextCheck::DecodedScalar { .. } => {
+                    let inner = self.scalar_check(check, value, depth + 1, false);
+                    self.only_false(&inner)
+                }
+                ScalarTextCheck::Marker | ScalarTextCheck::Contained => {
+                    self.scalar_check_formatted(check, value, depth + 1)
+                }
+            },
             TextTerm::Indent {
                 value,
                 width,
@@ -3562,8 +3570,7 @@ impl<'a> Query<'a> {
                 pretty: _,
                 escape_html: _,
                 literal: _,
-            }
-            | TextTerm::Quote { value: _ } => TruthCondition::Unknown,
+            } => TruthCondition::Unknown,
         }
     }
 
@@ -3750,7 +3757,19 @@ impl<'a> Query<'a> {
         frozen: &FrozenValue,
         strict_string: bool,
     ) -> TruthCondition {
-        let Some(path) = frozen.value.identity() else {
+        // A decoded or converted scalar holds what the input held, without being that input.
+        let content = match frozen.value.node.as_ref() {
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Scalar {
+                        go_type: _,
+                        content: Some(ScalarContent::Identity(path)),
+                    },
+                origin: _,
+            }) => Some(path),
+            _ => None,
+        };
+        let Some(path) = frozen.value.identity().or(content) else {
             return TruthCondition::Unknown;
         };
         if frozen.value.operation_preimage().is_some() {
@@ -3759,7 +3778,10 @@ impl<'a> Query<'a> {
         let unchanged = self.original_input(frozen)
             || self.original_path_or_member_unchanged(path, &frozen.heap);
         let direct_input_leaf = is_direct_input_leaf(frozen, path);
-        if matches!(check, ScalarTextCheck::DecodedScalar { .. }) && !unchanged {
+        if matches!(check, ScalarTextCheck::DecodedScalar { .. })
+            && !unchanged
+            && !direct_input_leaf
+        {
             return TruthCondition::Unknown;
         }
         let is_string = strict_string || frozen.go_type() == super::kinds::GoType::String;

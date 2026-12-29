@@ -20,8 +20,9 @@ use super::operations::MapFields;
 use super::string_contents::StringContents;
 use super::work::WorkBudget;
 use super::{
-    Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity, ObjectData,
-    ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value, ValueNode,
+    Coverage, Datum, DecisionEdge, Field, FrozenTest, FrozenValue, Leaf, MapType, Multiplicity,
+    ObjectData, ObjectId, ObjectVersion, Remainder, State, TypeCoverage, UnknownValue, Value,
+    ValueNode,
 };
 use crate::losses::lost;
 
@@ -344,6 +345,19 @@ fn merge_source_slot(key: Option<&str>, overwrite: bool) -> InputSlot {
     }
 }
 
+/// The member that the input map at `path` holds at every key; unknown below another wildcard.
+fn input_member_wildcard(path: &ValuesPath) -> Field {
+    if path
+        .segments()
+        .any(helm_schema_core::Segment::is_each_member)
+    {
+        return Field::Unknown;
+    }
+    let mut member = path.clone();
+    member.push_each_member();
+    Field::Present(Value::input(member))
+}
+
 struct MemberRead<'key> {
     key: Option<&'key str>,
     work: super::work::WorkBudget,
@@ -500,9 +514,17 @@ impl State {
                 source,
                 depth: copy_depth,
             } => self.copied_slot(object, source, *copy_depth, query, depth + 1),
-            Base::DecodedInput(path) => query.key.map_or(Field::Unknown, |key| {
-                self.decoded_input_field(object, path, key)
-            }),
+            Base::DecodedInput(path) => match query.key {
+                Some(key) => self.decoded_input_field(object, path, key),
+                None if self
+                    .heap
+                    .version
+                    .decoded_children_unchanged(object, || query.work.charge(1)) =>
+                {
+                    input_member_wildcard(path)
+                }
+                None => Field::Unknown,
+            },
             Base::Select {
                 decision,
                 yes,
@@ -638,7 +660,7 @@ impl State {
     }
 
     /// A member of a frozen map, read at the heap version it was frozen at.
-    fn member_at(&mut self, frozen: &FrozenValue, key: &str) -> Field {
+    pub(super) fn member_at(&mut self, frozen: &FrozenValue, key: &str) -> Field {
         self.member_of(
             &frozen.heap,
             &frozen.value,
@@ -690,18 +712,14 @@ impl State {
         path: &ValuesPath,
         query: &mut MemberRead<'_>,
     ) -> Field {
-        let mut child = path.clone();
         let Some(key) = query.key else {
-            if path
-                .segments()
-                .any(helm_schema_core::Segment::is_each_member)
-                || !heap.input_children_pristine(path, || query.work.charge(1))
-            {
-                return Field::Unknown;
-            }
-            child.push_each_member();
-            return Field::Present(Value::input(child));
+            return if heap.input_children_pristine(path, || query.work.charge(1)) {
+                input_member_wildcard(path)
+            } else {
+                Field::Unknown
+            };
         };
+        let mut child = path.clone();
         child.push(key);
         match query.slot {
             InputSlot::SymbolicValue => Field::Present(Value::input(child)),
@@ -3557,40 +3575,16 @@ impl super::HeapVersion {
         root: &ObjectId,
         mut charge: impl FnMut() -> bool,
     ) -> bool {
-        let Some(arena) = self.arena.upgrade() else {
-            return false;
-        };
-        // Overflow can replace a slot in the child index with the shared summary object.
-        if arena.aggregate_summary.get().is_some() {
-            return false;
-        }
-        let children = arena.copy_children.borrow();
-        let mut pending = vec![root];
-        while let Some(object) = pending.pop() {
-            if !charge()
-                || !matches!(
-                    self.borrowed_object(object),
-                    Some(ObjectVersion {
-                        data: ObjectData::Map { fields, remainder: Remainder::Layered(layers) },
-                        multiplicity: Multiplicity::Singleton,
-                        revision: _, strings: _ }) if fields.is_empty()
-                        && layers.decoded_input().is_some()
-                        && layers.merges.is_empty()
-                )
-            {
-                return false;
-            }
-            for (_, child) in copy_child_entries(&children, object) {
-                if !charge() {
-                    return false;
-                }
-                if self.has_allocated_object(child) {
-                    pending.push(child);
-                }
-            }
-        }
-        true
+        charge()
+            && self.is_untouched_copy(root, Layers::is_decoded_input)
+            && self.decoded_children_unchanged(root, charge)
     }
+
+    /// Whether every allocated map below the decoded map `root` still holds what was decoded.
+    fn decoded_children_unchanged(&self, root: &ObjectId, charge: impl FnMut() -> bool) -> bool {
+        self.copy_children_unchanged(root, Layers::is_decoded_input, charge)
+    }
+
     /// Returns the original frozen source of `root` when `root` itself and every allocated nested
     /// copy child under it are untouched deep copies with no explicit writes or merges.
     pub(super) fn unchanged_deep_copy_source(
@@ -3645,52 +3639,63 @@ impl super::HeapVersion {
     pub(super) fn deep_copy_children_unchanged(
         &self,
         root: &ObjectId,
+        charge: impl FnMut() -> bool,
+    ) -> bool {
+        self.copy_children_unchanged(root, |layers| layers.deep_source().is_some(), charge)
+    }
+
+    /// Whether every allocated nested copy child under `root` is an untouched copy that
+    /// `is_copy` accepts.
+    fn copy_children_unchanged(
+        &self,
+        root: &ObjectId,
+        is_copy: impl Fn(&Layers) -> bool,
         mut charge: impl FnMut() -> bool,
     ) -> bool {
         let Some(arena) = self.arena.upgrade() else {
             return false;
         };
+        // Overflow can replace a slot in the child index with the shared summary object.
         if arena.aggregate_summary.get().is_some() {
             return false;
         }
         let children = arena.copy_children.borrow();
-        let mut pending = Vec::new();
-        for (_, child) in copy_child_entries(&children, root) {
-            if !charge() {
-                return false;
-            }
-            if self.has_allocated_object(child) {
-                pending.push(child);
-            }
-        }
+        let mut pending = vec![root];
         while let Some(object) = pending.pop() {
-            if !charge()
-                || !matches!(
-                    self.borrowed_object(object),
-                    Some(ObjectVersion {
-                        data: ObjectData::Map { fields, remainder: Remainder::Layered(layers) },
-                        multiplicity: Multiplicity::Singleton,
-                        revision: _, strings: _ }) if fields.is_empty()
-                        && layers.deep_source().is_some()
-                        && layers.merges.is_empty()
-                )
-            {
-                return false;
-            }
             for (_, child) in copy_child_entries(&children, object) {
                 if !charge() {
                     return false;
                 }
                 if self.has_allocated_object(child) {
+                    if !self.is_untouched_copy(child, &is_copy) {
+                        return false;
+                    }
                     pending.push(child);
                 }
             }
         }
         true
     }
+
+    /// Whether `object` is a copy that `is_copy` accepts, with no write or merge of its own.
+    fn is_untouched_copy(&self, object: &ObjectId, is_copy: impl Fn(&Layers) -> bool) -> bool {
+        matches!(
+            self.borrowed_object(object),
+            Some(ObjectVersion {
+                data: ObjectData::Map { fields, remainder: Remainder::Layered(layers) },
+                multiplicity: Multiplicity::Singleton,
+                revision: _,
+                strings: _,
+            }) if fields.is_empty() && layers.merges.is_empty() && is_copy(layers)
+        )
+    }
 }
 
 impl Layers {
+    fn is_decoded_input(&self) -> bool {
+        self.decoded_input().is_some()
+    }
+
     pub(super) fn has_merges(&self) -> bool {
         !self.merges.is_empty()
     }
@@ -5526,6 +5531,111 @@ fn layer_guard_bounds(
         }
     }
     (must_applies, may_applies, exact_guard)
+}
+
+/// Collects every key that frozen maps may hold under `guard`. Each step fails where a map lists no
+/// keys, naming the branch outcome that map stands behind, if it does.
+pub(super) struct KeyRead<'a> {
+    pub(super) guard: &'a super::guard::RuntimeGuard,
+    pub(super) budget: &'a mut WorkBudget,
+    pub(super) keys: BTreeSet<String>,
+}
+
+impl KeyRead<'_> {
+    pub(super) fn map(
+        &mut self,
+        map: &FrozenValue,
+        behind: Option<&DecisionEdge>,
+    ) -> Result<(), Option<DecisionEdge>> {
+        if !self.budget.charge(1) {
+            return Err(None);
+        }
+        let ValueNode::Leaf(Leaf {
+            datum: Datum::Map { view: _, target },
+            origin: _,
+        }) = map.value.node.as_ref()
+        else {
+            return Err(behind.cloned());
+        };
+        let Some(id) = target else {
+            return Ok(());
+        };
+        let Some(ObjectVersion {
+            revision: _,
+            multiplicity: _,
+            data: ObjectData::Map { fields, remainder },
+            strings: _,
+        }) = map.heap.borrowed_object(id)
+        else {
+            return Err(behind.cloned());
+        };
+        self.keys.extend(fields.keys().cloned());
+        match remainder {
+            Remainder::Closed => Ok(()),
+            Remainder::Layered(layers) => self.layers(layers, behind),
+            Remainder::Open
+            | Remainder::Input
+            | Remainder::Decoded {
+                decoder: _,
+                source: _,
+            }
+            | Remainder::Unknown { inputs: _ } => Err(behind.cloned()),
+        }
+    }
+
+    fn layers(
+        &mut self,
+        layers: &Layers,
+        behind: Option<&DecisionEdge>,
+    ) -> Result<(), Option<DecisionEdge>> {
+        match &layers.base {
+            Base::Closed => {}
+            Base::Copy { source, depth: _ } => self.map(source, behind)?,
+            Base::Select {
+                decision,
+                yes,
+                no,
+                unknown_inputs: _,
+            } => {
+                for (arm, taken) in [(yes, true), (no, false)] {
+                    let outcome = [(Rc::clone(decision), taken)];
+                    if !self.is_ruled_out(&outcome) {
+                        self.layers(arm, self.open_edge(&outcome).as_ref().or(behind))?;
+                    }
+                }
+            }
+            Base::Input
+            | Base::Unknown(_, _)
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            } => return Err(behind.cloned()),
+        }
+        for layer in &layers.merges {
+            if !self.is_ruled_out(&layer.guard) {
+                let edge = self.open_edge(&layer.guard);
+                self.map(&layer.source, edge.as_ref().or(behind))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn is_ruled_out(&self, outcomes: &[(Rc<FrozenTest>, bool)]) -> bool {
+        outcomes
+            .iter()
+            .any(|(test, taken)| self.guard.implies_test(test) == Some(!taken))
+    }
+
+    fn open_edge(&self, outcomes: &[(Rc<FrozenTest>, bool)]) -> Option<DecisionEdge> {
+        let (test, taken) = outcomes
+            .iter()
+            .find(|(test, _)| self.guard.implies_test(test).is_none())?;
+        Some(DecisionEdge {
+            test: Rc::clone(test),
+            taken: *taken,
+        })
+    }
 }
 
 /// Bounds on whether a merge source or copied map holds a member (with `include_nil` unset, a
