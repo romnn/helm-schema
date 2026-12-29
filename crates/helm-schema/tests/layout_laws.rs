@@ -6600,6 +6600,79 @@ fn tpl_or_to_yaml_trimmed_default_keeps_document_checks() -> eyre::Result<()> {
     )
 }
 
+/// The defaults hold a program inside the map that is printed and run. What it prints is known, so
+/// the next field keeps its place wherever that text stays inside its quotes.
+#[test]
+fn the_field_after_a_printed_map_whose_default_holds_a_program() -> eyre::Result<()> {
+    let render = indoc! {r#"
+        {{- define "render" -}}
+        {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+        {{- if contains "{{" (toJson .value) -}}
+        {{- tpl $value .context -}}
+        {{- else -}}
+        {{- $value -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "merged" -}}
+        {{- $all := dict -}}
+        {{- range .values -}}
+        {{- $all = include "render" (dict "value" . "context" $.context) | fromYaml | merge $all -}}
+        {{- end -}}
+        {{ $all | toYaml }}
+        {{- end -}}
+    "#};
+    let direct = "{{- tpl (toYaml .Values.annotations) . | nindent 4 }}";
+    let where_needed =
+        r#"{{- include "render" (dict "value" .Values.annotations "context" $) | nindent 4 }}"#;
+    let merged = indoc! {r#"
+        {{- $all := include "merged" (dict "values" (list .Values.annotations .Values.common) "context" .) }}
+        {{- include "render" (dict "value" $all "context" $) | nindent 4 }}"#};
+    let own = json!({"port": "{{ .Values.other }}"});
+    for (label, annotations) in [
+        ("run", direct),
+        ("run where it holds a program", where_needed),
+        ("merged after it ran", merged),
+    ] {
+        let source = formatdoc! {"
+            {render}apiVersion: v1
+            kind: Service
+            metadata:
+              name: x
+              annotations: {annotations}
+            spec:
+              ports:
+                - name: m
+                  port: {{{{ .Values.port }}}}
+                  targetPort: metrics
+        "};
+        check_chart(
+            label,
+            &[("service.yaml", &source)],
+            &json!({
+                "port": 80,
+                "other": "a",
+                "common": {},
+                "annotations": {"port": "{{ .Values.port }}", "scrape": "true"},
+            }),
+            &[
+                ("defaults", json!({}), true),
+                ("port is a text", json!({"port": "8081/tcp"}), false),
+                ("port ends in a line break", json!({"port": "80\n"}), true),
+                ("a program of its own", json!({"annotations": own}), true),
+                (
+                    "a program that sets the port",
+                    json!({
+                        "port": "later",
+                        "annotations": {"port": r#"{{ $_ := set .Values "port" 81 }}"#},
+                    }),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 fn computed_key_set_chart_files() -> [(&'static str, &'static str); 3] {
     let helpers = indoc! {r#"
         {{- define "c3.getVal" -}}
@@ -7843,6 +7916,77 @@ fn cat_in_an_image_default_keeps_the_following_field() -> eyre::Result<()> {
             ("explicit tag", json!({"tag":"1.2.3","tail":"bad"}), false),
         ],
     )
+}
+
+/// A chart asks whether a helper prints anything before it prints it. What the helper prints may be
+/// unknown where it is known to print something.
+#[test]
+fn a_list_printed_where_its_text_is_not_empty() -> eyre::Result<()> {
+    for (label, test, empty_first) in [
+        ("equal", r#"eq (include "entries" .) """#, true),
+        ("not equal", r#"ne (include "entries" .) """#, false),
+    ] {
+        let none = r#"{{ toYaml list | printf " %s" }}"#;
+        let some = "\n{{ include \"entries\" . }}";
+        let (first, second) = if empty_first {
+            (none, some)
+        } else {
+            (some, none)
+        };
+        let source = formatdoc! {r#"
+            {{{{- define "entries" -}}}}
+            {{{{- if .Values.volumes }}}}
+            {{{{ toYaml .Values.volumes }}}}
+            {{{{- end }}}}
+            {{{{- if .Values.agent }}}}
+            - name: agent
+              emptyDir: {{}}
+            {{{{- end }}}}
+            {{{{- end -}}}}
+            {{{{- define "volumes" -}}}}
+            {{{{- $unused := "" }}}}
+            volumes:
+            {{{{- if {test} -}}}}
+            {first}
+            {{{{- else -}}}}
+            {second}
+            {{{{- end -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+            spec:
+              {{{{- include "volumes" . | indent 2 }}}}
+              containers:
+                - name: c
+                  image: nginx
+        "#};
+        let mut cases = vec![("defaults".to_owned(), json!({}), true)];
+        for agent in [false, true] {
+            for (name, volumes, valid) in [
+                ("a volume", json!([{"name": "a", "emptyDir": {}}]), true),
+                (
+                    "a typing error",
+                    json!([{"nme": "a", "emptyDir": {}}]),
+                    false,
+                ),
+            ] {
+                cases.push((
+                    format!("{name}, agent {agent}"),
+                    json!({"agent": agent, "volumes": volumes}),
+                    valid,
+                ));
+            }
+        }
+        check_chart(
+            label,
+            &[("pod.yaml", &source)],
+            &json!({"agent": false, "volumes": []}),
+            &cases,
+        )?;
+    }
+    Ok(())
 }
 
 #[test]

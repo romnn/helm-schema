@@ -2444,10 +2444,21 @@ fn text_equality(state: &State, left: &Value, right: &Value, negated: bool) -> O
         pattern: format!("^{}$", helm_schema_core::escape_regex_literal(text)),
     };
     let super::relationship::LexicalPreimage {
-        matched,
-        unmatched,
-        exact,
+        mut matched,
+        mut unmatched,
+        mut exact,
     } = super::operations::lexical_preimage(state, value, &pattern)?;
+    if text.is_empty() && !exact && state.heap.freeze(value).go_type() == GoType::String {
+        // A text can be known to print something where nothing tells which words it prints.
+        let empty = super::text_actions::string_emptiness(value, state);
+        let memo = &state.heap.arena.predicate_memo;
+        exact = empty.predicate().is_some();
+        matched = memo.normalize(Predicate::Or(vec![matched, empty.when_true()]));
+        unmatched = memo.normalize(Predicate::Or(vec![
+            unmatched,
+            empty.when_false_with_memo(memo),
+        ]));
+    }
     if !exact && matched == Predicate::False && unmatched == Predicate::False {
         return None;
     }

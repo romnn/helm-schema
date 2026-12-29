@@ -381,11 +381,24 @@ fn detect_term(
                 <= 64 * 1024)
                 .then_some(inner)
         }
+        // A program that ran prints its own text. Of one nothing is known of, its source says
+        // what it prints where it holds no action.
         TextTerm::Tpl { source, result } => {
-            if let Some(found) = detect_value(&source.value, true, cache) {
-                return Some(found);
-            }
-            detect_value(&result.value, true, cache)
+            let printed = if matches!(
+                result.value.node.as_ref(),
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Scalar {
+                        go_type: _,
+                        content: None,
+                    },
+                    origin: _,
+                })
+            ) {
+                source
+            } else {
+                result
+            };
+            detect_value(&printed.value, true, cache)
         }
         TextTerm::Capture {
             graph,
