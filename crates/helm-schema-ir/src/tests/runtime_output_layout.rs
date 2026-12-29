@@ -1294,14 +1294,20 @@ fn overlapping_layouts_preserve_per_site_yaml_invalidation_proofs() -> eyre::Res
 fn map_of_choices(choices: usize, rest: &str) -> String {
     let entries = (0..choices)
         .map(|choice| {
-            format!(
-                r#"  k{choice}: {{{{ if .Values.c{choice} }}}}[{{{{ else }}}}{{{{ "{{" }}}}{{{{ end }}}}a{{{{ if .Values.c{choice} }}}}]{{{{ else }}}}: b}}{{{{ end }}}}
-"#
-            )
+            let mut line = format!(
+                r#"  k{choice}: {{{{ if .Values.c{choice} }}}}[{{{{ else }}}}{{{{ "{{" }}}}{{{{ end }}}}a{{{{ if .Values.c{choice} }}}}]{{{{ else }}}}: b}}{{{{ end }}}}"#
+            );
+            line.push('\n');
+            line
         })
-        .collect::<Vec<_>>()
-        .concat();
-    format!("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\ndata:\n{entries}{rest}")
+        .collect::<String>();
+    indoc::formatdoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+        {entries}{rest}"}
 }
 
 /// A text that breaks the file under every choice is refused under every choice, and a rest that is

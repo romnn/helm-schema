@@ -1506,7 +1506,7 @@ fn len_guarded_range_rejects_non_iterable_strings() {
 
 #[test]
 fn default_list_entries_guard_the_probe_inside_a_range() {
-    let source = indoc! {r#"
+    let source = indoc! {r"
         apiVersion: v1
         kind: Pod
         metadata: {name: demo}
@@ -1526,7 +1526,7 @@ fn default_list_entries_guard_the_probe_inside_a_range() {
                 port: {{ .port }}
               timeoutSeconds: {{ $.Values.seconds }}
             {{- end }}{{- end }}
-    "#};
+    "};
     let defaults = serde_json::json!({
         "ports": [{"port": 80, "checksEnabled": true}, {"port": 81, "checksEnabled": false}],
         "seconds": 3

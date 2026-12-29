@@ -8547,7 +8547,7 @@ fn trimming_a_capture_keeps_quoted_and_plain_lexical_checks() -> eyre::Result<()
 /// identity and keeps checks on later siblings.
 #[test]
 fn trimmed_quoted_scalar_keeps_sibling_checks() -> eyre::Result<()> {
-    let pod = indoc! {r#"
+    let pod = indoc! {r"
         apiVersion: v1
         kind: Pod
         metadata:
@@ -8560,7 +8560,7 @@ fn trimmed_quoted_scalar_keeps_sibling_checks() -> eyre::Result<()> {
                 - name: LEVEL
                   value: {{ .Values.level | quote | trim }}
           terminationGracePeriodSeconds: {{ .Values.grace }}
-    "#};
+    "};
     check_chart(
         "trimmed quoted scalar",
         &[("pod.yaml", pod)],
@@ -10636,7 +10636,7 @@ fn writing_list_members_preserves_empty_iteration_in_a_later_template() -> eyre:
 #[test]
 fn a_write_to_a_member_keeps_the_empty_arm_of_the_collection() -> eyre::Result<()> {
     for edit in [r#"unset . "key""#, "merge . $.Values.defaults"] {
-        let source = formatdoc! {r#"
+        let source = formatdoc! {r"
             {{{{- if not .Values.read -}}}}
               {{{{- if .Values.active -}}}}
                 {{{{- if .Values.entries -}}}}
@@ -10655,7 +10655,7 @@ fn a_write_to_a_member_keeps_the_empty_arm_of_the_collection() -> eyre::Result<(
             kind: ConfigMap
             metadata:
               name: demo
-        "#};
+        "};
         check_chart(
             edit,
             &[("config.yaml", &source)],

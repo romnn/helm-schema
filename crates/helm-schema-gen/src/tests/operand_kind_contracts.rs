@@ -3251,7 +3251,7 @@ fn list_membership_guards_the_selected_argument() {
         (r#"has "flag" .Values.keys"#, true),
         ("mustHas true .Values.keys", false),
     ] {
-        let src = formatdoc! {r#"
+        let src = formatdoc! {r"
             apiVersion: v1
             kind: Pod
             metadata: {{name: demo}}
@@ -3262,7 +3262,7 @@ fn list_membership_guards_the_selected_argument() {
                 {{{{- if {call} }}}}
                 args: [{{{{ tpl .Values.key $ | quote }}}}]
                 {{{{- end }}}}
-        "#};
+        "};
         let defaults = indoc! {"
             keys: []
             key: ''

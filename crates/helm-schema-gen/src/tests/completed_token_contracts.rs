@@ -19,7 +19,7 @@ fn numeric_time_layout_preserves_the_next_field() {
         r#"dateInZone "150405.999-0700" now "UTC""#,
         r#"date_in_zone "2006/01/02" now "UTC""#,
     ] {
-        let src = formatdoc! {r#"
+        let src = formatdoc! {r"
             apiVersion: v1
             kind: Pod
             metadata: {{name: demo}}
@@ -30,7 +30,7 @@ fn numeric_time_layout_preserves_the_next_field() {
                 workingDir: /data/{{{{ {expression} }}}}
                 readinessProbe:
                   timeoutSeconds: {{{{ .Values.seconds }}}}
-        "#};
+        "};
         let schema = schema_for_values_yaml(parse_ir(&src), Some("seconds: 3"));
         for (seconds, accepts) in [
             (serde_json::json!(3), true),
