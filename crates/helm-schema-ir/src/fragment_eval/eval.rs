@@ -579,6 +579,8 @@ impl<'a> Projection<'a, '_> {
                 &reach,
             ));
         }
+        // A buffer's place among the captures is that of its first encounter: its address is chance.
+        let mut graphs = Vec::<&Rc<crate::value::TextBuffer>>::new();
         let mut captures = BTreeMap::new();
         for (guard, value) in alternatives {
             let mut containment_cache = None;
@@ -590,7 +592,14 @@ impl<'a> Projection<'a, '_> {
                         .chain(&arm.output_path)
                         .cloned()
                         .collect::<Vec<_>>();
-                    let key = (std::rc::Rc::as_ptr(graph), target, arm.omitted_members);
+                    let ordinal = graphs
+                        .iter()
+                        .position(|known| Rc::ptr_eq(known, graph))
+                        .unwrap_or_else(|| {
+                            graphs.push(graph);
+                            graphs.len() - 1
+                        });
+                    let key = (ordinal, target, arm.omitted_members);
                     let condition = self.db.predicate_memo().normalize(Predicate::all(vec![
                         ambient.clone(),
                         guard.clone(),

@@ -2112,3 +2112,50 @@ fn has_key_implies_parent_truthiness_and_object_type_in_memo() {
     );
     assert!(!memo.may_be_true(Predicate::all(parts)));
 }
+
+/// A conjunction falls into the same components in the same order whatever its memo has seen.
+/// The normal form lists them in that order, and a bounded proof spends its allowance in it.
+#[test]
+fn a_split_does_not_depend_on_the_history_of_its_memo() {
+    let [zero, one, two] = [0, 1, 2].map(guard);
+    let both = Predicate::Or(vec![zero.clone(), one.clone()]);
+    let without = two.negated();
+    let double = Predicate::Not(without.clone());
+    let conjunction = Predicate::And(vec![
+        zero.clone(),
+        two.clone(),
+        one.clone(),
+        both.clone(),
+        without.clone(),
+        double.clone(),
+    ]);
+    // `both` names the value of `one` last, so their component stands at the place of `one`.
+    let components = vec![
+        Predicate::And(vec![two, without, double]),
+        Predicate::And(vec![zero, one, both]),
+    ];
+    for earlier in 0..4 {
+        let memo = PredicateMemo::new();
+        memo.split_disjoint_conjunction(&Predicate::And(vec![guard(earlier), guard(4)]));
+        sim_assert_eq!(
+            have: memo.split_disjoint_conjunction(&conjunction),
+            want: Some(components.clone()),
+            "value-{earlier} seen before"
+        );
+    }
+}
+
+/// Two parts about one value stay together when the memo fills up between them.
+#[test]
+fn a_memo_that_fills_up_during_a_split_keeps_its_components() {
+    let [zero, one] = [0, 1].map(guard);
+    let without = zero.negated();
+    let memo = PredicateMemo::new();
+    let seen = (2..=super::MAX_PREDICATE_MEMO_ENTRIES).map(guard).collect();
+    memo.split_disjoint_conjunction(&Predicate::And(vec![Predicate::Or(seen), guard(2)]));
+    let conjunction = Predicate::And(vec![zero.clone(), one.clone(), without.clone()]);
+    sim_assert_eq!(
+        have: memo.split_disjoint_conjunction(&conjunction),
+        want: Some(vec![one, Predicate::And(vec![zero, without])])
+    );
+}

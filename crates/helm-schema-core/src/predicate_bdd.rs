@@ -63,20 +63,14 @@ pub struct PredicateMemo {
     implications: RefCell<AHashMap<(Predicate, Predicate), bool>>,
     feasibility: RefCell<AHashMap<Predicate, bool>>,
     fallback_feasibility: RefCell<AHashMap<Predicate, FeasibilityEntry>>,
-    path_ids: RefCell<AHashMap<crate::ValuesPath, u32>>,
-    part_keys: RefCell<FastUsizeMap<ComponentKeys>>,
+    part_keys: RefCell<FastUsizeMap<Rc<ComponentKeys>>>,
 }
 
 #[derive(Debug)]
 struct ComponentKeys {
     _owner: Predicate,
-    ids: Rc<[u32]>,
-    has_pathless: bool,
-    has_has_key: bool,
-}
-
-struct ComponentKeySummary {
-    ids: Rc<[u32]>,
+    /// Distinct paths in the order the part names them.
+    paths: Vec<crate::ValuesPath>,
     has_pathless: bool,
     has_has_key: bool,
 }
@@ -283,60 +277,34 @@ impl PredicateMemo {
         }
     }
 
-    fn component_keys_for(&self, part: &Predicate) -> ComponentKeySummary {
-        let node_id = part.node_id();
-        if let Some(entry) = self.part_keys.borrow().get(&node_id) {
-            return ComponentKeySummary {
-                ids: Rc::clone(&entry.ids),
-                has_pathless: entry.has_pathless,
-                has_has_key: entry.has_has_key,
-            };
+    fn component_keys_for(&self, part: &Predicate) -> Rc<ComponentKeys> {
+        let mut part_keys = self.part_keys.borrow_mut();
+        if let Some(keys) = part_keys.get(&part.node_id()) {
+            return Rc::clone(keys);
         }
-        let mut raw_paths = Vec::new();
-        let mut visited = AHashSet::new();
+        let mut paths = Vec::new();
         let mut has_pathless = false;
         let mut has_has_key = false;
         collect_predicate_component_keys(
             part,
-            &mut raw_paths,
+            &mut paths,
             &mut has_pathless,
             &mut has_has_key,
-            &mut visited,
+            &mut AHashSet::new(),
         );
-        let mut ids = Vec::with_capacity(raw_paths.len());
-        {
-            let mut path_ids = self.path_ids.borrow_mut();
-            if path_ids.len() >= MAX_PREDICATE_MEMO_ENTRIES {
-                path_ids.clear();
-                self.part_keys.borrow_mut().clear();
-            }
-            for path in raw_paths {
-                let next_id = u32::try_from(path_ids.len()).unwrap_or(u32::MAX);
-                let id = *path_ids.entry(path.clone()).or_insert(next_id);
-                ids.push(id);
-            }
-        }
-        ids.sort_unstable();
-        ids.dedup();
-        let ids: Rc<[u32]> = Rc::from(ids);
-        let mut part_keys = self.part_keys.borrow_mut();
+        let mut seen = AHashSet::new();
+        paths.retain(|path| seen.insert(*path));
+        let keys = Rc::new(ComponentKeys {
+            _owner: part.clone(),
+            paths: paths.into_iter().cloned().collect(),
+            has_pathless,
+            has_has_key,
+        });
         if part_keys.len() >= MAX_COMPONENT_KEY_ENTRIES {
             part_keys.clear();
         }
-        part_keys.insert(
-            node_id,
-            ComponentKeys {
-                _owner: part.clone(),
-                ids: Rc::clone(&ids),
-                has_pathless,
-                has_has_key,
-            },
-        );
-        ComponentKeySummary {
-            ids,
-            has_pathless,
-            has_has_key,
-        }
+        part_keys.insert(part.node_id(), Rc::clone(&keys));
+        keys
     }
 
     /// Splits a simplified conjunction into path-disjoint connected components when at least two
@@ -352,32 +320,32 @@ impl PredicateMemo {
             return None;
         }
         let mut parent: Vec<usize> = (0..parts.len()).collect();
-        let mut path_owner: FastUsizeMap<usize> = FastUsizeMap::default();
+        let part_keys: Vec<_> = parts
+            .iter()
+            .map(|part| self.component_keys_for(part))
+            .collect();
+        let mut path_owner = AHashMap::new();
         let mut pathless_owner: Option<usize> = None;
         let mut has_key_parts = Vec::new();
-        for (index, part) in parts.iter().enumerate() {
-            let ComponentKeySummary {
-                ids,
+        for (index, keys) in part_keys.iter().enumerate() {
+            let ComponentKeys {
+                _owner: _,
+                paths,
                 has_pathless,
                 has_has_key,
-            } = self.component_keys_for(part);
-            if has_has_key {
+            } = keys.as_ref();
+            if *has_has_key {
                 has_key_parts.push(index);
             }
-            if has_pathless || ids.is_empty() {
+            if *has_pathless || paths.is_empty() {
                 if let Some(owner) = pathless_owner {
                     union_roots(&mut parent, owner, index);
                 } else {
                     pathless_owner = Some(index);
                 }
             }
-            for &path_id in ids.iter() {
-                let key = usize::try_from(path_id).unwrap_or(usize::MAX);
-                if let Some(&owner) = path_owner.get(&key) {
-                    union_roots(&mut parent, owner, index);
-                } else {
-                    path_owner.insert(key, index);
-                }
+            for path in paths {
+                union_roots(&mut parent, *path_owner.entry(path).or_insert(index), index);
             }
         }
         if !has_key_parts.is_empty() {
@@ -389,25 +357,15 @@ impl PredicateMemo {
                 }
             }
             if !has_key_children.is_empty() {
-                for (index, part) in parts.iter().enumerate() {
-                    let mut part_paths = Vec::new();
-                    let mut ignored_pathless = false;
-                    let mut ignored_has_key = false;
-                    let mut visited = AHashSet::new();
-                    collect_predicate_component_keys(
-                        part,
-                        &mut part_paths,
-                        &mut ignored_pathless,
-                        &mut ignored_has_key,
-                        &mut visited,
-                    );
+                for (index, keys) in part_keys.iter().enumerate() {
                     for &(hk_index, ref child) in &has_key_children {
                         if find_root(&mut parent, index) == find_root(&mut parent, hk_index) {
                             continue;
                         }
-                        if part_paths
+                        if keys
+                            .paths
                             .iter()
-                            .any(|path| *path == child || path.is_descendant_of(child))
+                            .any(|path| path == child || path.is_descendant_of(child))
                         {
                             union_roots(&mut parent, hk_index, index);
                         }

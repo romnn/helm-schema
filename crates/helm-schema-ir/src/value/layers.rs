@@ -7,9 +7,10 @@
 //! sources as layers and resolves each key when it is read. A nested map receives its share of the layers
 //! when it is first used as an object, so an alias taken before the merge sees the merge.
 
+use std::any::Any;
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use ahash::AHashMap;
 use helm_schema_core::{Guard, Predicate, ValuesPath};
@@ -347,6 +348,11 @@ struct MemberRead<'key> {
     key: Option<&'key str>,
     work: super::work::WorkBudget,
     answers: AHashMap<(MemberVisit, InputSlot), Field>,
+    /// Reserves the address of every choice that names one of the `answers`.
+    ///
+    /// A read derives choices and drops them before it ends.
+    /// A later choice at such an address would be given the earlier one's answer.
+    pins: Vec<Weak<dyn Any>>,
     slot: InputSlot,
     active: Option<super::guard::RuntimeGuard>,
 }
@@ -357,6 +363,7 @@ impl<'key> MemberRead<'key> {
             key,
             work: super::work::WorkBudget::new(64),
             answers: AHashMap::new(),
+            pins: Vec::new(),
             slot: InputSlot::SymbolicValue,
             active: None,
         }
@@ -375,7 +382,12 @@ impl<'key> MemberRead<'key> {
                 })
     }
 
-    fn visit(&mut self, visit: MemberVisit, resolve: impl FnOnce(&mut Self) -> Field) -> Field {
+    fn visit<Choice: 'static>(
+        &mut self,
+        visit: MemberVisit,
+        choice: &Rc<Choice>,
+        resolve: impl FnOnce(&mut Self) -> Field,
+    ) -> Field {
         let visit = (visit, self.slot);
         if let Some(field) = self.answers.get(&visit) {
             return field.clone();
@@ -383,6 +395,7 @@ impl<'key> MemberRead<'key> {
         if !self.work.charge(1) {
             return Field::Unknown;
         }
+        self.pins.push(Rc::<Choice>::downgrade(choice));
         self.answers.insert(visit, Field::Unknown);
         let field = resolve(self);
         self.answers.insert(visit, field.clone());
@@ -522,7 +535,7 @@ impl State {
         &mut self,
         object: &ObjectId,
         path: Option<&ValuesPath>,
-        layers: &Layers,
+        layers: &Rc<Layers>,
         key: &str,
     ) -> Field {
         let heap = Rc::clone(&self.heap.version);
@@ -541,7 +554,7 @@ impl State {
         object: &ObjectId,
         heap: &Rc<super::HeapVersion>,
         path: Option<&ValuesPath>,
-        layers: &Layers,
+        layers: &Rc<Layers>,
         query: &mut MemberRead<'_>,
         depth: usize,
     ) -> Field {
@@ -551,15 +564,15 @@ impl State {
         let visit = MemberVisit::Layers {
             object: object.ordinal,
             read_version: heap.id.ordinal,
-            choice: std::ptr::from_ref(layers),
+            choice: Rc::as_ptr(layers),
         };
-        query.visit(visit, |query| {
+        query.visit(visit, layers, |query| {
             let key = query.key;
             let Layers {
                 base,
                 merges,
                 alias_reach: _,
-            } = layers;
+            } = layers.as_ref();
             let mut field = self.resolve_layers_base(object, heap, path, base, query, depth);
             for MergeLayer {
                 source,
@@ -756,6 +769,7 @@ impl State {
                     read_version: heap.id.ordinal,
                     choice: Rc::as_ptr(&value.node),
                 },
+                &value.node,
                 |query| {
                     Field::select(
                         Rc::clone(decision),
@@ -6762,3 +6776,7 @@ fn nested_sequence_layer_covered(existing: &MergeLayer, incoming: &MergeLayer) -
     let reach = super::heap::values_reach(std::iter::once(left));
     reach_revisions_match(&reach, &existing.source.heap, &incoming.source.heap)
 }
+
+#[cfg(test)]
+#[path = "../tests/runtime_layers.rs"]
+mod tests;

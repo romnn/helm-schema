@@ -1291,3 +1291,7 @@ fn project_global_range_modes(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/contract/graph.rs"]
+mod tests;
