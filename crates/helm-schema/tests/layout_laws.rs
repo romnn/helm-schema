@@ -8892,6 +8892,53 @@ fn a_trimmed_mapping_can_replace_an_earlier_key() -> eyre::Result<()> {
     )
 }
 
+/// Each extra header travels with a complete document. Even when the reader cannot
+/// tell which extras print, they cannot change the type of the first Pod's fields.
+#[test]
+fn repeated_documents_keep_the_first_pod() -> eyre::Result<()> {
+    let mut source = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "}
+    .to_owned();
+    let defaults = json!({
+        "grace": 10, "items": [],
+        "f0": "off", "f1": "off", "f2": "off", "f3": "off", "f4": "off", "f5": "off",
+    });
+    for i in 0..6 {
+        source.push_str(&formatdoc! {r#"
+            {{{{- range .Values.items }}}}
+            {{{{- if eq (upper $.Values.f{i}) "Y" }}}}
+            ---
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: extra-{i}}}
+            data: {{fixed: example}}
+            {{{{- end }}}}
+            {{{{- end }}}}
+        "#});
+    }
+    check_chart(
+        "repeated documents",
+        &[("pods.yaml", &source)],
+        &defaults,
+        &[
+            ("empty", json!({}), true),
+            ("empty with wrong integer", json!({"grace": "later"}), false),
+            ("extra", json!({"items": [{}], "f0": "y"}), true),
+            (
+                "extra with wrong integer",
+                json!({"items": [{}], "f0": "y", "grace": "later"}),
+                false,
+            ),
+        ],
+    )
+}
+
 /// A list that a loop builds one entry at a time prints as one node, so the fields beside it
 /// stay typed.
 #[test]

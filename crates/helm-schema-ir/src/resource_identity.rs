@@ -123,16 +123,16 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
         path_prefix: &[String],
         resources: &mut Vec<PlacedResource>,
     ) {
-        if self.document.kind(index).is_none() {
-            return;
-        }
         let HeaderNodes {
             kind,
             api_version,
             items,
             has_computed_key,
         } = self.headers(index);
-        let Some(mut capabilities) = self.document.header_capabilities(&kind, &api_version) else {
+        let Some(mut capabilities) = self
+            .document
+            .header_capabilities(index, &kind, &api_version)
+        else {
             return;
         };
         capabilities.extend_from_slice(inherited_capabilities);

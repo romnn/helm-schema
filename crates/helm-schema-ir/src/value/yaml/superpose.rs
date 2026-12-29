@@ -108,6 +108,11 @@ struct PayloadSlot {
 }
 
 impl PayloadSlot {
+    fn needs_guard(&self) -> bool {
+        (!self.in_block_scalar || self.dropped_arm)
+            && self.detected.unknown_guard != Predicate::False
+    }
+
     /// What stands for the value inside a line.
     fn inline_shape(&self) -> PayloadShape {
         if self.detected.flow_node {
@@ -786,9 +791,7 @@ impl LayoutBuilder<'_> {
         let mut slot_guards = Vec::new();
         let total_len = sup.context.skeleton.text.len();
         for slot in &sup.payload_slots {
-            if (slot.in_block_scalar && !slot.dropped_arm)
-                || slot.detected.unknown_guard == Predicate::False
-            {
+            if !slot.needs_guard() {
                 continue;
             }
             let slot_unknown = self.memo.normalize(Predicate::all(vec![
@@ -970,7 +973,7 @@ impl LayoutBuilder<'_> {
                 && !in_block
                 && matches!(region.kind, LocalRegionKind::Arm(..))
                 && (!selection.is_proved() || has_capability)
-                && span_overlaps_root_header(&chunks, span);
+                && header_needs_choice(sup, &chunks, selection, has_capability);
             if is_neutral && group_ok && !header_conflict {
                 continue;
             }
@@ -2157,30 +2160,58 @@ fn check_repeat_group_parent(
     *parents.entry(group).or_insert(parent) == parent
 }
 
-fn span_overlaps_root_header(chunks: &[ManifestChunk<'_>], span: Span) -> bool {
-    chunks.iter().any(|chunk| {
-        let local_start = span.start.saturating_sub(chunk.offset);
-        let local_end = span.end.min(chunk.scope.end).saturating_sub(chunk.offset);
-        local_start < local_end
-            && chunk.ownership.nodes.iter().any(|node| {
-                node.key
-                    && node.span.start < local_end
-                    && local_start < node.span.end
-                    && chunk
-                        .ownership
-                        .nodes
-                        .get(node.parent.unwrap_or(usize::MAX))
-                        .and_then(|pair| chunk.ownership.nodes.get(pair.parent?))
-                        .and_then(|map| chunk.ownership.nodes.get(map.parent?))
-                        .is_some_and(|doc| doc.kind == YamlNodeKind::Document)
-                    && chunk
-                        .ownership
-                        .skeleton
-                        .text
-                        .get(node.span.start..node.span.end)
-                        .is_some_and(|k| matches!(k.trim(), "apiVersion" | "kind"))
-            })
-    })
+/// A neutral arm can take a document's fields away with its header. A capability
+/// still needs the pinned guard, and a partial slot can affect the following text.
+fn header_needs_choice(
+    sup: &Superposed,
+    chunks: &[ManifestChunk<'_>],
+    selection: &SelectedSpan,
+    has_capability: bool,
+) -> bool {
+    let mut owns_document = false;
+    for chunk in chunks {
+        if !overlaps_root_header(chunk, selection.range) {
+            continue;
+        }
+        if has_capability || !selection.covers_document(chunk.offset, chunk.ownership) {
+            return true;
+        }
+        owns_document = true;
+    }
+    owns_document
+        && sup.payload_slots.iter().any(|slot| {
+            slot.needs_guard()
+                && sup
+                    .context
+                    .skeleton
+                    .segments
+                    .get(slot.seg_idx)
+                    .is_some_and(|segment| selection.covers(segment.range))
+        })
+}
+
+fn overlaps_root_header(chunk: &ManifestChunk<'_>, span: Span) -> bool {
+    let local_start = span.start.saturating_sub(chunk.offset);
+    let local_end = span.end.min(chunk.scope.end).saturating_sub(chunk.offset);
+    local_start < local_end
+        && chunk.ownership.nodes.iter().any(|node| {
+            node.key
+                && node.span.start < local_end
+                && local_start < node.span.end
+                && chunk
+                    .ownership
+                    .nodes
+                    .get(node.parent.unwrap_or(usize::MAX))
+                    .and_then(|pair| chunk.ownership.nodes.get(pair.parent?))
+                    .and_then(|map| chunk.ownership.nodes.get(map.parent?))
+                    .is_some_and(|doc| doc.kind == YamlNodeKind::Document)
+                && chunk
+                    .ownership
+                    .skeleton
+                    .text
+                    .get(node.span.start..node.span.end)
+                    .is_some_and(|k| matches!(k.trim(), "apiVersion" | "kind"))
+        })
 }
 
 fn slot_nested_in_literal_pair(

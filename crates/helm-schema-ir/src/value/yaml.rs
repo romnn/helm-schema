@@ -97,6 +97,11 @@ struct SelectedSpan {
 }
 
 impl SelectedSpan {
+    fn covers_document(&self, offset: usize, owned: &YamlOwnership) -> bool {
+        self.range.start <= offset
+            && offset + owned.skeleton.text.trim_end().len() <= self.range.end
+    }
+
     fn covers(&self, span: Span) -> bool {
         self.range.start <= span.start && span.end <= self.range.end
     }
@@ -1013,6 +1018,7 @@ impl<'a> PlacedDocument<'a> {
 
     pub(crate) fn header_capabilities(
         &self,
+        mapping: NodeIx,
         kind: &[NodeIx],
         api_version: &[NodeIx],
     ) -> Option<Vec<helm_schema_core::CapabilityGuard>> {
@@ -1026,22 +1032,29 @@ impl<'a> PlacedDocument<'a> {
                 !self.document.selections.iter().any(|span| span.local && span.overlaps(header))
             }))
         });
-        kind.iter()
-            .chain(api_version)
-            .all(|value| {
-                self.header_selection_known(
-                    *value,
-                    literal_pair,
-                    fixed_literal && self.literal_header(*value),
-                )
-            })
-            .then(|| {
-                self.document
-                    .selections
+        let known = kind.iter().chain(api_version).all(|value| {
+            self.header_selection_known(
+                *value,
+                literal_pair,
+                fixed_literal && self.literal_header(*value),
+            )
+        });
+        if !known {
+            crate::losses::record_with(lost!(LayoutUnresolved), || {
+                self.holes(mapping)
                     .iter()
-                    .filter_map(|span| span.capability.clone())
+                    .flat_map(PlacedTerm::inputs)
                     .collect()
-            })
+            });
+            return None;
+        }
+        Some(
+            self.document
+                .selections
+                .iter()
+                .filter_map(|span| span.capability.clone())
+                .collect(),
+        )
     }
 
     fn literal_header(&self, value: NodeIx) -> bool {
@@ -1062,9 +1075,10 @@ impl<'a> PlacedDocument<'a> {
             return false;
         };
         self.document.selections.iter().all(|span| {
-            // Literal headers in one layout already co-occur unless local choices were merged.
+            // A whole-document choice selects both literals together. Only choices
+            // inside that document can change which kind goes with which version.
             !span.overlaps(header)
-                || (literal_pair && !span.local)
+                || (literal_pair && (!span.local || span.covers_document(0, self.ownership)))
                 || (literal_with_fixed_peer && span.capability.is_none())
                 || span.is_proved()
         })
