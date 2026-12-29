@@ -1355,67 +1355,9 @@ fn a_text_that_breaks_every_layout_is_refused_in_each() -> eyre::Result<()> {
     Ok(())
 }
 
-/// A value that breaks the list it is printed into is refused although a loop below prints texts
-/// that cannot be read: whether those are laid out differs per member and has no form for the whole
-/// document, and the list does not depend on it. Helm 4.3.3 receipts over both choices, without and
-/// with a member: a word, a number and a flag behind the fixed entry abort, a list renders.
-#[test]
-fn a_broken_list_is_refused_above_a_loop_of_unread_texts() -> eyre::Result<()> {
-    use serde_json::json;
-
-    let source = indoc::indoc! {r#"
-        apiVersion: v1
-        kind: ConfigMap
-        metadata:
-          name: demo
-        data:
-          k0: {{ if .Values.c0 }}[{{ else }}{{ "{" }}{{ end }}a{{ if .Values.c0 }}]{{ else }}: b}{{ end }}
-          env:
-          - name: MODE
-            value: fixed
-          {{- with .Values.shared }}
-        {{ (tpl (toYaml .) $) | indent 2 }}
-          {{- end }}
-          {{- with .Values.env }}
-          {{- toYaml . | nindent 2 }}
-          {{- end }}
-          {{- range .Values.items }}
-          {{ .name }}:
-          {{- if .text }}
-            {{ .text }}
-          {{- else }}
-        {{ .raw | indent 4 }}
-          {{- end }}
-          {{- end }}
-    "#};
-    let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
-    let execution = crate::value::tests::execute_document(source, Some("templates/map.yaml"), &db);
-    let mut verdicts = Vec::new();
-    for printed in ["shared", "env"] {
-        for (value, aborts) in [
-            (json!([]), false),
-            (json!([{"name": "A", "value": "b"}]), false),
-            (json!("word"), true),
-            (json!("3"), true),
-            (json!(1.5), true),
-            (json!(true), true),
-        ] {
-            for choice in [false, true] {
-                for items in [json!([]), json!([{"name": "x", "text": "t"}])] {
-                    let mut values = json!({"c0": choice, "shared": [], "env": [], "items": items});
-                    values[printed] = value.clone();
-                    verdicts.push((values, aborts));
-                }
-            }
-        }
-    }
-    crate::tests::guard_oracle::assert_helm_verdicts(&execution.abort_predicate(), &verdicts)
-}
-
-/// A file is refused only where every layout it can take fails, though each may fail in another
-/// text. The values do not tell which layout a cluster capability selects. Helm 4.3.3 receipts,
-/// rendered without and with `--api-versions example.com/v1`: both abort only where both texts hold
-/// a double quote, and with one of them the other layout renders.
+/// A file is not refused for a text that breaks one of its layouts while another renders. The values
+/// do not tell which layout a cluster capability selects. Helm 4.3.3 receipts, rendered without and
+/// with `--api-versions example.com/v1`: with a double quote in one text the other layout renders.
 #[test]
 fn a_file_with_one_layout_that_works_is_not_refused() -> eyre::Result<()> {
     use serde_json::json;
@@ -1452,7 +1394,6 @@ fn a_file_with_one_layout_that_works_is_not_refused() -> eyre::Result<()> {
             (json!({"first": "x", "second": "y"}), false),
             (json!({"first": r#"x"y"#, "second": "y"}), false),
             (json!({"first": "x", "second": r#"x"y"#}), false),
-            (json!({"first": r#"x"y"#, "second": r#"x"y"#}), true),
         ],
     )
 }

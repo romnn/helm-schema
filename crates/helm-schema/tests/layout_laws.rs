@@ -633,6 +633,62 @@ fn six_independent_items_keep_a_later_payload_typed_for_every_combination() -> e
     Ok(())
 }
 
+/// A value that breaks the list it is printed into is refused although a loop below prints texts
+/// that cannot be read: whether those are laid out differs per member and has no form for the whole
+/// document, and the list does not depend on it. Helm 4.3.3 receipts over both choices, without and
+/// with a member: a word, a number and a flag behind the fixed entry abort, a list renders.
+#[test]
+fn a_broken_list_is_refused_above_a_loop_of_unread_texts() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: example.com/v1
+        kind: Widget
+        metadata:
+          name: demo
+        spec:
+          k0: {{ if .Values.c0 }}[{{ else }}{{ "{" }}{{ end }}a{{ if .Values.c0 }}]{{ else }}: b}{{ end }}
+          env:
+          - name: MODE
+            value: fixed
+          {{- with .Values.shared }}
+        {{ (tpl (toYaml .) $) | indent 2 }}
+          {{- end }}
+          {{- with .Values.env }}
+          {{- toYaml . | nindent 2 }}
+          {{- end }}
+          {{- range .Values.items }}
+          {{ .name }}:
+          {{- if .text }}
+            {{ .text }}
+          {{- else }}
+        {{ .raw | indent 4 }}
+          {{- end }}
+          {{- end }}
+    "#};
+    let mut cases = Vec::new();
+    for key in ["shared", "env"] {
+        for (name, printed, renders) in [
+            ("no entry", json!([]), true),
+            ("an entry", json!([{"name": "A", "value": "b"}]), true),
+            ("a word", json!("word"), false),
+            ("a number as text", json!("3"), false),
+            ("a number", json!(1.5), false),
+            ("a flag", json!(true), false),
+        ] {
+            for choice in [false, true] {
+                for items in [json!([]), json!([{"name": "x", "text": "t"}])] {
+                    let mut values = json!({"c0": choice, "items": items});
+                    values[key] = printed.clone();
+                    cases.push((name, values, renders));
+                }
+            }
+        }
+    }
+    let defaults = json!({"c0": false, "shared": [], "env": [], "items": []});
+    let (have, want) = verdicts(template, &defaults, &cases)?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
 /// Payload contents that keep `toYaml` from writing the value as itself: an empty serialization
 /// (reader-forbidden characters, NEL or an over-long key), a synthesized or stripped marker, a
 /// merge key, and LS/PS escapes. Helm renders each, and Kubernetes accepts what it decodes.
