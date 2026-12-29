@@ -6245,10 +6245,10 @@ fn a_loop_that_prints_nothing_before_nested_lines() -> eyre::Result<()> {
     )
 }
 
-/// What one member of a loop passed says nothing about another file. A list printed at the column
-/// of its key still has to be a list there.
+/// Helm refuses some members of the included loop, and which ones depends on their keys. The
+/// workload still answers for its own fields: a list printed at the column of its key has to be one.
 #[test]
-fn a_loop_in_one_file_leaves_the_checks_of_another() -> eyre::Result<()> {
+fn a_file_answers_for_its_fields_beside_an_included_loop() -> eyre::Result<()> {
     let workload = indoc! {r#"
         apiVersion: apps/v1
         kind: StatefulSet
@@ -7489,6 +7489,63 @@ fn a_parsed_url_is_a_map_of_known_texts() -> eyre::Result<()> {
         &[
             ("written path", json!({}), true),
             ("other URL", json!({"url": "http://example.com"}), true),
+        ],
+    )
+}
+
+/// Of an empty text a `regexFind` is empty, so a branch on it is not taken.
+#[test]
+fn a_find_in_an_empty_text_is_empty() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- if regexFind "^go" .Values.subject }}{{ $_ := set .Values "grace" 3 }}{{ end }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations: {note: "{{ regexFind "[a-z]+" .Values.subject }}"}
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "find",
+        &[("pod.yaml", template)],
+        &json!({"subject": "", "grace": 5}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "many"}), false),
+            (
+                "match corrects the grace",
+                json!({"subject": "go", "grace": "many"}),
+                true,
+            ),
+            ("match", json!({"subject": "going"}), true),
+        ],
+    )
+}
+
+/// An edit that is not executed still leaves a known text on its line.
+#[test]
+fn a_known_text_keeps_its_line_through_any_edit() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            note: {{ regexReplaceAll "^ab$|x$" "text" "" }}
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "known",
+        &[("pod.yaml", template)],
+        &json!({"grace": 5}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "many"}), false),
+            ("right grace", json!({"grace": 7}), true),
         ],
     )
 }

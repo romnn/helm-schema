@@ -315,7 +315,7 @@ fn partial_choices_only_preserve_states_proved_by_both_arms() {
 }
 
 #[test]
-fn partial_control_does_not_hide_output_failure_or_a_possible_survivor() {
+fn partial_control_does_not_hide_output_failure() {
     use crate::value::{AbortReason, DecisionEdge, Exit, FileOutput, Flow, Normal};
 
     let mut fixture = fixture("value: \"", "\"");
@@ -349,13 +349,13 @@ fn partial_control_does_not_hide_output_failure_or_a_possible_survivor() {
     let alone = super::FilePlacement::seal(std::slice::from_ref(&normal), FileOutput::Manifest);
     sim_assert_eq!(have: alone.abort_predicate(), want: expected);
 
-    // A partial abort may represent continuing execution and must remain a survivor.
-    let uncertain = Exit {
+    // Helm refuses a document on either exit: one aborts, the other prints broken YAML.
+    let aborted = Exit {
         state: fixture.state,
         flow: Flow::Abort(AbortReason::Fail),
     };
-    let joined = super::FilePlacement::seal(&[normal, uncertain], FileOutput::Manifest);
-    sim_assert_eq!(have: joined.abort_predicate(), want: Predicate::False);
+    let joined = super::FilePlacement::seal(&[normal, aborted], FileOutput::Manifest);
+    sim_assert_eq!(have: joined.abort_predicate(), want: expected);
 }
 
 #[test]

@@ -2913,10 +2913,6 @@ impl DocumentExecution {
         self.placement.abort_predicate()
     }
 }
-pub(super) fn exit_may_continue(exit: &Exit) -> bool {
-    flow_may_continue(&exit.flow, &exit.state.active)
-}
-
 /// Whether an exit's exported branch guard fails to prove that every matching document aborts.
 ///
 /// Survival links only record earlier checks whose failing arm already aborted, so partial

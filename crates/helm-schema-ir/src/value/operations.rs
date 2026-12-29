@@ -450,19 +450,18 @@ fn transfer_dig(input: TransferInput<'_>, state: &mut State) -> Result<Value, Tr
 }
 
 fn transfer_find(input: TransferInput<'_>, state: &State) -> Value {
-    // A match in empty text is empty too. Test the text after conversion,
-    // since zero and false both print nonempty text.
     let part = Value::scalar(super::ScalarType::String, None)
         .with_influences(input.influences, lost!(flat StringMatch));
-    let part = match input.first.constant() {
-        Some(GuardValue::String(pattern)) => part.derived(
+    if let Some(GuardValue::String(pattern)) = input.first.constant() {
+        return part.derived(
             state.heap.freeze(&input.last),
             super::relationship::ValueOperation::Text(
                 super::relationship::TextTransform::RegexFind(pattern.clone()),
             ),
-        ),
-        _ => part,
-    };
+        );
+    }
+    // A match in an empty text is empty too.
+    // Test the text after conversion, since zero and false both print nonempty text.
     Value::select(state.test(&input.last), part, Value::string(""))
 }
 

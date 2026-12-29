@@ -1727,7 +1727,7 @@ impl FilePlacement {
         let continuing: Vec<(usize, Predicate)> = exits
             .iter()
             .enumerate()
-            .filter(|&(_, exit)| super::output::exit_may_continue(exit))
+            .filter(|(_, exit)| !matches!(exit.flow, Flow::Abort(_)))
             .map(|(index, exit)| (index, exit.state.active.file_survival_predicate()))
             .collect();
         for (exit_index, exit) in exits.iter().enumerate() {
@@ -1736,7 +1736,23 @@ impl FilePlacement {
             let condition = exit.state.active.file_survival_predicate();
             let memo = &exit.state.heap.arena.predicate_memo;
             let placement = seal_exit_placement(exit, &reached, output, &mut syntax);
-            if super::output::exit_may_continue(exit) {
+            if matches!(exit.flow, Flow::Abort(_)) {
+                // An exact path proves the abort on its own, a partial one on the inputs certified
+                // to take it. The other outcome of a partial test has its own exit, so an abort is
+                // never a survivor. The validity of sibling exits cannot affect either proof.
+                let proven = if exit.state.active.exported_coverage_exact() {
+                    Some(reached)
+                } else {
+                    exit.state.active.sufficient_exported_predicate()
+                };
+                if let Some(proven) = proven {
+                    let validity = exit.state.validity_reading(&proven, BTreeSet::new);
+                    failures_by_validity
+                        .entry(validity)
+                        .or_default()
+                        .push(proven);
+                }
+            } else {
                 let reached_disjoint = continuing.len() == 1
                     || continuing.iter().all(|(other, other_cond)| {
                         *other == exit_index
@@ -1777,25 +1793,6 @@ impl FilePlacement {
                     failures.push(Predicate::all(vec![reached, invalid.clone()]));
                     survivors.push(Predicate::all(vec![condition, invalid.negated()]));
                 }
-                // A partially covered abort still proves failure on any input subset certified
-                // sufficient to take every exported branch link on its path.
-                if matches!(exit.flow, Flow::Abort(_))
-                    && let Some(sufficient) = exit.state.active.sufficient_exported_predicate()
-                {
-                    let validity = exit.state.validity_reading(&sufficient, BTreeSet::new);
-                    failures_by_validity
-                        .entry(validity)
-                        .or_default()
-                        .push(sufficient);
-                }
-            } else {
-                // An exact terminal path proves an abort on its own. The validity of sibling
-                // exits cannot affect that proof.
-                let validity = exit.state.validity_reading(&reached, BTreeSet::new);
-                failures_by_validity
-                    .entry(validity)
-                    .or_default()
-                    .push(reached);
             }
             outputs.push(placement);
         }
@@ -3648,13 +3645,13 @@ impl<'a> LexicalTransfers<'a> {
                 return proved;
             }
         }
-        if let Some(text) = value.exact_text() {
-            let transformed = transforms
+        // An edit that is not executed here still has a known source for its plan.
+        if let Some(text) = value.exact_text()
+            && let Some(text) = transforms
                 .iter()
-                .try_fold(text, |text, transform| transform.apply(&text, 4096));
-            return transformed.map_or_else(States::new, |text| {
-                quoted::literal(BTreeMap::from([(state, Predicate::True)]), &text, memo)
-            });
+                .try_fold(text, |text, transform| transform.apply(&text, 4096))
+        {
+            return quoted::literal(BTreeMap::from([(state, Predicate::True)]), &text, memo);
         }
         if let Some(derivation) = value.value.operation_preimage()
             && let super::relationship::ValueOperation::Text(transform) = &derivation.operation

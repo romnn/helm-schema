@@ -4432,6 +4432,11 @@ impl State {
     /// The copy no longer tells which input its fields belong to.
     fn name_own_members(&mut self, map: &Value, view: &mut MapFields) {
         let MapFields { fields, remainder } = view;
+        // Asking for the target of an input nobody wrote would create its object, on this branch
+        // only.
+        if !fields.values().any(super::query::field_needs_unknown) {
+            return;
+        }
         let heap = Rc::clone(&self.heap.version);
         let Some(path) = self
             .map_target(map)

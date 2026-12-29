@@ -93,6 +93,12 @@ pub(super) fn text_preimage(transform: &TextTransform, output: &ValuePattern) ->
         TextTransform::Replace { from, to: _ } if !from.is_empty() => {
             Some(Lexical::subset(unchanged(searched(regex::escape(from)))))
         }
+        // Of an empty text, a match is empty too.
+        TextTransform::RegexFind(_) => Some(Lexical::subset(ValuePattern::AllOf(vec![
+            any_string(),
+            searched("^$".to_owned()),
+            output,
+        ]))),
         TextTransform::Cut(token) => Some(cut_preimage(token, r"[\s\S]*$", None, &output)),
         TextTransform::RegexReplace {
             pattern,
@@ -118,7 +124,6 @@ pub(super) fn text_preimage(transform: &TextTransform, output: &ValuePattern) ->
         | TextTransform::TrimAll(_)
         | TextTransform::PathBase
         | TextTransform::PathDir
-        | TextTransform::RegexFind(_)
         | TextTransform::Upper
         | TextTransform::Lower
         | TextTransform::CodecRoundTrip => None,
