@@ -10719,3 +10719,40 @@ fn a_template_in_an_empty_range_cannot_replace_the_following_input() -> eyre::Re
         ],
     )
 }
+
+#[test]
+fn the_anchor_and_its_condition_use_the_same_literal_keys() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+          {{- $route := index .Values.routes "*" }}
+          {{- $nested := index $route "a\\b" }}
+          {{- if $nested.on }}
+          terminationGracePeriodSeconds: {{ $route.grace }}
+          {{- end }}
+    "#};
+    check_chart(
+        "literal condition anchor",
+        &[("pod.yaml", source)],
+        &json!({"routes": {"*": {r"a\b": {"on": true}, "grace": 10}}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "unrelated route",
+                json!({"routes": {
+                    "*": {r"a\b": {"on": false}, "grace": 10},
+                    r"\*": {r"a\b": {"on": true}, "grace": "later"},
+                }}),
+                true,
+            ),
+            (
+                "selected route",
+                json!({"routes": {"*": {r"a\b": {"on": true}, "grace": "later"}}}),
+                false,
+            ),
+        ],
+    )
+}
