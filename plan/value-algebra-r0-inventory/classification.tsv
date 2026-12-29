@@ -549,7 +549,7 @@ field:value/heap_select.rs:MemberPartition.arms	V	The member values or absences 
 field:value/heap_select.rs:MemberPartition.guards	D	Bounded guard construction for one member query.	Existing DecisionStore through the scoped guard query	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberPartition.visits	K	Memo of computed guard pairs keyed by visited choice.	Per-member partition memo	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberScratch.guards	K	Reuses runtime guards by decision ID within one query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
-field:value/heap_select.rs:MemberScratch.seen	K	Tracks distinct nodes against the query budget.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberScratch.paths	K	Counts the paths below each choice once within one query.	Bounded member query workspace	keep		stack32, 2026-12-28	
 field:value/heap_select.rs:MemberScratch.visits	K	Reuses partition results for each choice within one query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
 field:value/heap_snapshot.rs:DropQueue.pending	R	transient object-transfer, comparison or reclamation representation; owns no independent constraint fact	persistent store construction and synchronous reclamation	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
 field:value/heap_store.rs:Epoch.inputs	V	canonical unknown-write input regions shared by both multiplicity views	immutable epoch input set; fallback object views share this same set	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
@@ -755,6 +755,8 @@ field:value/namespace.rs:NamespaceBuild.namespace	V	namespace produced by source
 field:value/namespace.rs:NamespaceFailure.enabled	G	activation region of this startup failure	activation predicate on a namespace construction abort	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/namespace.rs:TemplateLookup.state	V	lookup alternative carrying canonical execution State	existing runtime branch and namespace resolution	keep		C04a source-owner reconciliation, 2026-10-26	
 field:value/operations.rs:DecodeSnapshot.heap	D	Heap version captured at serialization.	Operation-local read of the frozen heap.	keep		decoder member-read landing, 2026-11-25	
+field:value/operations.rs:DecodeSnapshot.guard	G	What holds where the projection is read.	Operation-local read of the frozen heap.	keep		stack32, 2026-12-28	
+field:value/operations.rs:DecodeSnapshot.open	D	The branch outcome behind which a merged source lists no keys.	Operation-local read of the frozen heap.	keep		stack32, 2026-12-28	
 field:value/operations.rs:DecodeSnapshot.unchanged_guards	D	Input-region guards required to treat decoded inputs as unmodified.	Operation-local accumulation of the decoder guard.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:DecodeSnapshot.yaml_inputs	D	Input regions that need a YAML stability proof.	Operation-local accumulation of the decoder guard.	keep		decoder member-read landing, 2026-11-25	
 field:value/operations.rs:MapFields.fields	D	derived runtime query/transfer/join plan MapFields.fields	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
@@ -939,6 +941,7 @@ field:value/use_policy.rs:Transfer.result	D	incremental destination transfer res
 field:value/validity.rs:Atom.ok	G	condition under which the effect writes nothing	validity atom	keep		validity-s1	
 field:value/validity.rs:Atom.reach	G	necessary condition of reaching an unknown effect	validity atom	keep		validity-s1	
 field:value/validity.rs:Chain.atom_ids	K	atom interning index	pure index over Chain.atoms	keep		validity-s1	
+field:value/validity.rs:Chain.effects	K	the atoms that share one ok	pure index over Chain.atoms	keep		stack32, 2026-12-28	
 field:value/validity.rs:Chain.ok_conditions	K	document-level lowering of a validity atom ok guard	per-analysis predicate projection memo	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/validity.rs:Chain.reach_conditions	K	document-level lowering of a validity atom reach guard and exactness	per-analysis predicate projection memo	keep		opaque-tpl recovery lane, 2026-12-05	
 field:value/validity.rs:Chain.refuters	K	cached root-scope validity refuters keyed by root chain head	per-analysis root validity refuter cache	keep		validity-scope-1, 2026-12-06	
@@ -1047,6 +1050,7 @@ field:value/yaml.rs:QuotedPrefix.boundaries	D	derived token-boundary coverage se
 field:value/yaml.rs:QuotedPrefix.invalid	D	proven lexical failure domain	quoted-token transition composition over executed pieces	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:QuotedPrefix.preserved	D	certified prefix context domain	positive continuation proof; missing coverage remains unknown	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:SelectedSpan.condition	D	guard on one executed branch extent	exact predicates or explicit unknown output selections	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:SelectedSpan.slot	G	what has to hold for the text at one slot of a layout	exact predicates or explicit unknown output selections	keep		stack32, 2026-12-28	
 field:value/yaml.rs:SerializationSite.peers	D	coexecuting structural contribution guard	sealed occurrence transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:SerializationSite.shape	D	sealed serialization class	single placed occurrence	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:SerializationTransfer.invalid	D	proved serialization rejection	placement lexical transfer	keep		C06b placement construction audit, 2026-10-30	
@@ -1500,6 +1504,8 @@ field:value/yaml.rs:Judged.merged	D	merged maps a site already judged, with thei
 field:value/yaml.rs:LayoutBuilder.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	
 variant:value/layers.rs:PlainMap::Input	D	operation-local view of a merge source or copied map that reads one input map unchanged	transient return of plain_input inside map_truth and null_free	keep		merge-facts r2, 2026-12-18	
 field:value/layers.rs:LayeredTruthWalk.memo	D	operation-local memo of recursive layered map truth bounds by snapshot and object id	transient dedupe inside one State::layered_truth query	keep		merge-facts r3, 2026-12-18	
+field:value/layers.rs:KeyRead.guard	G	What holds where the keys of frozen maps are read.	Operation-local key read	keep		stack32, 2026-12-28	
+field:value/layers.rs:KeyRead.keys	D	Every key the read maps may hold under its guard.	Operation-local key read	keep		stack32, 2026-12-28	
 field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object index	untemplated serializer containment query borrows the arena index	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.selections	K	borrowed active layout selections during serialization transfer	ephemeral call-site context over owned layout selections	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.doc_bound_ranges	K	borrowed document-level bound range paths during serialization transfer	ephemeral call-site context scoping unbound EachMember under-approximation	keep		layout-s1	""
@@ -1520,12 +1526,14 @@ field:value/yaml/superpose.rs:CaptureUnwrap.graph	D	unwrapped captured text buff
 field:value/yaml/superpose.rs:CertifiedLayout.context	D	certified superposed skeleton, terms, and selections ready for sealing	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
 field:value/yaml/superpose.rs:CertifiedLayout.documents	R	parsed manifest chunks of a certified superposed skeleton	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
 field:value/yaml/superpose.rs:CertifiedLayout.partial_unknown	G	union of whole-document non-serializer-arm guards across partial serializers	boxed return payload partitioned into layout condition before sealing	keep		layout-s1	""
+field:value/yaml/superpose.rs:CertifiedLayout.slot_guards	G	slot guards of the text that is printed raw or as an optional map	boxed return payload partitioned into layout condition before sealing	keep		stack32, 2026-12-28	
+field:value/yaml/superpose.rs:EnclosingArm.decision	D	decision of the arm being laid out	ephemeral call-frame bundle for SuperposeWalker	keep		stack32, 2026-12-28	
 field:value/yaml/superpose.rs:CertifiedLayout.all_unknown	G	union of all non-serializer-arm guards across partial serializers	boxed return payload partitioned into OutputPlacement.unknown before sealing	keep		layout-s1	""
-field:value/yaml/superpose.rs:CertifiedLayout.suffix_guards	G	slot-suffix selection guards for partial serializers nested under literal block-mapping pairs	transient per-slot suffix guards pushed as local SelectedSpans before sealing	keep		layout-s1	""
 field:value/yaml/superpose.rs:ExpandedSelect.decision	D	frozen decision of a structural value select expanded in superpose	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
 field:value/yaml/superpose.rs:ExpandedSelect.no	D	false-arm text buffer of an expanded structural value select	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
 field:value/yaml/superpose.rs:ExpandedSelect.yes	D	true-arm text buffer of an expanded structural value select	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
 field:value/yaml/superpose.rs:Frame.ambient	G	borrowed ambient reachability guard threaded through superpose recursion	ephemeral call-frame bundle for SuperposeWalker	keep		layout-s1	""
+field:value/yaml/superpose.rs:Frame.arm	D	the arms around the text being laid out	ephemeral call-frame bundle for SuperposeWalker	keep		stack32, 2026-12-28	
 field:value/yaml/superpose.rs:InlineCheck.buffers	D	visited text buffers for linear-time inline-scalar DAG check	ephemeral deduplication set dropped immediately after check	keep		layout-s1	""
 field:value/yaml/superpose.rs:InlineCheck.values	D	visited value nodes for linear-time inline-scalar DAG check	ephemeral deduplication set dropped immediately after check	keep		layout-s1	""
 field:value/yaml/superpose.rs:InlineCheck.syntax	K	borrowed per-file syntax contexts during the inline-scalar check	ephemeral call-site context; reads the shared serializer record	keep		layout-s1 CPU, 2026-12-23	
@@ -1588,9 +1596,14 @@ field:value/string_contents.rs:ReadOnlyContents.defaults	V	default programs the 
 field:value/string_contents.rs:StringContents.action_free	V	sufficient condition that no string holds a template action	canonical string contents	keep		tpl-lineage-s1	
 field:value/string_contents.rs:StringContents.read_only	V	sufficient condition that no string holds an action that writes	canonical string contents	keep		tpl-lineage-s1	
 field:value/string_contents.rs:StringContents.yaml_escape_free	V	sufficient condition that no string holds a YAML escape	canonical string contents	keep		tpl-lineage-s1	
+field:value/string_contents.rs:ContainedStrings.condition	V	sufficient condition that toYaml writes every string as itself	canonical string contents	keep		stack32, 2026-12-28	
+field:value/string_contents.rs:StringContents.contained	V	sufficient condition that every string stays inside the block its call site opens	canonical string contents	keep		stack32, 2026-12-28	
 field:value/text_actions.rs:Query.admitted	K	default programs a bounded text query admits	ephemeral query parameter	keep		tpl-lineage-s1	
 field:value/text_actions.rs:Query.strict	K	the same bounded text query, admitting no default program	bounded text query	keep		tpl-lineage-s1	
 variant:value/relationship.rs:ValueOperation::Summarized	V	what holds of every string a summary stands for	canonical relationship payload	keep		tpl-lineage-s1	
+variant:value/relationship.rs:Item::MergedKey	V	key of one entry of merged layers	canonical relationship payload	keep		stack32, 2026-12-28	
+variant:value/relationship.rs:Item::MergedValue	V	value of one entry of merged layers, with the decisions its key shares	canonical relationship payload	keep		stack32, 2026-12-28	
+variant:value/relationship.rs:ValueOperation::Item	V	one member of the collection frozen at the read	canonical relationship payload	keep		stack32, 2026-12-28	
 field:value/text_actions.rs:Query.walks	K	content walks in progress	bounded text query	keep		tpl-lineage-s1	
 field:value/text_actions.rs:Walks.heaps	K	heaps the content walks in progress read maps from	bounded text query	keep		tpl-lineage-s1	
 field:value/json_query.rs:Slot.own	K	input member behind an undecided field	borrowed view for one walk; the heap field and its remainder stay the owner	keep		map edited in one branch, 2026-12-28	
