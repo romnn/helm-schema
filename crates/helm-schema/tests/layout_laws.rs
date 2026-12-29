@@ -7279,6 +7279,220 @@ fn a_joined_default_list_is_a_known_program() -> eyre::Result<()> {
     check_chart("tags", &[("pod.yaml", template)], &defaults, &cases)
 }
 
+/// `coalesce` returns nil when all of its arguments are empty.
+/// A template prints that as `<no value>`, and Helm takes it out of the file again, so the fields
+/// behind it keep their checks.
+#[test]
+fn an_empty_coalesce_costs_no_claim_behind_it() -> eyre::Result<()> {
+    let defaults = json!({"registry": "", "shared": "", "image": "nginx", "grace": 5});
+    let registry = indoc! {r#"
+        {{- define "slash" }}{{ if hasSuffix "/" . }}{{ . }}{{ else }}{{ . }}/{{ end }}{{ end }}
+        {{- define "registry" -}}
+        {{- $own := .Values.registry -}}
+        {{- if ne $own "" }}{{ $own = include "slash" $own }}{{ end -}}
+        {{- $shared := "" -}}
+        {{- if .Values.shared }}{{ $shared = include "slash" .Values.shared }}{{ end -}}
+        {{ coalesce $own $shared "" }}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: "{{ printf "%s%s" (include "registry" .) .Values.image }}:v1"
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "registry",
+        &[("pod.yaml", registry)],
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "many"}), false),
+            ("own registry", json!({"registry": "r.io"}), true),
+            (
+                "own registry, wrong grace",
+                json!({"registry": "r.io", "grace": "many"}),
+                false,
+            ),
+            ("shared registry", json!({"shared": "s.io/a"}), true),
+            (
+                "shared registry, wrong grace",
+                json!({"shared": "s.io/a", "grace": "many"}),
+                false,
+            ),
+        ],
+    )?;
+
+    let plain = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            note: {{ coalesce .Values.registry .Values.shared }}
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "plain",
+        &[("pod.yaml", plain)],
+        &defaults,
+        &[
+            ("nothing", json!({}), true),
+            ("nothing, wrong grace", json!({"grace": "many"}), false),
+            ("note", json!({"shared": "text"}), true),
+            (
+                "note, wrong grace",
+                json!({"shared": "text", "grace": "many"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Only a rendered file loses the `<no value>` of a missing value: a decoder reads it as a text, and
+/// an edit can cut it.
+#[test]
+fn a_decoder_and_an_edit_see_a_missing_value() -> eyre::Result<()> {
+    let defaults = json!({"registry": "", "shared": "", "image": "nginx", "grace": 5});
+    let decoded = indoc! {r#"
+        {{- define "note" }}note: {{ coalesce .Values.registry .Values.shared }}{{ end }}
+        {{- $decoded := fromYaml (include "note" .) }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ if $decoded.note }}7{{ else }}{{ .Values.grace }}{{ end }}
+    "#};
+    check_chart(
+        "decoded",
+        &[("pod.yaml", decoded)],
+        &defaults,
+        &[
+            ("marker is a text", json!({"grace": "many"}), true),
+            ("note", json!({"shared": "text", "grace": "many"}), true),
+        ],
+    )?;
+
+    let cut = indoc! {r#"
+        {{- define "note" }}{{ coalesce .Values.registry .Values.shared }}{{ end }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            note: "{{ include "note" . | trunc 4 }}"
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "cut",
+        &[("pod.yaml", cut)],
+        &defaults,
+        &[
+            ("marker is cut", json!({}), true),
+            ("note", json!({"registry": "longer text"}), true),
+        ],
+    )
+}
+
+/// `urlParse` returns a new map of eight texts, and a printed path or host is a part of the URL.
+#[test]
+fn a_parsed_url_is_a_map_of_known_texts() -> eyre::Result<()> {
+    let probe = indoc! {r#"
+        {{- $url := .Values.context | default "" | printf "%s/health" | urlParse }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              livenessProbe:
+                httpGet:
+                  path: {{ get $url "path" }}
+                  port: 80
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "probe",
+        &[("pod.yaml", probe)],
+        &json!({"context": null, "grace": 5}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "many"}), false),
+            ("context", json!({"context": "/app"}), true),
+            (
+                "context, wrong grace",
+                json!({"context": "/app", "grace": "many"}),
+                false,
+            ),
+            (
+                "whole URL",
+                json!({"context": "http://example.com:80/app"}),
+                true,
+            ),
+            ("escaped", json!({"context": "/a%20b"}), true),
+        ],
+    )?;
+
+    let members = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            host: {{ (urlParse .Values.url).host }}
+            path: {{ with urlParse .Values.url }}{{ .path }}{{ end }}/health
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "members",
+        &[("pod.yaml", members)],
+        &json!({"url": "http://user@example.com:8080/base?q=1#top", "grace": 5}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "many"}), false),
+            ("path alone", json!({"url": "/base"}), true),
+            (
+                "path alone, wrong grace",
+                json!({"url": "/base", "grace": "many"}),
+                false,
+            ),
+            ("nothing", json!({"url": ""}), true),
+            ("no URL", json!({"url": "http://example.com:port/"}), false),
+            ("number", json!({"url": 5}), false),
+        ],
+    )?;
+
+    let written = indoc! {r#"
+        {{- $url := urlParse .Values.url }}
+        {{- $_ := set $url "path" 9 }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: nginx}]
+          terminationGracePeriodSeconds: {{ if eq (len $url) 8 }}{{ get $url "path" }}{{ else }}{{ .Values.grace }}{{ end }}
+    "#};
+    check_chart(
+        "written",
+        &[("pod.yaml", written)],
+        &json!({"url": "/base", "grace": "many"}),
+        &[
+            ("written path", json!({}), true),
+            ("other URL", json!({"url": "http://example.com"}), true),
+        ],
+    )
+}
+
 #[test]
 fn an_opener_assembled_across_a_choice_can_still_write() -> eyre::Result<()> {
     let template = indoc! {r#"

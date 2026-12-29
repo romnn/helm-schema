@@ -1354,7 +1354,7 @@ impl OutputPlacement {
             unknown: Vec::new(),
             lost: std::cell::RefCell::default(),
             remaining: layout_work,
-            lexical: LexicalTransfers::new(input_paths, input_objects),
+            lexical: LexicalTransfers::new(output, input_paths, input_objects),
             root_condition: condition.clone(),
             output,
             decision_scope,
@@ -3226,6 +3226,7 @@ struct LexicalTransfers<'a> {
     transformed_values: AHashMap<TransformedValueContext, (FrozenValue, States)>,
     buffers: AHashMap<BufferContext, (Rc<TextBuffer>, States)>,
     remaining: usize,
+    output: FileOutput,
     input_paths: &'a super::input_paths::InputPaths,
     input_objects: &'a BTreeMap<ValuesPath, super::InputBacking>,
     map_depth: usize,
@@ -3233,10 +3234,12 @@ struct LexicalTransfers<'a> {
 
 impl<'a> LexicalTransfers<'a> {
     fn new(
+        output: FileOutput,
         input_paths: &'a super::input_paths::InputPaths,
         input_objects: &'a BTreeMap<ValuesPath, super::InputBacking>,
     ) -> Self {
         Self {
+            output,
             values: AHashMap::new(),
             transformed_values: AHashMap::new(),
             buffers: AHashMap::new(),
@@ -3264,7 +3267,7 @@ impl<'a> LexicalTransfers<'a> {
         let result = if state.is_absorbing() {
             initial
         } else if let Some(helm_schema_core::GuardValue::String(text)) = value.literal() {
-            quoted::literal(initial, text, memo)
+            self.known_text(state, text, memo)
         } else if let Some(path) = lexical_range_key(node) {
             quoted::range_key(state, path, &[])
         } else if let Some(states) = domain_states(value, state, &[]) {
@@ -3280,7 +3283,7 @@ impl<'a> LexicalTransfers<'a> {
                 quoted::formatted_input(initial, path, value.go_type(), memo)
             }
         } else if let Some(text) = value.exact_text() {
-            quoted::literal(initial, &text, memo)
+            self.known_text(state, &text, memo)
         } else {
             match value.value.node.as_ref() {
                 ValueNode::Leaf(Leaf {
@@ -3334,6 +3337,21 @@ impl<'a> LexicalTransfers<'a> {
             self.values.insert(key, (value.clone(), result.clone()));
         }
         result
+    }
+
+    /// The states behind a text that is known.
+    ///
+    /// Helm deletes each whole `<no value>` from a rendered file, so a missing value leaves the
+    /// reader where it was.
+    /// An edit or a decoder still sees it.
+    fn known_text(&self, state: LexicalState, text: &str, memo: &PredicateMemo) -> States {
+        let initial = States::from([(state, Predicate::True)]);
+        if !matches!(self.output, FileOutput::Manifest) || state.is_closed_sublanguage() {
+            return quoted::literal(initial, text, memo);
+        }
+        text.split(REMOVED_MARKER).fold(initial, |states, piece| {
+            quoted::literal(states, piece, memo)
+        })
     }
 
     fn derived(
@@ -4426,7 +4444,7 @@ impl<'a> LexicalTransfers<'a> {
             }
             TextPart::Bytes(text) => {
                 if transforms.is_empty() {
-                    return quoted::literal(BTreeMap::from([(state, Predicate::True)]), text, memo);
+                    return self.known_text(state, text, memo);
                 }
                 quoted::mapped_text(text, transforms).map_or_else(States::new, |text| {
                     quoted::literal(BTreeMap::from([(state, Predicate::True)]), &text, memo)

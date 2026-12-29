@@ -248,6 +248,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "indent" | "nindent" => Ok(transfer_indent(input, state)),
         "repeat" => Ok(transfer_repeat(input, state)),
         "semver" => transfer_semver(&input, state),
+        "urlParse" => Ok(transfer_url_parse(&input, state)),
         "randAlpha" | "randAlphaNum" | "randNumeric" | "randBytes" => {
             Ok(transfer_random_string(input, state))
         }
@@ -5425,6 +5426,73 @@ fn transfer_semver(input: &TransferInput<'_>, state: &mut State) -> Result<Value
         MapType::Semver,
         &state.heap.arena,
     ))
+}
+
+/// `urlParse` returns a new map of eight texts, and refuses a text that is no URL before.
+///
+/// The path and the host are what is left of the URL when the other parts are taken out, unless it
+/// has escapes, which Go decodes.
+fn transfer_url_parse(input: &TransferInput<'_>, state: &mut State) -> Value {
+    /// What stands beside the path: all of `scheme:opaque`, the query and the fragment, the scheme
+    /// with its authority, and an authority alone.
+    /// Go reads three slashes as a path.
+    const BESIDE_PATH: &str = concat!(
+        r"^[A-Za-z][A-Za-z0-9+.-]*:[^/?#][\s\S]*$|[?#][\s\S]*$",
+        r"|^[A-Za-z][A-Za-z0-9+.-]*:(?://[^/?#]*)?",
+        r"|^//[^/?#]+|^//$|^//[?#][\s\S]*$",
+    );
+    /// What stands beside the host: the scheme and the user, what follows the authority, and all of
+    /// a URL without one.
+    const BESIDE_HOST: &str = concat!(
+        r"^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//(?:[^/?#]*@)?",
+        r"|[/?#][\s\S]*$|^[^/?#][\s\S]*$",
+    );
+    let url = &input.first;
+    let text = || {
+        Value::scalar(super::ScalarType::String, None)
+            .with_influences(input.influences.clone(), lost!(flat Split))
+    };
+    let escaped = state.test(&transfer_contains(
+        TransferInput {
+            function: "contains",
+            arguments: &[],
+            influences: input.influences.clone(),
+            first: Value::string("%"),
+            last: url.clone(),
+        },
+        state,
+    ));
+    let without = |beside: &str| {
+        let [first, last] = [beside, ""].map(Value::string);
+        let part = transfer_regex_replace(
+            TransferInput {
+                function: "regexReplaceAll",
+                arguments: &[first.clone(), url.clone(), last.clone()],
+                influences: input.influences.clone(),
+                first,
+                last,
+            },
+            state,
+        );
+        Value::select(Rc::clone(&escaped), text(), part)
+    };
+    let fields = [
+        ("fragment", text()),
+        ("host", without(BESIDE_HOST)),
+        ("hostname", text()),
+        ("opaque", text()),
+        ("path", without(BESIDE_PATH)),
+        ("query", text()),
+        ("scheme", text()),
+        ("userinfo", text()),
+    ];
+    let value = state.heap.map(Remainder::Closed);
+    if let Some(target) = state.map_target(&value) {
+        for (name, field) in fields {
+            state.heap.write(&target, name, Field::Present(field));
+        }
+    }
+    value
 }
 
 /// `strings.Repeat` over literal operands; a negative count panics and aborts the call.
