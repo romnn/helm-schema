@@ -1577,7 +1577,6 @@ field:value/eval.rs:Executor.default_reads	K	inputs the chart default programs r
 field:value/mod.rs:Arena.default_programs	K	chart default strings that hold a template action	per-session index of the chart defaults document	keep		tpl-lineage-s1	
 field:value/mod.rs:Arena.first_heap	V	heap that holds every chart root before any template writes	session heap version	keep		tpl-lineage-s1	
 field:value/mod.rs:Frame.assumed	V	what calls of the running helper are assumed to print while that is checked	private canonical Value/Flow/frame/invocation data	keep		tpl-lineage-s1	
-field:value/string_contents.rs:AssumedCall.strings	V	what holds of every string such a call prints	canonical string contents	keep		tpl-lineage-s1	
 field:value/text.rs:Serializations.values	K	values one text prints, one on every path	bounded text query	keep		tpl-lineage-s1	
 field:value/mod.rs:ObjectVersion.strings	V	what holds of every string a map keeps	canonical heap object version	keep		tpl-lineage-s1	
 field:value/operations.rs:MovedStrings.strings	V	what holds of the strings one write moves	ephemeral transfer parameter over canonical string contents	keep		tpl-lineage-s1	
@@ -1607,3 +1606,10 @@ field:value/json_query.rs:Slot.own	K	input member behind an undecided field	borr
 field:value/operations.rs:MapJoin.choice	K	serializer operand while its undecided maps are joined	borrowed for one toYaml call	keep		map edited in one branch, 2026-12-28	
 field:value/operations.rs:MapJoin.decision	K	undecided choice between two maps	borrowed for one toYaml call	keep		map edited in one branch, 2026-12-28	
 field:value/operations.rs:MapJoin.map	K	the one map both sides print	the heap owns the joined map; this holds its value for one toYaml call	keep		map edited in one branch, 2026-12-28	
+field:value/string_contents.rs:AssumedCall.result	V	property assumed for every returning recursive call	recursive call hypothesis	keep		collection and text ownership review, 2026-12-29	""
+variant:value/string_contents.rs:CallResult::Serialized	V	encoder and strings preserved at return	recursive string contents proof	keep		collection and text ownership review, 2026-12-29	""
+field:value/layers.rs:LayeredTruthWalk.active	G	active path at a layered map read	frozen branch evidence for this truth query	keep		collection and text ownership review, 2026-12-29	""
+field:value/relationship.rs:LengthTests.multiple	D	whether the split can have more than one field	comparison over the original string and separator	keep		collection and text ownership review, 2026-12-29	""
+field:value/relationship.rs:LengthTests.nonempty	D	whether the split yields any fields	comparison over the original string and separator	keep		collection and text ownership review, 2026-12-29	""
+variant:value/control.rs:DefaultRange::Map	R	default map keys available at range entry	runtime range over a guarded default	keep		collection and text ownership review, 2026-12-29	""
+variant:value/control.rs:DefaultRange::List	R	default list entries available at range entry	runtime range over a guarded default	keep		collection and text ownership review, 2026-12-29	""
