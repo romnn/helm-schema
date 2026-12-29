@@ -1531,6 +1531,77 @@ fn a_manifest_in_a_loop_needs_a_collection() -> eyre::Result<()> {
     )
 }
 
+/// A helper of a dependency that can be off prints a map, or a text raw, inside a loop over a number.
+/// Neither the dependency nor the loop is decided for the analysis, and the place still judges both
+/// forms.
+#[test]
+fn a_dependency_prints_a_map_or_a_text_inside_a_loop() -> eyre::Result<()> {
+    let files = [
+        (
+            "Chart.yaml",
+            indoc! {"
+                apiVersion: v2
+                name: root
+                version: 0.1.0
+                dependencies:
+                  - name: lib
+                    version: 0.1.0
+                    condition: lib.enabled
+            "}
+            .to_owned(),
+        ),
+        ("values.yaml", "{count: 2, nodeSelector: {}}\n".to_owned()),
+        (
+            "charts/lib/Chart.yaml",
+            "{apiVersion: v2, name: lib, version: 0.1.0}\n".to_owned(),
+        ),
+        (
+            "charts/lib/templates/_render.tpl",
+            indoc! {r#"
+                {{- define "lib.render" -}}
+                {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) }}
+                {{- if contains "{{" (toJson .value) }}
+                  {{- tpl $value .context }}
+                {{- else }}
+                  {{- $value }}
+                {{- end }}
+                {{- end -}}
+            "#}
+            .to_owned(),
+        ),
+        (
+            "templates/pod.yaml",
+            indoc! {r#"
+                {{- range $round := until (int .Values.count) }}
+                apiVersion: v1
+                kind: Pod
+                metadata:
+                  name: x
+                spec:
+                  nodeSelector: {{- include "lib.render" (dict "value" $.Values.nodeSelector "context" $) | nindent 4 }}
+                  containers:
+                    - name: app
+                      image: nginx
+                ---
+                {{- end }}
+            "#}
+            .to_owned(),
+        ),
+    ];
+    check(
+        &files,
+        &[
+            (json!({}), true),
+            (json!({"nodeSelector": {"a": "b"}}), true),
+            (json!({"nodeSelector": "a: b"}), true),
+            (json!({"nodeSelector": {"a": 1}}), false),
+            (json!({"nodeSelector": 3}), false),
+            (json!({"nodeSelector": "word"}), false),
+            (json!({"count": 0, "nodeSelector": "word"}), true),
+        ],
+    )
+}
+
 /// A dependency that writes its defaults over its own values, and is off unless its condition holds.
 /// Red (cross-file): R3b loses `configmap.yaml`'s nil-host checks on `child.defaults` and
 /// `child.defaults.token` when `profile.yaml` also merges into `$.Values`.

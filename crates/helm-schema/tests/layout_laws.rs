@@ -9639,7 +9639,7 @@ fn a_text_in_the_slot_of_a_collection_is_no_plain_word() -> eyre::Result<()> {
 /// a slot judges what it serializes and what it prints raw as it does outside.
 #[test]
 fn a_loop_over_a_number_keeps_the_demand_of_a_slot() -> eyre::Result<()> {
-    let source = indoc! {r#"
+    let plain = indoc! {r#"
         {{- range $round := until (int .Values.count) }}
         apiVersion: v1
         kind: Pod
@@ -9654,6 +9654,25 @@ fn a_loop_over_a_number_keeps_the_demand_of_a_slot() -> eyre::Result<()> {
         ---
         {{- end }}
     "#};
+    // Each round prints what the round before left in a variable.
+    let carried = indoc! {r#"
+        {{- $seen := "" }}
+        {{- range $round := until (int .Values.count) }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: x
+          annotations: {seen: {{ $seen | quote }}}
+        spec:
+          nodeSelector: {{- include "tplrender" (dict "value" $.Values.nodeSelector "context" $) | nindent 4 }}
+          priority: {{ $.Values.priority }}
+          containers:
+            - name: app
+              image: nginx
+        ---
+        {{- $seen = printf "%d" $round }}
+        {{- end }}
+    "#};
     let mut cases = vec![(
         "no round".to_owned(),
         json!({"count": 0, "nodeSelector": "word"}),
@@ -9663,12 +9682,18 @@ fn a_loop_over_a_number_keeps_the_demand_of_a_slot() -> eyre::Result<()> {
         "nodeSelector",
         [json!({"a": "b"}), json!("a: b"), json!("a:\n  b")],
     ));
-    check_chart(
-        "a slot in a loop over a number",
-        &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", source)],
-        &json!({"count": 2, "priority": 1, "nodeSelector": {}}),
-        &cases,
-    )
+    for (name, source) in [
+        ("a slot in a loop over a number", plain),
+        ("a slot in a loop that carries a variable", carried),
+    ] {
+        check_chart(
+            name,
+            &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", source)],
+            &json!({"count": 2, "priority": 1, "nodeSelector": {}}),
+            &cases,
+        )?;
+    }
+    Ok(())
 }
 
 /// Where not the type of the input decides how it is printed, a text can also be serialized, and
@@ -9697,6 +9722,120 @@ fn a_serialized_text_in_the_slot_of_a_collection_is_a_scalar() -> eyre::Result<(
             ("a raw map", json!({"raw": true, "map": {"a": "b"}}), false),
         ],
     )
+}
+
+const MAYBE_YAML_HELPER: &str = indoc! {r#"
+    {{- define "maybe_yaml" -}}
+    {{- if and .asYaml (not (typeIs "string" .value)) -}}
+      {{- .value | toYaml -}}
+    {{- else -}}
+      {{- .value -}}
+    {{- end -}}
+    {{- end -}}
+"#};
+
+/// Where a non-text can also reach the raw-text branch, Go prints maps as `map[...]` and lists as
+/// `[...]`, which YAML can still parse as a valid string or string list. The slot must not fold
+/// that branch into `TextOrSerialized`, whether flat or inside a carried loop.
+#[test]
+fn a_raw_non_text_in_a_mixed_slot_keeps_its_raw_demand() -> eyre::Result<()> {
+    let cm_flat = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          foo: {{- include "maybe_yaml" (dict "value" .Values.v "asYaml" .Values.asYaml) | nindent 4 }}
+          bar: ok
+    "#};
+    let cm_carried = indoc! {r#"
+        {{- $seen := "" }}
+        {{- range $round := until (int .Values.count) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo, annotations: {seen: {{ $seen | quote }}}}
+        data:
+          foo: {{- include "maybe_yaml" (dict "value" $.Values.v "asYaml" $.Values.asYaml) | nindent 4 }}
+          bar: ok
+        ---
+        {{- $seen = printf "%d" $round }}
+        {{- end }}
+    "#};
+    let cm_cases = [
+        ("defaults", json!({}), true),
+        (
+            "serialized map",
+            json!({"asYaml": true, "v": {"a": "blue"}}),
+            false,
+        ),
+        (
+            "raw map",
+            json!({"asYaml": false, "v": {"a": "blue"}}),
+            true,
+        ),
+        ("raw string", json!({"asYaml": false, "v": "ok"}), true),
+        ("raw int", json!({"asYaml": false, "v": 3}), false),
+    ];
+    for (name, source) in [
+        ("raw map in flat configmap", cm_flat),
+        ("raw map in carried loop configmap", cm_carried),
+    ] {
+        check_chart(
+            name,
+            &[("_helpers.tpl", MAYBE_YAML_HELPER), ("cm.yaml", source)],
+            &json!({"count": 2, "asYaml": true, "v": "ok"}),
+            &cm_cases,
+        )?;
+    }
+
+    let pod_flat = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              args: {{- include "maybe_yaml" (dict "value" .Values.v "asYaml" .Values.asYaml) | nindent 8 }}
+              imagePullPolicy: Always
+    "#};
+    let pod_carried = indoc! {r#"
+        {{- $seen := "" }}
+        {{- range $round := until (int .Values.count) }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo, annotations: {seen: {{ $seen | quote }}}}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              args: {{- include "maybe_yaml" (dict "value" $.Values.v "asYaml" $.Values.asYaml) | nindent 8 }}
+              imagePullPolicy: Always
+        ---
+        {{- $seen = printf "%d" $round }}
+        {{- end }}
+    "#};
+    let pod_cases = [
+        ("defaults", json!({}), true),
+        (
+            "serialized int list",
+            json!({"asYaml": true, "v": [1, 2]}),
+            false,
+        ),
+        ("raw int list", json!({"asYaml": false, "v": [1, 2]}), true),
+        ("raw word", json!({"asYaml": false, "v": "word"}), false),
+    ];
+    for (name, source) in [
+        ("raw int list in flat pod", pod_flat),
+        ("raw int list in carried loop pod", pod_carried),
+    ] {
+        check_chart(
+            name,
+            &[("_helpers.tpl", MAYBE_YAML_HELPER), ("pod.yaml", source)],
+            &json!({"count": 2, "asYaml": true, "v": ["a"]}),
+            &pod_cases,
+        )?;
+    }
+    Ok(())
 }
 
 /// A place that takes a map or a list judges a raw text there alike, printed as it is or changed.

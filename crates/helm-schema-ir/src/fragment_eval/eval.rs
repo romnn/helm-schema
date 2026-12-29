@@ -13,7 +13,6 @@ use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 use crate::analysis_db::IrAnalysisDb;
 use crate::contract::ContractIr;
 use crate::resource_identity::PlacedResource;
-use crate::value::validity::{predicate_about_one_round, under_approximate};
 use crate::value::yaml::{PLACEMENT_ALLOWANCE, PayloadShape};
 
 use crate::value::yaml::{EmittedPiece, NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
@@ -557,9 +556,9 @@ impl<'a> Projection<'a, '_> {
 
     /// The rows of a value serialized at `node`.
     ///
-    /// Where `text` holds, the slot prints a raw text instead. An input that comes in both forms gets
-    /// one row. The rows of other texts go to `contract`: they do not say that anything is known of a
-    /// serialized value.
+    /// Where `text` holds, the slot prints a raw text instead. The rows of an input that comes in both
+    /// forms differ only in their conditions. The rows of other texts go to `contract`: they do not
+    /// say that anything is known of a serialized value.
     #[allow(
         clippy::too_many_lines,
         reason = "keeping this semantic lowering operation together makes its state transitions easier to audit"
@@ -664,33 +663,40 @@ impl<'a> Projection<'a, '_> {
                     rows.extend(self.merged_rows(&arm, merged, conditions, path, &placement, node));
                     continue;
                 }
-                let shared = texts.iter().position(|other| arm.is_serialized(other));
-                // One row judges a text by what it prints raw, so no text may be serialized here.
+                // Both forms share one demand where the input's type alone decides between them:
+                // no text is serialized, and no non-text is printed raw.
                 if let Some(text) = text
-                    && let Some(index) = shared
                     && placement.whole
                     && placement.shape == PayloadShape::Mapping
+                    && let Some(index) = texts.iter().position(|other| {
+                        arm.is_serialized(other)
+                            && !self.db.predicate_memo().may_be_true(Predicate::all(vec![
+                                guard.clone(),
+                                other.condition.clone(),
+                                arm.text_condition().negated(),
+                            ]))
+                    })
                     && !self.db.predicate_memo().may_be_true(Predicate::all(vec![
                         guard.clone(),
                         arm.condition.clone(),
                         arm.text_condition(),
                     ]))
-                    && let Some(printed) = texts.get(index)
-                    && let Some(either) = self.either_condition([
-                        Predicate::all(conditions.clone()),
-                        Predicate::all(vec![
-                            text.clone(),
-                            guard.clone(),
-                            occurrence.clone(),
-                            printed.condition.clone(),
-                        ]),
-                    ])
                 {
-                    texts.swap_remove(index);
-                    let mut row = serialized_row(&arm, path, self.db.guard_condition(either), None);
-                    row.plain_scalar_placement =
-                        helm_schema_core::PlainScalarPlacement::TextOrSerialized;
-                    rows.extend(self.stamped_serialized(row, &placement, node));
+                    let printed = Predicate::all(vec![
+                        text.clone(),
+                        guard.clone(),
+                        occurrence.clone(),
+                        texts.swap_remove(index).condition,
+                    ]);
+                    // Each form has a row of its own. What decides between two layouts can be
+                    // unknown, and then only the rows of both prove a demand, form by form.
+                    for condition in [Predicate::all(conditions), printed] {
+                        let condition = self.db.guard_condition(condition);
+                        let mut row = serialized_row(&arm, path, condition, None);
+                        row.plain_scalar_placement =
+                            helm_schema_core::PlainScalarPlacement::TextOrSerialized;
+                        rows.extend(self.stamped_serialized(row, &placement, node));
+                    }
                     continue;
                 }
                 rows.extend(self.serialized_arm_rows(&arm, conditions, path, &placement, node));
@@ -712,22 +718,6 @@ impl<'a> Projection<'a, '_> {
         }
         rows.retain(|row| !row.condition.is_never());
         rows
-    }
-
-    /// Where one of two conditions holds, or `None` where one row for both would say less than a row
-    /// for each.
-    ///
-    /// A row reads the proved part of an approximate condition only where that stands beside its
-    /// other conditions, so each alternative is cut down to that part first. In the same way a
-    /// condition about one round of a loop needs its loop beside it.
-    fn either_condition(&self, alternatives: [Predicate; 2]) -> Option<Predicate> {
-        if alternatives.iter().any(predicate_about_one_round) {
-            return None;
-        }
-        let memo = self.db.predicate_memo();
-        let proved =
-            alternatives.map(|alternative| memo.normalize(under_approximate(&alternative)));
-        (!proved.contains(&Predicate::False)).then(|| memo.normalize(Predicate::Or(proved.into())))
     }
 
     /// The rows of a raw text that a slot for a serialized value prints as the whole value at `path`.
