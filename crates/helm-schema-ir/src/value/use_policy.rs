@@ -301,7 +301,7 @@ impl<'a> Transfer<'a> {
             ValueOperation::Capability { decision: _ } => {
                 return Err(lost!(pullback Capability));
             }
-            ValueOperation::Length { nonempty: _ } => return Err(lost!(pullback Length)),
+            ValueOperation::Length(_) => return Err(lost!(pullback Length)),
             ValueOperation::Keys => return Err(lost!(pullback Keys)),
             ValueOperation::Item(_) => return Err(lost!(flat Index)),
             ValueOperation::Decode(_)
@@ -312,7 +312,7 @@ impl<'a> Transfer<'a> {
             ValueOperation::Substring | ValueOperation::StringParameter(_) => {
                 return Err(lost!(pullback TextEdit));
             }
-            ValueOperation::SplitMap
+            ValueOperation::SplitMap { separator: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_) => {
                 return Err(lost!(pullback Split));
@@ -816,7 +816,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
                     && text_transform_identity_guard(transform, source).is_some()
             }
             ValueOperation::Capability { decision: _ }
-            | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Length(_)
             | ValueOperation::Keys
             | ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
@@ -827,7 +827,7 @@ fn inner_steps_preserve_string_identity(steps: &[Preimage<'_>], source: &ValuesP
             | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::Substring
             | ValueOperation::StringParameter(_)
-            | ValueOperation::SplitMap
+            | ValueOperation::SplitMap { separator: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Join { separator: _ }

@@ -3499,12 +3499,12 @@ impl<'a> LexicalTransfers<'a> {
                 sealed: _,
             }
             | super::relationship::ValueOperation::Capability { decision: _ }
-            | super::relationship::ValueOperation::Length { nonempty: _ }
+            | super::relationship::ValueOperation::Length(_)
             | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::Substring
             | super::relationship::ValueOperation::StringParameter(_)
-            | super::relationship::ValueOperation::SplitMap
+            | super::relationship::ValueOperation::SplitMap { separator: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::DecodedMember(_)
@@ -3848,12 +3848,12 @@ impl<'a> LexicalTransfers<'a> {
                 sealed: _,
             }
             | super::relationship::ValueOperation::Capability { decision: _ }
-            | super::relationship::ValueOperation::Length { nonempty: _ }
+            | super::relationship::ValueOperation::Length(_)
             | super::relationship::ValueOperation::Keys
             | super::relationship::ValueOperation::IntProgression { nonempty: _ }
             | super::relationship::ValueOperation::Substring
             | super::relationship::ValueOperation::StringParameter(_)
-            | super::relationship::ValueOperation::SplitMap
+            | super::relationship::ValueOperation::SplitMap { separator: _ }
             | super::relationship::ValueOperation::SplitLiteral { separator: _ }
             | super::relationship::ValueOperation::SplitSegment(_)
             | super::relationship::ValueOperation::Join { separator: _ }

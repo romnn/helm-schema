@@ -260,13 +260,18 @@ pub(super) enum Item {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct LengthTests {
+    pub(super) nonempty: Rc<super::FrozenTest>,
+    /// For a nonempty split, whether it has at least two pieces.
+    pub(super) multiple: Option<Rc<super::FrozenTest>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum ValueOperation {
     Capability {
         decision: Rc<super::FrozenTest>,
     },
-    Length {
-        nonempty: Rc<super::FrozenTest>,
-    },
+    Length(LengthTests),
     /// The names of a map's members, in no particular order.
     Keys,
     IntProgression {
@@ -285,7 +290,9 @@ pub(super) enum ValueOperation {
     /// The arbitrary string bound while checking a recursive call.
     StringParameter(super::SnapshotId),
     /// A string map whose entries are pieces of the source.
-    SplitMap,
+    SplitMap {
+        separator: String,
+    },
     SplitLiteral {
         separator: String,
     },
@@ -329,7 +336,7 @@ impl ValueOperation {
     fn lost(&self) -> &'static Lost {
         match self {
             Self::Capability { decision: _ } => lost!(flat Capability),
-            Self::Length { nonempty: _ } => lost!(flat Length),
+            Self::Length(_) => lost!(flat Length),
             Self::Keys => lost!(flat Keys),
             Self::IntProgression { nonempty: _ } => lost!(flat Arithmetic),
             Self::Decode(_)
@@ -341,7 +348,9 @@ impl ValueOperation {
             Self::Format(_) => lost!(flat Printf),
             Self::StringParameter(_) => lost!(HelperRecursion, CallDepth),
             Self::Text(_) | Self::Substring | Self::Trim => lost!(flat TextEdit),
-            Self::SplitMap | Self::SplitLiteral { separator: _ } | Self::SplitSegment(_) => {
+            Self::SplitMap { separator: _ }
+            | Self::SplitLiteral { separator: _ }
+            | Self::SplitSegment(_) => {
                 lost!(flat Split)
             }
             Self::Join { separator: _ } => lost!(flat Join),
@@ -398,7 +407,8 @@ impl Derivation {
                 let list = self.source.value.operation_preimage()?;
                 matches!(
                     list.operation,
-                    ValueOperation::SplitMap | ValueOperation::SplitLiteral { separator: _ }
+                    ValueOperation::SplitMap { separator: _ }
+                        | ValueOperation::SplitLiteral { separator: _ }
                 )
                 .then_some(&list.source)
             }
@@ -427,8 +437,8 @@ impl Derivation {
 
     pub(super) fn truth_decision(&self) -> Option<&Rc<super::FrozenTest>> {
         match &self.operation {
-            ValueOperation::Capability { decision }
-            | ValueOperation::Length { nonempty: decision } => Some(decision),
+            ValueOperation::Capability { decision } => Some(decision),
+            ValueOperation::Length(tests) => Some(&tests.nonempty),
             _ => self
                 .int_progression()
                 .map(|progression| progression.nonempty),
@@ -2103,7 +2113,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 }
                 | ValueOperation::Substring
                 | ValueOperation::StringParameter(_)
-                | ValueOperation::SplitMap
+                | ValueOperation::SplitMap { separator: _ }
                 | ValueOperation::Join { separator: _ }
                 | ValueOperation::DecodedMember(_)
                 | ValueOperation::Summarized(_)
@@ -3379,14 +3389,14 @@ pub(super) fn structural_preimage(preimage: &[Preimage<'_>]) -> bool {
                     sealed: _,
                 }
                 | ValueOperation::Capability { decision: _ }
-                | ValueOperation::Length { nonempty: _ }
+                | ValueOperation::Length(_)
                 | ValueOperation::Keys
                 | ValueOperation::Trim
                 | ValueOperation::Text(_)
                 | ValueOperation::IntProgression { nonempty: _ }
                 | ValueOperation::Substring
                 | ValueOperation::StringParameter(_)
-                | ValueOperation::SplitMap
+                | ValueOperation::SplitMap { separator: _ }
                 | ValueOperation::SplitLiteral { separator: _ }
                 | ValueOperation::Join { separator: _ }
                 | ValueOperation::DecodedMember(_)
@@ -3936,7 +3946,7 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
     match operation {
         ValueOperation::Format(TextFormat::Value | TextFormat::String)
         | ValueOperation::Capability { decision: _ }
-        | ValueOperation::Length { nonempty: _ }
+        | ValueOperation::Length(_)
         | ValueOperation::Text(_)
         | ValueOperation::SplitSegment(_)
         | ValueOperation::Numeric(_)
@@ -3956,7 +3966,7 @@ fn operation_member_presence(operation: &ValueOperation) -> MemberPresence {
         | ValueOperation::IntProgression { nonempty: _ }
         | ValueOperation::Substring
         | ValueOperation::StringParameter(_)
-        | ValueOperation::SplitMap
+        | ValueOperation::SplitMap { separator: _ }
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::Join { separator: _ }
         | ValueOperation::DecodedMember(_)
@@ -4245,7 +4255,7 @@ impl<'a> RelationshipQuery<'a, '_> {
                 );
             }
             ValueOperation::Capability { decision: _ }
-            | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Length(_)
             | ValueOperation::Keys
             | ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
@@ -4256,7 +4266,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::Substring
             | ValueOperation::StringParameter(_)
-            | ValueOperation::SplitMap
+            | ValueOperation::SplitMap { separator: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::Join { separator: _ }
             | ValueOperation::DecodedMember(_)

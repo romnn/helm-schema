@@ -10512,3 +10512,88 @@ fn a_recursive_return_can_add_a_quote() -> eyre::Result<()> {
         ],
     )
 }
+
+#[test]
+fn the_length_of_a_literal_split_decides_which_field_is_printed() -> eyre::Result<()> {
+    for expression in [
+        r#"eq 1 (len (split "." $value))"#,
+        r#"le (len (splitn "." 2 $value)) 1"#,
+        r#"lt (len (splitList "." $value)) 2"#,
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- $value := .Values.word | trimSuffix "-suffix" }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: demo
+            {{{{- if {expression} }}}}
+            immutable: {{{{ .Values.single }}}}
+            {{{{- else }}}}
+            immutable: {{{{ .Values.many }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            expression,
+            &[("config.yaml", &template)],
+            &json!({ "word": "x", "single": false, "many": true }),
+            &[
+                ("single", json!({"single": "bad"}), false),
+                ("unused", json!({"many": "bad"}), true),
+                ("empty", json!({"word": "", "single": "bad"}), false),
+                ("literal dot", json!({"word": ".", "single": "bad"}), true),
+                ("two", json!({"word": "x.y", "many": "bad"}), false),
+                ("repeated", json!({"word": "a..b", "single": "bad"}), true),
+                (
+                    "trailing",
+                    json!({"word": "a.-suffix", "many": "bad"}),
+                    false,
+                ),
+                ("leading", json!({"word": ".a", "single": "bad"}), true),
+                ("default", json!({}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn two_branches_share_the_length_of_a_literal_split() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $tag := .Values.label | toString | trimSuffix "-suffix" -}}
+        {{- $count := len (split "." $tag) -}}
+        {{- if and (eq $count 1) (eq $tag "1") -}}
+          {{- $tag = "1.5.0" -}}
+        {{- end -}}
+        {{- if and (eq $count 1) (or (eq $tag "2") (eq $tag "next")) -}}
+          {{- $tag = "3.7.2" -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        {{- if eq $tag "3.7.2" }}
+        immutable: {{ .Values.flag.check }}
+        {{- end }}
+    "#};
+    check_chart(
+        "shared length",
+        &[("config.yaml", source)],
+        &json!({"label": "3.7.2", "flag": {"check": false}}),
+        &[
+            ("read", json!({}), true),
+            ("wrong receiver", json!({"flag": "bad"}), false),
+            ("first", json!({"label": "1", "flag": "bad"}), true),
+            ("second", json!({"label": "2", "flag": "bad"}), false),
+            (
+                "already dotted",
+                json!({"label": "2.1.3", "flag": "bad"}),
+                true,
+            ),
+            (
+                "edited",
+                json!({"label":"3.7.2-suffix","flag":"bad"}),
+                false,
+            ),
+        ],
+    )
+}

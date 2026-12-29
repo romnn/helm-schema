@@ -255,6 +255,20 @@ pub(super) fn integer_comparison(
     order: Order,
     bound: i64,
 ) -> Option<Value> {
+    if let Some(super::relationship::Derivation {
+        operation: ValueOperation::Length(tests),
+        source: _,
+    }) = value.operation_preimage()
+        && let Some(multiple) = &tests.multiple
+        && (bound <= 1 || (bound == 2 && matches!(order, Order::Less | Order::GreaterOrEqual)))
+    {
+        let verdict = |count| Value::literal(GuardValue::Bool(order.holds(count, bound)));
+        return Some(Value::select(
+            std::rc::Rc::clone(multiple),
+            verdict(2),
+            verdict(1),
+        ));
+    }
     let mut region = Region {
         holds: Vec::new(),
         fails: Vec::new(),
@@ -390,14 +404,15 @@ fn integer_arm(
     match origin.derivation.as_deref() {
         Some(super::relationship::Derivation {
             source,
-            operation: ValueOperation::Length { nonempty: _ },
+            operation: ValueOperation::Length(_),
         }) if bound != 0 || counted_keys(source).is_some() => {
             member_count_arm(state, region, source, condition, order, bound);
         }
         Some(super::relationship::Derivation {
             source: _,
-            operation: ValueOperation::Length { nonempty },
+            operation: ValueOperation::Length(tests),
         }) => {
+            let nonempty = &tests.nonempty;
             // Every positive length compares to zero like one.
             let empty_holds = order.holds(0, bound);
             let nonempty_holds = order.holds(1, bound);

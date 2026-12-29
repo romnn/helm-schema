@@ -1097,7 +1097,7 @@ impl<'a> Query<'a> {
             }
             ValueOperation::Copy
             | ValueOperation::Capability { decision: _ }
-            | ValueOperation::Length { nonempty: _ }
+            | ValueOperation::Length(_)
             | ValueOperation::Keys
             | ValueOperation::Decode(_)
             | ValueOperation::DecodeCapture {
@@ -1107,7 +1107,7 @@ impl<'a> Query<'a> {
             | ValueOperation::IntProgression { nonempty: _ }
             | ValueOperation::Substring
             | ValueOperation::StringParameter(_)
-            | ValueOperation::SplitMap
+            | ValueOperation::SplitMap { separator: _ }
             | ValueOperation::SplitLiteral { separator: _ }
             | ValueOperation::SplitSegment(_)
             | ValueOperation::Item(_)

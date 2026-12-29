@@ -1532,7 +1532,7 @@ fn derivation_text(
         }
         ValueOperation::Format(_)
         | ValueOperation::Capability { decision: _ }
-        | ValueOperation::Length { nonempty: _ }
+        | ValueOperation::Length(_)
         | ValueOperation::Keys
         | ValueOperation::Decode(_)
         | ValueOperation::DecodeCapture {
@@ -1541,7 +1541,7 @@ fn derivation_text(
         }
         | ValueOperation::Substring
         | ValueOperation::StringParameter(_)
-        | ValueOperation::SplitMap
+        | ValueOperation::SplitMap { separator: _ }
         | ValueOperation::SplitLiteral { separator: _ }
         | ValueOperation::DecodedMember(_)
         | ValueOperation::SplitSegment(_)

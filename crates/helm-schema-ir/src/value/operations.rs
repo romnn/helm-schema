@@ -2231,7 +2231,31 @@ fn transfer_length(input: TransferInput<'_>, state: &mut State) -> Result<Value,
     let length = count
         .filter(|count| exact_length(count, &mut remaining))
         .unwrap_or_else(|| Value::scalar(super::ScalarType::Int, None));
-    Ok(length.derived(operand, ValueOperation::Length { nonempty }))
+    let tests = super::relationship::LengthTests {
+        nonempty,
+        multiple: split_multiple(&first, state),
+    };
+    Ok(length.derived(operand, ValueOperation::Length(tests)))
+}
+
+/// A split at a nonempty separator makes one piece if absent and at least two
+/// if present. A positive limit of one has already produced a closed map.
+fn split_multiple(first: &Value, state: &State) -> Option<Rc<super::FrozenTest>> {
+    let super::relationship::Derivation {
+        operation:
+            ValueOperation::SplitMap { separator } | ValueOperation::SplitLiteral { separator },
+        source,
+    } = first.operation_preimage()?
+    else {
+        return None;
+    };
+    let contains = string_language_truth(
+        state,
+        &source.value,
+        helm_schema_core::escape_regex_literal(separator),
+        source.inputs(),
+    )?;
+    Some(state.test(&contains))
 }
 
 fn exact_length(value: &Value, remaining: &mut usize) -> bool {
@@ -5140,7 +5164,7 @@ fn derivation_max_bytes(
         )
         | super::relationship::ValueOperation::Format(_)
         | super::relationship::ValueOperation::Capability { decision: _ }
-        | super::relationship::ValueOperation::Length { nonempty: _ }
+        | super::relationship::ValueOperation::Length(_)
         | super::relationship::ValueOperation::Keys
         | super::relationship::ValueOperation::Decode(_)
         | super::relationship::ValueOperation::DecodeCapture {
@@ -5150,7 +5174,7 @@ fn derivation_max_bytes(
         | super::relationship::ValueOperation::IntProgression { nonempty: _ }
         | super::relationship::ValueOperation::Substring
         | super::relationship::ValueOperation::StringParameter(_)
-        | super::relationship::ValueOperation::SplitMap
+        | super::relationship::ValueOperation::SplitMap { separator: _ }
         | super::relationship::ValueOperation::SplitLiteral { separator: _ }
         | super::relationship::ValueOperation::SplitSegment(_)
         | super::relationship::ValueOperation::Join { separator: _ }
@@ -9216,7 +9240,12 @@ fn split_map(function: &str, arguments: &[Value], state: &mut State) -> Value {
             influences,
             state,
         )
-        .derived(state.heap.freeze(subject), ValueOperation::SplitMap);
+        .derived(
+            state.heap.freeze(subject),
+            ValueOperation::SplitMap {
+                separator: separator.to_owned(),
+            },
+        );
     }
     let (Some(separator), Some(text)) = (separator, text) else {
         return unknown(state);
