@@ -433,29 +433,16 @@ fn single_var_range_pass(
     scope: super::loops::CarriedScope<'_>,
     run: &impl Fn(State, &RangeEntry) -> LoopPass,
 ) -> Option<LoopPass> {
-    let is_collection = entry.heap.arena.decision(
-        Predicate::Or(vec![
-            Predicate::from(Guard::TypeIs {
-                path: collection.clone(),
-                schema_type: "array".to_owned(),
-            }),
-            Predicate::from(Guard::TypeIs {
-                path: collection.clone(),
-                schema_type: "object".to_owned(),
-            }),
-        ]),
-        Predicate::all(vec![
-            Predicate::from(Guard::NotTypeIs {
-                path: collection.clone(),
-                schema_type: "array".to_owned(),
-            }),
-            Predicate::from(Guard::NotTypeIs {
-                path: collection.clone(),
-                schema_type: "object".to_owned(),
-            }),
-        ]),
-        Coverage::Exact,
-    );
+    // One test: a round runs only over a list, a map or a count. A demand on a member keeps a plain
+    // chain of tests, which "an array or an object" would branch.
+    let count = Predicate::from(Guard::TypeIs {
+        path: collection.clone(),
+        schema_type: "integer".to_owned(),
+    });
+    let is_collection = entry
+        .heap
+        .arena
+        .decision(count.negated(), count, Coverage::Exact);
     let selected = Value::select(
         is_collection,
         Value::input(member),
