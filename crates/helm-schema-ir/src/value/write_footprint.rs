@@ -20,12 +20,45 @@ pub(super) fn local_targets(
     syntax: &crate::analysis_db::ParsedProgramSyntax,
     namespace: &Namespace,
 ) -> Option<BTreeSet<String>> {
-    if syntax.actions.len() > 128 || syntax.tree.root_node().has_error() {
+    local_targets_in(
+        source,
+        syntax,
+        helm_schema_syntax::Span::new(0, source.len()),
+        Some(namespace),
+    )
+}
+
+pub(super) fn local_targets_in(
+    source: &str,
+    syntax: &crate::analysis_db::ParsedProgramSyntax,
+    span: helm_schema_syntax::Span,
+    recursive: Option<&Namespace>,
+) -> Option<BTreeSet<String>> {
+    use helm_schema_syntax::{ActionKind, ControlKind};
+
+    let start = syntax
+        .actions
+        .partition_point(|action| action.span.start < span.start);
+    let end = syntax
+        .actions
+        .partition_point(|action| action.span.start < span.end);
+    let actions = syntax.actions.get(start..end)?;
+    if actions.len() > 128
+        || syntax.tree.root_node().has_error()
+        || actions.iter().any(|action| {
+            matches!(
+                action.kind,
+                ActionKind::Error
+                    | ActionKind::RegionOpen {
+                        kind: ControlKind::Block,
+                        ..
+                    }
+            )
+        })
+    {
         return None;
     }
-    let expressions = syntax
-        .expressions
-        .starting_in(helm_schema_syntax::Span::new(0, source.len()));
+    let expressions = syntax.expressions.starting_in(span);
     let mut definitions = BTreeMap::new();
     let mut complete = true;
     for action in expressions {
@@ -68,7 +101,7 @@ pub(super) fn local_targets(
                         targets.insert(name.to_string());
                     }
                     "include" | "template" => {
-                        complete &= matches!(args.first().map(TemplateExpr::deparen), Some(TemplateExpr::Literal(Literal::String(name))) if namespace.program_source(name) == Some(source));
+                        complete &= matches!(args.first().map(TemplateExpr::deparen), Some(TemplateExpr::Literal(Literal::String(name))) if recursive.and_then(|namespace| namespace.program_source(name)) == Some(source));
                     }
                     _ => {
                         complete &= matches!(crate::function_semantics::function_semantics(function).heap_effect, crate::function_semantics::HeapEffect::ReadOnly);
@@ -79,6 +112,9 @@ pub(super) fn local_targets(
     }
     let mut nodes = vec![syntax.tree.root_node()];
     while let Some(node) = nodes.pop() {
+        if node.end_byte() <= span.start || node.start_byte() >= span.end {
+            continue;
+        }
         if node.kind() == "range_action" {
             complete &= !helm_schema_ast::range_uses_assignment(node);
             for name in [

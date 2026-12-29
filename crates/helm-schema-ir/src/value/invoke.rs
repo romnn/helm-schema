@@ -1615,7 +1615,9 @@ pub(super) fn deep_equal(state: &State, needle: &Value, item: &Value) -> Option<
     }
     let literal = &match item.constant() {
         Some(literal) => literal.clone(),
-        None => GuardValue::String(frozen.exact_text()?),
+        // Distinct Go types can print the same text while comparing unequal.
+        None if item_type == GoType::String => GuardValue::String(frozen.exact_text()?),
+        None => return None,
     };
     if let Some(constant) = needle.constant() {
         let equal = needle_type == item_type

@@ -955,7 +955,7 @@ impl Executor<'_> {
                     bind_range(&mut state, name, ranged_value.clone(), bindings.assignment);
                 }
                 for (state, input) in self
-                    .range_cases(state, &ranged_value, domain)
+                    .range_cases(state, &ranged_value, domain, program, &bindings)
                     .into_iter()
                     .flatten()
                 {
@@ -995,6 +995,8 @@ impl Executor<'_> {
         state: State,
         value: &Value,
         domain: RangeInput,
+        program: &Program<'_>,
+        bindings: &RangeBindings,
     ) -> [Option<(State, RangeInput)>; 2] {
         if !matches!(
             &domain,
@@ -1006,7 +1008,8 @@ impl Executor<'_> {
         ) {
             return [Some((state, domain)), None];
         }
-        let Some((path, keys, known)) = default_map_keys(&state, value, self.db) else {
+        let Some((collection, known)) = default_range(&state, value, self.db, program, bindings)
+        else {
             return [Some((state, domain)), None];
         };
         let decision = state
@@ -1018,26 +1021,32 @@ impl Executor<'_> {
         let exact = if exact.path_is_infeasible() {
             None
         } else {
-            // Go sorts and collects map entries before executing the body.
-            let entries = keys
-                .into_iter()
-                .map(|key| {
-                    let present = Predicate::from(Guard::HasKey {
-                        path: path.clone(),
-                        key: key.clone(),
-                    });
-                    let present = exact.heap.arena.decision(
-                        present.clone(),
-                        present.negated(),
-                        Coverage::Exact,
-                    );
-                    RangeEntry {
-                        value: exact.field(value, &key),
-                        key: Value::string(&key),
-                        present: Some(present),
-                    }
-                })
-                .collect();
+            let entries = match collection {
+                DefaultRange::List(items) => sequence_entries(items.iter().map(|item| {
+                    super::operations::decode_with_numbers(item, &mut exact, loaded_number)
+                })),
+                DefaultRange::Map { path, keys } => {
+                    // Go sorts and collects map entries before executing the body.
+                    keys.into_iter()
+                        .map(|key| {
+                            let present = Predicate::from(Guard::HasKey {
+                                path: path.clone(),
+                                key: key.clone(),
+                            });
+                            let present = exact.heap.arena.decision(
+                                present.clone(),
+                                present.negated(),
+                                Coverage::Exact,
+                            );
+                            RangeEntry {
+                                value: exact.field(value, &key),
+                                key: Value::string(&key),
+                                present: Some(present),
+                            }
+                        })
+                        .collect()
+                }
+            };
             Some((exact, RangeInput::Exact(entries)))
         };
         let residual = (!residual.path_is_infeasible()).then_some((residual, domain));
@@ -1674,11 +1683,42 @@ fn summary_range_enter(state: &State, value: &Value) -> Rc<super::FrozenTest> {
         .decision(Predicate::False, Predicate::False, Coverage::Partial)
 }
 
-fn default_map_keys(
+enum DefaultRange {
+    Map { path: ValuesPath, keys: Vec<String> },
+    List(Vec<serde_json::Value>),
+}
+
+/// JSON equality fixes the number but cannot distinguish the two Go types Helm loads.
+fn loaded_number(state: &State, number: &serde_json::Number) -> Value {
+    let channel = state
+        .heap
+        .arena
+        .decision(Predicate::False, Predicate::False, Coverage::Partial);
+    let integer = number.as_i64().map(GuardValue::Int);
+    let float = number
+        .as_f64()
+        .filter(|n| *n != 0.0)
+        .and_then(GuardValue::float);
+    Value::select(
+        channel,
+        Value::scalar(
+            super::ScalarType::Int64,
+            integer.map(super::scalar_value::ScalarContent::Literal),
+        ),
+        Value::scalar(
+            super::ScalarType::Float64,
+            float.map(super::scalar_value::ScalarContent::Literal),
+        ),
+    )
+}
+
+fn default_range(
     state: &State,
     value: &Value,
     db: &crate::analysis_db::IrAnalysisDb,
-) -> Option<(ValuesPath, Vec<String>, Predicate)> {
+    program: &Program<'_>,
+    bindings: &RangeBindings,
+) -> Option<(DefaultRange, Predicate)> {
     use helm_schema_core::ValuePattern;
 
     let frozen = state.heap.freeze(&state.consumed(value));
@@ -1696,14 +1736,38 @@ fn default_map_keys(
     );
     let path = query.direct_input_path(datum, origin)?;
     let defaults = db.chart_default(&path)?;
-    let fields = defaults.as_object()?;
-    if fields.is_empty()
-        || fields.len() > MAX_RANGE_ENTRIES
-        || frozen.heap.unindexed_input_members_may_be_written(&path)
-    {
+    if frozen.heap.unindexed_input_members_may_be_written(&path) {
         return None;
     }
     let unchanged = query.original_unchanged_guard(&path, &frozen.heap)?;
+    if let Some(items) = defaults.as_array() {
+        // Only a read-only body with local bindings can use fresh storage for input maps.
+        let span = Span::new(bindings.body.start, bindings.body.end);
+        if items.is_empty()
+            || items.len() > MAX_RANGE_ENTRIES
+            || bindings.assignment
+            || !super::write_footprint::local_targets_in(
+                program.source,
+                program.syntax,
+                span,
+                None,
+            )?
+            .is_empty()
+        {
+            return None;
+        }
+        let literal = super::text::value_literal(&defaults, &mut 1024, 20, |_| true)?;
+        let known = Predicate::all(vec![
+            unchanged,
+            super::text::default_equality(&path, literal),
+        ]);
+        known.node_work(1024)?;
+        return Some((DefaultRange::List(items.clone()), known));
+    }
+    let fields = defaults.as_object()?;
+    if fields.is_empty() || fields.len() > MAX_RANGE_ENTRIES {
+        return None;
+    }
     let mut keys = fields.keys().cloned().collect::<Vec<_>>();
     keys.sort_unstable();
     let known = Predicate::all(vec![
@@ -1722,7 +1786,7 @@ fn default_map_keys(
         }),
     ]);
     known.node_work(1024)?;
-    Some((path, keys, known))
+    Some((DefaultRange::Map { path, keys }, known))
 }
 
 fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeInput {

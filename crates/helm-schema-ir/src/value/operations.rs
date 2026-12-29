@@ -6613,20 +6613,35 @@ pub(super) fn invalidate_all(
 }
 
 pub(super) fn decode(value: &serde_json::Value, state: &mut State) -> Value {
+    // A decoded number has a known Go type but no proven Go spelling.
+    decode_with_numbers(value, state, |_, _| {
+        Value::scalar(super::ScalarType::Float64, None)
+    })
+}
+
+pub(super) fn decode_with_numbers(
+    value: &serde_json::Value,
+    state: &mut State,
+    number: fn(&State, &serde_json::Number) -> Value,
+) -> Value {
     match value {
         serde_json::Value::Object(fields) => {
             let value = state.heap.map(Remainder::Closed);
             if let Some(id) = state.map_target(&value) {
                 for (key, value) in fields {
-                    let value = decode(value, state);
+                    let value = decode_with_numbers(value, state, number);
                     state.heap.write(&id, key, Field::Present(value));
                 }
             }
             value
         }
         serde_json::Value::Array(items) => {
-            let mut value =
-                Value::sequence(items.iter().map(|value| decode(value, state)).collect());
+            let mut value = Value::sequence(
+                items
+                    .iter()
+                    .map(|value| decode_with_numbers(value, state, number))
+                    .collect(),
+            );
             if let ValueNode::Leaf(Leaf {
                 datum: Datum::Sequence(sequence),
                 origin: _,
@@ -6639,8 +6654,7 @@ pub(super) fn decode(value: &serde_json::Value, state: &mut State) -> Value {
         serde_json::Value::Null => Value::nil(),
         serde_json::Value::Bool(value) => Value::literal(GuardValue::Bool(*value)),
         serde_json::Value::String(value) => Value::string(value),
-        // The Go type is exact; numeric content still lacks Go-compatible serialization.
-        serde_json::Value::Number(_) => Value::scalar(super::ScalarType::Float64, None),
+        serde_json::Value::Number(value) => number(state, value),
     }
 }
 

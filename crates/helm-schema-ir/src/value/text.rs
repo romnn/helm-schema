@@ -885,7 +885,7 @@ impl<'a> Resolution<'a> {
         remaining: &mut usize,
     ) -> Result<Json, Unresolved> {
         let accepts_integer: fn(i64) -> bool = if pretty {
-            pretty_yaml_integer_is_invariant
+            decimal_spelling_is_invariant
         } else {
             |_| true
         };
@@ -980,7 +980,7 @@ impl DefaultInputs<'_> {
     }
 }
 
-fn default_equality(path: &ValuesPath, literal: ValueLiteral) -> Predicate {
+pub(super) fn default_equality(path: &ValuesPath, literal: ValueLiteral) -> Predicate {
     let (schema_type, nonempty) = match &literal {
         ValueLiteral::Scalar(value) => {
             return Predicate::from(Guard::Eq {
@@ -1005,12 +1005,12 @@ fn default_equality(path: &ValuesPath, literal: ValueLiteral) -> Predicate {
     ])
 }
 
-fn pretty_yaml_integer_is_invariant(integer: i64) -> bool {
+pub(super) fn decimal_spelling_is_invariant(integer: i64) -> bool {
     // Go's shortest float format uses an exponent at 1e6 and preserves the sign of zero.
     integer != 0 && integer.unsigned_abs() < 1_000_000
 }
 
-fn value_literal(
+pub(super) fn value_literal(
     json: &Json,
     remaining: &mut usize,
     depth: usize,

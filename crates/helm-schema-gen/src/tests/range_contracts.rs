@@ -1503,3 +1503,91 @@ fn len_guarded_range_rejects_non_iterable_strings() {
         .collect();
     sim_assert_eq!(have: have, want: want);
 }
+
+#[test]
+fn default_list_entries_guard_the_probe_inside_a_range() {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+          - name: app
+            image: example
+            ports:
+            {{- range .Values.ports }}
+            - containerPort: {{ .port }}
+            {{- end }}
+            {{- range .Values.ports }}
+            {{- if .checksEnabled }}
+            readinessProbe:
+              httpGet:
+                path: /
+                port: {{ .port }}
+              timeoutSeconds: {{ $.Values.seconds }}
+            {{- end }}{{- end }}
+    "#};
+    let defaults = serde_json::json!({
+        "ports": [{"port": 80, "checksEnabled": true}, {"port": 81, "checksEnabled": false}],
+        "seconds": 3
+    });
+    let ir = SymbolicIrContext::with_policy(
+        &DefineIndex::new(),
+        SymbolicPolicy {
+            chart_defaults: Some(std::sync::Arc::new(defaults.clone())),
+            ..SymbolicPolicy::default()
+        },
+    )
+    .generate_contract_ir(source);
+    let schema = schema_for_values_yaml(ir, Some(&defaults.to_string()));
+    let mut wrong = defaults.clone();
+    wrong["seconds"] = serde_json::json!("wrong");
+    for (instance, accepts) in [
+        (defaults, true),
+        (serde_json::json!({"ports": [], "seconds": "wrong"}), true),
+        (
+            serde_json::json!({"ports": [{"port": 80, "checksEnabled": false}], "seconds": "wrong"}),
+            true,
+        ),
+        (wrong, false),
+    ] {
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &instance), want: accepts);
+    }
+}
+
+#[test]
+fn default_list_does_not_choose_a_numeric_channel() {
+    // The same JSON can skip the probe through either `-f` or `--set ports[0].port=80`.
+    let defaults = serde_json::json!({"ports": [{"port": 80}], "seconds": 3});
+    let instance = serde_json::json!({"ports": [{"port": 80}], "seconds": "wrong"});
+    for condition in [
+        r#"kindIs "float64" .port"#,
+        r#"kindIs "int64" .port"#,
+        "not (has (int64 80) (list .port))",
+    ] {
+        let source = indoc::formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+              - name: app
+                image: example
+                {{{{- range .Values.ports }}}}
+                {{{{- if {condition} }}}}
+                readinessProbe:
+                  timeoutSeconds: {{{{ $.Values.seconds }}}}
+                {{{{- end }}}}{{{{- end }}}}
+        "};
+        let ir = SymbolicIrContext::with_policy(
+            &DefineIndex::new(),
+            SymbolicPolicy {
+                chart_defaults: Some(std::sync::Arc::new(defaults.clone())),
+                ..SymbolicPolicy::default()
+            },
+        )
+        .generate_contract_ir(&source);
+        let schema = schema_for_values_yaml(ir, Some(&defaults.to_string()));
+        assert!(schema_accepts_instance(&schema, &instance), "{condition}");
+    }
+}

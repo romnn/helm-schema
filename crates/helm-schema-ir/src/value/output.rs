@@ -2970,19 +2970,17 @@ impl FrozenValue {
                     }
                     | Datum::Unknown(_),
                 origin: _,
-            })
-            | ValueNode::Select {
+            }) => {}
+            ValueNode::Select {
                 decision: _,
-                yes: _,
-                no: _,
-            } => {}
+                yes,
+                no,
+            } => {
+                let text = printed_literal(yes.constant()?)?;
+                return (text == printed_literal(no.constant()?)?).then_some(text);
+            }
         }
-        match self.literal()? {
-            GuardValue::String(text) => Some(text.clone()),
-            GuardValue::Float(_) => None,
-            GuardValue::Null => Some("<no value>".to_owned()),
-            value => Some(value.to_string()),
-        }
+        printed_literal(self.literal()?)
     }
     pub(super) fn json_with(&self, query: &mut JsonQuery<'_>) -> Option<serde_json::Value> {
         json(&self.value, &self.heap, &mut BTreeSet::new(), 0, query)
@@ -3001,6 +2999,18 @@ pub(super) struct JsonQuery<'a> {
     pub(super) outcome: &'a dyn Fn(&super::FrozenTest) -> Option<bool>,
     pub(super) choice: Option<std::rc::Rc<super::FrozenTest>>,
     pub(super) leaf: Option<&'a JsonLeaf<'a>>,
+}
+
+fn printed_literal(value: &GuardValue) -> Option<String> {
+    match value {
+        GuardValue::String(text) => Some(text.clone()),
+        GuardValue::Float(text) => {
+            let integer = text.parse::<i64>().ok()?;
+            super::text::decimal_spelling_is_invariant(integer).then(|| integer.to_string())
+        }
+        GuardValue::Null => Some("<no value>".to_owned()),
+        GuardValue::Int(_) | GuardValue::Bool(_) => Some(value.to_string()),
+    }
 }
 
 impl JsonQuery<'_> {
