@@ -276,6 +276,26 @@ pub(super) fn serialized_contained(
     memo.normalize(condition.when_false_with_memo(memo))
 }
 
+/// A sufficient input predicate proving that `toYaml` writes `value` with no leading or trailing
+/// Unicode trim whitespace that `trim` strips into exposed YAML syntax.
+pub(super) fn trimmed_placement(
+    value: &FrozenValue,
+    inputs: &std::collections::BTreeMap<helm_schema_core::ValuesPath, super::InputBacking>,
+    memo: &helm_schema_core::PredicateMemo,
+    remaining: &mut usize,
+) -> Predicate {
+    let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false);
+    let initial = query.remaining;
+    let condition = query.contents_with_mode(
+        value,
+        ContentsMode::TrimmedPlacement,
+        0,
+        &mut BTreeSet::new(),
+    );
+    *remaining = remaining.saturating_sub(initial - query.remaining);
+    memo.normalize(condition.when_false_with_memo(memo))
+}
+
 /// A sufficient input predicate proving that the whole serialized payload rendered by `value`
 /// stays contained.
 pub(super) fn serialized_payload_contained(
@@ -416,6 +436,7 @@ enum ContentsMode {
     },
     Marker,
     Contained,
+    TrimmedPlacement,
 }
 
 impl ContentsMode {
@@ -1129,12 +1150,14 @@ impl<'a> Query<'a> {
             Some(TextTerm::Yaml {
                 value,
                 pretty: false,
-            }) => super::use_policy::trimmed_placement(
-                value,
-                self.inputs,
-                self.memo,
-                &mut self.remaining,
-            ),
+            }) => self
+                .contents_with_mode(
+                    value,
+                    ContentsMode::TrimmedPlacement,
+                    depth + 1,
+                    &mut BTreeSet::new(),
+                )
+                .when_false_with_memo(self.memo),
             _ => Predicate::False,
         };
         source.empty = TruthCondition::from_subsets_with_memo(
@@ -1444,6 +1467,9 @@ impl<'a> Query<'a> {
                 bytes_as_text: _,
             } => ValuePattern::YamlFlowStable,
             ContentsMode::Marker | ContentsMode::Contained => ValuePattern::Contained,
+            ContentsMode::TrimmedPlacement => {
+                return super::use_policy::trimmed_placement_input(path);
+            }
         };
         Predicate::Or(Vec::from(matching(path, pattern.into())))
     }
@@ -2148,7 +2174,7 @@ impl<'a> Query<'a> {
                 }
                 condition
             }
-            ContentsMode::Marker => return None,
+            ContentsMode::Marker | ContentsMode::TrimmedPlacement => return None,
         };
         let clean =
             self.summarized_guard(guard, (reachable, *read_at), heap, mode, depth, active)?;
@@ -4280,7 +4306,9 @@ impl<'a> Query<'a> {
                 bytes_as_text: false,
             },
             ContentsMode::Contained => ContentsMode::Contained,
-            ContentsMode::YamlEscape { .. } | ContentsMode::Marker => {
+            ContentsMode::YamlEscape { .. }
+            | ContentsMode::Marker
+            | ContentsMode::TrimmedPlacement => {
                 return TruthCondition::Unknown;
             }
         };
@@ -4314,7 +4342,9 @@ impl<'a> Query<'a> {
             ContentsMode::Contained => {
                 self.payload_contained(PayloadContainment::Decoded(decoder), source, depth)
             }
-            ContentsMode::YamlEscape { .. } | ContentsMode::Marker => TruthCondition::Unknown,
+            ContentsMode::YamlEscape { .. }
+            | ContentsMode::Marker
+            | ContentsMode::TrimmedPlacement => TruthCondition::Unknown,
         };
         let cond = self.only_false(&unsafe_cond);
         if self.remaining > 0 && depth < MAX_MEMO_DEPTH {
@@ -5142,6 +5172,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
             } => truth(key.contains('\\') || key.contains('!')),
             ContentsMode::Marker => truth(key.contains(REMOVED_MARKER)),
             ContentsMode::Contained => truth(!ValuePattern::is_contained_key(key)),
+            ContentsMode::TrimmedPlacement => truth(starts_with_unicode_space(key)),
         }
     }
 
@@ -5174,7 +5205,10 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
             return None;
         };
         let heap = heap.shared()?;
-        if !matches!(self.mode, ContentsMode::Marker) {
+        if !matches!(
+            self.mode,
+            ContentsMode::Marker | ContentsMode::TrimmedPlacement
+        ) {
             let live_frozen = FrozenValue::at(Rc::clone(self.live_heap), value.clone());
             if let Some(contents) =
                 self.query
@@ -5216,6 +5250,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
                     self.query
                         .scalar_check(ScalarTextCheck::Contained, &frozen, depth + 1, true)
                 }
+                ContentsMode::TrimmedPlacement => Self::examine_trimmed_scalar(value, datum),
             }),
             Datum::Map {
                 view: _,
@@ -5305,7 +5340,8 @@ impl ContentsFact<'_, '_, '_> {
                 ..
             }
             | ContentsMode::Marker
-            | ContentsMode::Contained => truth(false),
+            | ContentsMode::Contained
+            | ContentsMode::TrimmedPlacement => truth(false),
             ContentsMode::Action {
                 bytes_as_text: true,
             } => sequence
@@ -5363,7 +5399,8 @@ impl ContentsFact<'_, '_, '_> {
                     bytes_as_text: _,
                 }
                 | ContentsMode::Marker
-                | ContentsMode::Contained => {
+                | ContentsMode::Contained
+                | ContentsMode::TrimmedPlacement => {
                     self.examine_written_contained_identity(frozen, path, excluded)
                 }
             };
@@ -5390,7 +5427,7 @@ impl ContentsFact<'_, '_, '_> {
                 );
                 Some(self.query.only_false(&exact))
             }
-            ContentsMode::Contained => frozen
+            ContentsMode::Contained | ContentsMode::TrimmedPlacement => frozen
                 .value
                 .operation_preimage()
                 .is_none_or(|derivation| matches!(derivation.operation, ValueOperation::Decode(_)))
@@ -5489,9 +5526,14 @@ impl ContentsFact<'_, '_, '_> {
         use super::heap_snapshot::InputWriteScope;
 
         let check = match self.mode {
-            ContentsMode::Contained => ScalarTextCheck::Contained,
-            ContentsMode::Marker => ScalarTextCheck::Marker,
-            ContentsMode::Action { .. } | ContentsMode::YamlEscape { .. } => return None,
+            ContentsMode::Contained => Some(ScalarTextCheck::Contained),
+            ContentsMode::Marker => Some(ScalarTextCheck::Marker),
+            ContentsMode::TrimmedPlacement => None,
+            ContentsMode::Action { bytes_as_text: _ }
+            | ContentsMode::YamlEscape {
+                strict_flow_stable: _,
+                bytes_as_text: _,
+            } => return None,
         };
         if frozen.value.operation_preimage().is_some()
             || path
@@ -5507,7 +5549,8 @@ impl ContentsFact<'_, '_, '_> {
         {
             return None;
         }
-        if self.mode != ContentsMode::Contained {
+        if self.mode == ContentsMode::Marker {
+            let check = check?;
             let clean = (is_direct_input_leaf(frozen, path)
                 && !self.live_heap.store.has_unknown_write())
             .then(|| scalar_input_clean_predicate(path, check, true))?;
@@ -5527,11 +5570,15 @@ impl ContentsFact<'_, '_, '_> {
             (
                 InputWriteScope::SameMapOnly | InputWriteScope::SameOrDescendantMapOnly,
                 InputWriteScope::SameMapOnly | InputWriteScope::SameOrDescendantMapOnly,
-            ) => scalar_input_clean_predicate(path, check, true),
+            ) => check.map_or(Predicate::False, |check| {
+                scalar_input_clean_predicate(path, check, true)
+            }),
             _ if is_direct_input_leaf(frozen, path)
                 && !self.live_heap.store.has_unknown_write() =>
             {
-                scalar_input_clean_predicate(path, check, true)
+                check.map_or(Predicate::False, |check| {
+                    scalar_input_clean_predicate(path, check, true)
+                })
             }
             _ => Predicate::False,
         };
@@ -5552,6 +5599,37 @@ impl ContentsFact<'_, '_, '_> {
     /// Text that is clean where `clean` holds and unknown elsewhere.
     fn clean_subset(&self, clean: Predicate) -> TruthCondition {
         TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.query.memo)
+    }
+
+    fn examine_trimmed_scalar(value: &Value, datum: &Datum) -> TruthCondition {
+        if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
+            return truth(starts_with_unicode_space(text) || ends_with_unicode_space(text));
+        }
+        match datum {
+            Datum::Scalar {
+                go_type,
+                content: _,
+            }
+            | Datum::Unknown(super::UnknownValue {
+                types: super::TypeCoverage::Scalar(go_type),
+                aliases: _,
+            }) if *go_type != super::ScalarType::String => truth(false),
+            Datum::Text(text) => text.exact_text().map_or(TruthCondition::Unknown, |text| {
+                truth(starts_with_unicode_space(&text) || ends_with_unicode_space(&text))
+            }),
+            Datum::Scalar {
+                go_type: _,
+                content: _,
+            }
+            | Datum::Unknown(_)
+            | Datum::Map { view: _, target: _ }
+            | Datum::Sequence(_)
+            | Datum::Strings(_)
+            | Datum::Slot {
+                backing: _,
+                index: _,
+            } => TruthCondition::Unknown,
+        }
     }
 
     fn examine_strict_flow_stable(
@@ -5746,6 +5824,9 @@ impl ContentsFact<'_, '_, '_> {
                 ContentsMode::Contained => {
                     keys.iter().all(|key| ValuePattern::is_contained_key(key))
                 }
+                ContentsMode::TrimmedPlacement => {
+                    keys.iter().all(|key| !starts_with_unicode_space(key))
+                }
             };
             if keys_clean {
                 return super::json_query::Fact::covered(
@@ -5782,14 +5863,19 @@ impl ContentsFact<'_, '_, '_> {
         active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<TruthCondition> {
         match &derivation.operation {
-            ValueOperation::SequenceParts(_) => Some(self.query.sequence_parts_contents(
-                &derivation.source.value,
-                frozen,
-                self.live_heap,
-                self.mode,
-                depth,
-                active,
-            )),
+            ValueOperation::SequenceParts(_) => {
+                if self.mode == ContentsMode::TrimmedPlacement {
+                    return Some(TruthCondition::Unknown);
+                }
+                Some(self.query.sequence_parts_contents(
+                    &derivation.source.value,
+                    frozen,
+                    self.live_heap,
+                    self.mode,
+                    depth,
+                    active,
+                ))
+            }
             ValueOperation::MergedParts { post_heap } => Some(self.query.merged_parts_contents(
                 derivation,
                 &post_heap.0,
@@ -5806,22 +5892,34 @@ impl ContentsFact<'_, '_, '_> {
                 layers: _,
             } => Some(self.examine_joined_parts(datum, derivation, frozen, depth, active)),
             ValueOperation::DecodedMember(decoder) => Some(match self.mode {
-                ContentsMode::Action { .. } | ContentsMode::Contained => self.query.decoded_member(
+                ContentsMode::Action { bytes_as_text: _ } | ContentsMode::Contained => {
+                    self.query.decoded_member(
+                        self.mode,
+                        (*decoder, &derivation.source),
+                        (datum, self.live_heap),
+                        depth,
+                        active,
+                    )
+                }
+                ContentsMode::YamlEscape {
+                    strict_flow_stable: _,
+                    bytes_as_text: _,
+                }
+                | ContentsMode::Marker
+                | ContentsMode::TrimmedPlacement => TruthCondition::Unknown,
+            }),
+            ValueOperation::Member(_) => {
+                if self.mode == ContentsMode::TrimmedPlacement {
+                    return Some(TruthCondition::Unknown);
+                }
+                self.query.member_container_contents(
+                    (&derivation.source, &summary_references(datum)?),
+                    self.live_heap,
                     self.mode,
-                    (*decoder, &derivation.source),
-                    (datum, self.live_heap),
                     depth,
                     active,
-                ),
-                ContentsMode::YamlEscape { .. } | ContentsMode::Marker => TruthCondition::Unknown,
-            }),
-            ValueOperation::Member(_) => self.query.member_container_contents(
-                (&derivation.source, &summary_references(datum)?),
-                self.live_heap,
-                self.mode,
-                depth,
-                active,
-            ),
+                )
+            }
             ValueOperation::SplitLiteral { separator: _ } => {
                 let inner = match self.mode {
                     ContentsMode::Action { .. } => self
@@ -5837,7 +5935,9 @@ impl ContentsFact<'_, '_, '_> {
                         depth + 1,
                         true,
                     ),
-                    ContentsMode::Marker => TruthCondition::Unknown,
+                    ContentsMode::Marker | ContentsMode::TrimmedPlacement => {
+                        TruthCondition::Unknown
+                    }
                 };
                 Some(self.query.only_false(&inner))
             }
@@ -6410,6 +6510,16 @@ fn input_shape(path: &helm_schema_core::ValuesPath) -> TextShape {
         })),
         prefix: None,
     }
+}
+
+fn starts_with_unicode_space(text: &str) -> bool {
+    text.trim_start_matches([' ', '\t', '\r', '\n'])
+        .starts_with(char::is_whitespace)
+}
+
+fn ends_with_unicode_space(text: &str) -> bool {
+    text.trim_end_matches([' ', '\t', '\r', '\n'])
+        .ends_with(char::is_whitespace)
 }
 
 #[cfg(test)]

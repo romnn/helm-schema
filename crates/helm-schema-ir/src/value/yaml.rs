@@ -8422,7 +8422,7 @@ fn untemplated_serializer_term_preservation(
         {
             let contained = query.contained(value);
             if start == PayloadStart::Trimmed {
-                let edges = super::use_policy::trimmed_placement(
+                let edges = super::text_actions::trimmed_placement(
                     value,
                     query.inputs,
                     query.memo,

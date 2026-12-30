@@ -357,17 +357,38 @@ impl<'a> Transfer<'a> {
         &mut self,
         value: &super::FrozenValue,
         json: Option<bool>,
+        pretty: bool,
     ) -> Result<(), &'static Lost> {
         self.opaque_text();
         if self.trim && json.is_none() {
-            let path = self.result.source.as_ref();
-            if value.identity() != Some(path) {
+            if pretty {
                 return Err(lost!(pullback TextEdit));
             }
-            self.result.condition = Predicate::all(vec![
+            let path = self.result.source.as_ref();
+            let mut conditions = vec![
                 self.result.condition.clone(),
                 trimmed_yaml(path, TrimmedYaml::Decoded),
-            ]);
+            ];
+            if value.identity() != Some(path) {
+                if self.decoder.is_some() {
+                    return Err(lost!(pullback TextEdit));
+                }
+                let Some(arena) = value.heap.arena.upgrade() else {
+                    return Err(lost!(pullback TextEdit));
+                };
+                let mut remaining = 4096;
+                let edges = super::text_actions::trimmed_placement(
+                    value,
+                    &arena.input_objects.borrow(),
+                    &arena.predicate_memo,
+                    &mut remaining,
+                );
+                if edges == Predicate::False {
+                    return Err(lost!(pullback TextEdit));
+                }
+                conditions.push(edges);
+            }
+            self.result.condition = Predicate::all(conditions);
         }
         if let Some(decoder) = self.decoder.take() {
             let matching = match decoder {
@@ -416,13 +437,13 @@ impl<'a> Transfer<'a> {
         capture: Option<&'a super::FrozenValue>,
     ) -> Result<(), &'static Lost> {
         match text {
-            TextTerm::Yaml { value, pretty: _ } => self.serializer(value, None)?,
+            TextTerm::Yaml { value, pretty } => self.serializer(value, None, *pretty)?,
             TextTerm::Json {
                 value,
-                pretty: _,
+                pretty,
                 escape_html,
                 literal: _,
-            } => self.serializer(value, Some(*escape_html))?,
+            } => self.serializer(value, Some(*escape_html), *pretty)?,
             TextTerm::Capture {
                 graph,
                 strip_marker: _,
@@ -616,22 +637,8 @@ impl RelationshipUse<'_> {
     }
 }
 
-pub(super) fn trimmed_placement(
-    value: &super::FrozenValue,
-    inputs: &std::collections::BTreeMap<ValuesPath, super::InputBacking>,
-    memo: &helm_schema_core::PredicateMemo,
-    remaining: &mut usize,
-) -> Predicate {
-    let Some(path) = value.identity() else {
-        return Predicate::False;
-    };
-    let mut query = super::relationship::RelationshipQuery::new(inputs, memo, *remaining);
-    let unchanged = query.original_unchanged_guard(path, &value.heap);
-    *remaining = remaining.saturating_sub(query.work());
-    Predicate::all(vec![
-        unchanged.unwrap_or(Predicate::False),
-        trimmed_yaml(path, TrimmedYaml::Placement),
-    ])
+pub(super) fn trimmed_placement_input(path: &ValuesPath) -> Predicate {
+    trimmed_yaml(path, TrimmedYaml::Placement)
 }
 
 #[derive(Clone, Copy)]

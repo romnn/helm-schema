@@ -8814,6 +8814,54 @@ fn two_trimmed_maps_keep_their_types_and_the_following_field() -> eyre::Result<(
     )
 }
 
+/// Trimming `toYaml` of a copied and modified map keeps both sibling and member checks, while
+/// still accepting trailing Unicode whitespace that `trim` strips into valid YAML.
+#[test]
+fn trimmed_yaml_of_a_copied_map_keeps_sibling_and_member_checks() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- define "sc" -}}
+        {{- $sc := deepCopy .Values.securityContext -}}
+        {{- $_ := set $sc "runAsUser" 1000 -}}
+        {{- toYaml $sc -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          securityContext:
+            {{- include "sc" . | trim | nindent 4 }}
+          containers:
+            - name: app
+              image: nginx
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "trimmed yaml of a copied map",
+        &[("pod.yaml", pod)],
+        &json!({"securityContext": {"fsGroup": 1000}, "grace": 10}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "later"}), false),
+            (
+                "wrong fsGroup",
+                json!({"securityContext": {"fsGroup": "bad"}}),
+                false,
+            ),
+            (
+                "overwritten runAsUser ignores invalid input",
+                json!({"securityContext": {"runAsUser": "bad"}}),
+                true,
+            ),
+            (
+                "trailing nbsp in bool turns valid after trim",
+                json!({"securityContext": {"windowsOptions": {"hostProcess": "true\u{a0}"}}}),
+                true,
+            ),
+        ],
+    )
+}
+
 #[test]
 fn trimming_adjacent_choices_keeps_the_inner_newline_and_next_field() -> eyre::Result<()> {
     let source = indoc! {r#"
@@ -10786,6 +10834,82 @@ fn the_anchor_and_its_condition_use_the_same_literal_keys() -> eyre::Result<()> 
                 "selected route",
                 json!({"routes": {"*": {r"a\b": {"on": true}, "grace": "later"}}}),
                 false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn trimming_a_copied_map_can_expose_a_valid_key() -> eyre::Result<()> {
+    let pod = indoc! {r"
+        {{- $context := deepCopy .Values.context -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              securityContext:
+                {{- $context | toYaml | trim | nindent 8 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "};
+    check_chart(
+        "trimmed first key",
+        &[("pod.yaml", pod)],
+        &json!({"context": {}, "grace": 10}),
+        &[
+            ("plain", json!({"context": {"runAsUser": 1000}}), true),
+            (
+                "invalid sibling",
+                json!({"context": {"runAsUser": 1000}, "grace": "nope"}),
+                false,
+            ),
+            (
+                "leading space removed",
+                json!({"context": {"\u{a0}runAsUser": 1000}}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn trimmed_yaml_of_a_copied_map_with_grafted_input_keeps_member_checks() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- $m := deepCopy .Values.context -}}
+        {{- $_ := set $m "windowsOptions" .Values.options -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              securityContext:
+                {{- $m | toYaml | trim | nindent 8 }}
+    "#};
+    check_chart(
+        "trimmed yaml of a copied map with a grafted input",
+        &[("pod.yaml", pod)],
+        &json!({"context": {"runAsUser": 1000}, "options": {"hostProcess": false}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "wrong grafted option",
+                json!({"options": {"hostProcess": "not-bool"}}),
+                false,
+            ),
+            (
+                "wrong copied context",
+                json!({"context": {"runAsUser": "bad"}}),
+                false,
+            ),
+            (
+                "trailing nbsp in grafted bool turns valid after trim",
+                json!({"options": {"hostProcess": "true\u{a0}"}}),
+                true,
             ),
         ],
     )
