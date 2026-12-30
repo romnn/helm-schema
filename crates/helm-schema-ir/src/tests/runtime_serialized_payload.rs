@@ -809,11 +809,16 @@ fn json_contains_template_opener_keeps_exact_source_coverage() -> eyre::Result<(
 fn yaml_flow_spelling_subset_excludes_delimiter_injection() {
     use helm_schema_core::ValuePattern;
 
+    let max_key = "k".repeat(ValuePattern::YAML_FLOW_STABLE_KEY_MAX_CHARACTERS);
+    let over_key = "k".repeat(ValuePattern::YAML_FLOW_STABLE_KEY_MAX_CHARACTERS + 1);
     for (value, want) in [
         (
             serde_json::json!({"name": ["normal value", 7, false]}),
             true,
         ),
+        (serde_json::json!({(max_key): "ok"}), true),
+        (serde_json::json!({(over_key.clone()): "ok"}), false),
+        (serde_json::json!({"long_value": over_key}), true),
         (serde_json::json!("a,b"), false),
         (serde_json::json!({"a": "x,", "c": "d"}), false),
         (serde_json::json!({"a,b": "x"}), false),

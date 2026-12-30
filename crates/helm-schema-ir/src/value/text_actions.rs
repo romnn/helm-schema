@@ -5165,7 +5165,7 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
             ContentsMode::YamlEscape {
                 strict_flow_stable: true,
                 ..
-            } => truth(!is_yaml_flow_stable_text(key)),
+            } => truth(!ValuePattern::is_yaml_flow_stable_key(key)),
             ContentsMode::YamlEscape {
                 strict_flow_stable: false,
                 ..
@@ -5364,7 +5364,7 @@ impl ContentsFact<'_, '_, '_> {
                 .byte_slice()
                 .and_then(|bytes| std::str::from_utf8(bytes).ok())
                 .map_or(TruthCondition::Unknown, |text| {
-                    truth(!is_yaml_flow_stable_text(text))
+                    truth(!ValuePattern::is_yaml_flow_stable_string(text))
                 }),
         }
     }
@@ -5638,7 +5638,7 @@ impl ContentsFact<'_, '_, '_> {
         bytes_as_text: bool,
     ) -> Option<TruthCondition> {
         if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
-            return Some(truth(!is_yaml_flow_stable_text(text)));
+            return Some(truth(!ValuePattern::is_yaml_flow_stable_string(text)));
         }
         match datum {
             Datum::Scalar {
@@ -5817,7 +5817,16 @@ impl ContentsFact<'_, '_, '_> {
         {
             let keys_clean = match self.mode {
                 ContentsMode::Action { .. } => !keys.iter().any(|key| key.contains("{{")),
-                ContentsMode::YamlEscape { .. } => !keys
+                ContentsMode::YamlEscape {
+                    strict_flow_stable: true,
+                    ..
+                } => keys
+                    .iter()
+                    .all(|key| ValuePattern::is_yaml_flow_stable_key(key)),
+                ContentsMode::YamlEscape {
+                    strict_flow_stable: false,
+                    ..
+                } => !keys
                     .iter()
                     .any(|key| key.contains('\\') || key.contains('!')),
                 ContentsMode::Marker => false,
@@ -5950,12 +5959,6 @@ impl ContentsFact<'_, '_, '_> {
             _ => None,
         }
     }
-}
-
-fn is_yaml_flow_stable_text(text: &str) -> bool {
-    text.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b' ' | b'.' | b'/' | b'-')
-    })
 }
 
 fn yaml_escape_free_unknown_input(path: &helm_schema_core::ValuesPath) -> Predicate {

@@ -158,6 +158,27 @@ impl ValuePattern {
     /// simple key of more than 1024.
     pub const CONTAINED_KEY_MAX_CHARACTERS: usize = 170;
 
+    /// The longest mapping key a flow-stable value may have, in characters. Every character in
+    /// `[A-Za-z0-9_ ./-]` encodes to one byte in Go's JSON output, so 1,022 characters plus the
+    /// enclosing quotes reach `go.yaml.in/yaml/v2`'s 1,024-rune simple-key limit.
+    pub const YAML_FLOW_STABLE_KEY_MAX_CHARACTERS: usize = 1_022;
+
+    /// Whether `text` satisfies the string-leaf alphabet of [`Self::YamlFlowStable`].
+    #[must_use]
+    pub fn is_yaml_flow_stable_string(text: &str) -> bool {
+        text.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b' ' | b'.' | b'/' | b'-')
+        })
+    }
+
+    /// Whether `key` satisfies the mapping-key obligation of [`Self::YamlFlowStable`]: at most
+    /// [`Self::YAML_FLOW_STABLE_KEY_MAX_CHARACTERS`] characters in the flow-stable alphabet.
+    #[must_use]
+    pub fn is_yaml_flow_stable_key(key: &str) -> bool {
+        key.len() <= Self::YAML_FLOW_STABLE_KEY_MAX_CHARACTERS
+            && Self::is_yaml_flow_stable_string(key)
+    }
+
     /// Whether `character` is one of [`Self::CONTAINED_FORBIDDEN_CHARACTERS`].
     #[must_use]
     pub const fn is_contained_forbidden_char(character: char) -> bool {
@@ -246,16 +267,11 @@ impl ValuePattern {
             Self::JsonStringsOnOneLine => Some(serialized_texts_match(value, |text| {
                 !text.contains(Self::JSON_UNESCAPED_LINE_BREAK)
             })),
-            Self::YamlFlowStable => {
-                static PATTERN: std::sync::LazyLock<Result<regex::Regex, regex::Error>> =
-                    std::sync::LazyLock::new(|| {
-                        regex::Regex::new(ValuePattern::YAML_FLOW_UNSTABLE_STRING_PATTERN)
-                    });
-                let pattern = PATTERN.as_ref().ok()?;
-                Some(serialized_texts_match(value, |text| {
-                    !pattern.is_match(text)
-                }))
-            }
+            Self::YamlFlowStable => Some(serialized_entries_match(
+                value,
+                Self::is_yaml_flow_stable_key,
+                Self::is_yaml_flow_stable_string,
+            )),
             Self::StringMap => Some(match value {
                 Value::Null => true,
                 Value::Object(fields) => fields

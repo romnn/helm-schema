@@ -10914,3 +10914,73 @@ fn trimmed_yaml_of_a_copied_map_with_grafted_input_keeps_member_checks() -> eyre
         ],
     )
 }
+
+#[test]
+fn from_yaml_of_to_yaml_accepts_keys_over_go_json_simple_key_limit() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- $m := fromYaml (toYaml .Values.payload) -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+          hostPID: {{ get $m "hostPID" | default false }}
+    "#};
+    let directory = test_util::scratch::ScratchDir::new("layout-law-flow-key-limit")?;
+    let root = directory.path();
+    fs::create_dir(root.join("templates"))?;
+    fs::write(root.join("Chart.yaml"), LAW_CHART)?;
+    fs::write(
+        root.join("values.yaml"),
+        json!({"payload": {"hostPID": false}}).to_string(),
+    )?;
+    fs::write(root.join("templates/pod.yaml"), pod)?;
+    let authoring = AuthoringPolicy {
+        declared_types: DeclaredTypes::Annotate,
+        ..Default::default()
+    };
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    let schema = kubernetes.generated_schema(root, authoring, false)?;
+    let runner = HelmRunner::shared()?;
+    let chart = PinnedHelmChart::prepare_for_explicit_versions(runner, root)?;
+    let kube_version =
+        helm_schema_test_support::helm::kubernetes_version::chart_kubernetes_version(root)?;
+    let key_1022 = "k".repeat(1_022);
+    let key_1023 = "k".repeat(1_023);
+    let cases = [
+        ("defaults", "{}\n".to_owned(), true),
+        (
+            "wrong hostPID",
+            "payload:\n  hostPID: later\n".to_owned(),
+            false,
+        ),
+        (
+            "1022-char key keeps hostPID check",
+            format!("payload:\n  hostPID: later\n  ? {key_1022}\n  : 1\n"),
+            false,
+        ),
+        (
+            "1023-char key empties toYaml so default false applies",
+            format!("payload:\n  hostPID: later\n  ? {key_1023}\n  : 1\n"),
+            true,
+        ),
+    ];
+    let mut have = Vec::new();
+    let mut want = Vec::new();
+    for (name, document, expected) in &cases {
+        let probe = chart.adjudicate_file(document.as_bytes(), kube_version)?;
+        let judged_chart::Verdicts { helm, schema } = kubernetes
+            .judge(runner, probe, &schema)
+            .wrap_err_with(|| format!("flow-roundtrip key limit: {name}"))?;
+        have.push((*name, helm, schema));
+        want.push((*name, *expected, *expected));
+    }
+    sim_assert_eq!(
+        have: have,
+        want: want,
+        "flow-roundtrip key limit: (case, Helm, schema)"
+    );
+    Ok(())
+}

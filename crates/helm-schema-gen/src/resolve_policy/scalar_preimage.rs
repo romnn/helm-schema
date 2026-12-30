@@ -567,6 +567,26 @@ fn contained_serialized_schema() -> Value {
     ]})
 }
 
+/// [`helm_schema_core::ValuePattern::YamlFlowStable`] as a recursive definition.
+fn yaml_flow_stable_serialized_schema() -> Value {
+    let pattern = helm_schema_core::ValuePattern::YAML_FLOW_UNSTABLE_STRING_PATTERN;
+    let reference = helm_schema_json_schema_walk::GENERATED_DEFINITIONS
+        .reference(YAML_FLOW_STABLE_DEFINITION_NAME);
+    serde_json::json!({"anyOf": [
+        {"type": ["null", "boolean", "number"]},
+        {"type": "string", "not": {"pattern": pattern}},
+        {"type": "array", "items": {"$ref": reference}},
+        {
+            "type": "object",
+            "propertyNames": {
+                "maxLength": helm_schema_core::ValuePattern::YAML_FLOW_STABLE_KEY_MAX_CHARACTERS,
+                "not": {"pattern": pattern}
+            },
+            "additionalProperties": {"$ref": reference}
+        }
+    ]})
+}
+
 fn recursive_serialized_strings(
     name: &str,
     mut constraint: serde_json::Map<String, Value>,
@@ -665,10 +685,7 @@ pub(crate) fn serialized_definition_bodies() -> std::collections::BTreeMap<Strin
         ),
         (
             YAML_FLOW_STABLE_DEFINITION_NAME,
-            forbidden_pattern(
-                YAML_FLOW_STABLE_DEFINITION_NAME,
-                helm_schema_core::ValuePattern::YAML_FLOW_UNSTABLE_STRING_PATTERN,
-            ),
+            yaml_flow_stable_serialized_schema(),
         ),
         (
             NO_TEMPLATE_ACTIONS_DEFINITION_NAME,
