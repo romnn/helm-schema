@@ -32,8 +32,8 @@
 //!   delegated like `pattern`), `additionalProperties`, `propertyNames`
 //!   (pointer memoization disabled for stack-local property names), `items`
 //!   (single schema or tuple array), `additionalItems` (only when `items` is a
-//!   tuple array), `not`, `allOf`, `anyOf`, `oneOf` (non-empty arrays), and
-//!   `if` / `then` / `else` (only when `if` is present).
+//!   tuple array), `contains`, `not`, `allOf`, `anyOf`, `oneOf` (non-empty
+//!   arrays), and `if` / `then` / `else` (only when `if` is present).
 //! - **Leaf keywords delegated verbatim to `jsonschema` Draft-07:**
 //!   `pattern`, `format`, `const`, `enum`, `minimum`, `maximum`,
 //!   `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`. Every regex feature,
@@ -47,16 +47,16 @@
 //!   extensions.
 //! - **Ineligible (falls back to `jsonschema::Validator`):**
 //!   `$id`, `id`, `$anchor`, `$vocabulary`, `patternProperties` beside a
-//!   constraining `additionalProperties`, `dependencies`, `contains`, `uniqueItems`, `contentEncoding`,
-//!   `contentMediaType`, `contentSchema`, `dependentRequired`,
-//!   `dependentSchemas`, `prefixItems`, `unevaluatedItems`,
-//!   `unevaluatedProperties`, `minContains`, `maxContains`,
-//!   `propertyDependencies`, `$dynamicRef`, `$dynamicAnchor`, `$recursiveRef`,
-//!   `$recursiveAnchor`, any `$ref` with validation siblings or non-local
-//!   target, any unguarded same-instance `$ref` cycle, any nested `$schema` or
-//!   nested `d`, orphan `then`/`else` without `if`, `additionalItems` without
-//!   tuple `items`, malformed keyword values, and any unknown keyword outside
-//!   the allowlist above.
+//!   constraining `additionalProperties`, `dependencies`, `uniqueItems`,
+//!   `contentEncoding`, `contentMediaType`, `contentSchema`,
+//!   `dependentRequired`, `dependentSchemas`, `prefixItems`,
+//!   `unevaluatedItems`, `unevaluatedProperties`, `minContains`,
+//!   `maxContains`, `propertyDependencies`, `$dynamicRef`, `$dynamicAnchor`,
+//!   `$recursiveRef`, `$recursiveAnchor`, any `$ref` with validation siblings
+//!   or non-local target, any unguarded same-instance `$ref` cycle, any nested
+//!   `$schema` or nested `d`, orphan `then`/`else` without `if`,
+//!   `additionalItems` without tuple `items`, malformed keyword values, and any
+//!   unknown keyword outside the allowlist above.
 
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -216,6 +216,7 @@ struct ObjectNode {
     additional_properties: AdditionalPropertiesConstraint,
     property_names: PropertyNamesConstraint,
     items: Option<ItemsConstraint>,
+    contains: Option<NodeId>,
     not: Option<NodeId>,
     all_of: Vec<NodeId>,
     any_of: Vec<NodeId>,
@@ -453,6 +454,7 @@ impl Draft07DagValidator {
         let mut property_names_schema: Option<&Value> = None;
         let mut items_schema: Option<&Value> = None;
         let mut additional_items_schema: Option<&Value> = None;
+        let mut contains = None;
         let mut not = None;
         let mut all_of = Vec::new();
         let mut any_of = Vec::new();
@@ -469,7 +471,6 @@ impl Draft07DagValidator {
                 | "$anchor"
                 | "$vocabulary"
                 | "dependencies"
-                | "contains"
                 | "uniqueItems"
                 | "contentEncoding"
                 | "contentMediaType"
@@ -560,6 +561,7 @@ impl Draft07DagValidator {
                 "propertyNames" => property_names_schema = Some(value),
                 "items" => items_schema = Some(value),
                 "additionalItems" => additional_items_schema = Some(value),
+                "contains" => contains = Some(self.compile_node(root, value, false)?),
                 "not" => not = Some(self.compile_node(root, value, false)?),
                 "allOf" => all_of = self.compile_schema_array(root, value)?,
                 "anyOf" => any_of = self.compile_schema_array(root, value)?,
@@ -674,6 +676,7 @@ impl Draft07DagValidator {
             && additional_properties.is_none()
             && property_names.is_none()
             && items.is_none()
+            && contains.is_none()
             && not.is_none()
             && all_of.is_empty()
             && any_of.is_empty()
@@ -699,6 +702,7 @@ impl Draft07DagValidator {
             additional_properties,
             property_names,
             items,
+            contains,
             not,
             all_of,
             any_of,
@@ -762,8 +766,8 @@ impl Draft07DagValidator {
     }
 
     /// Detects any cycle reachable purely through same-instance edges (without stepping into
-    /// a strictly smaller JSON child via `properties`, `additionalProperties`, `items`, or
-    /// `propertyNames`).
+    /// a strictly smaller JSON child via `properties`, `additionalProperties`, `items`,
+    /// `contains`, or `propertyNames`).
     fn dfs_unguarded_cycle(&self, start: NodeId, color: &mut [u8]) -> bool {
         let mut stack: Vec<(NodeId, bool)> = vec![(start, false)];
         while let Some((node_id, exiting)) = stack.pop() {
@@ -936,6 +940,13 @@ impl Draft07DagValidator {
     ) -> bool {
         if object.min_items.is_some_and(|min| items.len() < min)
             || object.max_items.is_some_and(|max| items.len() > max)
+        {
+            return false;
+        }
+        if let Some(contains_node) = object.contains
+            && !items
+                .iter()
+                .any(|item| self.eval(contains_node, item, memoable, memo))
         {
             return false;
         }
@@ -1226,6 +1237,13 @@ impl Draft07DagValidator {
         }
         if object.max_items.is_some_and(|max| items.len() > max) {
             collector.push("maxItems", "array".to_owned());
+        }
+        if let Some(contains_node) = object.contains
+            && !items
+                .iter()
+                .any(|item| self.eval(contains_node, item, collector.memoable, collector.eval_memo))
+        {
+            collector.push("contains", "array".to_owned());
         }
         let Some(constraint) = &object.items else {
             return;

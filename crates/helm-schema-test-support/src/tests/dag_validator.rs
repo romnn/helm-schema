@@ -148,6 +148,117 @@ fn dag_matches_jsonschema_on_pattern_properties() -> eyre::Result<()> {
     assert_matches_jsonschema(&schema, &instances, true)
 }
 
+/// Boolean and empty `contains` schemas reject empty arrays while malformed `contains` stays ineligible.
+#[test]
+fn dag_matches_jsonschema_on_boolean_contains() -> eyre::Result<()> {
+    for schema in [
+        json!({"$schema": "http://json-schema.org/draft-07/schema#", "contains": true}),
+        json!({"$schema": "http://json-schema.org/draft-07/schema#", "contains": {}}),
+        json!({"$schema": "http://json-schema.org/draft-07/schema#", "contains": false}),
+    ] {
+        assert_matches_jsonschema(
+            &schema,
+            &[
+                json!([]),
+                json!([null]),
+                json!([1, "a"]),
+                json!(null),
+                json!(true),
+                json!(42),
+                json!("text"),
+                json!({}),
+            ],
+            true,
+        )?;
+    }
+
+    // Malformed `contains` must stay ineligible so `jsonschema` rejects it.
+    let invalid = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "contains": 123
+    });
+    sim_assert_eq!(
+        have: Draft07DagValidator::try_compile(&invalid, true).is_some(),
+        want: false
+    );
+    eyre::ensure!(
+        FastValidator::compile_draft7(&invalid, "invalid-contains").is_err(),
+        "malformed contains schema must fail FastValidator compilation"
+    );
+    Ok(())
+}
+
+/// Schema-form `contains` matches `jsonschema` across `$ref`, negation, `items`, and recursion.
+#[test]
+fn dag_matches_jsonschema_on_contains() -> eyre::Result<()> {
+    let schema = json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "definitions": {
+            "target": {"type": "integer", "minimum": 10},
+            "alwaysFalse": false,
+            "nested": {
+                "contains": {"$ref": "#/definitions/nested"}
+            },
+            "sharedContains": {
+                "contains": {"enum": ["client-id"]}
+            }
+        },
+        "type": "object",
+        "properties": {
+            "direct": {"contains": {"type": "integer", "minimum": 10}},
+            "refTarget": {"contains": {"$ref": "#/definitions/target"}},
+            "refFalse": {"contains": {"$ref": "#/definitions/alwaysFalse"}},
+            "withItems": {
+                "minItems": 1,
+                "items": {"type": "string"},
+                "contains": {"enum": ["required"]}
+            },
+            "negatedMembership": {
+                "not": {
+                    "type": "array",
+                    "contains": {"enum": ["client-id"]}
+                }
+            },
+            "diamond": {
+                "allOf": [
+                    {"$ref": "#/definitions/sharedContains"},
+                    {"$ref": "#/definitions/sharedContains"}
+                ]
+            },
+            "recursive": {"$ref": "#/definitions/nested"}
+        }
+    });
+    let instances = [
+        json!({}),
+        json!({"direct": []}),
+        json!({"direct": [1, "x"]}),
+        json!({"direct": ["x", 10, false]}),
+        json!({"direct": "not-an-array"}),
+        json!({"refTarget": []}),
+        json!({"refTarget": [9, "10"]}),
+        json!({"refTarget": [10]}),
+        json!({"refFalse": []}),
+        json!({"refFalse": [1]}),
+        json!({"refFalse": {"k": 1}}),
+        json!({"withItems": []}),
+        json!({"withItems": [1, "other"]}),
+        json!({"withItems": ["other", "required"]}),
+        json!({"withItems": [1, "required"]}),
+        json!({"negatedMembership": []}),
+        json!({"negatedMembership": ["other"]}),
+        json!({"negatedMembership": ["other", "client-id"]}),
+        json!({"negatedMembership": "client-id"}),
+        json!({"diamond": []}),
+        json!({"diamond": ["other"]}),
+        json!({"diamond": ["client-id"]}),
+        json!({"recursive": []}),
+        json!({"recursive": [[]]}),
+        json!({"recursive": [1]}),
+        json!({"recursive": [[1]]}),
+    ];
+    assert_matches_jsonschema(&schema, &instances, true)
+}
+
 /// Reading the installed schema resolves a shared rule's plain name for both validators.
 #[test]
 fn dag_judges_an_installed_schema_with_named_definitions() -> eyre::Result<()> {
@@ -361,8 +472,8 @@ fn ineligible_keyword_cases() -> Vec<IneligibleCase> {
             instance: json!({"a": 1}),
         },
         IneligibleCase {
-            label: "contains",
-            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "contains": {"type": "integer"}}),
+            label: "minContains",
+            schema: json!({"$schema": "http://json-schema.org/draft-07/schema#", "contains": {"type": "integer"}, "minContains": 2}),
             force_draft7: false,
             instance: json!([1, "x"]),
         },
