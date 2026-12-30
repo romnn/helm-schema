@@ -2387,25 +2387,28 @@ fn classify_slot_in_tree(
     column: usize,
 ) -> PayloadShape {
     let text = &owned.skeleton.text;
-    if owned.nodes.iter().any(|n| {
+    let split = owned.nodes.partition_point(|n| n.span.start < local_pos);
+    let (before, after) = owned.nodes.split_at(split);
+    if before.iter().any(|n| {
         matches!(
             n.kind,
             YamlNodeKind::FlowMapping | YamlNodeKind::FlowSequence
-        ) && n.span.start < local_pos
-            && local_pos < n.span.end
+        ) && local_pos < n.span.end
     }) {
         return PayloadShape::Scalar;
     }
+    let previous = before
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, n)| n.kind != YamlNodeKind::Comment);
     let line_start = text
         .get(..local_pos)
         .and_then(|p| p.rfind('\n').map(|i| i + 1))
         .unwrap_or(0);
     if !starts_new_line
-        && let Some((prev_idx, prev)) = owned.nodes.iter().enumerate().rev().find(|(_, n)| {
-            n.kind != YamlNodeKind::Comment
-                && line_start <= n.span.start
-                && n.span.start < local_pos
-        })
+        && let Some((prev_idx, prev)) = previous
+        && line_start <= prev.span.start
     {
         if prev.kind == YamlNodeKind::Item {
             let has_seq = owned.nodes.iter().any(|c| {
@@ -2421,12 +2424,6 @@ fn classify_slot_in_tree(
         }
         return PayloadShape::Scalar;
     }
-    let has_between = |from: usize, to: usize| {
-        owned
-            .nodes
-            .iter()
-            .any(|n| n.kind != YamlNodeKind::Comment && from <= n.span.start && n.span.start < to)
-    };
     let is_indentless_pair_seq = |seq: &YamlNode| {
         seq.parent
             .and_then(|p| owned.nodes.get(p))
@@ -2444,17 +2441,22 @@ fn classify_slot_in_tree(
     // the indentless sequence and the enclosing mapping splice via `sequence_hosts`. Check `Item`
     // as well as `Sequence` because a sequence with items both before and after `local_pos`
     // starts before `local_pos`.
-    let has_later_seq_at_col = owned.nodes.iter().any(|n| {
-        matches!(n.kind, YamlNodeKind::Sequence | YamlNodeKind::Item)
-            && byte_column(text, n.span.start) == column
-            && local_pos <= n.span.start
-            && !has_between(local_pos, n.span.start)
+    // Several nodes can start at the same byte. Only a strictly earlier start
+    // separates a later item from the slot, but a start at a previous sequence's end
+    // already separates that sequence from the slot.
+    let next = after.iter().find(|n| n.kind != YamlNodeKind::Comment);
+    let has_later_seq_at_col = next.is_some_and(|first| {
+        byte_column(text, first.span.start) == column
+            && after
+                .iter()
+                .take_while(|n| n.span.start <= first.span.start)
+                .any(|n| matches!(n.kind, YamlNodeKind::Sequence | YamlNodeKind::Item))
     });
     let has_indented_prev_seq_at_col = owned.nodes.iter().any(|n| {
         n.kind == YamlNodeKind::Sequence
-            && byte_column(text, n.span.start) == column
             && n.span.start <= local_pos
-            && !has_between(n.span.end, local_pos)
+            && previous.is_none_or(|(_, prev)| prev.span.start < n.span.end)
+            && byte_column(text, n.span.start) == column
             && !is_indentless_pair_seq(n)
     });
     if has_later_seq_at_col || has_indented_prev_seq_at_col {

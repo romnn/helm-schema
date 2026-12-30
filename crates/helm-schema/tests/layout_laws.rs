@@ -2814,6 +2814,40 @@ fn astra_f1_serializer_choice_in_block_scalar_keeps_branch_guard() -> eyre::Resu
     Ok(())
 }
 
+#[test]
+fn comments_keep_sequence_slots_adjacent_but_mapping_keys_separate_them() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: main
+              image: busybox
+              command:
+                - echo
+                # more words
+        {{ toYaml .Values.tail | indent 8 }}
+              resources:
+        {{ toYaml .Values.resources | indent 8 }}
+              args:
+        {{ toYaml .Values.head | indent 8 }}
+                # final word
+                - end
+    "};
+    check_chart(
+        "sequence neighbors",
+        &[("pod.yaml", template)],
+        &json!({"tail": ["one"], "resources": {"limits": {"cpu": "1"}}, "head": ["two"]}),
+        &[
+            ("two lists and a map", json!({}), true),
+            ("bad tail", json!({"tail": {"other": "one"}}), false),
+            ("bad middle", json!({"resources": ["other"]}), false),
+            ("bad head", json!({"head": {"other": "two"}}), false),
+        ],
+    )
+}
+
 /// Astra S1 v2 Finding 2: a comment attached to a mapping pair (`containers: # optional main`)
 /// must not be mistaken for the pair's semantic value, so an indentless sequence splice keeps
 /// both its sequence-continuation and empty-key interpretations valid.
