@@ -396595,21 +396595,22 @@
           "$ref": "#/definitions/constrains~1allowVolumeExpansion+enabled:t+name+name!=false+name!=true+reclaimPolicy+4more~1null,boolean,number"
         },
         {
+          "items": {
+            "$ref": "#/definitions/helm-yaml-flow-stable"
+          },
+          "type": "array"
+        },
+        {
           "additionalProperties": {
             "$ref": "#/definitions/helm-yaml-flow-stable"
           },
           "propertyNames": {
+            "maxLength": 1022,
             "not": {
               "pattern": "[^A-Za-z0-9_ ./-]"
             }
           },
           "type": "object"
-        },
-        {
-          "items": {
-            "$ref": "#/definitions/helm-yaml-flow-stable"
-          },
-          "type": "array"
         }
       ]
     },

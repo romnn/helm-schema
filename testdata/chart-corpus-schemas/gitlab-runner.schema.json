@@ -34440,21 +34440,22 @@
           "type": "string"
         },
         {
+          "items": {
+            "$ref": "#/definitions/helm-yaml-flow-stable"
+          },
+          "type": "array"
+        },
+        {
           "additionalProperties": {
             "$ref": "#/definitions/helm-yaml-flow-stable"
           },
           "propertyNames": {
+            "maxLength": 1022,
             "not": {
               "pattern": "[^A-Za-z0-9_ ./-]"
             }
           },
           "type": "object"
-        },
-        {
-          "items": {
-            "$ref": "#/definitions/helm-yaml-flow-stable"
-          },
-          "type": "array"
         }
       ]
     },
