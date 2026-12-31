@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use color_eyre::eyre::{self, WrapErr as _};
+use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use helm_schema::output::{HELM_MAX_CHART_FILE_BYTES, shorten_definition_names};
 use serde_json::{Map, Value, json};
 use test_util::prelude::sim_assert_eq;
@@ -71,8 +71,12 @@ impl Case {
         Ok(())
     }
 
+    /// Forces the reversible `#/definitions/<short>` fallback path (using Draft-06,
+    /// without Draft-07 plain-name anchors) so pointer-translation tests exercise
+    /// `helm.rs`'s stream relay.
     fn require_shortening(&self) -> eyre::Result<()> {
         self.edit_schema(|schema| {
+            schema["$schema"] = json!("http://json-schema.org/draft-06/schema#");
             schema["$comment"] = json!("");
             let size = schema.to_string().len();
             schema["$comment"] = json!("x".repeat(HELM_MAX_CHART_FILE_BYTES + 1 - size));
@@ -828,6 +832,232 @@ fn wrapper_preserves_values_paths_named_like_definitions() -> eyre::Result<()> {
         let message = text(&result.stdout)? + &text(&result.stderr)?;
         assert!(message.contains("at '/#/definitions/1'"), "{message}");
         assert!(!message.contains("at '/#/definitions/number'"));
+    }
+    case.assert_clean()
+}
+
+/// Builds an oversized Draft-07 schema whose pretty form exceeds 5 MiB while its
+/// compact-readable form still fits, exercising `properties.$id`/`$ref`, literal
+/// data keywords, and a shared definition whose first use sits inside another
+/// definition via depth-48 emission.
+fn oversized_first_use_edge_case_schema() -> Value {
+    let mut deep_first =
+        json!({ "properties": { "portFirst": { "$ref": "#/definitions/values~1deep.port" } } });
+    let mut deep_second =
+        json!({ "properties": { "portSecond": { "$ref": "#/definitions/values~1deep.port" } } });
+    for level in (0..50).rev() {
+        deep_first = json!({ "properties": { format!("a{level:02}"): deep_first } });
+        deep_second = json!({ "properties": { format!("b{level:02}"): deep_second } });
+    }
+    let mut properties = Map::new();
+    properties.insert(
+        "$id".to_owned(),
+        json!({ "$ref": "#/definitions/values~1nonempty.label" }),
+    );
+    properties.insert(
+        "$ref".to_owned(),
+        json!({ "$ref": "#/definitions/values~1nonempty.label" }),
+    );
+    properties.insert(
+        "labelCopy".to_owned(),
+        json!({ "$ref": "#/definitions/values~1nonempty.label" }),
+    );
+    properties.insert(
+        "rootPort".to_owned(),
+        json!({ "$ref": "#/definitions/values~1positive.port" }),
+    );
+    properties.insert(
+        "literalConst".to_owned(),
+        json!({ "const": { "$id": "#a", "$ref": "#a", "type": "boolean" } }),
+    );
+    properties.insert(
+        "literalEnum".to_owned(),
+        json!({ "enum": [{ "$id": "#a", "type": "boolean" }, "ok"] }),
+    );
+    properties.insert(
+        "literalDefault".to_owned(),
+        json!({ "type": "object", "default": { "$id": "#ghost", "$ref": "#ghost" } }),
+    );
+    properties.insert(
+        "literalExamples".to_owned(),
+        json!({ "type": "object", "examples": [{ "$id": "#ghost", "$ref": "#ghost" }] }),
+    );
+    properties.insert("deepFirst".to_owned(), deep_first);
+    properties.insert("deepSecond".to_owned(), deep_second);
+    // Enough repeated references plus comment padding to push pretty JSON past 5 MiB while
+    // compact-readable still fits below 5 MiB, verifying the automatic ladder jumps straight to first-use.
+    for index in 0..2_000 {
+        properties.insert(
+            format!("svc_{index:04}"),
+            json!({
+                "allOf": [
+                    { "$ref": "#/definitions/values~1positive.port" },
+                    { "description": "Port kept when first-use fits." }
+                ]
+            }),
+        );
+    }
+    json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "$comment": "x".repeat(4_850_000),
+        "description": "Root description kept when first-use fits.",
+        "definitions": {
+            "values/positive.port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65_535
+            },
+            "values/deep.port": {
+                "type": "integer",
+                "minimum": 1024,
+                "maximum": 65_535
+            },
+            "values/nonempty.label": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 32
+            }
+        },
+        "properties": properties
+    })
+}
+
+fn nested_deep_second(port: i64) -> Value {
+    let mut value = json!({ "portSecond": port });
+    for level in (0..50).rev() {
+        value = json!({ format!("b{level:02}"): value });
+    }
+    value
+}
+
+fn assert_wrapped_root_with_depth_defs(shipped: &Value) -> eyre::Result<()> {
+    let root_keys: Vec<&str> = shipped
+        .as_object()
+        .ok_or_eyre("root object expected")?
+        .keys()
+        .map(String::as_str)
+        .collect();
+    sim_assert_eq!(have: root_keys, want: vec!["$ref", "$schema", "definitions"]);
+    sim_assert_eq!(have: shipped.get("$ref"), want: Some(&json!("#d-root")));
+    let defs = shipped
+        .get("definitions")
+        .and_then(Value::as_object)
+        .ok_or_eyre("expected wrapped root and depth-break definitions")?;
+    let depth_defs: serde_json::Map<String, Value> = defs
+        .iter()
+        .filter(|(key, _)| key.as_str() != "d-root")
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect();
+    let defs_text = serde_json::to_string(&depth_defs)?;
+    // `values/deep.port` is used only below depth 48, so its `$id` lives inside a definition.
+    assert!(defs_text.contains(r#""minimum":1024"#), "{defs_text}");
+    assert!(defs_text.contains(r##""$ref":"#"##), "{defs_text}");
+    Ok(())
+}
+
+/// Real Helm 4.3.3 checks all four delivery-ladder guarantees end to end:
+/// direct jump from oversized pretty JSON to first-use with descriptions,
+/// reader-safe edge cases (`properties.$id`, literal data keywords, definition
+/// inside definition via depth break), identical verdicts to the readable schema,
+/// and deterministic stability under small edits.
+#[test]
+fn helm_validates_first_use_delivery_ladder_edge_cases_and_stability() -> eyre::Result<()> {
+    let case = Case::new()?;
+    let readable = oversized_first_use_edge_case_schema();
+    let pretty_bytes = serde_json::to_vec_pretty(&readable)?;
+    let compact_readable_bytes = serde_json::to_vec(&readable)?;
+    assert!(pretty_bytes.len() >= HELM_MAX_CHART_FILE_BYTES);
+    assert!(compact_readable_bytes.len() < HELM_MAX_CHART_FILE_BYTES);
+
+    // Direct jump to first-use with descriptions, strictly smaller than compact-readable.
+    let first = helm_schema::output::serialize_default_schema_json(&readable)?;
+    let second = helm_schema::output::serialize_default_schema_json(&readable)?;
+    assert!(first.compacted && first.shared && !first.omitted_descriptions);
+    assert!(first.bytes.len() < compact_readable_bytes.len());
+    sim_assert_eq!(have: first.bytes, want: second.bytes);
+
+    let shipped: Value = serde_json::from_slice(&first.bytes)?;
+    assert_wrapped_root_with_depth_defs(&shipped)?;
+
+    // Adding a new repeated rule keeps existing anchor names identical.
+    let mut edited = readable;
+    let added = json!({
+        "type": "object",
+        "properties": { "retries": { "type": "integer", "minimum": 0, "maximum": 10 } }
+    });
+    for index in 0..10 {
+        edited["properties"][format!("zzzAdded_{index:02}")] = added.clone();
+    }
+    let edited_out = helm_schema::output::serialize_default_schema_json(&edited)?;
+    let edited_shipped: Value = serde_json::from_slice(&edited_out.bytes)?;
+    for pointer in [
+        "/definitions/d-root/properties/$id/$id",
+        "/definitions/d-root/properties/$ref/$ref",
+        "/definitions/d-root/properties/rootPort/$id",
+        "/definitions/d-root/properties/svc_0000/allOf/0/$ref",
+    ] {
+        assert!(shipped.pointer(pointer).is_some(), "missing {pointer}");
+        sim_assert_eq!(
+            have: edited_shipped.pointer(pointer),
+            want: shipped.pointer(pointer),
+            "{pointer}"
+        );
+    }
+
+    // Real Helm 4.3.3 agrees between the readable schema and the first-use schema.
+    let good_doc = json!({
+        "$id": "ok",
+        "$ref": "ok",
+        "labelCopy": "ok",
+        "rootPort": 443,
+        "literalConst": { "$id": "#a", "$ref": "#a", "type": "boolean" },
+        "literalEnum": "ok",
+        "deepSecond": nested_deep_second(8080),
+        "svc_0000": 80,
+        "svc_1999": 8443
+    });
+    let cases = [
+        ("good", good_doc, true, ""),
+        ("bad_dollar_id", json!({ "$id": "x" }), false, "/$id"),
+        ("bad_dollar_ref", json!({ "$ref": 123 }), false, "/$ref"),
+        (
+            "bad_label_copy",
+            json!({ "labelCopy": "x" }),
+            false,
+            "/labelCopy",
+        ),
+        (
+            "bad_root_port",
+            json!({ "rootPort": 70_000 }),
+            false,
+            "/rootPort",
+        ),
+        (
+            "bad_deep_def",
+            json!({ "deepSecond": nested_deep_second(80) }),
+            false,
+            "/deepSecond/",
+        ),
+        ("bad_svc", json!({ "svc_1999": 0 }), false, "/svc_1999"),
+    ];
+
+    let installed = case.chart().join("values.schema.json");
+    let values_file = case.path("values.json");
+    for (name, doc, accepted, expected_path) in &cases {
+        std::fs::write(&values_file, serde_json::to_vec(doc)?)?;
+        std::fs::write(&installed, &pretty_bytes)?;
+        let readable_run = run(case.helm("template").arg("-f").arg(&values_file))?;
+        std::fs::write(&installed, &first.bytes)?;
+        let first_use_run = run(case.helm("template").arg("-f").arg(&values_file))?;
+        let first_use_lint = run(case.helm("lint").arg("-f").arg(&values_file))?;
+
+        sim_assert_eq!(have: readable_run.status.success(), want: *accepted, "readable {name}");
+        sim_assert_eq!(have: first_use_run.status.success(), want: *accepted, "first-use template {name}");
+        sim_assert_eq!(have: first_use_lint.status.success(), want: *accepted, "first-use lint {name}");
+        if !accepted {
+            let output = text(&first_use_run.stderr)?;
+            assert!(output.contains(expected_path), "{name}: {output}");
+        }
     }
     case.assert_clean()
 }

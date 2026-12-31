@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::io::Write;
 
 use serde_json::Value;
@@ -6,36 +6,22 @@ use serde_json::Value;
 use crate::error::EngineResult;
 use crate::output_pipeline::JsonOutputFormat;
 
-pub use helm_schema_json_schema_minify::HELM_MAX_CHART_FILE_BYTES;
+pub use helm_schema_json_schema_minify::{
+    DeliveredSchema as DefaultSchemaOutput, HELM_MAX_CHART_FILE_BYTES,
+};
 
-/// A complete default CLI document, choosing its layout by Helm before 4.3.0's chart-file limit.
-#[derive(Debug)]
-pub struct DefaultSchemaOutput {
-    /// Serialized JSON, including the trailing newline.
-    pub bytes: Vec<u8>,
-    /// Whether oversized pretty output required compact JSON.
-    pub compacted: bool,
-    /// Whether the shortener changed any definition names.
-    pub shortened: bool,
-    /// Each short definition key's readable name; empty when shortening abstains.
-    pub readable_names: BTreeMap<String, String>,
-    /// Whether descriptions had to be removed to fit.
-    pub omitted_descriptions: bool,
-    /// Whether shared expressions replaced root definitions.
-    pub shared: bool,
-}
-
-/// Serializes pretty JSON when it fits Helm before 4.3.0, otherwise compact JSON with short names when safe.
+/// Delivers `schema` through the automatic Helm ladder, including its trailing newline.
 ///
-/// The limit includes the final newline and depends only on `schema`.
-/// The complete document is prepared before callers open their output destination.
+/// Pretty JSON stays untouched while it fits within [`HELM_MAX_CHART_FILE_BYTES`];
+/// above that limit, eligible Draft-07 documents jump straight to the first-use
+/// shared form.
 /// Oversized compact output is returned so callers can warn and still write it.
 ///
 /// # Errors
 ///
 /// Returns an error if JSON serialization fails.
 pub fn serialize_default_schema_json(schema: &Value) -> EngineResult<DefaultSchemaOutput> {
-    serialize(schema, helm_schema_json_schema_minify::compact_for_helm)
+    Ok(helm_schema_json_schema_minify::deliver_for_helm(schema)?)
 }
 
 /// Chooses whitespace and short names while honoring explicit reference and minimization options.
@@ -44,72 +30,7 @@ pub fn serialize_default_schema_json(schema: &Value) -> EngineResult<DefaultSche
 ///
 /// Returns an error if serialization fails.
 pub fn serialize_reversible_schema_json(schema: &Value) -> EngineResult<DefaultSchemaOutput> {
-    serialize(
-        schema,
-        helm_schema_json_schema_minify::shorten_definition_names,
-    )
-}
-
-fn serialize(
-    schema: &Value,
-    compact: fn(&Value) -> helm_schema_json_schema_minify::ShortenedSchema,
-) -> EngineResult<DefaultSchemaOutput> {
-    let mut writer = BoundedVecWriter {
-        bytes: Vec::new(),
-        max_len: HELM_MAX_CHART_FILE_BYTES.saturating_sub(1),
-        exceeded: false,
-    };
-    let pretty_result = serde_json::to_writer_pretty(&mut writer, schema);
-    let compacted = if writer.exceeded {
-        true
-    } else {
-        pretty_result?;
-        false
-    };
-    if !compacted {
-        writer.bytes.push(b'\n');
-        return Ok(DefaultSchemaOutput {
-            bytes: writer.bytes,
-            compacted,
-            shortened: false,
-            readable_names: BTreeMap::new(),
-            omitted_descriptions: false,
-            shared: false,
-        });
-    }
-    drop(writer);
-    let output = compact(schema);
-    let mut bytes = serde_json::to_vec(&output.schema)?;
-    bytes.push(b'\n');
-    Ok(DefaultSchemaOutput {
-        bytes,
-        compacted,
-        shortened: output.shortened,
-        readable_names: output.readable_names,
-        omitted_descriptions: output.omitted_descriptions,
-        shared: output.shared,
-    })
-}
-
-struct BoundedVecWriter {
-    bytes: Vec<u8>,
-    max_len: usize,
-    exceeded: bool,
-}
-
-impl Write for BoundedVecWriter {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        if self.bytes.len().saturating_add(buf.len()) > self.max_len {
-            self.exceeded = true;
-            return Err(std::io::Error::other("pretty schema exceeds limit"));
-        }
-        self.bytes.extend_from_slice(buf);
-        Ok(buf.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
+    Ok(helm_schema_json_schema_minify::deliver_reversible(schema)?)
 }
 
 /// Measurements of the exact final document written for Helm to compile.

@@ -277,15 +277,24 @@ fn dag_judges_an_installed_schema_with_named_definitions() -> eyre::Result<()> {
         }
     }))?;
     let raw: Value = serde_json::from_slice(&installed)?;
-    let name = &raw["properties"]["backupCount"]["$id"];
+    sim_assert_eq!(have: raw.get("$ref"), want: Some(&json!("#d-root")));
+    let root = &raw["definitions"]["d-root"];
+    let name = &root["properties"]["backupCount"]["$id"];
     assert!(
         name.as_str()
             .is_some_and(|id| id.starts_with('#') && !id.starts_with("#/"))
     );
-    sim_assert_eq!(have: &raw["properties"]["count"], want: &json!({"$ref": name}));
+    sim_assert_eq!(have: &root["properties"]["count"], want: &json!({"$ref": name}));
 
     let schema = parse_helm_ready(&installed)?;
-    sim_assert_eq!(have: &schema["properties"]["count"], want: &json!({"$ref": "#/properties/backupCount"}));
+    sim_assert_eq!(
+        have: schema.get("$ref"),
+        want: Some(&json!("#/definitions/d-root"))
+    );
+    sim_assert_eq!(
+        have: &schema["definitions"]["d-root"]["properties"]["count"],
+        want: &json!({"$ref": "#/definitions/d-root/properties/backupCount"})
+    );
     let documents = [
         (json!({"name": "ok", "alias": "ok", "count": 1}), true),
         (json!({"name": ""}), false),

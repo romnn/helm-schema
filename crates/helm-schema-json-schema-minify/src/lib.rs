@@ -24,7 +24,9 @@ use helm_schema_json_schema_walk::{
 };
 use serde_json::{Map, Value};
 
-pub use delivery::{compact_for_helm, compact_for_wrapper};
+pub use delivery::{
+    DeliveredSchema, compact_for_helm, compact_for_wrapper, deliver_for_helm, deliver_reversible,
+};
 pub use draft7::{restore_helm_pointers, strip_schema_descriptions};
 pub use naming::{
     DefinitionNames, DefinitionOrigin, ShortenedSchema, expand_definition_fragments,

@@ -13,7 +13,12 @@ fn keep_the_smaller_graph_even_above_the_limit() {
     let original = json!({"$schema":DRAFT, "properties":{"a":repeated,"b":repeated}});
     let copy = compact(&original, 128);
     assert!(copy.shared);
-    assert!(copy.schema.pointer("/properties/b/$ref").is_some());
+    sim_assert_eq!(have: copy.schema.get("$ref"), want: Some(&json!("#d-root")));
+    assert!(
+        copy.schema
+            .pointer("/definitions/d-root/properties/b/$ref")
+            .is_some()
+    );
 }
 
 #[test]
@@ -182,7 +187,7 @@ fn cached_definition_chains_do_not_recurse_through_their_resolved_paths() -> eyr
     assert!(
         shared
             .schema
-            .pointer("/properties/tips/allOf/1/$ref")
+            .pointer("/definitions/d-root/properties/tips/allOf/1/$ref")
             .is_some()
     );
     Ok(())
@@ -235,5 +240,42 @@ fn a_full_prefix_leaves_the_unknown_suffix_in_place() -> eyre::Result<()> {
     let validator = jsonschema::validator_for(&shared.schema)?;
     assert!(validator.is_valid(&json!({})));
     assert!(!validator.is_valid(&json!({"a":1})));
+    Ok(())
+}
+
+#[test]
+fn packed_names_rescue_borderline_schema_when_stable_hashes_exceed_limit() -> eyre::Result<()> {
+    let repeated = json!({"type":"object","properties":{"count":{"type":"integer","minimum":1}}});
+    let mut properties = serde_json::Map::new();
+    for index in 0..40 {
+        properties.insert(format!("p{index:02}"), repeated.clone());
+    }
+    let schema = json!({"$schema": DRAFT, "properties": properties});
+    // With an unconstrained limit, stable content-hash names (3+ chars) are used.
+    let stable = share(schema.clone()).ok_or_eyre("stable sharing failed")?;
+    let stable_len = serde_json::to_vec(&stable.schema)?.len();
+    let stable_id = stable
+        .schema
+        .pointer("/definitions/d-root/properties/p00/$id")
+        .and_then(Value::as_str)
+        .ok_or_eyre("expected stable anchor")?;
+    assert!(
+        stable_id.len() >= 4,
+        "expected 3+ char hash anchor, got {stable_id}"
+    );
+
+    // With a tight limit 1 byte below the stable size, packed names (`#a`) fit within the limit.
+    let borderline_limit = stable_len - 1;
+    let packed = compact(&schema, borderline_limit);
+    let packed_len = serde_json::to_vec(&packed.schema)?.len();
+    assert!(packed.shared);
+    assert!(
+        packed_len <= borderline_limit,
+        "{packed_len} > {borderline_limit}"
+    );
+    sim_assert_eq!(
+        have: packed.schema.pointer("/definitions/d-root/properties/p00/$id"),
+        want: Some(&json!("#a"))
+    );
     Ok(())
 }

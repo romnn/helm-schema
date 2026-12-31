@@ -334,10 +334,11 @@ fn helm_ready_companions_keep_verdicts_and_name_their_source_definitions() -> ey
             .ok_or_eyre("oversized schema artifact gets Helm-ready companions")?;
     let shortened: Value = serde_json::from_slice(&shortened_file.bytes)?;
     assert!(shortened_file.bytes == screen::helm_ready(&oversized)?);
+    sim_assert_eq!(have: shortened.get("$ref"), want: Some(&json!("#d-root")));
     let shortened_names: std::collections::BTreeMap<String, String> =
         serde_json::from_slice(&map_file.bytes)?;
     let short = shortened
-        .pointer("/allOf/3/if/$id")
+        .pointer("/definitions/d-root/allOf/3/if/$id")
         .and_then(Value::as_str)
         .and_then(|id| id.strip_prefix('#'))
         .ok_or_eyre("the shipped host guard needs a name")?;

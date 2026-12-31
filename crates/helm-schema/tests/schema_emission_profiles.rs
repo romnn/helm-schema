@@ -1251,7 +1251,14 @@ fn pretty_and_compact_short_output_accept_the_same_corpus_probes() -> eyre::Resu
             compacted_charts.push(chart);
         }
         let default_schema: serde_json::Value = serde_json::from_slice(&output.bytes)?;
-        sim_assert_eq!(have: &default_schema, want: if output.compacted { &compact } else { &pretty });
+        if output.compacted {
+            assert!(
+                output.bytes.len() <= helm_schema::output::HELM_MAX_CHART_FILE_BYTES
+                    || output.shared
+            );
+        } else {
+            sim_assert_eq!(have: &default_schema, want: &pretty);
+        }
 
         // Reuse the acceptance battery's Helm-coalesced defaults and null-deletion probes.
         let defaults = read_coalesced_defaults(chart)?;
