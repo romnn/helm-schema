@@ -20,7 +20,8 @@ use helm_schema_core::{
     PredicateMemo, Validity, ValuesPath,
 };
 use helm_schema_syntax::{
-    ScalarStyle, Skeleton, SkeletonSegment, Span, YamlNodeKind, YamlOwnership,
+    HelmYamlKeyKind, HelmYamlMappingKey, ScalarStyle, Skeleton, SkeletonSegment, Span,
+    YamlNodeKind, YamlOwnership, helm_yaml_mapping_key,
 };
 
 use super::guard::RuntimeGuard;
@@ -255,7 +256,7 @@ impl DocumentLayout {
 #[derive(Debug, Default)]
 struct IndexedNode {
     children: Vec<NodeIx>,
-    literal_key: std::cell::OnceCell<Option<String>>,
+    literal_key: std::cell::OnceCell<HelmYamlMappingKey>,
 }
 
 /// A node of a placed YAML document.
@@ -314,6 +315,7 @@ pub(crate) enum MappingEntry<'a> {
 pub(crate) struct PlacedField<'a> {
     pub(crate) key: NodeIx,
     pub(crate) name: Option<Cow<'a, str>>,
+    key_kind: Option<HelmYamlKeyKind>,
     /// Where the key spells this name.
     named: Predicate,
     pub(crate) written: Predicate,
@@ -783,12 +785,6 @@ fn execution_guard_buffer(
     Some(Predicate::all(guards))
 }
 
-fn decoded_key(text: &str) -> Option<String> {
-    let value = helm_schema_syntax::decoded_yaml_value(&format!("{text}: null"))?;
-    let map = value.as_object()?;
-    map.keys().next().filter(|_| map.len() == 1).cloned()
-}
-
 impl<'a> PlacedDocument<'a> {
     fn span(&self, node: NodeIx) -> Option<Span> {
         self.ownership.nodes.get(node.0).map(|node| node.span)
@@ -1012,6 +1008,8 @@ impl<'a> PlacedDocument<'a> {
         query: &mut super::relationship::RelationshipQuery<'a, '_>,
     ) -> PlacedMapping<'_> {
         let mut known = BTreeMap::new();
+        let mut kind_guards: BTreeMap<Cow<'_, str>, Vec<(HelmYamlKeyKind, Predicate)>> =
+            BTreeMap::new();
         let mut unknown = Predicate::False;
         let mut any = Predicate::False;
         let mut later_splices = Vec::new();
@@ -1029,7 +1027,7 @@ impl<'a> PlacedDocument<'a> {
                 continue;
             };
             let selected = self.selection_guard(key);
-            for (name, guard) in self.key_names(key, memo) {
+            for (name, key_kind, guard) in self.key_names(key, memo) {
                 let written = memo.normalize(Predicate::all(vec![selected.clone(), guard.clone()]));
                 if written == Predicate::False {
                     continue;
@@ -1043,6 +1041,12 @@ impl<'a> PlacedDocument<'a> {
                         guards.push(Predicate::Or(vec![splice.active.negated(), absent]));
                     }
                     *later = memo.normalize(Predicate::Or(vec![later.clone(), written.clone()]));
+                    if let Some(kind) = key_kind {
+                        kind_guards
+                            .entry(name.clone())
+                            .or_default()
+                            .push((kind, written.clone()));
+                    }
                 } else {
                     unknown = memo.normalize(Predicate::Or(vec![unknown, written.clone()]));
                     guards.push(any.negated());
@@ -1054,6 +1058,7 @@ impl<'a> PlacedDocument<'a> {
                 let field = PlacedField {
                     key,
                     name,
+                    key_kind,
                     named: guard,
                     written,
                     survives,
@@ -1061,6 +1066,24 @@ impl<'a> PlacedDocument<'a> {
                 entries.push((pair, MappingEntry::Field(field)));
             }
             any = memo.normalize(Predicate::Or(vec![any, selected]));
+        }
+        for (_, entry) in &mut entries {
+            if let MappingEntry::Field(field) = entry
+                && let Some(kinds) = field.name.as_ref().and_then(|name| kind_guards.get(name))
+            {
+                let others: Vec<_> = kinds
+                    .iter()
+                    .filter(|&(kind, _)| Some(*kind) != field.key_kind)
+                    .map(|(_, guard)| guard.clone())
+                    .collect();
+                if !others.is_empty() {
+                    let other = memo.normalize(Predicate::Or(others));
+                    field.survives = memo.normalize(Predicate::all(vec![
+                        field.survives.clone(),
+                        other.negated(),
+                    ]));
+                }
+            }
         }
         entries.reverse();
         PlacedMapping { entries }
@@ -1070,9 +1093,9 @@ impl<'a> PlacedDocument<'a> {
         &self,
         key: NodeIx,
         memo: &PredicateMemo,
-    ) -> Vec<(Option<Cow<'_, str>>, Predicate)> {
-        if let Some(name) = self.literal_key(key) {
-            return vec![(Some(Cow::Borrowed(name)), Predicate::True)];
+    ) -> Vec<(Option<Cow<'_, str>>, Option<HelmYamlKeyKind>, Predicate)> {
+        if let Some((name, kind)) = self.literal_key_entry(key) {
+            return vec![(Some(Cow::Borrowed(name)), Some(kind), Predicate::True)];
         }
         let mut names = BTreeMap::new();
         let mut budget = super::work::WorkBudget::new(PLACEMENT_ALLOWANCE);
@@ -1089,9 +1112,9 @@ impl<'a> PlacedDocument<'a> {
         {
             let text = TextBuffer::immutable_text(parts);
             for (guard, spelling) in super::text::buffer_arms(&text, &mut budget) {
-                if let Some(name) = decoded_key(&spelling) {
+                if let HelmYamlMappingKey::Key { name, kind } = helm_yaml_mapping_key(&spelling) {
                     let written = names
-                        .entry(Some(Cow::Owned(name)))
+                        .entry((Some(Cow::Owned(name)), Some(kind)))
                         .or_insert(Predicate::False);
                     *written = memo.normalize(Predicate::Or(vec![written.clone(), guard]));
                 }
@@ -1105,34 +1128,37 @@ impl<'a> PlacedDocument<'a> {
                     .flat_map(PlacedTerm::inputs)
                     .collect()
             });
-            names.insert(None, unknown);
+            names.insert((None, None), unknown);
         }
-        names.into_iter().collect()
+        names
+            .into_iter()
+            .map(|((name, kind), guard)| (name, kind, guard))
+            .collect()
     }
 
+    #[cfg(test)]
     pub(crate) fn literal_key(&self, node: NodeIx) -> Option<&str> {
+        self.literal_key_entry(node).map(|(name, _)| name)
+    }
+
+    fn literal_key_entry(&self, node: NodeIx) -> Option<(&str, HelmYamlKeyKind)> {
         let index = node.0;
         let node = self.ownership.nodes.get(index)?;
-        self.document
-            .node_index()
-            .nodes
-            .get(index)?
-            .literal_key
-            .get_or_init(|| {
-                if self.terms(node.span).any(|term| term.placeholder) {
-                    return None;
-                }
-                let text = self
-                    .ownership
-                    .skeleton
-                    .text
-                    .get(node.span.start..node.span.end)?;
-                if node.kind == YamlNodeKind::Scalar(ScalarStyle::DoubleQuoted) {
-                    return decoded_key(text);
-                }
-                helm_schema_syntax::parse_yaml_key(&format!("{text}:"))
-            })
-            .as_deref()
+        let cell = &self.document.node_index().nodes.get(index)?.literal_key;
+        let decoded = cell.get_or_init(|| {
+            if self.terms(node.span).any(|term| term.placeholder) {
+                return HelmYamlMappingKey::Unknown;
+            }
+            self.ownership
+                .skeleton
+                .text
+                .get(node.span.start..node.span.end)
+                .map_or(HelmYamlMappingKey::Unknown, helm_yaml_mapping_key)
+        });
+        match decoded {
+            HelmYamlMappingKey::Key { name, kind } => Some((name.as_str(), *kind)),
+            HelmYamlMappingKey::Merge | HelmYamlMappingKey::Unknown => None,
+        }
     }
 
     pub(crate) fn completion_guard(&self) -> Predicate {
@@ -8120,7 +8146,10 @@ fn mapping_path(owned: &YamlOwnership, mut index: usize) -> Option<Vec<String>> 
                 return None;
             }
             let text = owned.skeleton.text.get(key.span.start..key.span.end)?;
-            path.push(helm_schema_syntax::parse_yaml_key(&format!("{text}:"))?);
+            let HelmYamlMappingKey::Key { name, kind: _ } = helm_yaml_mapping_key(text) else {
+                return None;
+            };
+            path.push(name);
         }
         if matches!(node.kind, YamlNodeKind::Item) {
             path.push("[*]".to_owned());

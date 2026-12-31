@@ -803,6 +803,12 @@ impl Json {
     }
 }
 
+/// Returns the UTF-8 JSON object key `sigs.k8s.io/yaml` produces for `key`, or `None` if Go rejects it.
+#[must_use]
+pub fn json_key_string(key: &Value) -> Option<String> {
+    String::from_utf8(json_key(key).ok()?).ok()
+}
+
 /// Converts a Go scalar map key before JSON marshaling (`sigs.k8s.io/yaml/yaml.go:219-252`).
 fn json_key(key: &Value) -> Result<Vec<u8>, Error> {
     let text = match key {

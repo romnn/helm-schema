@@ -266,7 +266,7 @@ fn mapping_keys_preserve_yaml_1_1_coercion_kind_and_dash_prefixes() {
             HelmYamlMappingKey::Merge,
             HelmYamlMappingKey::Unknown,
             HelmYamlMappingKey::Unknown,
-            HelmYamlMappingKey::Unknown,
+            key("1.5", HelmYamlKeyKind::Float),
             key(".inf", HelmYamlKeyKind::Float),
         ]
     );

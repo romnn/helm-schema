@@ -11158,6 +11158,69 @@ fn a_key_that_a_helper_picked_reads_the_member_it_names() -> eyre::Result<()> {
     Ok(())
 }
 
+/// YAML 1.1 literal keys follow Go's coercion and kind rules, including nondeterministic collisions
+/// between distinct Go map key kinds (`"true"` vs `true`) that stringify to the same JSON key.
+#[test]
+fn mapping_keys_match_go_yaml_coercion_and_kind_collisions() -> eyre::Result<()> {
+    let manifest_keys = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          true: {{ .Values.v1 }}
+          yes: "ok"
+          8: {{ .Values.v2 }}
+          010: "ok"
+          "": {{ .Values.v3 }}
+          '': "ok"
+    "#};
+    check_chart(
+        "manifest-yaml11-keys",
+        &[("cm.yaml", manifest_keys)],
+        &json!({"v1": "a", "v2": "b", "v3": "c"}),
+        &[
+            ("defaults", json!({}), true),
+            ("yes overwrites true", json!({"v1": 123}), true),
+            ("010 overwrites 8", json!({"v2": 123}), true),
+            (
+                "single-quoted empty overwrites double-quoted",
+                json!({"v3": 123}),
+                true,
+            ),
+        ],
+    )?;
+
+    let kind_collision = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          "true": "ok"
+          true: {{ .Values.v1 }}
+    "#};
+    let directory = test_util::scratch::ScratchDir::new("layout-law")?;
+    let root = directory.path();
+    fs::create_dir(root.join("templates"))?;
+    fs::write(root.join("Chart.yaml"), LAW_CHART)?;
+    fs::write(root.join("values.yaml"), json!({"v1": "ok"}).to_string())?;
+    fs::write(root.join("templates").join("cm.yaml"), kind_collision)?;
+    let authoring = AuthoringPolicy {
+        declared_types: DeclaredTypes::Annotate,
+        ..Default::default()
+    };
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    let schema = kubernetes.generated_schema(root, authoring, false)?;
+    let runner = HelmRunner::shared()?;
+    let chart = PinnedHelmChart::prepare(runner, root)?;
+    // Go map iteration between string `"true"` and bool `true` is nondeterministic, so the
+    // schema must accept `v1: 123` (valid whenever `"true": "ok"` wins).
+    let verdict = kubernetes.judge_overlay(runner, &chart, &json!({"v1": 123}), &schema)?;
+    sim_assert_eq!(have: verdict.schema, want: true, "nondet-key-kind-collision");
+    Ok(())
+}
+
 const REQUIRED_KEY_EDITS: [(&str, &str, [bool; 6]); 9] = [
     (
         "set",
@@ -15518,6 +15581,106 @@ fn from_yaml_col0_to_yaml_error_maps_accept_open_sinks() -> eyre::Result<()> {
                 "map value still checked",
                 json!({"extra": {"k": 123}}),
                 false,
+            ),
+        ],
+    )
+}
+
+/// `fromYaml` catches unsupported `null`/`~`/`uint64` keys into an `Error` map while keeping right
+/// refusals on valid numeric, `< 2^63` integer, and `> 2^64-1` float dynamic keys.
+#[test]
+fn from_yaml_error_maps_accept_null_and_uint64_keys_and_keep_valid_dynamic_keys() -> eyre::Result<()>
+{
+    let from_yaml_null = indoc! {r#"
+        {{- define "d" }}
+        z: "0"
+        {{- if .Values.bad }}
+        null: "1"
+        {{- end }}
+        a: {{ .Values.v }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          first: x
+          {{- include "d" . | fromYaml | toYaml | nindent 2 }}
+          last: {{ .Values.last }}
+    "#};
+    check_chart(
+        "from-yaml-null-key",
+        &[("cm.yaml", from_yaml_null)],
+        &json!({"v": "a", "bad": false, "last": "c"}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "without null key bad v fails",
+                json!({"bad": false, "v": 123}),
+                false,
+            ),
+            (
+                "with null key error map accepted",
+                json!({"bad": true, "v": 123}),
+                true,
+            ),
+            (
+                "sibling after splice still fails",
+                json!({"bad": true, "last": true}),
+                false,
+            ),
+        ],
+    )?;
+
+    let dynamic_keys = indoc! {r#"
+        {{- define "d" }}
+        z: "0"
+        {{ .Values.k }}: "1"
+        a: {{ .Values.v }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          first: x
+          {{- include "d" . | fromYaml | toYaml | nindent 2 }}
+          last: {{ .Values.last }}
+    "#};
+    check_chart(
+        "from-yaml-dynamic-keys",
+        &[("cm.yaml", dynamic_keys)],
+        &json!({"k": "ok", "v": "a", "last": "c"}),
+        &[
+            (
+                "numeric key 42 still fails",
+                json!({"k": 42, "v": 123}),
+                false,
+            ),
+            (
+                "19-digit int below 2^63 still fails",
+                json!({"k": "1000000000000000000", "v": 123}),
+                false,
+            ),
+            (
+                "float above 2^64-1 still fails",
+                json!({"k": "18446744073709551616", "v": 123}),
+                false,
+            ),
+            (
+                "null string key yields error map",
+                json!({"k": "null", "v": 123}),
+                true,
+            ),
+            (
+                "uint64 2^63 key yields error map",
+                json!({"k": "9223372036854775808", "v": 123}),
+                true,
+            ),
+            (
+                "uint64 max key yields error map",
+                json!({"k": "18446744073709551615", "v": 123}),
+                true,
             ),
         ],
     )

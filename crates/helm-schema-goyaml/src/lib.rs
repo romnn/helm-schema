@@ -18,7 +18,7 @@ mod types;
 
 pub use decode::{
     Document, Entry, Target, Value, decode_events, has_json_key_collisions, is_merge_key,
-    read_document, to_json,
+    json_key_string, read_document, to_json,
 };
 pub use inputs::{MetadataOverlay, is_authored, merge_values, values_map};
 pub use machine::{Reader, ReaderControl, Syntax};

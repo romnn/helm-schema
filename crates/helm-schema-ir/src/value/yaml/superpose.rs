@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use ahash::{AHashMap, AHashSet};
-use helm_schema_core::Predicate;
+use helm_schema_core::{Guard, Predicate};
 use helm_schema_syntax::{
-    HelmYamlDocument, ManifestChunk, OptionalSpan, ScalarStyle, Skeleton, SkeletonSegment, Span,
-    YamlNode, YamlNodeKind, YamlOwnership, helm_yaml_document, neutral_block_text,
-    neutral_group_parent, neutral_in_safe_text, neutral_manifest_in_safe_text,
-    split_manifest_ranges, text_is_safe_for_neutral,
+    HelmYamlDocument, HelmYamlMappingKey, ManifestChunk, OptionalSpan, ScalarStyle, Skeleton,
+    SkeletonSegment, Span, YamlNode, YamlNodeKind, YamlOwnership, helm_yaml_document,
+    helm_yaml_mapping_key, neutral_block_text, neutral_group_parent, neutral_in_safe_text,
+    neutral_manifest_in_safe_text, split_manifest_ranges, text_is_safe_for_neutral,
 };
 
 use super::super::quoted::LexicalState;
@@ -632,7 +632,7 @@ impl LayoutBuilder<'_> {
         if let Some(outcome) = self.first_structural_region(&sup, &parsed) {
             return outcome;
         }
-        let ordinary_keys = self.ordinary_keys(&sup, &parsed.chunks.owned);
+        let ordinary_keys = self.ordinary_keys(&mut sup, &parsed.chunks.owned);
         let UnknownReach {
             whole,
             documents: known,
@@ -764,12 +764,22 @@ impl LayoutBuilder<'_> {
     /// merge key `<<`. The merge can replace entries written before the key.
     fn ordinary_keys(
         &mut self,
-        sup: &Superposed,
+        sup: &mut Superposed,
         owned_docs: &[DocumentLayout],
     ) -> Vec<(Span, Predicate)> {
         let mut ordinary_keys = Vec::new();
+        let is_doc = self.output == FileOutput::YamlDocument;
         for doc in owned_docs {
             let owned = &doc.ownership;
+            let safe_guard = |selections: &[SelectedSpan], printed: Span, valid: Predicate| {
+                let active = selection_guard(selections, printed);
+                super::super::validity::under_approximate_unbound_wildcards(
+                    &self
+                        .memo
+                        .normalize(Predicate::Or(vec![active.negated(), valid])),
+                    &BTreeSet::new(),
+                )
+            };
             for key in owned
                 .computed_keys
                 .iter()
@@ -791,17 +801,53 @@ impl LayoutBuilder<'_> {
                     .remove(&LexicalState::SingleSafe)
                     .unwrap_or(Predicate::False);
                 let printed = Span::new(doc.offset + key.span.start, doc.offset + key.span.end);
-                let active = selection_guard(&sup.context.selections, printed);
-                let safe = super::super::validity::under_approximate_unbound_wildcards(
-                    &self
-                        .memo
-                        .normalize(Predicate::Or(vec![active.negated(), ordinary])),
-                    &BTreeSet::new(),
-                );
+                let safe = safe_guard(&sup.context.selections, printed, ordinary);
                 if safe != Predicate::True {
                     self.lose(lost!(LayoutUnresolved));
                     ordinary_keys.push((printed, safe));
                 }
+            }
+            if !is_doc && !sup.context.selections.iter().any(|sel| sel.decoded) {
+                continue;
+            }
+            let mut decoded_guards = Vec::new();
+            for key in owned.nodes.iter().filter(|node| node.key) {
+                let printed = Span::new(doc.offset + key.span.start, doc.offset + key.span.end);
+                let region = (!is_doc).then(|| {
+                    sup.context
+                        .selections
+                        .iter()
+                        .filter(|sel| sel.decoded && sel.covers(printed))
+                        .min_by_key(|sel| sel.range.end - sel.range.start)
+                        .map(|sel| sel.range)
+                });
+                if matches!(region, Some(None)) {
+                    continue;
+                }
+                let valid = decoded_mapping_key_valid(owned, key, &sup.context.terms);
+                let safe = if valid == Predicate::True {
+                    Predicate::True
+                } else {
+                    safe_guard(&sup.context.selections, printed, valid)
+                };
+                if safe != Predicate::True {
+                    self.lose(lost!(LayoutUnresolved));
+                    if let Some(Some(range)) = region {
+                        decoded_guards.push((range, safe));
+                    } else {
+                        ordinary_keys.push((printed, safe));
+                    }
+                }
+            }
+            for (range, condition) in decoded_guards {
+                sup.context.selections.push(SelectedSpan {
+                    range,
+                    condition,
+                    capability: None,
+                    local: true,
+                    repeat: false,
+                    decoded: false,
+                });
             }
         }
         ordinary_keys
@@ -3489,6 +3535,103 @@ fn trimmed_non_ws_span(text: &str, range: Span) -> Option<Span> {
     let start = range.start + lead;
     let end = range.end - tail;
     (start < end).then_some(Span::new(start, end))
+}
+
+/// Plain YAML scalars `go-yaml v2` resolves to `nil` or `uint64` (`[2^63, 2^64-1]`), rejected
+/// as JSON map keys by `sigs.k8s.io/yaml`.
+const UNSUPPORTED_PLAIN_KEY_PATTERN: &str = r"^[ \t]*(?:|~|null|Null|NULL|9_*[2-9](?:_*[0-9]){17}_*|1_*(?:[0-7](?:_*[0-9]){18}|8_*(?:[0-3](?:_*[0-9]){17}|4_*(?:[0-3](?:_*[0-9]){16}|4_*(?:[0-5](?:_*[0-9]){15}|6_*(?:[0-6](?:_*[0-9]){14}|7_*(?:[0-3](?:_*[0-9]){13}|4_*(?:[0-3](?:_*[0-9]){12}|4_*(?:0_*(?:[0-6](?:_*[0-9]){10}|7_*(?:[0-2](?:_*[0-9]){9}|3_*(?:[0-6](?:_*[0-9]){8}|7_*(?:0_*(?:[0-8](?:_*[0-9]){6}|9_*(?:[0-4](?:_*[0-9]){5}|5_*(?:[0-4](?:_*[0-9]){4}|5_*(?:0(?:_*[0-9]){3}|1_*(?:[0-5](?:_*[0-9]){2}|6_*(?:0_*[0-9]|1_*[0-5]))))))))))))))))))_*|0_*[xX][0_]*[89a-fA-F](?:_*[0-9a-fA-F]){15}_*|0_*[oO]?[0_]*1(?:_*[0-7]){21}_*|0_*[bB][0_]*1(?:_*[01]){63}_*)[ \t]*$";
+
+fn decoded_mapping_key_valid(
+    owned: &YamlOwnership,
+    node: &YamlNode,
+    terms: &[NodeRef],
+) -> Predicate {
+    let pred = |ok: bool| {
+        if ok {
+            Predicate::True
+        } else {
+            Predicate::False
+        }
+    };
+    let key_ok = |text: &str| !matches!(helm_yaml_mapping_key(text), HelmYamlMappingKey::Unknown);
+    let segs: Vec<_> = segments_in(&owned.skeleton, node.span).collect();
+    if segs.iter().any(|s| {
+        s.placeholder
+            && terms
+                .get(s.piece)
+                .and_then(|t| t.serializer)
+                .is_some_and(|s| s.shape == PayloadShape::Mapping)
+    }) {
+        return Predicate::True;
+    }
+    if !segs.iter().any(|s| s.placeholder) {
+        return pred(
+            owned
+                .skeleton
+                .text
+                .get(node.span.start..node.span.end)
+                .is_some_and(key_ok),
+        );
+    }
+    match node.kind {
+        YamlNodeKind::Scalar(ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted) => {
+            return Predicate::True;
+        }
+        YamlNodeKind::Scalar(ScalarStyle::Plain) => {}
+        _ => return Predicate::False,
+    }
+    let [seg] = segs.as_slice() else {
+        return pred(
+            segs.iter()
+                .filter(|s| !s.placeholder)
+                .filter_map(|s| owned.skeleton.text.get(s.range.start..s.range.end))
+                .flat_map(str::bytes)
+                .any(|b| {
+                    matches!(b, b'-' | b'.' | b'/')
+                        || (b.is_ascii_alphabetic() && !b"abcdefABCDEFlnouxLNOUX".contains(&b))
+                }),
+        );
+    };
+    let Some(TextPart::Frozen(frozen)) = terms
+        .get(seg.piece)
+        .and_then(NodeRef::node)
+        .map(OutputNode::content)
+    else {
+        return Predicate::False;
+    };
+    if let Some(exact) = frozen.exact_text() {
+        return pred(key_ok(&exact));
+    }
+    let Some(path) = frozen
+        .value
+        .operation_preimage()
+        .is_none()
+        .then(|| frozen.value.identity())
+        .flatten()
+    else {
+        return pred(matches!(
+            frozen.value.node.as_ref(),
+            ValueNode::Leaf(Leaf { datum: Datum::Text(text), origin: _ })
+                if matches!(text.term(), TextTerm::Quote { value: _ })
+        ));
+    };
+    let is_type = |t: &str| {
+        Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: t.to_owned(),
+        })
+    };
+    Predicate::Or(vec![
+        is_type("boolean"),
+        is_type("number"),
+        Predicate::all(vec![
+            is_type("string"),
+            Predicate::from(Guard::NotMatchesPattern {
+                path: path.clone(),
+                pattern: UNSUPPORTED_PLAIN_KEY_PATTERN.to_owned(),
+            }),
+        ]),
+    ])
 }
 
 fn byte_column(text: &str, offset: usize) -> usize {

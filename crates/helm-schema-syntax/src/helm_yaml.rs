@@ -52,7 +52,7 @@ pub enum HelmYamlKey {
 }
 
 /// The Go scalar type a YAML mapping key decodes to before JSON stringification.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HelmYamlKeyKind {
     /// A YAML string key (plain string or quoted scalar).
     String,
@@ -60,7 +60,7 @@ pub enum HelmYamlKeyKind {
     Bool,
     /// A YAML 1.1 signed integer key (`1`, `010`, `0x10`, `1_000`).
     Int,
-    /// A YAML 1.1 non-finite float key (`.inf`, `-.inf`).
+    /// A YAML 1.1 float key (`1.5`, `.inf`, `-.inf`, `.nan`).
     Float,
 }
 
@@ -76,7 +76,7 @@ pub enum HelmYamlMappingKey {
     },
     /// The merge key `<<`.
     Merge,
-    /// A key Helm rejects (`null`, `~`, `uint64`) or that cannot be reproduced (finite float, complex key).
+    /// A key Helm rejects (`null`, `~`, `uint64`, complex key) or cannot decode as UTF-8.
     Unknown,
 }
 
@@ -142,7 +142,7 @@ pub fn helm_yaml_key(source: &str) -> HelmYamlKey {
 /// would otherwise be scanned as document markers at column 0 (`---`, `...`).
 #[must_use]
 pub fn helm_yaml_mapping_key(source: &str) -> HelmYamlMappingKey {
-    if matches!(helm_yaml_key(source), HelmYamlKey::Merge) {
+    if source.contains("<<") && matches!(helm_yaml_key(source), HelmYamlKey::Merge) {
         return HelmYamlMappingKey::Merge;
     }
     let Ok(document) = load(&format!("{source}: null\n")) else {
@@ -165,12 +165,9 @@ pub fn helm_yaml_mapping_key(source: &str) -> HelmYamlMappingKey {
         | GoValue::Sequence(_)
         | GoValue::Mapping(_) => return HelmYamlMappingKey::Unknown,
     };
-    json_key(key)
-        .ok()
-        .flatten()
-        .map_or(HelmYamlMappingKey::Unknown, |name| {
-            HelmYamlMappingKey::Key { name, kind }
-        })
+    helm_schema_goyaml::json_key_string(key).map_or(HelmYamlMappingKey::Unknown, |name| {
+        HelmYamlMappingKey::Key { name, kind }
+    })
 }
 
 /// The documents of k8s.io/apimachinery's `YAMLReader`, which Helm's
