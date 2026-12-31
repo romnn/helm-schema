@@ -10977,6 +10977,84 @@ fn a_chosen_key_before_a_splice_supplies_only_its_own_name() -> eyre::Result<()>
     )
 }
 
+/// A key that a helper picks and prints reads the member that it names, in every keyed read.
+#[test]
+fn a_key_that_a_helper_picked_reads_the_member_it_names() -> eyre::Result<()> {
+    let probed = indoc! {r#"
+        {{- define "read" }}
+        {{- index $.context.Values .key }}
+        {{- end }}
+        {{- define "pick" }}
+        {{- $key := "alpha" }}
+        {{- range list "alpha" "beta" }}
+        {{- $probe := include "read" (dict "key" . "context" $.context) }}
+        {{- if $probe }}
+        {{- $key = . }}
+        {{- end }}
+        {{- end }}
+        {{- printf "%s" $key }}
+        {{- end }}
+    "#};
+    let printed = indoc! {r#"
+        {{- define "read" }}
+        {{- index $.context.Values .key }}
+        {{- end }}
+        {{- define "pick" }}
+        {{- if .context.Values.beta }}beta{{ else }}alpha{{ end }}
+        {{- end }}
+    "#};
+    for (way, helpers) in [("probed in a loop", probed), ("printed", printed)] {
+        for read in [
+            r#"include "read" (dict "key" $key "context" $)"#,
+            "index .Values $key",
+            "get .Values $key",
+            r#"index (dict "all" .Values) "all" $key"#,
+        ] {
+            let deployment = formatdoc! {r#"
+                {{{{- $key := include "pick" (dict "context" $) }}}}
+                apiVersion: apps/v1
+                kind: Deployment
+                metadata:
+                  name: demo
+                spec:
+                  replicas: {{{{ {read} }}}}
+                  selector:
+                    matchLabels: {{app: demo}}
+                  template:
+                    metadata:
+                      labels: {{app: demo}}
+                    spec:
+                      containers:
+                      - name: app
+                        image: demo
+            "#};
+            check_chart(
+                &format!("{way}, {read}"),
+                &[("_helpers.tpl", helpers), ("a.yaml", &deployment)],
+                &json!({"alpha": 1, "beta": ""}),
+                &[
+                    ("defaults", json!({}), true),
+                    ("a word under the first key", json!({"alpha": "x"}), false),
+                    (
+                        "a map under the first key",
+                        json!({"alpha": {"a": 1}}),
+                        false,
+                    ),
+                    ("the second key", json!({"beta": 3}), true),
+                    ("a word under the second key", json!({"beta": "x"}), false),
+                    (
+                        "a word under the key not picked",
+                        json!({"alpha": "x", "beta": 3}),
+                        true,
+                    ),
+                    ("the second key deleted", json!({"beta": null}), true),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 const REQUIRED_KEY_EDITS: [(&str, &str, [bool; 6]); 9] = [
     (
         "set",

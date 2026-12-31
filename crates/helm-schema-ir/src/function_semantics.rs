@@ -390,7 +390,9 @@ impl FunctionSemantics {
         }
         match self.input_read {
             InputRead::Scalar | InputRead::Contents | InputRead::Decode(_) => true,
-            InputRead::Value | InputRead::Keyed => self.parameter(index) == Some(Text),
+            // The collection comes first, and every operand after it is a key.
+            InputRead::Keyed => index > 0,
+            InputRead::Value => self.parameter(index) == Some(Text),
         }
     }
 }

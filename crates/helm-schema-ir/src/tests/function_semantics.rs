@@ -414,6 +414,11 @@ fn a_frame_keeps_its_operand_as_a_term() {
         ("eq", 0, true),
         ("fromYaml", 0, true),
         ("default", 0, false),
+        ("get", 0, false),
+        ("get", 1, true),
+        ("index", 0, false),
+        ("index", 1, true),
+        ("index", 2, true),
     ] {
         let semantics = function_semantics(function);
         sim_assert_eq!(have: semantics.reads_spelling(index), want: want, "{function}");
