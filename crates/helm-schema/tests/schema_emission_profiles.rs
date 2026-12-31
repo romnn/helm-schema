@@ -175,7 +175,7 @@ const BASELINE_REF_VAR: &str = "SCHEMA_ACCEPTANCE_BASELINE_REF";
 const CANDIDATE_DUMP_VAR: &str = "SCHEMA_ACCEPTANCE_CANDIDATE_DUMP";
 /// Skips the pre-registered flip count when every flip is matched.
 const ALLOW_MATCHED_FLIPS_VAR: &str = "SCHEMA_ACCEPTANCE_ALLOW_MATCHED_FLIPS";
-/// Restricts the battery to one fixture stem.
+/// Restricts the battery to one chart's label: a corpus fixture's stem, or `lean/<stem>`.
 const CHART_VAR: &str = "SCHEMA_ACCEPTANCE_CHART";
 /// Where the probe coverage report is written.
 const COVERAGE_REPORT_VAR: &str = "SCHEMA_PROBE_COVERAGE_REPORT";
@@ -3178,12 +3178,16 @@ fn corpus_acceptance_comparison() -> eyre::Result<AcceptanceComparison> {
         ));
     }
     for chart in LEAN_FIXTURE_CHARTS {
-        if chart_filter.is_some() {
+        let label = format!("lean/{chart}");
+        if chart_filter
+            .as_deref()
+            .is_some_and(|filter| filter != label)
+        {
             continue;
         }
         let filename = format!("{chart}.schema.json");
         charts.push(fixture_chart(
-            format!("lean/{chart}"),
+            label,
             chart,
             &baseline_ref,
             format!("testdata/emission-profile-schemas/lean/{filename}"),
