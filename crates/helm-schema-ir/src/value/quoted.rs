@@ -1345,28 +1345,49 @@ pub(super) fn joined_input(
     let mut result = printed_input(state, path, GoType::Map, &[], memo);
     let suffixes = ["", separator];
     let items = patterns(state, Domain::Member, 0, &suffixes);
+    let present = ValuePattern::Not(Box::new(ValuePattern::Null));
     let lists = if after(state, &suffixes) == Some(state) {
-        collection_patterns(state, &items, None)
+        let adjusted: SharedPatterns = items
+            .iter()
+            .map(|(end, pattern)| {
+                let member = if *end == state {
+                    ValuePattern::AnyOf(vec![pattern.as_ref().clone(), ValuePattern::Null])
+                } else if end.is_absorbing() {
+                    ValuePattern::AllOf(vec![pattern.as_ref().clone(), present.clone()])
+                } else {
+                    pattern.as_ref().clone()
+                };
+                (*end, Arc::new(member))
+            })
+            .collect();
+        collection_patterns(state, &adjusted, None)
     } else {
-        let list = |first: Option<&ValuePattern>, others: Option<ValuePattern>| {
-            let present = ValuePattern::Not(Box::new(ValuePattern::Null));
-            ValuePattern::Array {
+        let list =
+            |first: Option<&ValuePattern>, others: Option<ValuePattern>| ValuePattern::Array {
                 prefix: first
-                    .map(|first| ValuePattern::AllOf(vec![first.clone(), present]))
+                    .map(|first| ValuePattern::AllOf(vec![first.clone(), present.clone()]))
                     .into_iter()
                     .collect(),
                 items: others.map(Box::new),
-            }
-        };
+            };
         let word = scalar_boundary(state).filter(|word| after(*word, &suffixes) == Some(*word));
-        let mut lists = Patterns::from([(state, list(None, None))]);
+        let mut lists = Patterns::from([(state, list(None, Some(ValuePattern::Null)))]);
         for (end, first) in items.iter() {
             if end.is_absorbing() {
                 lists.insert(*end, list(Some(first), Some(ValuePattern::Any)));
             } else if Some(*end) == word
                 && let Some(others) = patterns(*end, Domain::Member, 0, &suffixes).get(end)
             {
-                lists.insert(*end, list(Some(first), Some(others.as_ref().clone())));
+                lists.insert(
+                    *end,
+                    list(
+                        Some(first),
+                        Some(ValuePattern::AnyOf(vec![
+                            others.as_ref().clone(),
+                            ValuePattern::Null,
+                        ])),
+                    ),
+                );
             }
         }
         lists

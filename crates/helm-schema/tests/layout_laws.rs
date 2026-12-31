@@ -6489,6 +6489,109 @@ fn a_joined_list_with_an_open_rest_keeps_what_stands_behind_it() -> eyre::Result
     Ok(())
 }
 
+/// `join` skips `null` items (`Sprig strslice`), so an all-null list behind a quoted scalar stays
+/// valid and keeps following checks while a non-null bad item alongside `null` still fails.
+#[test]
+fn joined_list_with_null_items_skips_nils_after_quoted_scalar() -> eyre::Result<()> {
+    for (name, line, check_downstream) in [
+        (
+            "joined-null-closed",
+            r#"a: {{ .Values.p | quote }}{{ .Values.xs | join "" }}"#,
+            true,
+        ),
+        (
+            "joined-null-separated",
+            r#"a: {{ .Values.p | quote }} {{ .Values.xs | join " " }}"#,
+            false,
+        ),
+    ] {
+        let pod = formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: demo
+              annotations:
+                {line}
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+              activeDeadlineSeconds: {{{{ .Values.deadline }}}}
+        "};
+        let mut cases = vec![
+            ("defaults", json!({}), true),
+            ("single null item is valid", json!({"xs": [null]}), true),
+            (
+                "multiple null items are valid",
+                json!({"xs": [null, null]}),
+                true,
+            ),
+            (
+                "bad string after null item fails",
+                json!({"xs": [null, "bar"]}),
+                false,
+            ),
+            (
+                "bad string before null item fails",
+                json!({"xs": ["bar", null]}),
+                false,
+            ),
+            ("number item fails", json!({"xs": [123]}), false),
+            (
+                "number after null item fails",
+                json!({"xs": [null, 123]}),
+                false,
+            ),
+        ];
+        if check_downstream {
+            cases.push((
+                "null item preserves downstream check",
+                json!({"xs": [null], "deadline": "bad"}),
+                false,
+            ));
+        }
+        check_chart(
+            name,
+            &[("pod.yaml", &pod)],
+            &json!({"p": "foo", "xs": [], "deadline": 10}),
+            &cases,
+        )?;
+    }
+
+    let comma = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            a: {{ .Values.p | quote }}{{ .Values.xs | join "," }}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+          activeDeadlineSeconds: {{ .Values.deadline }}
+    "#};
+    check_chart(
+        "joined-null-comma-separator",
+        &[("pod.yaml", comma)],
+        &json!({"p": "foo", "xs": [], "deadline": 10}),
+        &[
+            ("defaults", json!({}), true),
+            ("single null item is valid", json!({"xs": [null]}), true),
+            (
+                "null item preserves downstream check",
+                json!({"xs": [null], "deadline": "bad"}),
+                false,
+            ),
+            (
+                "bad string before null item fails",
+                json!({"xs": ["bar", null]}),
+                false,
+            ),
+        ],
+    )
+}
+
 /// A piece of a split text is a part of it: where the whole text cannot leave its quotes, no piece
 /// can.
 #[test]
