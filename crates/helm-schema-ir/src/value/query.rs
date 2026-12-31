@@ -4209,9 +4209,21 @@ impl Collection<'_> {
             Self::Map { .. } => return None,
             Self::Runs(value) => {
                 let mut rank = super::collection::Rank::default();
-                for item in state.heap.freeze(value).guarded_items(state)? {
-                    rank.include(state, item.present.as_ref());
-                }
+                let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+                state.heap.freeze(value).stream_guarded_items(
+                    state,
+                    false,
+                    &mut remaining,
+                    |present, _| {
+                        if present.is_some()
+                            && rank.extra_len() >= super::MAX_SCALAR_DISPATCH_STATES
+                        {
+                            return std::ops::ControlFlow::Break(None);
+                        }
+                        rank.include(state, present.as_ref());
+                        std::ops::ControlFlow::Continue(())
+                    },
+                )?;
                 return Some(rank.value());
             }
             Self::Sequence(sequence) => sequence.length,

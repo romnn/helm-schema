@@ -2004,21 +2004,24 @@ fn entries(state: &mut State, value: &Value) -> Option<Vec<RangeEntry>> {
         ),
         Some(Collection::Runs(_)) => {
             let mut rank = super::collection::Rank::default();
-            let items = snapshot.guarded_items(state)?;
-            Some(
-                items
-                    .into_iter()
-                    .map(|item| {
-                        let key = rank.value();
-                        rank.include(state, item.present.as_ref());
-                        RangeEntry {
-                            key,
-                            value: item.value,
-                            present: item.present,
-                        }
-                    })
-                    .collect(),
-            )
+            let mut items = Vec::new();
+            let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+            snapshot.stream_guarded_items(state, false, &mut remaining, |present, value| {
+                let key = if items.len() <= MAX_RANGE_ENTRIES {
+                    let key = rank.value();
+                    rank.include(state, present.as_ref());
+                    key
+                } else {
+                    Value::unknown()
+                };
+                items.push(RangeEntry {
+                    key,
+                    value,
+                    present,
+                });
+                std::ops::ControlFlow::Continue(())
+            })?;
+            Some(items)
         }
         Some(Collection::Sequence(sequence)) => {
             Some(sequence_entries(sequence.items()?.iter().cloned()))

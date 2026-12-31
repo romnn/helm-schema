@@ -3099,6 +3099,47 @@ fn json_sequence(
     ))
 }
 
+fn json_runs(
+    value: &Value,
+    heap: &super::HeapVersion,
+    seen: &BTreeSet<super::ObjectId>,
+    depth: usize,
+    query: &mut JsonQuery<'_>,
+) -> Option<serde_json::Value> {
+    let mut output = Vec::new();
+    let start = query
+        .remaining
+        .as_deref()
+        .copied()
+        .unwrap_or(super::MAX_SCALAR_DISPATCH_STATES)
+        .min(super::MAX_SCALAR_DISPATCH_STATES);
+    let mut work = start;
+    let streamed = heap.stream_decided_runs(
+        value,
+        &mut work,
+        query,
+        JsonQuery::taken,
+        |query, part, part_heap, reversed| {
+            let items = part_heap.collection(part)?.items()?;
+            if reversed {
+                for item in items.iter().rev() {
+                    output.push(json(item, part_heap, &mut seen.clone(), depth + 1, query)?);
+                }
+            } else {
+                for item in items {
+                    output.push(json(item, part_heap, &mut seen.clone(), depth + 1, query)?);
+                }
+            }
+            Some(())
+        },
+    );
+    if let Some(remaining) = query.remaining.as_deref_mut() {
+        *remaining = remaining.saturating_sub(start - work);
+    }
+    streamed?;
+    Some(serde_json::Value::Array(output))
+}
+
 pub(super) fn json(
     value: &Value,
     heap: &super::HeapVersion,
@@ -3149,26 +3190,7 @@ pub(super) fn json(
         }
     }
     match heap.collection(value)? {
-        Collection::Runs(value) => {
-            let mut output = Vec::new();
-            let mut work = super::MAX_SCALAR_DISPATCH_STATES;
-            heap.walk_runs(value, &mut work, |part, edges, reversed| {
-                for edge in edges {
-                    if query.taken(&edge.test)? != edge.taken {
-                        return Some(());
-                    }
-                }
-                let start = output.len();
-                for item in heap.collection(part)?.items()? {
-                    output.push(json(item, heap, &mut seen.clone(), depth + 1, query)?);
-                }
-                if reversed {
-                    output.get_mut(start..)?.reverse();
-                }
-                Some(())
-            })?;
-            Some(serde_json::Value::Array(output))
-        }
+        Collection::Runs(value) => json_runs(value, heap, seen, depth, query),
         slice @ (Collection::Strings { .. } | Collection::Sequence(_)) => {
             json_sequence(&slice, heap, seen, depth, query)
         }

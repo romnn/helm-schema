@@ -6489,6 +6489,205 @@ fn a_joined_list_with_an_open_rest_keeps_what_stands_behind_it() -> eyre::Result
     Ok(())
 }
 
+/// Joining a scalar list inside a serialized argument list preserves sibling manifest checks
+/// while never refusing valid inputs containing newlines or nested arrays.
+#[test]
+fn joined_scalar_list_in_to_yaml_keeps_sibling_checks() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $defaults := dict "events" (list) "helpers" (list "default" "google") -}}
+        {{- $cfg := mergeOverwrite $defaults .Values.cfg -}}
+        {{- $args := list "--head" -}}
+        {{- with $cfg.events -}}
+        {{- $args = append $args (printf "--omit=%s" (join "," .)) -}}
+        {{- end -}}
+        {{- with $cfg.helpers -}}
+        {{- $args = append $args (printf "--helpers=%s" (join "," .)) -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: busybox
+                  args:
+                    {{- toYaml $args | nindent 12 }}
+                  {{- with .Values.livenessProbe }}
+                  livenessProbe:
+                    {{- toYaml . | nindent 12 }}
+                  {{- end }}
+    "#};
+    check_chart(
+        "joined scalar list in toYaml keeps sibling checks",
+        &[("deploy.yaml", template)],
+        &json!({"cfg": {}, "livenessProbe": {}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad probe on defaults",
+                json!({"livenessProbe": "bad"}),
+                false,
+            ),
+            (
+                "valid probe repair",
+                json!({"livenessProbe": {"tcpSocket": {"port": 8080}}}),
+                true,
+            ),
+            (
+                "valid helpers with newline accepted",
+                json!({"cfg": {"helpers": ["a\nb"]}}),
+                true,
+            ),
+            (
+                "valid nested array helper accepted",
+                json!({"cfg": {"helpers": [["a"]]}}),
+                true,
+            ),
+            (
+                "bad probe with scalar events override",
+                json!({"cfg": {"events": ["Event", "Policy"]}, "livenessProbe": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Printing a `default` choice into a plain YAML scalar item of a Kubernetes string list keeps
+/// the string check on non-nil inputs both outside and inside a loop.
+#[test]
+fn plain_scalar_printed_from_default_in_string_list_keeps_k8s_type_check() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "demo.electionID" -}}
+        {{- $def := printf "%s-leader" .Release.Name -}}
+        {{- $id := default $def .Values.controller.electionID -}}
+        {{- print $id -}}
+        {{- end -}}
+    "#};
+    let role = |items: &str| {
+        let indented = items
+            .lines()
+            .map(|line| format!("      {line}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        formatdoc! {r#"
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata:
+              name: demo
+            rules:
+              - apiGroups: ["coordination.k8s.io"]
+                resources: ["leases"]
+                resourceNames:
+            {indented}
+                verbs: ["get"]
+        "#}
+    };
+    let election = |val: Value| json!({"controller": {"electionID": val}});
+    let looped_election = |val: Value| json!({"rules": ["one"], "controller": {"electionID": val}});
+    for (label, templates, defaults, cases) in [
+        (
+            "outside a loop",
+            vec![
+                ("_helpers.tpl", helpers.to_owned()),
+                ("role.yaml", role(r#"- {{ include "demo.electionID" . }}"#)),
+            ],
+            election(json!("")),
+            vec![
+                ("default empty", election(json!("")), true),
+                ("null falls back", election(json!(null)), true),
+                ("valid string", election(json!("my-leader")), true),
+                ("numeric string", election(json!("3")), false),
+                ("float value", election(json!(1.5)), false),
+                ("bool value", election(json!(true)), false),
+            ],
+        ),
+        (
+            "helper inside a loop",
+            vec![
+                ("_helpers.tpl", helpers.to_owned()),
+                (
+                    "role.yaml",
+                    role(indoc! {r#"
+                        {{- range .Values.rules }}
+                        - {{ include "demo.electionID" $ }}
+                        {{- end }}
+                    "#}),
+                ),
+            ],
+            looped_election(json!("")),
+            vec![
+                ("default empty", looped_election(json!("")), true),
+                ("valid string", looped_election(json!("my-leader")), true),
+                ("numeric string", looped_election(json!("3")), false),
+                ("float value", looped_election(json!(1.5)), false),
+                ("bool value", looped_election(json!(true)), false),
+            ],
+        ),
+        (
+            "item inside a loop",
+            vec![(
+                "role.yaml",
+                role(indoc! {r#"
+                    {{- range $item := .Values.items }}
+                    - {{ print (default "fallback" $item) }}
+                    {{- end }}
+                "#}),
+            )],
+            json!({"items": ["ok"]}),
+            vec![
+                ("valid string", json!({"items": ["ok"]}), true),
+                ("empty falls back", json!({"items": [""]}), true),
+                ("null falls back", json!({"items": [null]}), true),
+                ("numeric string", json!({"items": ["3"]}), false),
+                ("float value", json!({"items": [1.5]}), false),
+                ("bool value", json!({"items": [true]}), false),
+            ],
+        ),
+    ] {
+        let refs: Vec<(&str, &str)> = templates
+            .iter()
+            .map(|(name, body)| (*name, body.as_str()))
+            .collect();
+        check_chart(label, &refs, &defaults, &cases)?;
+    }
+    Ok(())
+}
+
+/// Joining a concatenated list skips nil entries in an unlisted rest part, so empty, all-null,
+/// and non-null rests agree with Helm across the list family.
+#[test]
+fn joined_list_rest_handles_empty_null_and_non_null_items() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $s := join "-" (concat (list "A") .Values.items) -}}
+        {{- if ne $s "A" }}{{- fail "rest contributed" }}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+    "#};
+    check_chart(
+        "joined list rest handles empty, all-null, and non-null items",
+        &[("cm.yaml", template)],
+        &json!({"items": []}),
+        &[
+            ("empty rest", json!({"items": []}), true),
+            ("all-null rest", json!({"items": [null]}), true),
+            ("multi-null rest", json!({"items": [null, null]}), true),
+            ("one string item", json!({"items": ["x"]}), false),
+            ("absent rest", json!({"items": null}), false),
+        ],
+    )
+}
+
 /// `join` skips `null` items (`Sprig strslice`), so an all-null list behind a quoted scalar stays
 /// valid and keeps following checks while a non-null bad item alongside `null` still fails.
 #[test]
@@ -11687,6 +11886,193 @@ fn a_loop_building_a_list_leaves_one_serialized_value_in_the_helper() -> eyre::R
             ),
         ],
     )
+}
+
+/// Optional list entries stream with their guards past 32 items without dropping later readers
+/// or sibling Kubernetes manifest checks.
+#[test]
+fn grouped_optional_list_entries_stream_past_thirty_two() -> eyre::Result<()> {
+    let mut defaults_entries = String::new();
+    for index in 1..=36 {
+        write!(defaults_entries, r#" "f{index}" (dict "enabled" true)"#)?;
+    }
+    let appends: String = (1..=36)
+        .map(|index| {
+            format!(
+                r#"{{{{- with index $cfg "f{index}" -}}}}{{{{- $args = append $args (printf "--f{index}=%v" .enabled) -}}}}{{{{- end -}}}}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let template = formatdoc! {r#"
+        {{{{- $defaults := dict{defaults_entries} -}}}}
+        {{{{- $cfg := mergeOverwrite $defaults .Values.flags -}}}}
+        {{{{- $args := list "--head" -}}}}
+        {appends}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: busybox
+                  args:
+                    {{{{- toYaml $args | nindent 12 }}}}
+                  {{{{- with .Values.livenessProbe }}}}
+                  livenessProbe:
+                    {{{{- toYaml . | nindent 12 }}}}
+                  {{{{- end }}}}
+    "#};
+    check_chart(
+        "grouped optional list entries stream past 32",
+        &[("deploy.yaml", &template)],
+        &json!({"flags": {}, "livenessProbe": {}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad probe on defaults",
+                json!({"livenessProbe": "bad"}),
+                false,
+            ),
+            (
+                "valid probe repair",
+                json!({"livenessProbe": {"tcpSocket": {"port": 8080}}}),
+                true,
+            ),
+            (
+                "bad probe with flag override",
+                json!({"flags": {"f35": {"enabled": false}}, "livenessProbe": "bad"}),
+                false,
+            ),
+        ],
+    )?;
+    check_first_after_optional_entries(15, |index| format!(r#"index .Values.v "{index}""#))?;
+    check_first_after_optional_entries(45, |index| {
+        format!(r#"printf "%v" (index .Values.v "{index}")"#)
+    })
+}
+
+fn check_first_after_optional_entries(
+    optional_count: usize,
+    entry: impl Fn(usize) -> String,
+) -> eyre::Result<()> {
+    let mut defaults = serde_json::Map::from_iter([
+        ("host".to_owned(), json!(false)),
+        ("tail".to_owned(), json!("safe")),
+    ]);
+    let mut items = serde_json::Map::new();
+    let mut appends = String::new();
+    for index in 0..optional_count {
+        defaults.insert(format!("p{index}"), json!(false));
+        items.insert(index.to_string(), json!("safe"));
+        let entry = entry(index);
+        writeln!(
+            appends,
+            "{{{{- if .Values.p{index} }}}}{{{{- $xs = append $xs ({entry}) }}}}{{{{- end }}}}"
+        )?;
+    }
+    defaults.insert("v".to_owned(), Value::Object(items));
+    let template = formatdoc! {r"
+        {{{{- $xs := list }}}}
+        {appends}
+        {{{{- $xs = append $xs .Values.tail }}}}
+        {{{{- $_ := tpl (toString (first $xs)) . }}}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          hostNetwork: {{{{ .Values.host }}}}
+          containers:
+          - name: app
+            image: nginx
+    "};
+    check_chart(
+        &format!("first after {optional_count} optional entries"),
+        &[("pod.yaml", &template)],
+        &Value::Object(defaults),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "bad host with tail selected",
+                json!({"host": "wrong"}),
+                false,
+            ),
+            (
+                "selected optional entry repairs host",
+                json!({"host": "wrong", "p13": true, "v": {"13": "{{ $_ := set .Values \"host\" false }}"}}),
+                true,
+            ),
+            (
+                "tail repairs host",
+                json!({"host": "wrong", "tail": "{{ $_ := set .Values \"host\" false }}"}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Repeated conditional `concat $xs $xs` builds a shared run DAG whose ordered stream stays
+/// bounded by the caller's work allowance rather than unrolling every path.
+#[test]
+fn shared_doubled_list_dag_stays_within_work_budget() -> eyre::Result<()> {
+    let doublings: String = (1..=18)
+        .map(|level| {
+            format!("{{{{- if .Values.g{level} }}}}{{{{- $xs = concat $xs $xs }}}}{{{{- end }}}}")
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    for (name, body) in [
+        (
+            "join over doubled list DAG",
+            formatdoc! {r#"
+                {{{{- $xs := list "a" }}}}
+                {doublings}
+                {{{{- $s := join "," $xs }}}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: c
+                data:
+                  s: {{{{ $s | quote }}}}
+            "#},
+        ),
+        (
+            "range over doubled list DAG",
+            formatdoc! {r#"
+                {{{{- $xs := list "a" }}}}
+                {doublings}
+                {{{{- $n := 0 }}}}
+                {{{{- range $xs }}}}{{{{- $n = add $n 1 }}}}{{{{- end }}}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: c
+                data:
+                  n: {{{{ $n | quote }}}}
+            "#},
+        ),
+    ] {
+        check_chart(
+            name,
+            &[("cm.yaml", &body)],
+            &json!({}),
+            &[
+                ("all flags false", json!({}), true),
+                ("first flag true", json!({"g1": true}), true),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 #[test]

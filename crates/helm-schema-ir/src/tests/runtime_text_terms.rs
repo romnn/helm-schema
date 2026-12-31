@@ -945,13 +945,18 @@ fn guarded_sequence_keeps_both_shared_ends_and_one_run_per_append() -> eyre::Res
     let mut list =
         Value::join_sequences(&decision("pick"), &branch("a"), &branch("b"), &state.heap)
             .ok_or_eyre("a list on both arms")?;
-    let items = state
+    let mut guarded = Vec::new();
+    let mut remaining = crate::value::MAX_SCALAR_DISPATCH_STATES;
+    state
         .heap
         .freeze(&list)
-        .guarded_items(&state)
+        .stream_guarded_items(&state, false, &mut remaining, |present, _| {
+            guarded.push(present.is_some());
+            std::ops::ControlFlow::Continue(())
+        })
         .ok_or_eyre("ordered entries")?;
-    sim_assert_eq!(have: items.iter().map(|item| item.present.is_some()).collect::<Vec<_>>(), want: vec![false, false, false]);
-    for n in 1..=12 {
+    sim_assert_eq!(have: guarded, want: vec![false, false, false]);
+    for n in 1..=160 {
         let mut parts = list.edit_runs();
         parts.push(Value::sequence(vec![Value::string("new")]));
         let added = Value::from_runs(parts, &state.heap);
@@ -959,6 +964,103 @@ fn guarded_sequence_keeps_both_shared_ends_and_one_run_per_append() -> eyre::Res
             .ok_or_eyre("shared prefix")?;
         sim_assert_eq!(have: list.edit_runs().len(), want: 3+n);
     }
+    let mut count = 0_usize;
+    let mut optional = 0_usize;
+    let mut linear_budget = 512;
+    state
+        .heap
+        .freeze(&list)
+        .stream_guarded_items(&state, false, &mut linear_budget, |present, _| {
+            count += 1;
+            optional += usize::from(present.is_some());
+            std::ops::ControlFlow::Continue(())
+        })
+        .ok_or_eyre("stream past 128 optional entries")?;
+    sim_assert_eq!(have: count, want: 163);
+    sim_assert_eq!(have: optional, want: 160);
+    assert!(512 - linear_budget <= 350);
+    Ok(())
+}
+
+#[test]
+fn shared_doubled_list_dag_bounds_ordered_stream_work() -> eyre::Result<()> {
+    use crate::value::{Coverage, MAX_SCALAR_DISPATCH_STATES, State, Value};
+    use helm_schema_core::Predicate;
+
+    let state = State::new(Value::nil());
+    let decision = |name: &str| {
+        let predicate = Predicate::truthy_path(name);
+        state
+            .heap
+            .arena
+            .decision(predicate.clone(), predicate.negated(), Coverage::Exact)
+    };
+    let base = Value::sequence(vec![Value::string("a")]);
+    // Small shared run keeps multiplicity within budget.
+    let doubled_once = Value::from_runs(vec![base.clone(), base.clone()], &state.heap);
+    let mut small_items = Vec::new();
+    let mut small_remaining = MAX_SCALAR_DISPATCH_STATES;
+    state
+        .heap
+        .freeze(&doubled_once)
+        .stream_guarded_items(&state, false, &mut small_remaining, |_, item| {
+            small_items.push(item);
+            std::ops::ControlFlow::Continue(())
+        })
+        .ok_or_eyre("small shared run fits budget")?;
+    sim_assert_eq!(have: small_items.len(), want: 2);
+
+    // An 18-level conditional `concat $xs $xs` DAG aborts cleanly at the caller's work allowance
+    // instead of unrolling 2^18 paths.
+    let mut list = base;
+    for level in 1..=18 {
+        let doubled = Value::from_runs(vec![list.clone(), list.clone()], &state.heap);
+        list = Value::join_sequences(
+            &decision(&format!("g{level}")),
+            &doubled,
+            &list,
+            &state.heap,
+        )
+        .ok_or_eyre("doubled sequence")?;
+    }
+    let frozen = state.heap.freeze(&list);
+
+    let mut range_remaining = MAX_SCALAR_DISPATCH_STATES;
+    let mut range_visited = 0_usize;
+    let range_result = frozen.stream_guarded_items(&state, false, &mut range_remaining, |_, _| {
+        range_visited += 1;
+        std::ops::ControlFlow::Continue(())
+    });
+    sim_assert_eq!(have: range_result, want: None);
+    sim_assert_eq!(have: range_remaining, want: 0);
+    assert!(range_visited <= MAX_SCALAR_DISPATCH_STATES);
+
+    let mut join_remaining = MAX_SCALAR_DISPATCH_STATES;
+    let mut join_visited = 0_usize;
+    let join_result =
+        frozen.stream_guarded_parts(&state, true, &mut join_remaining, &|_, _| None, |_, _| {
+            join_visited += 1;
+            std::ops::ControlFlow::Continue(())
+        });
+    sim_assert_eq!(have: join_result, want: None);
+    sim_assert_eq!(have: join_remaining, want: 0);
+    assert!(join_visited <= MAX_SCALAR_DISPATCH_STATES);
+
+    let mut decided_remaining = MAX_SCALAR_DISPATCH_STATES;
+    let mut decided_visited = 0_usize;
+    let decided_result = state.heap.version.stream_decided_runs(
+        &list,
+        &mut decided_remaining,
+        &mut decided_visited,
+        |_, _| Some(true),
+        |visited, _, _, _| {
+            *visited += 1;
+            Some(())
+        },
+    );
+    sim_assert_eq!(have: decided_result, want: None);
+    sim_assert_eq!(have: decided_remaining, want: 0);
+    assert!(decided_visited <= MAX_SCALAR_DISPATCH_STATES);
     Ok(())
 }
 

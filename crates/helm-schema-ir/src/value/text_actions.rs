@@ -3095,15 +3095,108 @@ impl<'a> Query<'a> {
                     &mut BTreeSet::new(),
                 )
             }
-            ValueOperation::Trim | ValueOperation::Text(_) => self.scalar_check_text_transform(
-                check,
-                &derivation.operation,
-                &derivation.source,
-                depth,
-                strict_string,
-            ),
+            ValueOperation::Join { .. } | ValueOperation::Trim | ValueOperation::Text(_) => self
+                .scalar_check_text_transform(
+                    check,
+                    &derivation.operation,
+                    &derivation.source,
+                    depth,
+                    strict_string,
+                ),
             _ => None,
         }
+    }
+
+    fn scalar_check_join(
+        &mut self,
+        check: ScalarTextCheck,
+        separator: &str,
+        source: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
+        if separator.contains(REMOVED_MARKER)
+            || !separator
+                .bytes()
+                .any(|byte| !REMOVED_MARKER.as_bytes().contains(&byte))
+        {
+            return TruthCondition::Unknown;
+        }
+        if check == ScalarTextCheck::Marker {
+            let inner = self.contents_with_mode(
+                source,
+                ContentsMode::Marker,
+                depth + 1,
+                &mut BTreeSet::new(),
+            );
+            return self.only_false(&inner);
+        }
+        if separator.contains('\n')
+            || separator
+                .chars()
+                .any(ValuePattern::is_contained_forbidden_char)
+        {
+            return TruthCondition::Unknown;
+        }
+        self.scalar_check_contained_join(source, depth)
+    }
+
+    fn scalar_check_contained_join(
+        &mut self,
+        source: &FrozenValue,
+        depth: usize,
+    ) -> TruthCondition {
+        if !self.charge(depth) {
+            return TruthCondition::Unknown;
+        }
+        let FrozenValue { value, heap } = source;
+        if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
+            let yes = self.scalar_check_contained_join(
+                &FrozenValue::at(Rc::clone(heap), yes.clone()),
+                depth + 1,
+            );
+            let no = self.scalar_check_contained_join(
+                &FrozenValue::at(Rc::clone(heap), no.clone()),
+                depth + 1,
+            );
+            return self.choose(decision, yes, no);
+        }
+        let Some(path) = value.identity() else {
+            return TruthCondition::Unknown;
+        };
+        if value.operation_preimage().is_some()
+            || !(is_direct_input_leaf(source, path)
+                || self.original_input(source)
+                || self.original_path_or_member_unchanged(path, heap))
+        {
+            return TruthCondition::Unknown;
+        }
+        let element = ValuePattern::AnyOf(vec![
+            ValuePattern::Scalar,
+            ValuePattern::AllOf(vec![
+                ValuePattern::String {
+                    pattern: String::new(),
+                },
+                ValuePattern::Contained,
+                ValuePattern::Not(Box::new(ValuePattern::String {
+                    pattern: r"\n".to_owned(),
+                })),
+            ]),
+        ]);
+        let clean = Predicate::Or(vec![
+            Predicate::from(Guard::Absent { path: path.clone() }),
+            Predicate::from(Guard::MatchesValue {
+                path: path.clone(),
+                pattern: ValuePattern::AnyOf(vec![
+                    element.clone(),
+                    ValuePattern::Array {
+                        prefix: Vec::new(),
+                        items: Some(Box::new(element)),
+                    },
+                ])
+                .into(),
+            }),
+        ]);
+        TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
     }
 
     /// Checks a `JoinedParts` union under the caller's formatting semantics (`strict_string`).
@@ -3195,6 +3288,11 @@ impl<'a> Query<'a> {
         strict_string: Option<bool>,
     ) -> Option<TruthCondition> {
         match operation {
+            ValueOperation::Join { separator }
+                if matches!(check, ScalarTextCheck::Marker | ScalarTextCheck::Contained) =>
+            {
+                Some(self.scalar_check_join(check, separator, source, depth + 1))
+            }
             ValueOperation::Text(TextTransform::Upper) => {
                 if check == ScalarTextCheck::Marker {
                     Some(truth(false))

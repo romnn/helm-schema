@@ -1549,25 +1549,27 @@ pub(super) fn sequence_contains(
             let Some(items) = heap.collection(part).and_then(|view| view.items()) else {
                 return Bounds::unknown();
             };
-            let Some(left) = members.checked_sub(items.len()) else {
-                crate::losses::record_with(lost!(flat SequenceEdit), || part.inputs());
-                return Bounds::unknown();
-            };
-            members = left;
-            Bounds::any(
-                items
-                    .iter()
-                    .map(|item| {
-                        let item = state.consumed(item);
-                        let equal = deep_equal(state, needle, &item);
-                        Bounds::select(
-                            &state.test(&equal),
-                            Bounds::decided(true),
-                            Bounds::decided(false),
-                        )
-                    })
-                    .collect(),
-            )
+            let mut parts = Vec::new();
+            for item in items {
+                let item = state.consumed(item);
+                let equal = deep_equal(state, needle, &item);
+                match equal.constant() {
+                    Some(GuardValue::Bool(true)) => return Bounds::decided(true),
+                    Some(GuardValue::Bool(false)) => continue,
+                    _ => {}
+                }
+                let Some(left) = members.checked_sub(1) else {
+                    crate::losses::record_with(lost!(flat SequenceEdit), || part.inputs());
+                    return Bounds::unknown();
+                };
+                members = left;
+                parts.push(Bounds::select(
+                    &state.test(&equal),
+                    Bounds::decided(true),
+                    Bounds::decided(false),
+                ));
+            }
+            Bounds::any(parts)
         })
 }
 

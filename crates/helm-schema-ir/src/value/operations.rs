@@ -1333,16 +1333,28 @@ fn demand_input_type(
 }
 
 fn index_runs(
-    items: Vec<super::collection::SequenceItem>,
+    source: &super::FrozenValue,
     index: usize,
     state: &mut State,
-) -> Result<Value, TransferDemand> {
+) -> Option<Result<Value, TransferDemand>> {
+    use std::ops::ControlFlow;
+
     let mut rank = super::collection::Rank::default();
     let mut prefixes = Vec::new();
-    for item in items {
-        rank.include(state, item.present.as_ref());
-        prefixes.push((rank.contains(state, index), item.value));
-    }
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+    source.stream_guarded_items(state, false, &mut remaining, |present, value| {
+        rank.include_up_to(state, present.as_ref(), index);
+        let reached = rank.contains(state, index);
+        let outcome = reached.constant_outcome();
+        if outcome != Some(false) {
+            prefixes.push((reached, value));
+        }
+        if rank.fixed_count() > index || outcome == Some(true) {
+            ControlFlow::Break(Some(()))
+        } else {
+            ControlFlow::Continue(())
+        }
+    })?;
     let exists = rank.contains(state, index);
     match state
         .heap
@@ -1353,16 +1365,20 @@ fn index_runs(
         Some(true) => {}
         Some(false) => {
             state.record_failure(&Predicate::True);
-            return Err(TransferDemand::Abort(AbortReason::Type));
+            return Some(Err(TransferDemand::Abort(AbortReason::Type)));
         }
-        None => return Err(TransferDemand::Survival(exists)),
+        None => return Some(Err(TransferDemand::Survival(exists))),
     }
-    Ok(prefixes
-        .into_iter()
-        .rev()
-        .fold(Value::nil(), |later, (reached, value)| {
-            Value::select(reached, value, later)
-        }))
+    Some(Ok(prefixes.into_iter().rev().fold(
+        Value::nil(),
+        |later, (reached, value)| {
+            if reached.constant_outcome() == Some(true) {
+                value
+            } else {
+                Value::select(reached, value, later)
+            }
+        },
+    )))
 }
 
 fn transfer_int_index(
@@ -1402,8 +1418,8 @@ fn transfer_int_index(
                 .unwrap_or_else(unknown));
         }
         Some(Collection::Runs(_)) => {
-            if let Some(items) = source.guarded_items(state) {
-                return index_runs(items, index, state);
+            if let Some(result) = index_runs(&source, index, state) {
+                return result;
             }
         }
         Some(Collection::Map { .. } | Collection::NilMap) | None => {}
@@ -1508,7 +1524,24 @@ fn transfer_sequence_edge(
         ));
     }
 
-    let Some(mut items) = state.heap.freeze(&first).guarded_items(state) else {
+    let reversed = function == "last";
+    let mut candidates = Vec::new();
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+    let streamed = state.heap.freeze(&first).stream_guarded_items(
+        state,
+        reversed,
+        &mut remaining,
+        |present, value| {
+            let unconditional = present.is_none();
+            candidates.push((present, value));
+            if unconditional {
+                std::ops::ControlFlow::Break(Some(()))
+            } else {
+                std::ops::ControlFlow::Continue(())
+            }
+        },
+    );
+    if streamed.is_none() {
         return if known_non_sequence(&first, state) {
             Err(AbortReason::Type)
         } else {
@@ -1518,15 +1551,13 @@ fn transfer_sequence_edge(
                 lost!(flat SequenceEdge),
             ))
         };
-    };
-    if function == "first" {
-        items.reverse();
     }
-    Ok(items
+    Ok(candidates
         .into_iter()
-        .fold(Value::nil(), |prior, item| match item.present {
-            None => item.value,
-            Some(test) => Value::select(test, item.value, prior),
+        .rev()
+        .fold(Value::nil(), |prior, (present, value)| match present {
+            None => value,
+            Some(test) => Value::select(test, value, prior),
         }))
 }
 
@@ -1947,6 +1978,7 @@ fn transfer_join(input: TransferInput<'_>, state: &mut State) -> Result<Value, T
     };
     let list = &input.last;
     if sequence_items(list, state).is_none()
+        && list.runs().is_some()
         && let Some(joined) = join_runs(separator, list, state)
     {
         return Ok(joined);
@@ -1982,6 +2014,8 @@ fn unknown_join(
 }
 
 fn join_runs(separator: &str, list: &Value, state: &State) -> Option<Value> {
+    use std::ops::ControlFlow;
+
     let yes = state.test(&Value::literal(GuardValue::Bool(true)));
     let no = state.test(&Value::literal(GuardValue::Bool(false)));
     let rest = |part: &Value, reversed: bool| {
@@ -1996,7 +2030,9 @@ fn join_runs(separator: &str, list: &Value, state: &State) -> Option<Value> {
         let arena = &state.heap.arena;
         let all_print = arena.choose_test(holds_nil, state.unknown_test(), Rc::clone(&yes));
         let held = arena.choose_test(state.test(&part), all_print, Rc::clone(&no));
-        if reversed {
+        // `stream_guarded_parts` walks in reverse order, so invert `reversed` back to the
+        // part's forward orientation.
+        if !reversed {
             let order = SequencePartsPreservation::Reversed;
             part = Value::sequence_runs(vec![part], &state.heap, order);
         }
@@ -2011,38 +2047,45 @@ fn join_runs(separator: &str, list: &Value, state: &State) -> Option<Value> {
     // There it starts with the separator, so two items never touch.
     let mut first = Vec::new();
     let mut behind = Vec::new();
-    let items = state.heap.freeze(list).guarded_parts(state, &rest)?;
-    for item in items.into_iter().rev() {
-        let value = state.read_scalar(&item.value);
-        if value.constant() == Some(&GuardValue::Null) {
-            continue;
-        }
-        let printed = if let Some(text) = scalar_text(&value) {
-            bytes(&text)
-        } else {
-            let item = state.heap.freeze(&value);
-            if item.go_type() != super::kinds::GoType::String {
-                return None;
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+    state.heap.freeze(list).stream_guarded_parts(
+        state,
+        true,
+        &mut remaining,
+        &rest,
+        |present, item_value| {
+            let value = state.read_scalar(&item_value);
+            if value.constant() == Some(&GuardValue::Null) {
+                return ControlFlow::Continue(());
             }
-            Some(TextPart::Frozen(item).into())
-        };
-        let alone = printed.iter().chain(&behind).cloned().collect();
-        let next = bytes(separator).into_iter().chain(printed);
-        if let Some(present) = item.present {
-            let select = |yes, no| {
-                OutputNode::from(TextPart::Select {
-                    decision: Rc::clone(&present),
-                    yes: Rc::new(super::TextBuffer::immutable_text(yes)),
-                    no: Rc::new(super::TextBuffer::immutable_text(no)),
-                })
+            let printed = if let Some(text) = scalar_text(&value) {
+                bytes(&text)
+            } else {
+                let item = state.heap.freeze(&value);
+                if item.go_type() != super::kinds::GoType::String {
+                    return ControlFlow::Break(None);
+                }
+                Some(TextPart::Frozen(item).into())
             };
-            first = vec![select(alone, first)];
-            behind.insert(0, select(next.collect(), Vec::new()));
-        } else {
-            first = alone;
-            behind.splice(0..0, next);
-        }
-    }
+            let alone = printed.iter().chain(&behind).cloned().collect();
+            let next = bytes(separator).into_iter().chain(printed);
+            if let Some(present) = present {
+                let select = |yes, no| {
+                    OutputNode::from(TextPart::Select {
+                        decision: Rc::clone(&present),
+                        yes: Rc::new(super::TextBuffer::immutable_text(yes)),
+                        no: Rc::new(super::TextBuffer::immutable_text(no)),
+                    })
+                };
+                first = vec![select(alone, std::mem::take(&mut first))];
+                behind.insert(0, select(next.collect(), Vec::new()));
+            } else {
+                first = alone;
+                behind.splice(0..0, next);
+            }
+            ControlFlow::Continue(())
+        },
+    )?;
     let output = super::TextBuffer::immutable_text(first);
     Some(super::text::capture(&output, false))
 }
@@ -7106,13 +7149,21 @@ fn settled_items(list: &Value, state: &State) -> Result<Option<Vec<Value>>, Tran
     if let Some(decision) = list.list_choice(&|test| active.implies_test(test)) {
         return Err(TransferDemand::Choice(Rc::clone(decision)));
     }
-    let items = state.heap.freeze(list).guarded_items(state);
-    Ok(items.and_then(|items| {
-        items
-            .into_iter()
-            .map(|item| item.present.is_none().then_some(item.value))
-            .collect()
-    }))
+    let mut items = Vec::new();
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+    let streamed = state.heap.freeze(list).stream_guarded_items(
+        state,
+        false,
+        &mut remaining,
+        |present, value| {
+            if present.is_some() {
+                return std::ops::ControlFlow::Break(None);
+            }
+            items.push(value);
+            std::ops::ControlFlow::Continue(())
+        },
+    );
+    Ok(streamed.map(|()| items))
 }
 
 fn sequence_items(value: &Value, state: &State) -> Option<Vec<Value>> {

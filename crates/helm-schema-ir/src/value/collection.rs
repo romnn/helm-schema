@@ -4,6 +4,7 @@ use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{Guard, GuardValue, Predicate, ValuePattern, ValuesPath};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use super::{
@@ -294,7 +295,7 @@ impl Value {
         None
     }
 
-    fn runs(&self) -> Option<(&FrozenValue, &[Self], bool)> {
+    pub(super) fn runs(&self) -> Option<(&FrozenValue, &[Self], bool)> {
         let edit = self.operation_preimage()?;
         let (parts, reversed) = edit.list_parts()?;
         Some((&edit.source, parts, reversed))
@@ -500,8 +501,8 @@ impl Value {
     }
 }
 
-fn charge_run(value: &Value, remaining: &mut usize) -> Option<()> {
-    let Some(next) = remaining.checked_sub(1) else {
+fn charge_run_cost(value: &Value, cost: usize, remaining: &mut usize) -> Option<()> {
+    let Some(next) = remaining.checked_sub(cost) else {
         crate::losses::record_with(crate::losses::lost!(PlacementBudget, PlacementWork), || {
             value.inputs()
         });
@@ -511,45 +512,191 @@ fn charge_run(value: &Value, remaining: &mut usize) -> Option<()> {
     Some(())
 }
 
-/// Ordered reads retain every occurrence, even when two positions share a run.
-impl HeapVersion {
-    pub(super) fn walk_runs(
+fn charge_run(value: &Value, remaining: &mut usize) -> Option<()> {
+    charge_run_cost(value, 1, remaining)
+}
+
+#[derive(Clone, Default)]
+enum RunGuard {
+    #[default]
+    Always,
+    Edge(DecisionEdge),
+    Many(super::guard::RuntimeGuard),
+}
+
+enum GuardPresence {
+    Impossible,
+    Always,
+    Conditional(Rc<FrozenTest>),
+}
+
+enum BranchStep<G> {
+    Taken(bool),
+    Pair(Value),
+    Split { yes: Option<G>, no: Option<G> },
+    Abort,
+}
+
+impl RunGuard {
+    fn conjoin(
         &self,
-        value: &Value,
+        arena: &super::Arena,
+        decision: &Rc<FrozenTest>,
+        taken: bool,
+    ) -> Option<Self> {
+        let edge = DecisionEdge {
+            test: Rc::clone(decision),
+            taken,
+        };
+        match self {
+            Self::Always => Some(Self::Edge(edge)),
+            Self::Edge(first) => {
+                let first_guard = arena.runtime_path(std::slice::from_ref(first));
+                let joined = arena.conjoin_edge(&first_guard, &edge);
+                (joined != super::guard::RuntimeGuard::False).then_some(Self::Many(joined))
+            }
+            Self::Many(current) => {
+                let joined = arena.conjoin_edge(current, &edge);
+                (joined != super::guard::RuntimeGuard::False).then_some(Self::Many(joined))
+            }
+        }
+    }
+
+    fn present(self, arena: &super::Arena, active: &super::guard::RuntimeGuard) -> GuardPresence {
+        let test = match self {
+            Self::Always => return GuardPresence::Always,
+            Self::Edge(edge) if edge.taken => edge.test,
+            Self::Edge(edge) => arena.budget_test(arena.runtime_path(&[edge])),
+            Self::Many(guard) => arena.budget_test(guard),
+        };
+        match active.implies_test(&test) {
+            Some(false) => GuardPresence::Impossible,
+            Some(true) => GuardPresence::Always,
+            None => GuardPresence::Conditional(test),
+        }
+    }
+}
+
+fn stream_slice_items(
+    items: &[Value],
+    present: Option<&Rc<FrozenTest>>,
+    reversed: bool,
+    state: &State,
+    visit: &mut impl FnMut(Option<Rc<FrozenTest>>, Value) -> ControlFlow<Option<()>, ()>,
+) -> ControlFlow<Option<()>, ()> {
+    if reversed {
+        for item in items.iter().rev() {
+            visit(present.cloned(), state.consumed(item))?;
+        }
+    } else {
+        for item in items {
+            visit(present.cloned(), state.consumed(item))?;
+        }
+    }
+    ControlFlow::Continue(())
+}
+
+impl HeapVersion {
+    /// Single traversal owner for guarded list runs in presentation order.
+    fn stream_run_tree<G: Clone + Default, C>(
+        &self,
+        root_value: &Value,
+        reversed: bool,
         remaining: &mut usize,
-        mut visit: impl FnMut(&Value, &[DecisionEdge], bool) -> Option<()>,
+        context: &mut C,
+        mut on_branch: impl FnMut(&mut C, &Self, &Rc<FrozenTest>, &Value, &Value, &G) -> BranchStep<G>,
+        mut on_leaf: impl FnMut(
+            &mut C,
+            &Value,
+            &Self,
+            G,
+            bool,
+            &mut usize,
+        ) -> ControlFlow<Option<()>, ()>,
     ) -> Option<()> {
-        let mut pending = vec![(value, self, Vec::new(), false)];
+        let mut pending = vec![(root_value, self, G::default(), reversed)];
         while let Some((value, heap, guard, reversed)) = pending.pop() {
             charge_run(value, remaining)?;
             if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-                if let Some(pair) = paired_items(heap, decision, yes, no) {
-                    visit(&pair, &guard, reversed)?;
-                    continue;
-                }
-                for (taken, arm) in [(false, no), (true, yes)] {
-                    let mut edges = guard.clone();
-                    edges.push(DecisionEdge {
-                        test: Rc::clone(decision),
-                        taken,
-                    });
-                    pending.push((arm, heap, edges, reversed));
+                match on_branch(context, heap, decision, yes, no, &guard) {
+                    BranchStep::Taken(true) => {
+                        if Run::holds_an_item(heap, yes) != Some(false) {
+                            pending.push((yes, heap, guard, reversed));
+                        }
+                    }
+                    BranchStep::Taken(false) => {
+                        if Run::holds_an_item(heap, no) != Some(false) {
+                            pending.push((no, heap, guard, reversed));
+                        }
+                    }
+                    BranchStep::Pair(pair) => {
+                        if let ControlFlow::Break(done) =
+                            on_leaf(context, &pair, heap, guard, reversed, remaining)
+                        {
+                            return done;
+                        }
+                    }
+                    BranchStep::Split {
+                        yes: yes_guard,
+                        no: no_guard,
+                    } => {
+                        let ordered = if reversed {
+                            [(yes, yes_guard), (no, no_guard)]
+                        } else {
+                            [(no, no_guard), (yes, yes_guard)]
+                        };
+                        for (branch, branch_guard) in ordered {
+                            if let Some(branch_guard) = branch_guard
+                                && Run::holds_an_item(heap, branch) != Some(false)
+                            {
+                                pending.push((branch, heap, branch_guard, reversed));
+                            }
+                        }
+                    }
+                    BranchStep::Abort => return None,
                 }
             } else if let Some((source, parts, flip)) = value.runs() {
                 let reversed = reversed ^ flip;
                 let children = parts
                     .iter()
+                    .filter(|part| Run::holds_an_item(source.heap.as_ref(), part) != Some(false))
                     .map(|part| (part, source.heap.as_ref(), guard.clone(), reversed));
                 if reversed {
                     pending.extend(children);
                 } else {
                     pending.extend(children.rev());
                 }
-            } else {
-                visit(value, &guard, reversed)?;
+            } else if let ControlFlow::Break(done) =
+                on_leaf(context, value, heap, guard, reversed, remaining)
+            {
+                return done;
             }
         }
         Some(())
+    }
+
+    /// Streams concrete list parts along an already-decided path, stopping on any open choice.
+    pub(super) fn stream_decided_runs<C>(
+        &self,
+        value: &Value,
+        remaining: &mut usize,
+        context: &mut C,
+        mut taken: impl FnMut(&mut C, &Rc<FrozenTest>) -> Option<bool>,
+        mut visit: impl FnMut(&mut C, &Value, &Self, bool) -> Option<()>,
+    ) -> Option<()> {
+        self.stream_run_tree::<(), _>(
+            value,
+            false,
+            remaining,
+            context,
+            |context, _, decision, _, _, ()| {
+                taken(context, decision).map_or(BranchStep::Abort, BranchStep::Taken)
+            },
+            |context, part, heap, (), reversed, _| match visit(context, part, heap, reversed) {
+                Some(()) => ControlFlow::Continue(()),
+                None => ControlFlow::Break(None),
+            },
+        )
     }
 }
 
@@ -784,76 +931,93 @@ impl FrozenValue {
         }
     }
 
-    pub(super) fn guarded_items(&self, state: &State) -> Option<Vec<SequenceItem>> {
-        self.guarded_parts(state, &|_, _| None)
-    }
-
-    /// The items in order. `rest` stands for a part whose items are not listed, with the test
-    /// that the part holds any. It learns whether the part stands reversed.
-    pub(super) fn guarded_parts(
+    /// Streams each concrete entry with its presence guard without flattening the list.
+    ///
+    /// Returns `None` if work exceeds `remaining`, an active arm reaches a non-concrete slice, or
+    /// `visit` aborts via `ControlFlow::Break(None)`.
+    pub(super) fn stream_guarded_items(
         &self,
         state: &State,
+        reversed: bool,
+        remaining: &mut usize,
+        visit: impl FnMut(Option<Rc<FrozenTest>>, Value) -> ControlFlow<Option<()>, ()>,
+    ) -> Option<()> {
+        self.stream_guarded_parts(state, reversed, remaining, &|_, _| None, visit)
+    }
+
+    /// Streams each entry in order, delegating non-concrete parts to `rest`.
+    ///
+    /// `rest` receives each unlisted leaf part and whether it stands reversed, returning the test
+    /// that the part contributes an entry and the value representing that part.
+    pub(super) fn stream_guarded_parts(
+        &self,
+        state: &State,
+        reversed: bool,
+        remaining: &mut usize,
         rest: &dyn Fn(&Value, bool) -> Option<UnlistedSequencePart>,
-    ) -> Option<Vec<SequenceItem>> {
-        let active = state.heap.arena.path_guard(&state.active);
-        let mut result = Vec::new();
-        let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
-        self.heap
-            .walk_runs(&self.value, &mut remaining, |value, guard, reversed| {
-                let present = if guard.is_empty() {
-                    None
-                } else {
-                    let arena = &state.heap.arena;
-                    let test = match guard {
-                        [edge] if edge.taken => Rc::clone(&edge.test),
-                        _ => arena.budget_test(arena.runtime_path(guard)),
+        mut visit: impl FnMut(Option<Rc<FrozenTest>>, Value) -> ControlFlow<Option<()>, ()>,
+    ) -> Option<()> {
+        let arena = &state.heap.arena;
+        let active = arena.path_guard(&state.active);
+        self.heap.stream_run_tree::<RunGuard, _>(
+            &self.value,
+            reversed,
+            remaining,
+            &mut visit,
+            |_, heap, decision, yes, no, guard| match active.implies_test(decision) {
+                Some(taken) => BranchStep::Taken(taken),
+                None => {
+                    if let Some(pair) = paired_items(heap, decision, yes, no) {
+                        BranchStep::Pair(pair)
+                    } else {
+                        BranchStep::Split {
+                            yes: guard.conjoin(arena, decision, true),
+                            no: guard.conjoin(arena, decision, false),
+                        }
+                    }
+                }
+            },
+            |visit, value, heap, guard, reversed, remaining| {
+                let listed = heap.collection(value);
+                if let Some(items) = listed.as_ref().and_then(Collection::items) {
+                    if items.is_empty() {
+                        return ControlFlow::Continue(());
+                    }
+                    if items.len() > 1
+                        && charge_run_cost(value, items.len() - 1, remaining).is_none()
+                    {
+                        return ControlFlow::Break(None);
+                    }
+                    let present = match guard.present(arena, &active) {
+                        GuardPresence::Impossible => return ControlFlow::Continue(()),
+                        GuardPresence::Always => None,
+                        GuardPresence::Conditional(test) => Some(test),
                     };
-                    match active.implies_test(&test) {
-                        Some(false) => return Some(()),
-                        Some(true) => None,
-                        None => Some(test),
+                    return stream_slice_items(items, present.as_ref(), reversed, state, visit);
+                }
+                let Some((held, part_value)) = rest(value, reversed) else {
+                    return ControlFlow::Break(None);
+                };
+                let combined = match guard.present(arena, &active) {
+                    GuardPresence::Impossible => return ControlFlow::Continue(()),
+                    GuardPresence::Always => held,
+                    GuardPresence::Conditional(present) => {
+                        let empty = state.test(&Value::literal(GuardValue::Bool(false)));
+                        arena.choose_test(present, held, empty)
                     }
                 };
-                let listed = self.heap.collection(value);
-                let Some(items) = listed.as_ref().and_then(Collection::items) else {
-                    let (held, value) = rest(value, reversed)?;
-                    let present = match present {
-                        Some(present) => {
-                            let empty = state.test(&Value::literal(GuardValue::Bool(false)));
-                            Some(state.heap.arena.choose_test(present, held, empty))
-                        }
-                        None => Some(held),
-                    };
-                    result.push(SequenceItem { present, value });
-                    return Some(());
+                let present = match active.implies_test(&combined) {
+                    Some(false) => return ControlFlow::Continue(()),
+                    Some(true) => None,
+                    None => Some(combined),
                 };
-                if result.len().checked_add(items.len())? > super::MAX_SCALAR_DISPATCH_STATES {
-                    crate::losses::record_with(crate::losses::lost!(flat SequenceEdit), || {
-                        self.inputs()
-                    });
-                    return None;
-                }
-                let values = items.iter().map(|item| SequenceItem {
-                    present: present.clone(),
-                    value: state.consumed(item),
-                });
-                if reversed {
-                    result.extend(values.rev());
-                } else {
-                    result.extend(values);
-                }
-                Some(())
-            })?;
-        Some(result)
+                visit(present, part_value)
+            },
+        )
     }
 }
 
 type UnlistedSequencePart = (Rc<FrozenTest>, Value);
-
-pub(super) struct SequenceItem {
-    pub(super) present: Option<Rc<FrozenTest>>,
-    pub(super) value: Value,
-}
 
 /// The test at position i says that more than i items have survived.
 /// An optional item shifts these tests by one on its own arm.
@@ -864,14 +1028,40 @@ pub(super) struct Rank {
 }
 
 impl Rank {
+    pub(super) const fn fixed_count(&self) -> usize {
+        self.fixed
+    }
+
+    pub(super) const fn extra_len(&self) -> usize {
+        self.extra.len()
+    }
+
     pub(super) fn include(&mut self, state: &State, present: Option<&Rc<FrozenTest>>) {
+        self.include_up_to(state, present, usize::MAX);
+    }
+
+    /// Updates thresholds only up to `index`, discarding higher positions that cannot be queried.
+    pub(super) fn include_up_to(
+        &mut self,
+        state: &State,
+        present: Option<&Rc<FrozenTest>>,
+        index: usize,
+    ) {
         let Some(test) = present else {
             self.fixed += 1;
+            self.extra
+                .truncate(index.saturating_add(1).saturating_sub(self.fixed));
             return;
         };
+        let keep = index.saturating_add(1).saturating_sub(self.fixed);
+        if keep == 0 {
+            return;
+        }
         let mut previous = state.test(&Value::literal(GuardValue::Bool(true)));
-        self.extra
-            .push(state.test(&Value::literal(GuardValue::Bool(false))));
+        if self.extra.len() < keep {
+            self.extra
+                .push(state.test(&Value::literal(GuardValue::Bool(false))));
+        }
         for threshold in &mut self.extra {
             let next =
                 state

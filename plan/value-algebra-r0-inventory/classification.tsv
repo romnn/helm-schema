@@ -462,8 +462,10 @@ field:value/consumption.rs:RequirementGuardInterner.unique	K	structural guard no
 field:value/collection.rs:MapKeys.inputs	K	paths of the input maps supplying candidate names	bounded frozen collection query	keep		collection ownership review, 2026-12-29	""
 field:value/collection.rs:MapKeys.names	K	unique slot names including deleted keys	bounded frozen collection query	keep		collection ownership review, 2026-12-29	""
 field:value/collection.rs:Rank.extra	R	tests for each additional surviving position	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
-field:value/collection.rs:SequenceItem.present	R	presence at this occurrence	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
-field:value/collection.rs:SequenceItem.value	R	item read from the frozen slice	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+variant:value/collection.rs:RunGuard::Edge	D	single active branch edge during guarded sequence streaming	local frozen sequence traversal	keep		R1 guarded sequence streaming, 2026-12-30	""
+variant:value/collection.rs:RunGuard::Many	D	conjoined branch guard during guarded sequence streaming	local frozen sequence traversal	keep		R1 guarded sequence streaming, 2026-12-30	""
+variant:value/collection.rs:GuardPresence::Conditional	D	resolved conditional presence guard for a streamed sequence item	local frozen sequence traversal	keep		R1 guarded sequence streaming, 2026-12-30	""
+variant:value/collection.rs:BranchStep::Pair	D	paired concrete slice produced during single-owner run traversal	local frozen sequence traversal	keep		R1 guarded sequence streaming, 2026-12-30	""
 field:value/control.rs:GroupDependencies.inputs	O	transitive input regions observed in the continuation group	dependency regions of the grouped continuation	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/control.rs:GroupDependencies.reads	O	shared read observation set summarized across alternatives	observed reads of the grouped continuation	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/control.rs:GroupDependencies.referenced	V	runtime value references and their possible aliases	grouped continuation values and their reachable references	keep		step 5b m7u+m7w landing, 2026-11-25	
