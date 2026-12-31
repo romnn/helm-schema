@@ -156,171 +156,6 @@
     },
     {
       "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1applications:helm-no-template-actions"
-          }
-        ]
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applications": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1integer"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/when~1any~1then~1project@2"
-                    },
-                    "type": "object"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/when~1any~1then~1project@2"
-                    },
-                    "type": "array"
-                  }
-                ],
-                "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applications": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1integer"
-                  },
-                  {
-                    "items": {
-                      "$ref": "#/definitions/when~1any~1then~1project"
-                    },
-                    "type": "array"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/when~1any~1then~1project"
-                    },
-                    "type": "object"
-                  }
-                ],
-                "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applications": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1integer"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1@items.additionalAnnotations+@items.additionalAnnotations:t+@items:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1@*.additionalAnnotations+@*.additionalAnnotations:t+@*:t"
-                  }
-                ],
-                "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "anyOf": [
-              {
-                "properties": {
-                  "extensions": {
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "extensions"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "extensions": {
-                    "$ref": "#/definitions/values~1object@3"
-                  }
-                },
-                "required": [
-                  "extensions"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "extensions": {
-                    "$ref": "#/definitions/values~1object"
-                  }
-                },
-                "required": [
-                  "extensions"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "extensions": {
-                    "$ref": "#/definitions/values~1object@2"
-                  }
-                },
-                "required": [
-                  "extensions"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "extensions": {
-            "additionalProperties": {
-              "$ref": "#/definitions/when~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
-            },
-            "description": "DEPRECATED - Please refer [Deprecation Notice](https://github.com/argoproj-labs/argocd-extensions?tab=readme-ov-file#deprecation-notice) for more info.\nThis function in tech preview stage, do expect unstability or breaking changes in newer versions. Bump image.tag if necessary.\nRef: https://github.com/argoproj-labs/argocd-extensions\nexample:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nsources:\n- git:\nurl: https://github.com/argoproj-labs/argocd-example-extension.git\n- web:\nurl: https://github.com/argoproj-labs/argocd-example-extension/releases/download/v0.1.0/extension.tar",
-            "items": {
-              "$ref": "#/definitions/when~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
         "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
       },
       "then": {
@@ -717,6 +552,114 @@
                 }
               }
             }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+template.spec+template.spec=null~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t@2"
+                },
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+template.spec+template.spec=null~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t@2"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1applications:helm-no-template-actions"
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applications": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1integer"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/when~1any~1then~1project@2"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/when~1any~1then~1project@2"
+                    },
+                    "type": "array"
+                  }
+                ],
+                "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applications": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1integer"
+                  },
+                  {
+                    "items": {
+                      "$ref": "#/definitions/when~1any~1then~1project"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/when~1any~1then~1project"
+                    },
+                    "type": "object"
+                  }
+                ],
+                "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applications": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1integer"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1@items.additionalAnnotations+@items.additionalAnnotations:t+@items:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1@*.additionalAnnotations+@*.additionalAnnotations:t+@*:t"
+                  }
+                ],
+                "description": "Deploy Argo CD Applications within this helm release\nRef: https://github.com/argoproj/argo-cd/blob/master/docs/operator-manual/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nproject: guestbook\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: guestbook\ndirectory:\nrecurse: true\nArgoCD v2.6 or later\nsources:\n- chart: elasticsearch\nrepoURL: https://helm.elastic.co\ntargetRevision: 8.5.1\n- repoURL: https://github.com/argoproj/argocd-example-apps.git\npath: guestbook\ntargetRevision: HEAD\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: guestbook\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nsyncOptions:\n- CreateNamespace=true\nrevisionHistoryLimit: null\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated"
+              }
+            }
           }
         ]
       }
@@ -784,20 +727,6 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t@2"
-                },
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t@2"
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "additionalProperties": {
                   "allOf": [
                     {
                       "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+20more~1then~1generators:t+generators@items.clusterDecisionResource.configMapRef+263more"
@@ -811,34 +740,6 @@
                       "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+20more~1then~1generators:t+generators@items.clusterDecisionResource.configMapRef+263more"
                     }
                   ]
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+5more~1then~1namespace:t"
-                },
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+5more~1then~1namespace:t"
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t"
-                },
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t"
                 }
               }
             }
@@ -862,11 +763,11 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more@2"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more"
                 },
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more@2"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more"
                 }
               }
             }
@@ -876,25 +777,11 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more@2"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+14more~1then~1goTemplate@2"
                 },
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more@2"
-                }
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "applicationsets": {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+40more~1then~1template.metadata.labels:t"
-                },
-                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+40more~1then~1template.metadata.labels:t"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+14more~1then~1goTemplate@2"
                 }
               }
             }
@@ -918,11 +805,25 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+29more~1then~1syncPolicy.applicationsSync=create-only,create-update,create-delete,+1more+2more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+5more~1then~1namespace:t"
                 },
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+29more~1then~1syncPolicy.applicationsSync=create-only,create-update,create-delete,+1more+2more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+5more~1then~1namespace:t"
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more@2"
+                },
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more@2"
                 }
               }
             }
@@ -937,6 +838,48 @@
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
                   "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+29more~1then~1syncPolicy.applicationsSync=create-only,create-update,create-delete,+1more+2more@2"
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more@2"
+                },
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more@2"
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+40more~1then~1template.metadata.labels:t"
+                },
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+40more~1then~1template.metadata.labels:t"
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more"
+                },
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more"
                 }
               }
             }
@@ -968,11 +911,11 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t"
                 },
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+23more~1then~1ignoreApplicationDifferences:t+3more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t"
                 }
               }
             }
@@ -982,11 +925,11 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+14more~1then~1goTemplate@2"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+29more~1then~1syncPolicy.applicationsSync=create-only,create-update,create-delete,+1more+2more"
                 },
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+14more~1then~1goTemplate@2"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+29more~1then~1syncPolicy.applicationsSync=create-only,create-update,create-delete,+1more+2more"
                 }
               }
             }
@@ -996,16 +939,101 @@
             "properties": {
               "applicationsets": {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t@2"
                 },
                 "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+26more~1then~1strategy.deletionOrder+6more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+17more~1then~1goTemplateOptions:t@2"
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "applicationsets": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+5more~1then~1namespace:t@2"
+                },
+                "description": "Deploy Argo CD ApplicationSets within this helm release\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/\nguestbook:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nfinalizers:\n- resources-finalizer.argocd.argoproj.io\nSee PR #10026 (ArgoCD v2.5 or later)\ngoTemplate: false\ngoTemplateOptions: [\"missingkey=error\"]\ngenerators:\n- git:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\nrevision: HEAD\ndirectories:\n- path: guestbook\n- path: kustomize-*\nRef https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Controlling-Resource-Modification/#allow-temporarily-toggling-auto-sync\nignoreApplicationDifferences:\n- jsonPointers:\n- /spec/syncPolicy\nProgressive Syncs is an experimental feature and it must be explicitly enabled\nRef: https://argo-cd.readthedocs.io/en/stable/operator-manual/applicationset/Progressive-Syncs/#enabling-progressive-syncs\nstrategy:\ntype: RollingSync\nrollingSync:\nsteps:\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- guestbook\n- matchExpressions:\n- key: project\noperator: In\nvalues:\n- kustomize-foo\n- kustomize-bar\ntemplate:\nmetadata:\nname: '{{path.basename}}'\nlabels:\nproject: '{{path.basename}}'\nannotations: {}\nspec:\nproject: default\nsource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\ntargetRevision: HEAD\npath: '{{path}}'\ndestination:\nserver: https://kubernetes.default.svc\nnamespace: default\nsyncPolicy:\nautomated:\nprune: false\nselfHeal: false\nignoreDifferences:\n- group: apps\nkind: Deployment\njsonPointers:\n- /spec/replicas\ninfo:\n- name: url\nvalue: https://argoproj.github.io/\nArgoCD Manifest Hydrator (requires hydrator.enabled=true in argocd-cmd-params-cm)\nsourceHydrator:\ndrySource:\nrepoURL: https://github.com/argoproj/argocd-example-apps.git\npath: helm-guestbook\ntargetRevision: HEAD\nsyncSource:\ntargetBranch: environments/prod\npath: helm-guestbook-hydrated\nsyncPolicy:\nSet Application finalizer\npreserveResourcesOnDeletion: false\nTemplating is only available on string type\ntemplatePatch: |\nspec:\nsource:\nhelm:\nvalueFiles:\n{{- range $valueFile := .valueFiles }}\n- {{ $valueFile }}\n{{- end }}\n{{- if .autoSync }}\nsyncPolicy:\nautomated:\nprune: {{ .prune }}\n{{- end }}",
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+5more~1then~1namespace:t@2"
                 }
               }
             }
           }
         ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "extensions": {
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "extensions"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "extensions": {
+                    "$ref": "#/definitions/values~1object@3"
+                  }
+                },
+                "required": [
+                  "extensions"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "extensions": {
+                    "$ref": "#/definitions/values~1object"
+                  }
+                },
+                "required": [
+                  "extensions"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "extensions": {
+                    "$ref": "#/definitions/values~1object@2"
+                  }
+                },
+                "required": [
+                  "extensions"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1itemTemplates+itemTemplates:helm-no-template-actions+itemTemplates:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "extensions": {
+            "additionalProperties": {
+              "$ref": "#/definitions/when~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
+            },
+            "description": "DEPRECATED - Please refer [Deprecation Notice](https://github.com/argoproj-labs/argocd-extensions?tab=readme-ov-file#deprecation-notice) for more info.\nThis function in tech preview stage, do expect unstability or breaking changes in newer versions. Bump image.tag if necessary.\nRef: https://github.com/argoproj-labs/argocd-extensions\nexample:\nnamespace: argocd\nadditionalLabels: {}\nadditionalAnnotations: {}\nsources:\n- git:\nurl: https://github.com/argoproj-labs/argocd-example-extension.git\n- web:\nurl: https://github.com/argoproj-labs/argocd-example-extension/releases/download/v0.1.0/extension.tar",
+            "items": {
+              "$ref": "#/definitions/when~1namespace+namespace:t+namespace=false+namespace=null+namespace=true~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
+            }
+          }
+        }
       }
     },
     {
@@ -1044,35 +1072,15 @@
                   },
                   {
                     "not": {
-                      "allOf": [
-                        {
-                          "properties": {
-                            "applications": {
-                              "$ref": "#/definitions/t"
-                            }
-                          },
-                          "required": [
-                            "applications"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "properties": {
-                            "applications": {
-                              "additionalProperties": {
-                                "$ref": "#/definitions/t"
-                              },
-                              "items": {
-                                "$ref": "#/definitions/t"
-                              }
-                            }
-                          },
-                          "required": [
-                            "applications"
-                          ],
-                          "type": "object"
+                      "properties": {
+                        "applications": {
+                          "$ref": "#/definitions/t"
                         }
-                      ]
+                      },
+                      "required": [
+                        "applications"
+                      ],
+                      "type": "object"
                     }
                   },
                   {
@@ -6174,6 +6182,11 @@
         "$ref": "#/definitions/constrains~1template.spec+template.spec=null@2"
       }
     },
+    "constrains/template.spec+template.spec=null@4": {
+      "not": {
+        "$ref": "#/definitions/constrains~1template.spec+template.spec=null"
+      }
+    },
     "constrains/template:t": {
       "properties": {
         "template": {
@@ -7533,6 +7546,30 @@
             "$ref": "#/definitions/t"
           },
           {
+            "$ref": "#/definitions/constrains~1template.spec+template.spec=null@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec+template.spec=null@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1namespace:t"
+      }
+    },
+    "when/additionalAnnotations+additionalAnnotations:t+additionalLabels+5more/then/namespace:t@2": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/t"
+          },
+          {
             "$ref": "#/definitions/constrains~1template.spec+template.spec=null"
           },
           {
@@ -7548,6 +7585,27 @@
       }
     },
     "when/additionalAnnotations+additionalAnnotations:t+template.spec+template.spec=null/then/additionalLabels:helm-yaml-contained+additionalLabels:t": {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec+template.spec=null@3"
+          },
+          {
+            "$ref": "#/definitions/constrains~1template.spec+template.spec=null@4"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalAnnotations+additionalAnnotations:t@2"
+          }
+        ]
+      },
+      "then": {
+        "$ref": "#/definitions/constrains~1additionalLabels:helm-yaml-contained+additionalLabels:t"
+      }
+    },
+    "when/additionalAnnotations+additionalAnnotations:t+template.spec+template.spec=null/then/additionalLabels:helm-yaml-contained+additionalLabels:t@2": {
       "if": {
         "allOf": [
           {
@@ -7876,14 +7934,6 @@
     "projects": {
       "allOf": [
         {
-          "additionalProperties": {
-            "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
-          },
-          "items": {
-            "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
-          }
-        },
-        {
           "if": {
             "anyOf": [
               {
@@ -7904,26 +7954,10 @@
             "allOf": [
               {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+48more~1then~1signatureKeys:t+signatureKeys@items.keyID"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+42more~1then~1roles:t+roles@items.description+roles@items.groups+5more"
                 },
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+48more~1then~1signatureKeys:t+signatureKeys@items.keyID"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+11more~1then~1permitOnlyProjectScopedClusters:t"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+11more~1then~1permitOnlyProjectScopedClusters:t"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+30more~1then~1clusterResourceBlacklist:t+clusterResourceBlacklist@items.group+2more"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+30more~1then~1clusterResourceBlacklist:t+clusterResourceBlacklist@items.group+2more"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+42more~1then~1roles:t+roles@items.description+roles@items.groups+5more"
                 }
               },
               {
@@ -7936,46 +7970,6 @@
               },
               {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+27more~1then~1clusterResourceWhitelist:t+clusterResourceWhitelist@items.group+2more"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+27more~1then~1clusterResourceWhitelist:t+clusterResourceWhitelist@items.group+2more"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+21more~1then~1sourceRepos:t"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+21more~1then~1sourceRepos:t"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+42more~1then~1roles:t+roles@items.description+roles@items.groups+5more"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+42more~1then~1roles:t+roles@items.description+roles@items.groups+5more"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+36more~1then~1namespaceResourceWhitelist:t+namespaceResourceWhitelist@items.group+1more"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+36more~1then~1namespaceResourceWhitelist:t+namespaceResourceWhitelist@items.group+1more"
-                }
-              },
-              {
-                "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+16more~1then~1description:t"
-                },
-                "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+16more~1then~1description:t"
-                }
-              },
-              {
-                "additionalProperties": {
                   "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+39more~1then~1orphanedResources.ignore@items.group+orphanedResources.ignore@items.kind+3more"
                 },
                 "items": {
@@ -7984,10 +7978,10 @@
               },
               {
                 "additionalProperties": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+51more~1then~1sourceNamespaces:t"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+11more~1then~1permitOnlyProjectScopedClusters:t"
                 },
                 "items": {
-                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+51more~1then~1sourceNamespaces:t"
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+11more~1then~1permitOnlyProjectScopedClusters:t"
                 }
               },
               {
@@ -8000,6 +7994,30 @@
               },
               {
                 "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+36more~1then~1namespaceResourceWhitelist:t+namespaceResourceWhitelist@items.group+1more"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+36more~1then~1namespaceResourceWhitelist:t+namespaceResourceWhitelist@items.group+1more"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+27more~1then~1clusterResourceWhitelist:t+clusterResourceWhitelist@items.group+2more"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+27more~1then~1clusterResourceWhitelist:t+clusterResourceWhitelist@items.group+2more"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+16more~1then~1description:t"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+16more~1then~1description:t"
+                }
+              },
+              {
+                "additionalProperties": {
                   "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+24more~1then~1destinations:t+destinations@items.name+destinations@items.namespace+1more"
                 },
                 "items": {
@@ -8008,13 +8026,53 @@
               },
               {
                 "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+21more~1then~1sourceRepos:t"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+21more~1then~1sourceRepos:t"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+51more~1then~1sourceNamespaces:t"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+51more~1then~1sourceNamespaces:t"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+48more~1then~1signatureKeys:t+signatureKeys@items.keyID"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+48more~1then~1signatureKeys:t+signatureKeys@items.keyID"
+                }
+              },
+              {
+                "additionalProperties": {
                   "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+45more~1then~1syncWindows:t+syncWindows@items.andOperator+syncWindows@items.applications+9more"
                 },
                 "items": {
                   "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+45more~1then~1syncWindows:t+syncWindows@items.andOperator+syncWindows@items.applications+9more"
+                }
+              },
+              {
+                "additionalProperties": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+30more~1then~1clusterResourceBlacklist:t+clusterResourceBlacklist@items.group+2more"
+                },
+                "items": {
+                  "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t+additionalLabels+30more~1then~1clusterResourceBlacklist:t+clusterResourceBlacklist@items.group+2more"
                 }
               }
             ]
+          }
+        },
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
+          },
+          "items": {
+            "$ref": "#/definitions/when~1additionalAnnotations+additionalAnnotations:t~1then~1additionalLabels:helm-yaml-contained+additionalLabels:t"
           }
         }
       ],

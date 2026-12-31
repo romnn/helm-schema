@@ -37,6 +37,58 @@
       "if": {
         "allOf": [
           {
+            "not": {
+              "$ref": "#/definitions/constrains~1configMap+configMap=null"
+            }
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "required": [
+                    "configMap"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "config"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1configMap"
+                },
+                {
+                  "$ref": "#/definitions/values~1object"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "configMap": {
+            "description": "config map",
+            "properties": {
+              "merge": {
+                "description": "merge or patch the config map\nhttps://kubernetes.io/docs/reference/generated/kubernetes-api/v1.24/#configmap-v1-core"
+              },
+              "patch": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
             "$ref": "#/definitions/constrains~1nameOverride:t"
           },
           {
@@ -68,6 +120,286 @@
             "nameOverride": {
               "description": "Common options\noverride name of the chart",
               "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1headlessService+headlessService=null"
+            }
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "required": [
+                    "configMap"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "config"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "headlessService"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1configMap"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1headlessService"
+                },
+                {
+                  "$ref": "#/definitions/values~1object"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "headlessService": {
+            "description": "headless service",
+            "properties": {
+              "merge": {
+                "description": "merge or patch the headless service\nhttps://kubernetes.io/docs/reference/generated/kubernetes-api/v1.24/#service-v1-core"
+              },
+              "patch": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount=null"
+                },
+                {
+                  "not": {
+                    "$ref": "#/definitions/constrains~1serviceAccount@2"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "required": [
+                    "configMap"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "config"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "podDisruptionBudget"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "natsBox"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "promExporter"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "headlessService"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "service"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1configMap"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1headlessService"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount"
+                },
+                {
+                  "$ref": "#/definitions/values~1object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1natsBox+podDisruptionBudget"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1promExporter+reloader?+service"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "serviceAccount": {
+            "description": "service account",
+            "properties": {
+              "enabled": {},
+              "merge": {
+                "description": "merge or patch the service account\nhttps://kubernetes.io/docs/reference/generated/kubernetes-api/v1.24/#serviceaccount-v1-core"
+              },
+              "patch": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1statefulSet+statefulSet=null"
+            }
+          },
+          {
+            "not": {
+              "allOf": [
+                {
+                  "required": [
+                    "configMap"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "config"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "serviceAccount"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "podDisruptionBudget"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "natsBox"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "promExporter"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "statefulSet"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "headlessService"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "required": [
+                    "service"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1configMap"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1headlessService"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1serviceAccount"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1statefulSet"
+                },
+                {
+                  "$ref": "#/definitions/values~1object"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1natsBox+podDisruptionBudget"
+                },
+                {
+                  "$ref": "#/definitions/constrains~1promExporter+reloader?+service"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "statefulSet": {
+            "description": "stateful set",
+            "properties": {
+              "merge": {
+                "description": "merge or patch the stateful set\nhttps://kubernetes.io/docs/reference/generated/kubernetes-api/v1.24/#statefulset-v1-apps"
+              },
+              "patch": {}
             }
           }
         }
@@ -478,76 +810,6 @@
                 "anyOf": [
                   {
                     "properties": {
-                      "configMap": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "configMap"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "configMap": {}
-                      },
-                      "required": [
-                        "configMap"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "statefulSet": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "statefulSet"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "statefulSet": {}
-                      },
-                      "required": [
-                        "statefulSet"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/t"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "properties": {
                       "config": {
                         "enum": [
                           null
@@ -615,32 +877,27 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "properties": {
-                      "headlessService": {
-                        "enum": [
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "headlessService"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "not": {
-                      "properties": {
-                        "headlessService": {}
-                      },
-                      "required": [
-                        "headlessService"
-                      ],
-                      "type": "object"
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1configMap+configMap=null"
+              },
+              {
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1statefulSet+statefulSet=null"
+              },
+              {
+                "$ref": "#/definitions/t"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1headlessService+headlessService=null"
               },
               {
                 "$ref": "#/definitions/t"
@@ -1374,12 +1631,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1serviceAccount"
-              },
-              {
-                "$ref": "#/definitions/constrains~1statefulSet"
-              },
-              {
                 "$ref": "#/definitions/constrains~1fullnameOverride"
               },
               {
@@ -1390,20 +1641,11 @@
               },
               {
                 "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
               }
             ]
           },
           {
             "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1serviceAccount"
-              },
-              {
-                "$ref": "#/definitions/constrains~1statefulSet"
-              },
               {
                 "$ref": "#/definitions/constrains~1nameOverride"
               },
@@ -1418,9 +1660,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1group-0"
-              },
-              {
-                "$ref": "#/definitions/constrains~1group-1"
               }
             ]
           }
@@ -1530,6 +1769,34 @@
       ],
       "type": "object"
     },
+    "constrains/configMap+configMap=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "configMap": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "configMap"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "configMap": {}
+            },
+            "required": [
+              "configMap"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "constrains/fullnameOverride": {
       "not": {
         "properties": {
@@ -1562,26 +1829,22 @@
     "constrains/group-0": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1podDisruptionBudget"
-        },
-        {
-          "$ref": "#/definitions/constrains~1service"
-        },
-        {
-          "$ref": "#/definitions/constrains~1promExporter.podMonitor"
-        },
-        {
-          "$ref": "#/definitions/constrains~1natsBox.serviceAccount"
-        }
-      ]
-    },
-    "constrains/group-1": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1configMap"
         },
         {
           "$ref": "#/definitions/constrains~1headlessService"
+        },
+        {
+          "$ref": "#/definitions/constrains~1serviceAccount"
+        },
+        {
+          "$ref": "#/definitions/constrains~1statefulSet"
+        },
+        {
+          "$ref": "#/definitions/constrains~1podDisruptionBudget"
+        },
+        {
+          "$ref": "#/definitions/constrains~1service"
         },
         {
           "$ref": "#/definitions/constrains~1natsBox.contentsSecret"
@@ -1593,10 +1856,16 @@
           "$ref": "#/definitions/constrains~1natsBox.deployment"
         },
         {
+          "$ref": "#/definitions/constrains~1promExporter.podMonitor"
+        },
+        {
           "$ref": "#/definitions/constrains~1config.resolver.pvc"
         },
         {
           "$ref": "#/definitions/constrains~1config.websocket.ingress"
+        },
+        {
+          "$ref": "#/definitions/constrains~1natsBox.serviceAccount"
         },
         {
           "$ref": "#/definitions/constrains~1config.jetstream.fileStore.pvc"
@@ -1613,6 +1882,34 @@
         "headlessService"
       ],
       "type": "object"
+    },
+    "constrains/headlessService+headlessService=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "headlessService": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "headlessService"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "headlessService": {}
+            },
+            "required": [
+              "headlessService"
+            ],
+            "type": "object"
+          }
+        }
+      ]
     },
     "constrains/nameOverride": {
       "not": {
@@ -1637,6 +1934,24 @@
         "nameOverride"
       ],
       "type": "object"
+    },
+    "constrains/natsBox+podDisruptionBudget": {
+      "anyOf": [
+        {
+          "properties": {
+            "natsBox": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "natsBox"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/constrains~1podDisruptionBudget"
+        }
+      ]
     },
     "constrains/natsBox.contentsSecret": {
       "properties": {
@@ -1717,6 +2032,41 @@
       ],
       "type": "object"
     },
+    "constrains/promExporter+reloader?+service": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1service"
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "required": [
+                  "reloader"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "properties": {
+                "promExporter": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "promExporter"
+              ],
+              "type": "object"
+            },
+            {
+              "not": {
+                "$ref": "#/definitions/constrains~1service"
+              }
+            }
+          ]
+        }
+      ]
+    },
     "constrains/promExporter.podMonitor": {
       "properties": {
         "promExporter": {
@@ -1791,6 +2141,34 @@
       ],
       "type": "object"
     },
+    "constrains/statefulSet+statefulSet=null": {
+      "anyOf": [
+        {
+          "properties": {
+            "statefulSet": {
+              "enum": [
+                null
+              ]
+            }
+          },
+          "required": [
+            "statefulSet"
+          ],
+          "type": "object"
+        },
+        {
+          "not": {
+            "properties": {
+              "statefulSet": {}
+            },
+            "required": [
+              "statefulSet"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
     "t": {
       "anyOf": [
         {
@@ -1820,63 +2198,36 @@
       "not": {
         "$ref": "#/definitions/t"
       }
+    },
+    "values/object": {
+      "additionalProperties": true,
+      "propertyNames": {
+        "enum": [
+          "config",
+          "configMap",
+          "container",
+          "extraResources",
+          "global",
+          "headlessService",
+          "natsBox",
+          "podDisruptionBudget",
+          "podTemplate",
+          "promExporter",
+          "reloader",
+          "service",
+          "serviceAccount",
+          "statefulSet",
+          "tlsCA"
+        ]
+      },
+      "type": "object"
     }
   },
   "properties": {
     "$tplYaml": {},
     "$tplYamlSpread": {},
     "config": {
-      "additionalProperties": {},
-      "description": "NATS config",
-      "properties": {
-        "jetstream": {
-          "additionalProperties": {},
-          "properties": {
-            "fileStore": {
-              "additionalProperties": {},
-              "properties": {
-                "pvc": {
-                  "additionalProperties": {},
-                  "description": "stateful set -> volume claim templates -> jetstream pvc",
-                  "properties": {
-                    "name": {
-                      "description": "defaults to \"{{ include \"nats.fullname\" $ }}-js\""
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "resolver": {
-          "additionalProperties": {},
-          "properties": {
-            "pvc": {
-              "additionalProperties": {},
-              "description": "stateful set -> volume claim templates -> resolver pvc",
-              "properties": {
-                "name": {
-                  "description": "defaults to \"{{ include \"nats.fullname\" $ }}-resolver\""
-                }
-              }
-            }
-          }
-        },
-        "websocket": {
-          "additionalProperties": {},
-          "properties": {
-            "ingress": {
-              "additionalProperties": {},
-              "description": "ingress\nservice must be enabled also",
-              "properties": {
-                "name": {
-                  "description": "defaults to \"{{ include \"nats.fullname\" $ }}-ws\""
-                }
-              }
-            }
-          }
-        }
-      }
+      "description": "NATS config"
     },
     "configMap": {
       "description": "config map"
@@ -1903,46 +2254,7 @@
       "description": "override the namespace that resources are installed into"
     },
     "natsBox": {
-      "additionalProperties": {},
-      "description": "natsBox\nNATS Box Deployment and associated resources",
-      "properties": {
-        "contentsSecret": {
-          "additionalProperties": {},
-          "description": "contents secret",
-          "properties": {
-            "name": {
-              "description": "defaults to \"{{ include \"nats.fullname\" $ }}-box-contents\""
-            }
-          }
-        },
-        "contextsSecret": {
-          "additionalProperties": {},
-          "description": "contexts secret",
-          "properties": {
-            "name": {
-              "description": "defaults to \"{{ include \"nats.fullname\" $ }}-box-contexts\""
-            }
-          }
-        },
-        "deployment": {
-          "additionalProperties": {},
-          "description": "deployment",
-          "properties": {
-            "name": {
-              "description": "defaults to \"{{ include \"nats.fullname\" $ }}-box\""
-            }
-          }
-        },
-        "serviceAccount": {
-          "additionalProperties": {},
-          "description": "service account",
-          "properties": {
-            "name": {
-              "description": "defaults to \"{{ include \"nats.fullname\" $ }}-box\""
-            }
-          }
-        }
-      }
+      "description": "natsBox\nNATS Box Deployment and associated resources"
     },
     "podDisruptionBudget": {
       "description": "pod disruption budget"
@@ -1951,19 +2263,7 @@
       "description": "stateful set -> pod template"
     },
     "promExporter": {
-      "additionalProperties": {},
-      "description": "stateful set -> pod template -> prom-exporter container\nconfig.monitor must be enabled",
-      "properties": {
-        "podMonitor": {
-          "additionalProperties": {},
-          "description": "prometheus pod monitor",
-          "properties": {
-            "name": {
-              "description": "defaults to \"{{ include \"nats.fullname\" $ }}\""
-            }
-          }
-        }
-      }
+      "description": "stateful set -> pod template -> prom-exporter container\nconfig.monitor must be enabled"
     },
     "reloader": {
       "description": "stateful set -> pod template -> reloader container"
