@@ -8,6 +8,7 @@
 
 use std::fmt::Write as _;
 use std::fs;
+use std::path::Path;
 
 use color_eyre::eyre::{self, WrapErr as _};
 use helm_schema::AnalysisSession;
@@ -4422,6 +4423,306 @@ fn check_chart(
     Ok(())
 }
 
+fn check_fixture_verdicts(name: &str, cases: &[(&str, Value, bool, bool)]) -> eyre::Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/helm_laws")
+        .join(name);
+    let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
+    let authoring = AuthoringPolicy {
+        declared_types: DeclaredTypes::Annotate,
+        ..Default::default()
+    };
+    let schema = kubernetes.generated_schema(&root, authoring, false)?;
+    let runner = HelmRunner::shared()?;
+    let chart = PinnedHelmChart::prepare(runner, &root)?;
+    for (label, values, helm, schema_accepts) in cases {
+        let verdict = kubernetes.judge_overlay(runner, &chart, values, &schema, false)?;
+        sim_assert_eq!(
+            have: (verdict.helm, verdict.schema), want: (*helm, *schema_accepts),
+            "{name}: {label} (Helm, schema)"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn open_input_remainder_never_recovers_child_identity() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "joined-type",
+        &[
+            ("computed write", json!({"key":"x", "x":9}), true, true),
+            ("computed write creates x", json!({"key":"x"}), true, true),
+            (
+                "conditional write",
+                json!({"key":"y", "choose":true, "x":9}),
+                true,
+                true,
+            ),
+            (
+                "both write",
+                json!({"key":"x", "choose":true, "x":[9]}),
+                true,
+                true,
+            ),
+            (
+                "untouched text",
+                json!({"key":"y", "x":"original"}),
+                true,
+                true,
+            ),
+            // The schema still leaves the untouched operand open after a computed write.
+            ("untouched number", json!({"key":"y", "x":9}), false, true),
+            ("untouched missing value", json!({"key":"y"}), false, true),
+        ],
+    )
+}
+
+#[test]
+fn nested_dependency_global_defaults_keep_null_fallback_contracts() -> eyre::Result<()> {
+    let list = |name| json!({"imagePullSecrets":[{"name":name}]});
+    let deleted = json!({"imagePullSecrets":null});
+    let mut cases = vec![
+        ("defaults", json!({}), true, true),
+        (
+            "root string",
+            json!({"global":list(json!("root"))}),
+            true,
+            true,
+        ),
+        (
+            "root number",
+            json!({"global":list(json!(42))}),
+            false,
+            false,
+        ),
+    ];
+    for (name, valid) in [(json!("secret"), true), (json!(42), false)] {
+        let chosen = list(name);
+        cases.extend([
+            (
+                "root shadows middle",
+                json!({"clickhouse":{"global":chosen}}),
+                true,
+                true,
+            ),
+            (
+                "root shadows leaf",
+                json!({"clickhouse":{"zookeeper":{"global":chosen}}}),
+                true,
+                true,
+            ),
+            (
+                "root deletion selects middle",
+                json!({"global":deleted, "clickhouse":{"global":chosen}}),
+                valid,
+                valid,
+            ),
+            (
+                "root and middle deletion select leaf",
+                json!({"global":deleted, "clickhouse":{
+                    "global":deleted, "zookeeper":{"global":chosen}
+                }}),
+                valid,
+                valid,
+            ),
+        ]);
+    }
+    check_fixture_verdicts("nested-global", &cases)
+}
+
+#[test]
+fn signoz_smtp_existing_secret_name_is_rendered_as_secret_ref_name() -> eyre::Result<()> {
+    let smtp = |enabled, existing_secret: Value| json!({"signoz":{"smtpVars":{"enabled":enabled, "existingSecret":existing_secret}}});
+    let mut cases = vec![
+        (
+            "SMTP disabled",
+            smtp(false, json!({"fromKey":"field", "name":["bad"]})),
+            true,
+            true,
+        ),
+        (
+            "SMTP enabled without a key",
+            smtp(true, json!({"name":["bad"]})),
+            true,
+            true,
+        ),
+        (
+            "active key without a name",
+            smtp(true, json!({"fromKey":"field"})),
+            false,
+            false,
+        ),
+        (
+            "unquoted numeric name",
+            smtp(true, json!({"fromKey":"field", "name":"123"})),
+            false,
+            false,
+        ),
+        (
+            "quoted numeric name",
+            smtp(true, json!({"fromKey":"field", "name":"'123'"})),
+            true,
+            true,
+        ),
+    ];
+    for key in [
+        "fromKey",
+        "hostKey",
+        "portKey",
+        "usernameKey",
+        "passwordKey",
+    ] {
+        cases.push((
+            key,
+            smtp(true, json!({(key):"field", "name":"smtp"})),
+            true,
+            true,
+        ));
+        cases.push((
+            key,
+            smtp(true, json!({(key):"field", "name":["bad"]})),
+            false,
+            false,
+        ));
+    }
+    check_fixture_verdicts("smtp-minimal", &cases)
+}
+
+#[test]
+fn an_unlowerable_serialized_read_keeps_an_independent_wildcard_sink() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "wildcard-sink",
+        &[
+            (
+                "bad member without a listener",
+                json!({"config":{"one":"not an integer"}}),
+                false,
+                false,
+            ),
+            (
+                "integer replica count",
+                json!({"config":{"one":1}}),
+                true,
+                true,
+            ),
+            (
+                "integer with a listener",
+                json!({"listeners":["listener"], "config":{"one":1}}),
+                true,
+                true,
+            ),
+            (
+                "YAML numeric text",
+                json!({"listeners":["listener"], "config":{"one":"1"}}),
+                true,
+                true,
+            ),
+            // Known missed rejection with an active listener, recorded in transfer/known-differences.md.
+            (
+                "bad member with a listener",
+                json!({"listeners":["listener"], "config":{"one":"not an integer"}}),
+                false,
+                true,
+            ),
+            (
+                "bad second member with a listener",
+                json!({"listeners":["listener"], "config":{"one":1, "two":"not an integer"}}),
+                false,
+                true,
+            ),
+        ],
+    )
+}
+
+/// A guarded serializer's bytes are judged in the manifest that receives them.
+#[test]
+fn guarded_serializers_complete_their_own_manifest() -> eyre::Result<()> {
+    let head = indoc! {"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: probe}
+    "};
+    let arm = r#"{{ if .Values.flag }}{{ default "d" .Values.other | toYaml }}{{ end }}"#;
+    let root = format!("{head}{arm}\n");
+    let first = format!("{arm}\n{head}");
+    let second = format!("{}---\n{root}", head.replace("name: probe", "name: before"));
+    let with = root
+        .replace("if .Values.flag", "with .Values.flag")
+        .replace(" .Values.other", " $.Values.other");
+    let helper = formatdoc! {r#"
+        {{{{ define "piece" }}}}{arm}{{{{ end }}}}
+        {head}{{{{ include "piece" . }}}}
+    "#};
+    let number = root.replace("default \"d\"", "default 7");
+    let mapping = root.replace("default \"d\"", r#"default (dict "data" (dict "c" "d"))"#);
+    for (label, source, fallback_renders) in [
+        ("root", root, false),
+        ("first line", first, false),
+        ("second document", second, false),
+        ("with", with, false),
+        ("helper", helper, false),
+        ("number fallback", number, false),
+        ("mapping fallback", mapping, true),
+    ] {
+        check_chart(
+            label,
+            &[("probe.yaml", &source)],
+            &json!({}),
+            &[
+                ("missing", json!({"flag":true}), fallback_renders),
+                ("null", json!({"flag":true, "other":null}), fallback_renders),
+                (
+                    "empty map",
+                    json!({"flag":true, "other":{}}),
+                    fallback_renders,
+                ),
+                (
+                    "nonempty map",
+                    json!({"flag":true, "other":{"data":{"c":"d"}}}),
+                    true,
+                ),
+                ("list at root", json!({"flag":true, "other":[1]}), false),
+                ("disabled", json!({"flag":false, "other":[1]}), true),
+            ],
+        )?;
+    }
+    let under_key = formatdoc! {"
+        {head}data:
+          result: {arm}
+    "};
+    let list_arm = arm.replace("{{ end }}", "{{ else }}safe{{ end }}");
+    let list = formatdoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata: {{name: probe}}
+        spec:
+          containers:
+          - name: probe
+            image: nginx
+            args:
+            - fixed
+            - {list_arm}
+    "};
+    for (label, source) in [("under a key", under_key), ("list item", list)] {
+        check_chart(
+            label,
+            &[("probe.yaml", &source)],
+            &json!({}),
+            &[
+                ("fallback", json!({"flag":true}), true),
+                ("string", json!({"flag":true, "other":"word"}), true),
+                (
+                    "list where a string belongs",
+                    json!({"flag":true, "other":[1]}),
+                    false,
+                ),
+                ("disabled", json!({"flag":false, "other":[1]}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 /// Runs what a joined list prints as a program, in front of a manifest that reads a member of `x`.
 const RUN_JOINED_ITEMS: &str = indoc! {r#"
     {{- $_ := tpl (join "," $items) $ }}
@@ -8628,7 +8929,7 @@ fn tpl_over_a_silent_loop_serialized_helper_keeps_sibling_checks() -> eyre::Resu
 /// belongs to the member in the input, not to the map it came from.
 #[test]
 fn a_member_of_a_rendered_map_carries_its_own_demand() -> eyre::Result<()> {
-    let pod = indoc! {r#"
+    let pod = indoc! {"
         {{- $settings := tpl (toYaml .Values.settings) . | fromYaml }}
         apiVersion: v1
         kind: Pod
@@ -8643,7 +8944,7 @@ fn a_member_of_a_rendered_map_carries_its_own_demand() -> eyre::Result<()> {
               ports:
                 - containerPort: {{ $settings.nested.port }}
                 - containerPort: {{ $settings.port }}
-    "#};
+    "};
     let settings = |port: Value, nested: Value, label: Value| {
         let nested = json!({"port": nested});
         json!({"settings": {"port": port, "nested": nested, "labels": {"app": label}}})
@@ -8881,9 +9182,13 @@ fn a_default_program_names_what_it_reads_in_every_branch() -> eyre::Result<()> {
         {{- end -}}
     "#};
     let known_when_off = known_when_on.replace("if .Values.on", "if not .Values.on");
-    let words: String = (0..8)
-        .map(|index| format!("{{{{ if .Values.w{index} }}}}a{{{{ else }}}}b{{{{ end }}}}"))
-        .collect();
+    let mut words = String::new();
+    for index in 0..8 {
+        write!(
+            words,
+            "{{{{ if .Values.w{index} }}}}a{{{{ else }}}}b{{{{ end }}}}"
+        )?;
+    }
     let many_when_on = known_when_on.replace("-{{ .Values.extra }}", "").replacen(
         "{{ .Values.program }}",
         &format!("{words}{{{{ .Values.program }}}}"),

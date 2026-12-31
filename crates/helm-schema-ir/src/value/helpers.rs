@@ -20,6 +20,11 @@ pub(super) struct HelperBranch {
     pub(super) tpl_source: Option<FrozenValue>,
 }
 
+enum HelperDispatch {
+    Verbatim(State),
+    Call(HelperBranch),
+}
+
 struct CallerFrame {
     program: u64,
     namespace: Rc<Namespace>,
@@ -40,8 +45,6 @@ impl CallerFrame {
 
 pub(super) enum HelperTarget {
     Program(Rc<ParsedProgram>),
-    /// A `tpl` operand without an action prints itself.
-    Verbatim,
     Abort(AbortReason),
     Unknown,
 }
@@ -69,7 +72,7 @@ impl HelperTarget {
                 };
                 (Some(program.id()), provenance)
             }
-            Self::Verbatim | Self::Abort(_) | Self::Unknown => (None, None),
+            Self::Abort(_) | Self::Unknown => (None, None),
         };
         CallKey {
             namespace: state.namespace.id(),
@@ -120,24 +123,27 @@ impl Executor<'_> {
         // Programs that run in full. No other branch runs them only to prove that they just read.
         let executed: Vec<_> = branches
             .iter()
-            .filter_map(|branch| match &branch.target {
-                HelperTarget::Program(program) if tpl_operand.is_some() => Some(Rc::clone(program)),
-                HelperTarget::Program(_)
-                | HelperTarget::Verbatim
-                | HelperTarget::Abort(_)
-                | HelperTarget::Unknown => None,
+            .filter_map(|branch| match branch {
+                HelperDispatch::Call(HelperBranch {
+                    target: HelperTarget::Program(program),
+                    state: _,
+                    tpl_source: _,
+                }) if tpl_operand.is_some() => Some(Rc::clone(program)),
+                HelperDispatch::Call(_) | HelperDispatch::Verbatim(_) => None,
             })
             .collect();
         let mut exits = super::ExitBuffer::default();
         for branch in branches {
-            if matches!(branch.target, HelperTarget::Verbatim) {
-                let mut state = branch.state;
-                state.output = caller.output.clone();
-                state.loops.clone_from(&caller.loops);
-                let text = arguments.first().map(|program| state.consumed(program));
-                exits.extend(normal(state, text.unwrap_or_else(Value::unknown)));
-                continue;
-            }
+            let branch = match branch {
+                HelperDispatch::Verbatim(mut state) => {
+                    state.output = caller.output.clone();
+                    state.loops.clone_from(&caller.loops);
+                    let text = arguments.first().map(|program| state.consumed(program));
+                    exits.extend(normal(state, text.unwrap_or_else(Value::unknown)));
+                    continue;
+                }
+                HelperDispatch::Call(branch) => branch,
+            };
             let tpl_source = branch.tpl_source.clone();
             let mut branch_exits = self.execute_helper_branch(
                 &function,
@@ -185,7 +191,7 @@ impl Executor<'_> {
         state: State,
         source: Option<&FrozenValue>,
         target_validity: Option<&super::validity::Heads>,
-    ) -> Vec<HelperBranch> {
+    ) -> Vec<HelperDispatch> {
         use super::text::Target;
         let mut pending = vec![(state, Rc::new(target), source.cloned())];
         let mut branches = Vec::new();
@@ -196,32 +202,46 @@ impl Executor<'_> {
                         let branch = state.fork(Rc::clone(decision), taken);
                         if !branch.path_is_infeasible() {
                             // The branch runs this arm of the program and no other.
-                            let source = tpl_source.as_ref().map(|program| {
-                                let arm = program.value.under(decision, taken);
-                                FrozenValue::at(Rc::clone(&program.heap), arm)
-                            });
-                            pending.push((branch, Rc::clone(arm), source));
+                            let operand = tpl_source
+                                .as_ref()
+                                .filter(|_| !matches!(arm.as_ref(), Target::Itself))
+                                .map(|program| {
+                                    let arm = program.value.under(decision, taken);
+                                    FrozenValue::at(Rc::clone(&program.heap), arm)
+                                });
+                            pending.push((branch, Rc::clone(arm), operand));
                         }
                     }
                     continue;
                 }
                 (Target::Spelled(name), None) => {
-                    branches.extend(Self::named_branches(name, state, target_validity));
+                    branches.extend(
+                        Self::named_branches(name, state, target_validity)
+                            .into_iter()
+                            .map(HelperDispatch::Call),
+                    );
                     continue;
                 }
                 (Target::Spelled(text), Some(operand)) => {
                     let source = self.db.parsed_source(text, None, "gotpl");
-                    branches.extend(Self::tpl_program_branches(&source, state, operand));
+                    branches.extend(
+                        Self::tpl_program_branches(&source, state, operand)
+                            .into_iter()
+                            .map(HelperDispatch::Call),
+                    );
                     continue;
                 }
-                (Target::Itself, Some(_)) => HelperTarget::Verbatim,
-                (Target::Unknown, _) | (Target::Itself, None) => HelperTarget::Unknown,
+                (Target::Itself, _) if source.is_some() => {
+                    branches.push(HelperDispatch::Verbatim(state));
+                    continue;
+                }
+                (Target::Unknown | Target::Itself, _) => HelperTarget::Unknown,
             };
-            branches.push(HelperBranch {
+            branches.push(HelperDispatch::Call(HelperBranch {
                 state,
                 target,
                 tpl_source,
-            });
+            }));
         }
         branches
     }
@@ -282,8 +302,7 @@ impl Executor<'_> {
                 }
                 self.parsed_body(&program, state)
             }
-            target
-            @ (HelperTarget::Program(_) | HelperTarget::Verbatim | HelperTarget::Unknown) => {
+            target @ (HelperTarget::Program(_) | HelperTarget::Unknown) => {
                 let branch = HelperBranch {
                     state,
                     target,
@@ -324,7 +343,7 @@ impl Executor<'_> {
                 );
                 targets.is_some()
             }),
-            HelperTarget::Verbatim | HelperTarget::Abort(_) | HelperTarget::Unknown => false,
+            HelperTarget::Abort(_) | HelperTarget::Unknown => false,
         };
         let printed = match &target {
             HelperTarget::Program(program)
@@ -332,10 +351,7 @@ impl Executor<'_> {
             {
                 self.printed_by_recursion(program, argument, &state)
             }
-            HelperTarget::Program(_)
-            | HelperTarget::Verbatim
-            | HelperTarget::Abort(_)
-            | HelperTarget::Unknown => None,
+            HelperTarget::Program(_) | HelperTarget::Abort(_) | HelperTarget::Unknown => None,
         };
         let program = matches!(target, HelperTarget::Unknown)
             .then_some(tpl_source.as_ref())
@@ -348,7 +364,7 @@ impl Executor<'_> {
             HelperTarget::Program(_) if recursive => {
                 lost!(HelperRecursion, CallDepth)
             }
-            HelperTarget::Program(_) | HelperTarget::Verbatim | HelperTarget::Abort(_) => {
+            HelperTarget::Program(_) | HelperTarget::Abort(_) => {
                 lost!(HelperTarget)
             }
         };

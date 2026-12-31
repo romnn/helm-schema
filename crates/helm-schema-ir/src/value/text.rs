@@ -304,7 +304,7 @@ pub(super) fn rendered_capture(graph: &Rc<TextBuffer>) -> Option<Rc<TextBuffer>>
         let occurrences: Vec<_> = occurrences.into_iter().collect();
         let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
         let stripped = alternatives(
-            &Resolution::plain(&|_| None),
+            &|_| None,
             &mut budget,
             &mut branches,
             || None,
@@ -1093,15 +1093,14 @@ pub(super) fn programs(
     let known = state.known_outcome();
     let needs_render = |text: &str| text.contains("{{") || text.contains(REMOVED_MARKER);
     let read = |query: &Resolution<'_>, remaining: &mut usize| {
-        let plain = Resolution::plain(query.outcome);
-        match value_string(program, &plain, remaining) {
+        match value_string(program, query, remaining) {
             Ok(text) if needs_render(&text) => return Ok(Target::Spelled(text)),
             Ok(_) => return Ok(Target::Itself),
             Err(Unresolved::Unknown) => {}
             Err(unresolved) => return Err(unresolved),
         }
         let mut parts = Vec::new();
-        printed_value(program, &plain, remaining, &mut parts)?;
+        printed_value(program, query, remaining, &mut parts)?;
         if super::text_actions::renders_verbatim(&assembled(parts), state) {
             return Ok(Target::Itself);
         }
@@ -1149,42 +1148,32 @@ fn read_choices<T>(
 ) -> T {
     let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
     let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
-    alternatives(
-        &Resolution::plain(known),
-        &mut budget,
-        &mut branches,
-        unknown,
-        read,
-        join,
-    )
+    alternatives(known, &mut budget, &mut branches, unknown, read, join)
 }
 
 /// Read the frozen graph at a demand for concrete spellings.
 /// Only the result of the read is joined, so the source never acquires new branches. An arm that
 /// the work does not reach is unknown; what the others print stays known.
 fn alternatives<T>(
-    query: &Resolution<'_>,
+    outcome: &Outcome<'_>,
     budget: &mut super::work::WorkBudget,
     branches: &mut usize,
     unknown: impl Fn() -> T + Copy,
     read: &dyn Fn(&Resolution<'_>, &mut usize) -> Result<T, Unresolved>,
     join: &dyn Fn(Rc<FrozenTest>, T, T) -> T,
 ) -> T {
-    match read(query, &mut budget.remaining) {
+    match read(&Resolution::plain(outcome), &mut budget.remaining) {
         Ok(value) => value,
         Err(Unresolved::Choice(decision)) if *branches > 0 => {
             *branches -= 1;
             let mut arm = |taken| {
                 alternatives(
-                    &Resolution {
-                        outcome: &|test| {
-                            if test.id == decision.id {
-                                Some(taken)
-                            } else {
-                                (query.outcome)(test)
-                            }
-                        },
-                        input: query.input,
+                    &|test| {
+                        if test.id == decision.id {
+                            Some(taken)
+                        } else {
+                            outcome(test)
+                        }
                     },
                     budget,
                     branches,
@@ -1230,7 +1219,7 @@ fn exact_spellings(
 ) -> impl Iterator<Item = (Predicate, String)> {
     let mut branches = budget.remaining;
     alternatives(
-        &Resolution::plain(&|_| None),
+        &|_| None,
         budget,
         &mut branches,
         BTreeMap::new,
@@ -1584,7 +1573,7 @@ impl TextBuffer {
         let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
         let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
         alternatives(
-            &Resolution::plain(&FrozenTest::constant_outcome),
+            &FrozenTest::constant_outcome,
             &mut budget,
             &mut branches,
             Vec::new,

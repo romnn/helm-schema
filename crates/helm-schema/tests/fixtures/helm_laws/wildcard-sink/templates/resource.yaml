@@ -1,0 +1,30 @@
+{{ range .Values.listeners }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: probe-config
+data:
+  config: |
+    {{- toYaml $.Values.config | nindent 4 }}
+{{ end }}
+{{ range $name, $value := .Values.config }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: {{ $value }}
+  selector:
+    matchLabels:
+      app: probe
+  template:
+    metadata:
+      labels:
+        app: probe
+    spec:
+      containers:
+        - name: probe
+          image: nginx
+{{ end }}

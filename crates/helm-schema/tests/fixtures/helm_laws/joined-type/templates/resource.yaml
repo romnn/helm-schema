@@ -1,0 +1,8 @@
+{{ $_ := set .Values (printf "%s" .Values.key) "changed" }}
+{{ if .Values.choose }}{{ $_ := set .Values "x" "new" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: probe
+data:
+  result: {{ upper .Values.x | quote }}

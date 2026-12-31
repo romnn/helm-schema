@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: probe
+imagePullSecrets:
+  {{- range .Values.global.imagePullSecrets }}
+  - name: {{ .name }}
+  {{- end }}

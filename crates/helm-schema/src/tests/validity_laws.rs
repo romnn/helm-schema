@@ -578,8 +578,8 @@ fn counters_of(template: &str) -> eyre::Result<std::collections::BTreeMap<&'stat
 }
 
 /// The chain's performance law (transfer/design-validity-chain.md): over the same template with
-/// each `tpl` replaced by an action-free literal, an unknown program adds one choice per call,
-/// whether it prints itself or runs, and no compatibility query or value-choice lift. The chain
+/// each `tpl` replaced by an action-free literal, an unknown program adds at most one choice per
+/// call and no compatibility query or value-choice lift. The chain
 /// holds at most one node per call plus one per join whose arms' heads differ.
 #[test]
 fn opaque_programs_cost_no_guard_work_over_their_literal_twin() -> eyre::Result<()> {
@@ -627,9 +627,10 @@ fn opaque_programs_cost_no_guard_work_over_their_literal_twin() -> eyre::Result<
         ]
         .map(|name| (name, counts.get(name).copied().unwrap_or_default()))
     };
-    let mut want = guard_work(&literal);
-    want[0].1 += CALLS * CHOICE_NODES;
-    sim_assert_eq!(have: guard_work(&opaque), want: want);
+    let [(_, guard_nodes), compatibility, lifts] = guard_work(&opaque);
+    let [(_, literal_nodes), literal_compatibility, literal_lifts] = guard_work(&literal);
+    assert!(guard_nodes <= literal_nodes + CALLS * CHOICE_NODES);
+    sim_assert_eq!(have: [compatibility, lifts], want: [literal_compatibility, literal_lifts]);
     // Three calls, and one join (`if .Values.b`) whose arms stated different atoms.
     let nodes = opaque.get("validity_node").copied().unwrap_or_default();
     assert!(

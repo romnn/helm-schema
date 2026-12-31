@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 
 use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
-use helm_schema_core::{Guard, GuardValue, Predicate, ValuesPath};
+use helm_schema_core::{Guard, GuardValue, Predicate, PredicateMemo, ValuesPath};
 use helm_schema_syntax::Span;
 use test_util::prelude::sim_assert_eq;
 
@@ -145,12 +145,25 @@ fn an_unknown_or_inexact_piece_only_invalidates_its_included_arm() -> eyre::Resu
 }
 
 #[test]
-fn bounded_frozen_output_projection_returns_one_explicit_unknown() -> eyre::Result<()> {
-    let mut source = String::new();
+fn bounded_frozen_output_projection_keeps_the_read_sibling() -> eyre::Result<()> {
+    let mut source = String::from("{{ if .Values.short }}L{{ else }}");
     for index in 0..16 {
         write!(source, "{{{{ if .Values.b{index} }}}}X{{{{ end }}}}")?;
     }
-    sim_assert_eq!(have: alternatives(&execute(&source)), want: BTreeSet::from([(Predicate::True, None)]));
+    source.push_str("{{ end }}");
+    let outputs = alternatives(&execute(&source));
+    let short = Predicate::truthy_path("short");
+    assert!(outputs.contains(&(short.clone(), Some("L".to_owned()))));
+    let memo = PredicateMemo::new();
+    let unread = Predicate::Or(
+        outputs
+            .iter()
+            .filter(|(_, text)| text.is_none())
+            .map(|(guard, _)| guard.clone())
+            .collect(),
+    );
+    assert!(memo.may_be_true(unread.clone()));
+    assert!(memo.exactly_implies(&unread, &short.negated()));
     Ok(())
 }
 

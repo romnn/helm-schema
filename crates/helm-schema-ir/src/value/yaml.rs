@@ -7828,15 +7828,13 @@ fn indented_spelling(bytes: &str, indentation: usize) -> Cow<'_, str> {
 }
 
 /// A constant arm proves an abort only when it completes the entire output stream.
-/// Other holes and merged local alternatives can change chunk boundaries or replace fields.
+/// A selection within the substituted text contributes its reach to the proof.
+/// Selections outside that text can change chunk boundaries or replace fields.
 fn constant_arm_failure(
     skeleton: &Skeleton,
     terms: &[NodeRef],
     selections: &[SelectedSpan],
 ) -> Predicate {
-    if selections.iter().any(|selection| selection.local) {
-        return Predicate::False;
-    }
     let mut holes = skeleton
         .segments
         .iter()
@@ -7844,7 +7842,15 @@ fn constant_arm_failure(
     let Some(segment) = holes.next() else {
         return Predicate::False;
     };
-    if holes.next().is_some() {
+    if holes.next().is_some()
+        || selections.iter().any(|selection| {
+            selection.local
+                && (selection.repeat
+                    || selection.decoded
+                    || selection.range.start < segment.range.start
+                    || segment.range.end < selection.range.end)
+        })
+    {
         return Predicate::False;
     }
     let Some(node) = terms
@@ -7869,6 +7875,7 @@ fn constant_arm_failure(
     };
     let mut budget = super::work::WorkBudget::new(CONSTANT_ARM_WORK);
     let mut failures = Vec::new();
+    let active = selection_guard(selections, segment.range);
     for (guard, value) in alternatives {
         for (arm, text) in super::text::exact_arms(value, &mut budget) {
             let mut completed = prefix.to_owned();
@@ -7884,7 +7891,7 @@ fn constant_arm_failure(
                         && helm_schema_syntax::manifest_chunk_rejection(chunk) == Some(true)
                 })
             {
-                failures.push(Predicate::all(vec![guard.clone(), arm]));
+                failures.push(Predicate::all(vec![active.clone(), guard.clone(), arm]));
             }
         }
     }

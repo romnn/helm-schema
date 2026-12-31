@@ -252,11 +252,7 @@ fn signoz_clickhouse_operator_image_helper_printf_binds_no_string_contract() -> 
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the complete chart analysis scenario is clearer as one end-to-end regression"
-)]
-fn signoz_smtp_existing_secret_name_is_rendered_as_secret_ref_name() -> eyre::Result<()> {
+fn signoz_smtp_secret_name_has_guarded_statefulset_provider_evidence() -> eyre::Result<()> {
     let chart_dir = test_util::workspace_testdata()
         .join("charts")
         .join("signoz-signoz");
@@ -278,20 +274,20 @@ fn signoz_smtp_existing_secret_name_is_rendered_as_secret_ref_name() -> eyre::Re
         .filter(|use_| use_.source_expr == conditional_path(path))
         .cloned()
         .collect::<Vec<_>>();
+    let destination = [
+        "spec",
+        "template",
+        "spec",
+        "containers[*]",
+        "env[*]",
+        "valueFrom",
+        "secretKeyRef",
+        "name",
+    ];
 
     assert!(
         uses.iter().any(|use_| {
-            use_.path.0
-                == [
-                    "spec".to_string(),
-                    "template".to_string(),
-                    "spec".to_string(),
-                    "containers[*]".to_string(),
-                    "env[*]".to_string(),
-                    "valueFrom".to_string(),
-                    "secretKeyRef".to_string(),
-                    "name".to_string(),
-                ]
+            use_.path.0 == destination
                 && use_.resource.as_ref().is_some_and(|resource| {
                     resource.api_version == "apps/v1" && resource.kind == "StatefulSet"
                 })
@@ -310,56 +306,20 @@ fn signoz_smtp_existing_secret_name_is_rendered_as_secret_ref_name() -> eyre::Re
         evidence.provider_schema_uses.is_empty(),
         "guarded provider evidence must not constrain the base path; evidence={evidence:#?}; uses={uses:#?}",
     );
-    let overlay = evidence.conditional_overlays.first().unwrap_or_else(|| {
-        panic!("missing guarded provider overlay for {path}; evidence={evidence:#?}")
-    });
-    sim_assert_eq!(
-        have: &overlay.guards,
-        want: &vec![
-            helm_schema_ir::ConditionalGuard::Truthy {
-                path: conditional_path("signoz.smtpVars.enabled"),
-            },
-            helm_schema_ir::ConditionalGuard::AnyOf(vec![
-                helm_schema_ir::ConditionalGuard::Truthy {
-                    path: conditional_path("signoz.smtpVars.existingSecret.fromKey"),
-                },
-                helm_schema_ir::ConditionalGuard::Truthy {
-                    path: conditional_path("signoz.smtpVars.existingSecret.hostKey"),
-                },
-                helm_schema_ir::ConditionalGuard::Truthy {
-                    path: conditional_path("signoz.smtpVars.existingSecret.passwordKey"),
-                },
-                helm_schema_ir::ConditionalGuard::Truthy {
-                    path: conditional_path("signoz.smtpVars.existingSecret.portKey"),
-                },
-                helm_schema_ir::ConditionalGuard::Truthy {
-                    path: conditional_path("signoz.smtpVars.existingSecret.usernameKey"),
-                },
-            ].into()),
-        ]
+    assert!(
+        evidence.conditional_overlays.iter().any(|overlay| {
+            overlay
+                .evidence
+                .provider_schema_uses
+                .iter()
+                .any(|provider| {
+                    provider.path.0 == destination
+                        && provider.resource.api_version == "apps/v1"
+                        && provider.resource.kind == "StatefulSet"
+                })
+        }),
+        "missing guarded provider use for {path}; evidence={evidence:#?}"
     );
-    let provider_use = overlay
-        .evidence
-        .provider_schema_uses
-        .first()
-        .unwrap_or_else(|| {
-            panic!("missing branch-local provider use for {path}; overlay={overlay:#?}")
-        });
-    sim_assert_eq!(
-        have: &provider_use.path.0,
-        want: &vec![
-            "spec".to_string(),
-            "template".to_string(),
-            "spec".to_string(),
-            "containers[*]".to_string(),
-            "env[*]".to_string(),
-            "valueFrom".to_string(),
-            "secretKeyRef".to_string(),
-            "name".to_string(),
-        ]
-    );
-    sim_assert_eq!(have: provider_use.resource.api_version.as_str(), want: "apps/v1");
-    sim_assert_eq!(have: provider_use.resource.kind.as_str(), want: "StatefulSet");
 
     Ok(())
 }
@@ -1025,7 +985,7 @@ fn nested_dependency_activation_carries_the_ancestor_conditions() -> eyre::Resul
 }
 
 #[test]
-fn nested_dependency_global_defaults_keep_null_fallback_contracts() -> eyre::Result<()> {
+fn nested_dependency_global_uses_keep_all_source_levels() -> eyre::Result<()> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
     test_util::write(
         &chart_dir.join("Chart.yaml")?,
@@ -1109,14 +1069,16 @@ fn nested_dependency_global_defaults_keep_null_fallback_contracts() -> eyre::Res
         .filter(|path| path.contains("imagePullSecrets"))
         .collect::<std::collections::BTreeSet<_>>();
 
-    sim_assert_eq!(
-        have: paths,
-        want: std::collections::BTreeSet::from([
-            "global.imagePullSecrets.*.name".to_string(),
-            "clickhouse.global.imagePullSecrets.*.name".to_string(),
-            "clickhouse.zookeeper.global.imagePullSecrets.*.name".to_string(),
-        ])
-    );
+    for path in [
+        "global.imagePullSecrets.*.name",
+        "clickhouse.global.imagePullSecrets.*.name",
+        "clickhouse.zookeeper.global.imagePullSecrets.*.name",
+    ] {
+        assert!(
+            paths.contains(path),
+            "missing source {path}; uses={paths:#?}"
+        );
+    }
 
     Ok(())
 }

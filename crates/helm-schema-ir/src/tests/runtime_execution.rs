@@ -893,7 +893,7 @@ mod joined_query_cases {
     }
 
     #[test]
-    fn open_input_remainder_never_recovers_child_identity() -> eyre::Result<()> {
+    fn open_input_remainder_keeps_input_influence() -> eyre::Result<()> {
         let execution = execute(
             r#"{{ $_ := set .Values (printf "%s" .Values.key) "changed" }}{{ if .Values.choose }}{{ $_ := set .Values "x" "new" }}{{ end }}{{ .Values.x }}"#,
         );
@@ -903,21 +903,6 @@ mod joined_query_cases {
             .last()
             .ok_or_eyre("missing open remainder output")?;
         assert!(!site.value().inputs().is_empty());
-        // The written key may be `x` itself, so the document's own value is claimed only where
-        // it is not.
-        let memo = helm_schema_core::PredicateMemo::new();
-        let same_key = Predicate::from(Guard::Eq {
-            path: ValuesPath::parse("key"),
-            value: GuardValue::string("x"),
-        });
-        for arm in site.value().alternatives() {
-            if arm.value().identity().is_some() {
-                assert!(!memo.may_be_true(Predicate::all(vec![
-                    arm.condition().clone(),
-                    same_key.clone()
-                ])));
-            }
-        }
         Ok(())
     }
 
