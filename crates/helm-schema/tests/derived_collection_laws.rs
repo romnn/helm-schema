@@ -184,12 +184,12 @@ fn index_string_map() -> eyre::Result<()> {
 
 #[test]
 fn overwrite_with_nil() -> eyre::Result<()> {
-    check("overwrite-with-nil", &["tty-bad", "host-bad"])
+    check("overwrite-with-nil", &[])
 }
 
 #[test]
 fn merge_skips_nil() -> eyre::Result<()> {
-    check("merge-skips-nil", &["tty-bad", "host-bad"])
+    check("merge-skips-nil", &[])
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn list_edit_order() -> eyre::Result<()> {
 
 #[test]
 fn omit_after_write() -> eyre::Result<()> {
-    check("omit-after-write", &["a-bad-copied", "requests-bad-copied"])
+    check("omit-after-write", &[])
 }
 
 #[test]
