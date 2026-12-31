@@ -1,8 +1,8 @@
 use super::relationship::{Decoder, Item, SequencePartsPreservation, ValueOperation};
 use super::text::TextTerm;
 use super::{
-    AbortReason, Datum, Field, Leaf, MapType, ObjectData, ObjectVersion, Remainder, State,
-    TextPart, Value, ValueNode,
+    AbortReason, Datum, Field, Leaf, MapType, ObjectData, ObjectVersion, OutputNode, Remainder,
+    State, TextPart, Value, ValueNode,
 };
 use crate::function_semantics::InputRead;
 use crate::losses::lost;
@@ -1982,10 +1982,8 @@ fn unknown_join(
 }
 
 fn join_runs(separator: &str, list: &Value, state: &State) -> Option<Value> {
-    let mut output = super::TextBuffer::default();
     let yes = state.test(&Value::literal(GuardValue::Bool(true)));
     let no = state.test(&Value::literal(GuardValue::Bool(false)));
-    let mut emitted = Rc::clone(&no);
     let rest = |part: &Value, reversed: bool| {
         if Rc::ptr_eq(&part.node, &list.node) {
             return None;
@@ -2005,45 +2003,47 @@ fn join_runs(separator: &str, list: &Value, state: &State) -> Option<Value> {
         let inputs = state.heap.freeze(&part).inputs();
         Some((held, unknown_join(separator, &part, inputs, state)))
     };
-    for item in state.heap.freeze(list).guarded_parts(state, &rest)? {
+    let bytes = |text: &str| {
+        let part = || OutputNode::from(TextPart::Bytes(text.to_owned()));
+        (!text.is_empty()).then(part)
+    };
+    // What the items from here on print, where none is printed yet and behind a printed one.
+    // There it starts with the separator, so two items never touch.
+    let mut first = Vec::new();
+    let mut behind = Vec::new();
+    let items = state.heap.freeze(list).guarded_parts(state, &rest)?;
+    for item in items.into_iter().rev() {
         let value = state.read_scalar(&item.value);
         if value.constant() == Some(&GuardValue::Null) {
             continue;
         }
-        let mut next = super::TextBuffer::default();
-        let buffer = if item.present.is_some() {
-            &mut next
-        } else {
-            &mut output
-        };
-        match emitted.constant_outcome() {
-            Some(true) => buffer.bytes(separator),
-            Some(false) => {}
-            None => {
-                let mut sep = super::TextBuffer::default();
-                sep.bytes(separator);
-                buffer.select(Rc::clone(&emitted), sep, super::TextBuffer::default());
-            }
-        }
-        if let Some(text) = scalar_text(&value) {
-            buffer.bytes(&text);
+        let printed = if let Some(text) = scalar_text(&value) {
+            bytes(&text)
         } else {
             let item = state.heap.freeze(&value);
             if item.go_type() != super::kinds::GoType::String {
                 return None;
             }
-            buffer.emit(item);
-        }
-        emitted = if let Some(present) = item.present {
-            output.select(Rc::clone(&present), next, super::TextBuffer::default());
-            state
-                .heap
-                .arena
-                .choose_test(present, Rc::clone(&yes), emitted)
-        } else {
-            Rc::clone(&yes)
+            Some(TextPart::Frozen(item).into())
         };
+        let alone = printed.iter().chain(&behind).cloned().collect();
+        let next = bytes(separator).into_iter().chain(printed);
+        if let Some(present) = item.present {
+            let select = |yes, no| {
+                OutputNode::from(TextPart::Select {
+                    decision: Rc::clone(&present),
+                    yes: Rc::new(super::TextBuffer::immutable_text(yes)),
+                    no: Rc::new(super::TextBuffer::immutable_text(no)),
+                })
+            };
+            first = vec![select(alone, first)];
+            behind.insert(0, select(next.collect(), Vec::new()));
+        } else {
+            first = alone;
+            behind.splice(0..0, next);
+        }
     }
+    let output = super::TextBuffer::immutable_text(first);
     Some(super::text::capture(&output, false))
 }
 

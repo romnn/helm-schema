@@ -4417,6 +4417,101 @@ fn check_chart(
     Ok(())
 }
 
+/// Runs what a joined list prints as a program, in front of a manifest that reads a member of `x`.
+const RUN_JOINED_ITEMS: &str = indoc! {r#"
+    {{- $_ := tpl (join "," $items) $ }}
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: demo
+    data:
+      enabled: {{ .Values.x.enabled | quote }}
+"#};
+
+/// `join` writes the separator between any two items it prints, so a program can only stand in one
+/// item, or across the separator.
+#[test]
+fn two_joined_items_never_touch() -> eyre::Result<()> {
+    for (name, items) in [
+        (
+            "one loop",
+            indoc! {r#"
+                {{- $items := list }}
+                {{- range .Values.users }}
+                {{- $items = append $items (printf "u_%s" .) }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "two loops",
+            indoc! {r#"
+                {{- $items := list }}
+                {{- range .Values.users }}
+                {{- $items = append $items (printf "u_%s" .) }}
+                {{- end }}
+                {{- range .Values.more }}
+                {{- $items = append $items (printf "u_%s" .) }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "an optional name and a loop",
+            indoc! {r#"
+                {{- $items := list }}
+                {{- if .Values.on }}
+                {{- $items = append $items "first" }}
+                {{- end }}
+                {{- range .Values.users }}
+                {{- $items = append $items (printf "u_%s" .) }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "two loops of bare words",
+            indoc! {r"
+                {{- $items := list }}
+                {{- range .Values.users }}
+                {{- $items = append $items . }}
+                {{- end }}
+                {{- range .Values.more }}
+                {{- $items = append $items . }}
+                {{- end }}
+            "},
+        ),
+    ] {
+        check_chart(
+            name,
+            &[("a.yaml", &[items, RUN_JOINED_ITEMS].concat())],
+            &json!({"users": ["a"], "more": ["b"], "on": true, "x": {"enabled": false}}),
+            &[
+                ("defaults", json!({}), true),
+                ("no map", json!({"x": false}), false),
+                (
+                    "no map, no items",
+                    json!({"x": false, "users": [], "more": []}),
+                    false,
+                ),
+                (
+                    "an item with an action",
+                    json!({"x": false, "users": ["{{ $_ := set .Values \"x\" (dict \"enabled\" true) }}"]}),
+                    true,
+                ),
+                (
+                    "two items with half an action each",
+                    json!({"x": false, "users": ["{"], "more": ["{ $_ := set .Values \"x\" (dict \"enabled\" true) }}"]}),
+                    false,
+                ),
+                (
+                    "half an action behind the separator",
+                    json!({"x": false, "users": ["a"], "more": ["{ $_ := set .Values \"x\" (dict \"enabled\" true) }}"]}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 /// `nindent` indents every line of a helper's text alike, so a map that the helper prints under a
 /// condition stays in its block, whether it is all of the block or its last members.
 #[test]

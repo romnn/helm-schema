@@ -462,7 +462,7 @@ fn nested_capture_contexts_share_the_marker_provenance() {
         "templates/_helpers.tpl",
         indoc::indoc! {r#"
             {{- define "inner" -}}<no {{ .Values.part }}{{- end -}}
-            {{- define "outer" -}}{{ include "inner" . }}{{- end -}}
+            {{- define "outer" -}}{{ include "inner" . }}.{{- end -}}
         "#},
     );
     let db = crate::analysis_db::IrAnalysisDb::new(&defines);
