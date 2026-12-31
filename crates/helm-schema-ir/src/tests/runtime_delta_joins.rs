@@ -219,9 +219,20 @@ fn shared_values_do_not_multiply_the_join_size() {
     for i in 1..127 {
         distinct = select(format!("pick{i}"), Value::string(&i.to_string()), distinct);
     }
-    assert!(value_join_fits(&distinct, &Value::nil()));
+    let unlimited = || WorkBudget::new(usize::MAX);
+    assert!(value_join_fits_with_budget(
+        &distinct,
+        &Value::nil(),
+        &mut unlimited()
+    ));
     let one_more = select("extra".to_owned(), Value::string("last"), distinct);
-    assert!(!value_join_fits(&one_more, &Value::nil()));
+    assert!(!value_join_fits_with_budget(
+        &one_more,
+        &Value::nil(),
+        &mut unlimited()
+    ));
+    // A joined value shares its arms, so it does not store their leaves again.
+    assert!(value_join_fits(&one_more, &Value::nil()));
 }
 
 #[test]

@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use ahash::AHashMap;
@@ -79,53 +80,58 @@ impl Value {
     }
 
     pub(super) fn restricted(&self, outcome: &dyn Fn(&FrozenTest) -> Option<bool>) -> Self {
+        let mut budget = super::work::WorkBudget::new(super::work::OBJECT_WORK);
         if let ValueNode::Select { yes, no, .. } = self.node.as_ref()
             && (matches!(yes.node.as_ref(), ValueNode::Select { .. })
                 || matches!(no.node.as_ref(), ValueNode::Select { .. }))
         {
-            let mut outcomes = AHashMap::new();
-            let mut resolve = |test: &Rc<FrozenTest>| {
+            let outcomes = RefCell::new(AHashMap::new());
+            let resolve = |test: &FrozenTest| {
                 *outcomes
-                    .entry(Rc::as_ptr(test))
+                    .borrow_mut()
+                    .entry(std::ptr::from_ref(test))
                     .or_insert_with(|| outcome(test))
             };
-            if let Some(value) = self.restricted_text_free(&mut resolve, &mut AHashMap::new()) {
-                return value;
-            }
+            return self
+                .restrict_choices(&resolve, &mut AHashMap::new(), &mut budget)
+                .unwrap_or_else(|| self.clone());
         }
-        super::heap_select::restricted(self, outcome, &mut super::work::WorkBudget::new(usize::MAX))
-            .unwrap_or_else(|| self.clone())
+        super::heap_select::restricted(self, outcome, &mut budget).unwrap_or_else(|| self.clone())
     }
 
-    /// A choice already specializes both arms under its decision. Only frozen
-    /// text can still need that local edge when a later read exposes a choice.
-    fn restricted_text_free(
+    /// Apply the enclosing restriction once per node. A choice already specializes its arms.
+    fn restrict_choices(
         &self,
-        resolve: &mut impl FnMut(&Rc<FrozenTest>) -> Option<bool>,
+        resolve: &impl Fn(&FrozenTest) -> Option<bool>,
         memo: &mut AHashMap<*const ValueNode, Self>,
+        budget: &mut super::work::WorkBudget,
     ) -> Option<Self> {
-        let (decision, yes, no) = match self.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Text(_),
-                ..
-            }) => return None,
-            ValueNode::Leaf(_) => return Some(self.clone()),
-            ValueNode::Select { decision, yes, no } => (decision, yes, no),
-        };
         let key = Rc::as_ptr(&self.node);
         if let Some(value) = memo.get(&key) {
             return Some(value.clone());
         }
-        let result = if let Some(taken) = resolve(decision) {
-            let arm = if taken { yes } else { no };
-            arm.restricted_text_free(resolve, memo)?
-        } else {
-            let left = yes.restricted_text_free(resolve, memo)?;
-            let right = no.restricted_text_free(resolve, memo)?;
-            if Rc::ptr_eq(&yes.node, &left.node) && Rc::ptr_eq(&no.node, &right.node) {
-                self.clone()
-            } else {
-                Self::choice(Rc::clone(decision), left, right)
+        if !budget.charge(1) {
+            return None;
+        }
+        let result = match self.node.as_ref() {
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Text(text),
+                origin: _,
+            }) => text.projected_with_budget(self, resolve, budget)?,
+            ValueNode::Leaf(_) => self.clone(),
+            ValueNode::Select { decision, yes, no } => {
+                if let Some(taken) = resolve(decision) {
+                    let arm = if taken { yes } else { no };
+                    arm.restrict_choices(resolve, memo, budget)?
+                } else {
+                    let left = yes.restrict_choices(resolve, memo, budget)?;
+                    let right = no.restrict_choices(resolve, memo, budget)?;
+                    if Rc::ptr_eq(&yes.node, &left.node) && Rc::ptr_eq(&no.node, &right.node) {
+                        self.clone()
+                    } else {
+                        Self::choice(Rc::clone(decision), left, right)
+                    }
+                }
             }
         };
         memo.insert(key, result.clone());

@@ -381,8 +381,15 @@ pub(super) fn alternatives_fit(field: &Field, limit: usize) -> bool {
     })
 }
 
+/// Whether readers can visit every path of the choice between `yes` and `no`. The choice shares
+/// both, so it stores one node however many leaves they have.
 pub(super) fn value_join_fits(yes: &Value, no: &Value) -> bool {
-    value_join_fits_with_budget(yes, no, &mut WorkBudget::new(usize::MAX))
+    Rc::ptr_eq(&yes.node, &no.node)
+        || paths_fit(
+            [yes, no].map(MemberNode::Value),
+            &mut AHashMap::new(),
+            |_| true,
+        )
 }
 
 pub(super) fn value_join_fits_with_budget(yes: &Value, no: &Value, work: &mut WorkBudget) -> bool {
