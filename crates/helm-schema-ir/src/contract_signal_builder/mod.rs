@@ -36,7 +36,16 @@ pub(crate) use input_channels::derive_schema_signals_from_contract_parts;
 /// A dependency's `global` map is coalesced from root and ancestor `global` maps by Helm, so
 /// conditions reading below a dependency `global` are soundly over-approximated over every
 /// ancestor global source (`exact = false`).
+///
+/// A test of one ranged member has no document-level encoding: a schema reads it as a test of
+/// every member, which is stronger.
 pub(crate) fn validity_reach_condition(predicate: &Predicate) -> Option<(ConditionalGuard, bool)> {
+    if predicate.value_paths().iter().any(|path| {
+        path.segments()
+            .any(helm_schema_core::Segment::is_each_member)
+    }) {
+        return None;
+    }
     let (predicate, range_exact) = replace_range_with_truthy(predicate);
     let guard = predicate_to_guard(&predicate, None)?;
     let (projected, global_exact) = project_dependency_global_guard(&guard, true)?;

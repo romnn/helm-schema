@@ -254,11 +254,7 @@ pub(super) fn record_contract_use(
     let has_approximate_disjunct = disjuncts
         .iter()
         .any(|conjunction| conjunction.iter().any(Predicate::contains_approximation));
-    let conjunctions = disjuncts
-        .iter()
-        .map(|conjunction| conjunction.iter().cloned().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    for predicates in conjunctions {
+    for predicates in disjuncts.iter().flat_map(placeable_clauses) {
         // A constructed template projection adds self-presence to the path
         // alternatives it can still identify. When a sibling alternative is
         // approximate, that presence proves only that the selected candidate
@@ -314,6 +310,71 @@ pub(super) fn record_contract_use(
             row_guards,
         );
     }
+}
+
+/// The clauses of a row's condition, each of which prints the row by itself.
+///
+/// A schema states a test of a ranged member at the member and one of the document above it. So a
+/// choice that mixes them is told apart into its alternatives, and each carries the row's demand
+/// as far as it has a place. A choice about one place stays whole.
+fn placeable_clauses(conjunction: &BTreeSet<Predicate>) -> Vec<Vec<Predicate>> {
+    if !conjunction.iter().any(mixes_places) {
+        return vec![conjunction.iter().cloned().collect()];
+    }
+    single_place_clauses(conjunction)
+        .disjuncts()
+        .iter()
+        .map(|clause| clause.iter().cloned().collect())
+        .collect()
+}
+
+fn mixes_places(predicate: &Predicate) -> bool {
+    use helm_schema_core::PredicateKind;
+    if !matches!(
+        predicate.kind(),
+        PredicateKind::Not(_) | PredicateKind::And(_) | PredicateKind::Or(_)
+    ) {
+        return false;
+    }
+    let paths = predicate.value_paths();
+    let places = paths.iter().map(ValuesPath::ranged_member);
+    let places = places.collect::<BTreeSet<_>>();
+    // An unknown alternative of a member's test would take the known ones with it.
+    places.len() > 1 || !places.contains(&None) && predicate.contains_approximation()
+}
+
+fn single_place_clauses<'a>(conjuncts: impl IntoIterator<Item = &'a Predicate>) -> GuardDnf {
+    use helm_schema_core::PredicateKind;
+    const MAX_CLAUSES: usize = 64;
+
+    let choice = |items: &[Predicate]| {
+        let arms = items.iter().map(|item| single_place_clauses([item]));
+        GuardDnf::union_all(&arms.collect::<Vec<_>>())
+    };
+    let negated = |items: &[Predicate]| items.iter().map(Predicate::negated).collect::<Vec<_>>();
+    let mut clauses = GuardDnf::unconditional();
+    for conjunct in conjuncts {
+        let whole = GuardDnf::from_conjunction([conjunct.clone()]);
+        let alternatives = match conjunct.kind() {
+            _ if !mixes_places(conjunct) => whole.clone(),
+            PredicateKind::And(items) => single_place_clauses(items),
+            PredicateKind::Or(items) => choice(items),
+            PredicateKind::Not(inner) => match inner.kind() {
+                PredicateKind::And(items) => choice(&negated(items)),
+                PredicateKind::Or(items) => single_place_clauses(&negated(items)),
+                _ => whole.clone(),
+            },
+            _ => whole.clone(),
+        };
+        let count = clauses.disjuncts().len() * alternatives.disjuncts().len();
+        // Beyond the bound the choice stays mixed: it has no place and adds no check.
+        clauses = clauses.conjoined(if count > MAX_CLAUSES {
+            &whole
+        } else {
+            &alternatives
+        });
+    }
+    clauses
 }
 
 pub(super) fn at_most_one_member_predicate(predicate: &Predicate) -> bool {

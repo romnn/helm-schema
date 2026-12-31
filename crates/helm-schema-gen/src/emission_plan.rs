@@ -682,10 +682,17 @@ impl<'signals> LoweredEmissionPlan<'signals> {
             && declared_defaults.is_object()
         {
             let _span = tracing::info_span!("preserve_declared_defaults").entered();
+            // A rule with an unknown reference would seem to refuse the shipped default, and the
+            // exception for that default would take the rule with it.
+            let definitions = provider_definitions
+                .iter()
+                .chain(&condition_definitions)
+                .map(|(name, definition)| (name.clone(), definition.clone()))
+                .collect();
             schema = crate::resolve_policy::preserve_declared_default_with_definitions(
                 schema,
                 &declared_defaults,
-                &condition_definitions,
+                &definitions,
             );
         }
         MaterializedTree {

@@ -16360,3 +16360,211 @@ fn from_yaml_error_maps_accept_null_and_uint64_keys_and_keep_valid_dynamic_keys(
         ],
     )
 }
+
+/// A deployment that ends with its topology constraints, for a loop to print one by one.
+const LOOPED_CONSTRAINTS: &str = indoc! {"
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: worker
+    spec:
+      selector:
+        matchLabels: {app: worker}
+      template:
+        metadata:
+          labels: {app: worker}
+        spec:
+          containers:
+            - {name: main, image: nginx}
+          topologySpreadConstraints:
+"};
+
+fn looped_constraint_cases() -> Vec<(&'static str, Value, bool)> {
+    let with = |field: &str, value: Value| {
+        let mut constraint = json!({
+            "maxSkew": 1,
+            "topologyKey": "zone",
+            "whenUnsatisfiable": "ScheduleAnyway",
+        });
+        if let Some(fields) = constraint.as_object_mut() {
+            fields.insert(field.to_owned(), value);
+        }
+        constraint
+    };
+    let good = with("maxSkew", json!(2));
+    let word = with("maxSkew", json!("one"));
+    let without_key = json!({"maxSkew": 1, "whenUnsatisfiable": "ScheduleAnyway"});
+    vec![
+        ("no member", json!({}), true),
+        ("a constraint", json!({"x": [good]}), true),
+        ("a map of constraints", json!({"x": {"a": good}}), true),
+        (
+            "digits as text",
+            json!({"x": [with("topologyKey", json!("5"))]}),
+            true,
+        ),
+        ("a missing field", json!({"x": [without_key]}), false),
+        (
+            "a word in a later member",
+            json!({"x": [good, word]}),
+            false,
+        ),
+        (
+            "a word in a member of a map",
+            json!({"x": {"a": word}}),
+            false,
+        ),
+        (
+            "a field without a place",
+            json!({"x": [with("extra", json!(1))]}),
+            false,
+        ),
+        (
+            "a number for text",
+            json!({"x": [with("topologyKey", json!(5))]}),
+            false,
+        ),
+        ("an empty member", json!({"x": [{}]}), false),
+        ("text", json!({"x": ["a"]}), false),
+        ("a list", json!({"x": [[good]]}), false),
+    ]
+}
+
+/// A test of the member itself, such as the one `trim` leaves on its text or the one that adds a
+/// field to it, stands beside the tests of the document and takes no demand away.
+#[test]
+fn a_list_item_printed_by_a_loop_keeps_its_demands() -> eyre::Result<()> {
+    let cases = looped_constraint_cases();
+    for (name, constraints) in [
+        (
+            "a fixed field behind the member",
+            indoc! {"
+                {{- range .Values.x }}
+                      - {{ . | toYaml | indent 8 | trim }}
+                        labelSelector:
+                          matchLabels: {app: worker}
+                {{- end }}
+            "},
+        ),
+        (
+            "a field where the member has none",
+            indoc! {"
+                {{- range $constraint := .Values.x }}
+                      - {{ toYaml $constraint | nindent 8 | trim }}
+                        {{- if not $constraint.labelSelector }}
+                        labelSelector:
+                          matchLabels: {app: worker}
+                        {{- end }}
+                {{- end }}
+            "},
+        ),
+        (
+            "a field where the member lacks the key",
+            indoc! {r#"
+                {{- range .Values.x }}
+                      - {{ toYaml . | nindent 8 | trim }}
+                        {{- if not (hasKey . "labelSelector") }}
+                        labelSelector:
+                          matchLabels: {app: worker}
+                        {{- end }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "a member that brings a field or another one",
+            indoc! {r#"
+                {{- range .Values.x }}
+                {{- if or .maxSkew .whenUnsatisfiable (kindIs "string" .) (kindIs "slice" .) (not .) }}
+                      - {{ . | toYaml | indent 8 | trim }}
+                {{- end }}
+                {{- end }}
+            "#},
+        ),
+        (
+            "text members written in another way",
+            indoc! {r#"
+                {{- range .Values.x }}
+                {{- if kindIs "string" . }}
+                      - {{ . }}
+                {{- else }}
+                      - {{ . | toYaml | indent 8 | trim }}
+                {{- end }}
+                {{- end }}
+            "#},
+        ),
+    ] {
+        let template = format!("{LOOPED_CONSTRAINTS}{constraints}");
+        check_chart(
+            name,
+            &[("deployment.yaml", &template)],
+            &json!({"x": []}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}
+
+/// Each alternative of a condition carries the demand to where its tests stand: the switch at the
+/// document, the group's word at the group, the rule's kind at the rule.
+#[test]
+fn an_alternative_of_a_condition_prints_a_loop_member_by_itself() -> eyre::Result<()> {
+    let good = json!({"maxSkew": 1, "topologyKey": "zone", "whenUnsatisfiable": "ScheduleAnyway"});
+    let without_key = json!({"maxSkew": 1, "whenUnsatisfiable": "ScheduleAnyway"});
+    let nested = indoc! {r#"
+        {{- range $group := .Values.x }}
+        {{- range $group.rules }}
+        {{- if or $.Values.all $group.all (kindIs "map" .) }}
+              - {{ . | toYaml | indent 8 | trim }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+    "#};
+    check_chart(
+        "a rule of a group",
+        &[("deployment.yaml", &format!("{LOOPED_CONSTRAINTS}{nested}"))],
+        &json!({"x": [], "all": false}),
+        &[
+            ("a rule", json!({"x": [{"rules": [good]}]}), true),
+            ("text nobody prints", json!({"x": [{"rules": ["a"]}]}), true),
+            (
+                "a rule without its key",
+                json!({"x": [{"rules": [without_key]}]}),
+                false,
+            ),
+            (
+                "text the group prints",
+                json!({"x": [{"all": true, "rules": ["a"]}]}),
+                false,
+            ),
+            (
+                "text the switch prints",
+                json!({"all": true, "x": [{"rules": ["a"]}]}),
+                false,
+            ),
+        ],
+    )?;
+    for condition in [r#"hasKey . "topologyKey""#, ".topologyKey"] {
+        let present = formatdoc! {"
+            {{{{- range .Values.x }}}}
+            {{{{- if {condition} }}}}
+                  - {{{{ . | toYaml | indent 8 | trim }}}}
+            {{{{- end }}}}
+            {{{{- end }}}}
+        "};
+        check_chart(
+            condition,
+            &[("deployment.yaml", &format!("{LOOPED_CONSTRAINTS}{present}"))],
+            &json!({"x": []}),
+            &[
+                ("a rule", json!({"x": [good]}), true),
+                ("a rule nobody prints", json!({"x": [without_key]}), true),
+                (
+                    "a key alone",
+                    json!({"x": [{"topologyKey": "zone"}]}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}

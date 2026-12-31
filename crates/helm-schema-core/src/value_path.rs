@@ -557,6 +557,19 @@ impl ValuesPath {
             && self.data.segments.starts_with(&ancestor.data.segments)
     }
 
+    /// The innermost ranged member this path reads, itself or a field of it.
+    #[must_use]
+    pub fn ranged_member(&self) -> Option<Self> {
+        let last = self
+            .data
+            .segments
+            .iter()
+            .rposition(Segment::is_each_member)?;
+        Some(Self::from_segments(
+            self.data.segments.get(..=last)?.iter().cloned(),
+        ))
+    }
+
     /// Returns the collection path for a trailing member segment.
     #[must_use]
     pub fn item_parent(&self) -> Option<Self> {

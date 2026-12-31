@@ -257,3 +257,19 @@ fn segment_ordering_matches_legacy_encoded_components() {
         }
     }
 }
+
+#[test]
+fn a_path_reads_its_innermost_ranged_member() {
+    for (path, member) in [
+        ("groups", None),
+        ("groups.*", Some("groups.*")),
+        ("groups.*.name", Some("groups.*")),
+        ("groups.*.items.*.name", Some("groups.*.items.*")),
+    ] {
+        sim_assert_eq!(
+            have: ValuesPath::parse(path).ranged_member(),
+            want: member.map(ValuesPath::parse),
+            "{path}"
+        );
+    }
+}

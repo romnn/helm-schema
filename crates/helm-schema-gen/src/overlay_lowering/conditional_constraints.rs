@@ -50,15 +50,14 @@ pub(super) fn partition_guard_scopes(
         let mut member_anchor = None;
         let mut saw_document_path = false;
         for path in guard.value_paths() {
-            let segments = path
-                .segments()
-                .map(helm_schema_core::Segment::encode_component)
-                .collect::<Vec<_>>();
-            let Some(last_wildcard) = segments.iter().rposition(|segment| segment == "*") else {
+            let Some(member) = path.ranged_member() else {
                 saw_document_path = true;
                 continue;
             };
-            let anchor = segments.get(..=last_wildcard)?.to_vec();
+            let anchor = member
+                .segments()
+                .map(helm_schema_core::Segment::encode_component)
+                .collect::<Vec<_>>();
             if !target_segments.starts_with(&anchor)
                 || member_anchor
                     .as_ref()
