@@ -19,7 +19,7 @@ use super::eval::Executor;
 use super::helpers::{HelperBranch, HelperTarget};
 use super::namespace::NamespaceId;
 use super::operations::map_leaves;
-use super::read_only_defaults::{DefaultPrograms, ReadOnlyDefaults};
+use super::read_only_defaults::ReadOnlyDefaults;
 use super::read_set::ReadSet;
 use super::{Field, FrozenValue, HeapVersion, ObjectData, ObjectId, ReadCoverage, State, Value};
 
@@ -69,7 +69,8 @@ impl Executor<'_> {
     /// The chart defaults that only read when `program` prints them and the call that `state`
     /// has entered runs it. A default that the function catalogue cannot clear, such as a helper
     /// whose writing branch needs a key that a chart's root does not have, runs on the call's own
-    /// maps, and what that run shows holds for this call alone.
+    /// maps, and what that run shows holds for this call alone. One that another branch of the call
+    /// has `executed` is not run again for this: unproven, it counts as one that may write.
     pub(super) fn defaults_only_reading(
         &self,
         program: &FrozenValue,
@@ -82,11 +83,19 @@ impl Executor<'_> {
         if self.default_reads.borrow().is_running() {
             return known;
         }
-        let reading = own_programs(defaults, program, executed)
+        let runs_elsewhere = |source: &ParsedTemplateSource| {
+            executed
+                .iter()
+                .any(|program| program.source().contains(source.root.source()))
+        };
+        let reading = defaults
+            .under(&program.inputs())
+            .into_iter()
             .filter(|source| {
-                !known
-                    .as_ref()
-                    .is_some_and(|known| known.admits(source.root.source()))
+                !runs_elsewhere(source)
+                    && !known
+                        .as_ref()
+                        .is_some_and(|known| known.admits(source.root.source()))
                     && self.only_reads_here(source, argument, state)
             })
             .map(|source| source.root.source().to_owned())
@@ -143,13 +152,13 @@ impl Executor<'_> {
     }
 
     /// The inputs that default programs under `program`'s own inputs read when the running call
-    /// executes them against `argument`. `executed` holds the programs the call runs in full.
+    /// executes them against `argument`. A program that another branch of the call runs counts too,
+    /// since it takes its own way there.
     pub(super) fn default_program_reads(
         &self,
         program: &FrozenValue,
         argument: &Value,
         state: &State,
-        executed: &[Rc<ParsedProgram>],
     ) -> ReadSet {
         let mut reads = ReadSet::default();
         let Some(defaults) = state.heap.arena.default_programs.get() else {
@@ -161,7 +170,9 @@ impl Executor<'_> {
             return reads;
         };
         let (heap, root) = default_scope(argument, state);
-        let mut pending: Vec<DefaultCall> = own_programs(defaults, program, executed)
+        let mut pending: Vec<DefaultCall> = defaults
+            .under(&program.inputs())
+            .into_iter()
             .map(|source| DefaultCall {
                 run: DefaultRun {
                     program: source.root.id(),
@@ -274,23 +285,6 @@ impl Executor<'_> {
         );
         nested
     }
-}
-
-/// The default programs under `program`'s own inputs, without those that another branch of the
-/// call runs as the program they make.
-fn own_programs(
-    defaults: &DefaultPrograms,
-    program: &FrozenValue,
-    executed: &[Rc<ParsedProgram>],
-) -> impl Iterator<Item = Rc<ParsedTemplateSource>> {
-    defaults
-        .under(&program.inputs())
-        .into_iter()
-        .filter(move |source| {
-            !executed
-                .iter()
-                .any(|program| program.source().contains(source.root.source()))
-        })
 }
 
 /// The key directly below its chart's root through which `path` reads. Only a root refuses keys

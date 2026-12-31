@@ -2732,7 +2732,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 let Some(action_free) = self.unchanged_template_source(source) else {
                     return view;
                 };
-                let program = self.node(&source.value, &source.heap, &[], depth + 1);
+                let program = self.node(&source.value, &source.heap, members, depth + 1);
                 if !self.charge(Self::copy_work(&program)) {
                     view.lose(lost!(PlacementBudget, PlacementWork));
                     return view;

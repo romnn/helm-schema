@@ -329,7 +329,7 @@ pub(super) fn rendered_capture(graph: &Rc<TextBuffer>) -> Option<Rc<TextBuffer>>
                     occurrences: occurrences.clone(),
                 })
             },
-        )??;
+        )?;
         output.extend(nodes.get(copied..start)?.iter().copied().cloned());
         output.push(stripped);
         copied = end;
@@ -748,9 +748,15 @@ impl<'a> Serializations<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum InputDefault<'a> {
+    Guarded(&'a DefaultInputs<'a>),
+    Probe(&'a DefaultInputs<'a>),
+}
+
 struct Resolution<'a> {
     outcome: &'a Outcome<'a>,
-    input: Option<&'a DefaultInputs<'a>>,
+    input: Option<InputDefault<'a>>,
 }
 
 impl<'a> Resolution<'a> {
@@ -768,14 +774,20 @@ impl<'a> Resolution<'a> {
         remaining: &mut usize,
         accepts_integer: fn(i64) -> bool,
     ) -> Result<Json, Unresolved> {
-        let (json, test) = self
-            .input
-            .and_then(|input| input.candidate(value, heap, remaining, accepts_integer))
+        let input = self.input.ok_or(Unresolved::Unknown)?;
+        let defaults = match input {
+            InputDefault::Guarded(defaults) | InputDefault::Probe(defaults) => defaults,
+        };
+        let (json, test) = defaults
+            .candidate(value, heap, remaining, accepts_integer)
             .ok_or(Unresolved::Unknown)?;
         match (self.outcome)(&test) {
             Some(true) => Ok(json),
             Some(false) => Err(Unresolved::Unknown),
-            None => Err(Unresolved::Choice(test)),
+            None => match input {
+                InputDefault::Probe(_) => Ok(json),
+                InputDefault::Guarded(_) => Err(Unresolved::Choice(test)),
+            },
         }
     }
 
@@ -1010,10 +1022,11 @@ pub(super) fn spelled(value: &Value, known: &Outcome<'_>) -> Value {
         };
         match datum {
             Datum::Text(text) if leaf.constant().is_none() => {
-                read_value(known, None, &|| leaf.clone(), &|query, remaining| {
+                let read = |query: &Resolution<'_>, remaining: &mut usize| {
                     let bytes = resolve(text.term(), query, remaining)?;
                     text.resolved(leaf, bytes, remaining)
-                })
+                };
+                read_choices(known, || leaf.clone(), &read, &Value::select)
             }
             Datum::Text(_)
             | Datum::Scalar { .. }
@@ -1026,51 +1039,89 @@ pub(super) fn spelled(value: &Value, known: &Outcome<'_>) -> Value {
     })
 }
 
-pub(super) fn names(name: &FrozenValue, state: &State) -> Value {
-    if matches!(name.literal(), Some(GuardValue::String(_))) {
-        return name.value.clone();
-    }
-    let known = state.known_outcome();
-    read_value(&known, None, &Value::unknown, &|query, remaining| {
-        value_string(name, query, remaining).map(|name| Value::string(&name))
-    })
+/// What a call runs, decision by decision.
+#[derive(Clone, PartialEq, Eq)]
+pub(super) enum Target {
+    /// The template of this name, or the program with this source.
+    Spelled(String),
+    /// The program holds no action, so it prints itself, whether or not its text is known.
+    Itself,
+    Unknown,
+    Choice {
+        decision: Rc<FrozenTest>,
+        yes: Rc<Target>,
+        no: Rc<Target>,
+    },
 }
 
-/// The programs `program` spells. A text without an action prints itself, whether or not it is
-/// known, so all of these share the operand as their one target.
+impl Target {
+    fn choose(decision: Rc<FrozenTest>, yes: Self, no: Self) -> Self {
+        match decision.constant_outcome() {
+            Some(true) => yes,
+            Some(false) => no,
+            None if yes == no => yes,
+            None => Self::Choice {
+                decision,
+                yes: Rc::new(yes),
+                no: Rc::new(no),
+            },
+        }
+    }
+}
+
+pub(super) fn names(name: &FrozenValue, state: &State) -> Target {
+    if let Some(GuardValue::String(name)) = name.literal() {
+        return Target::Spelled(name.clone());
+    }
+    let known = state.known_outcome();
+    let read = |query: &Resolution<'_>, remaining: &mut usize| {
+        value_string(name, query, remaining).map(Target::Spelled)
+    };
+    read_choices(&known, || Target::Unknown, &read, &Target::choose)
+}
+
+/// The programs `program` spells.
 pub(super) fn programs(
     program: &FrozenValue,
     state: &State,
     db: &crate::analysis_db::IrAnalysisDb,
-) -> Value {
+) -> Target {
     let input = DefaultInputs {
         arena: &state.heap.arena,
         db,
     };
     let known = state.known_outcome();
-    read_value(
-        &known,
-        Some(&input),
-        &Value::unknown,
-        &|query, remaining| {
-            match value_string(program, query, remaining) {
-                Ok(text) if text.contains("{{") || text.contains(REMOVED_MARKER) => {
-                    return Ok(Value::string(&text));
-                }
-                Err(Unresolved::Unknown) => {
-                    let mut parts = Vec::new();
-                    printed_value(program, query, remaining, &mut parts)?;
-                    if !super::text_actions::renders_verbatim(&assembled(parts), state) {
-                        return Err(Unresolved::Unknown);
-                    }
-                }
-                text => {
-                    text?;
-                }
-            }
-            Ok(program.value.clone())
-        },
-    )
+    let needs_render = |text: &str| text.contains("{{") || text.contains(REMOVED_MARKER);
+    let read = |query: &Resolution<'_>, remaining: &mut usize| {
+        let plain = Resolution::plain(query.outcome);
+        match value_string(program, &plain, remaining) {
+            Ok(text) if needs_render(&text) => return Ok(Target::Spelled(text)),
+            Ok(_) => return Ok(Target::Itself),
+            Err(Unresolved::Unknown) => {}
+            Err(unresolved) => return Err(unresolved),
+        }
+        let mut parts = Vec::new();
+        printed_value(program, &plain, remaining, &mut parts)?;
+        if super::text_actions::renders_verbatim(&assembled(parts), state) {
+            return Ok(Target::Itself);
+        }
+
+        // Test the default spelling before adding choices for equality to each default.
+        // A spelling found this way only runs under those equalities.
+        let probe = Resolution {
+            outcome: query.outcome,
+            input: Some(InputDefault::Probe(&input)),
+        };
+        if !needs_render(&value_string(program, &probe, remaining)?) {
+            return Err(Unresolved::Unknown);
+        }
+        let guarded = Resolution {
+            input: Some(InputDefault::Guarded(&input)),
+            ..probe
+        };
+        value_string(program, &guarded, remaining).map(Target::Spelled)
+    };
+    read_choices(&known, || Target::Unknown, &read, &Target::choose)
 }
 
 /// The one value that prints `parts`.
@@ -1090,30 +1141,27 @@ fn assembled(parts: Vec<Printed>) -> Value {
     )
 }
 
-fn read_value(
+fn read_choices<T>(
     known: &Outcome<'_>,
-    input: Option<&DefaultInputs<'_>>,
-    unknown: &dyn Fn() -> Value,
-    read: &dyn Fn(&Resolution<'_>, &mut usize) -> Result<Value, Unresolved>,
-) -> Value {
+    unknown: impl Fn() -> T + Copy,
+    read: &dyn Fn(&Resolution<'_>, &mut usize) -> Result<T, Unresolved>,
+    join: &dyn Fn(Rc<FrozenTest>, T, T) -> T,
+) -> T {
     let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
     let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
     alternatives(
-        &Resolution {
-            outcome: known,
-            input,
-        },
+        &Resolution::plain(known),
         &mut budget,
         &mut branches,
         unknown,
         read,
-        &Value::select,
+        join,
     )
-    .unwrap_or_else(unknown)
 }
 
 /// Read the frozen graph at a demand for concrete spellings.
-/// Only the result of the read is joined, so the source never acquires new branches.
+/// Only the result of the read is joined, so the source never acquires new branches. An arm that
+/// the work does not reach is unknown; what the others print stays known.
 fn alternatives<T>(
     query: &Resolution<'_>,
     budget: &mut super::work::WorkBudget,
@@ -1121,10 +1169,9 @@ fn alternatives<T>(
     unknown: impl Fn() -> T + Copy,
     read: &dyn Fn(&Resolution<'_>, &mut usize) -> Result<T, Unresolved>,
     join: &dyn Fn(Rc<FrozenTest>, T, T) -> T,
-) -> Option<T> {
+) -> T {
     match read(query, &mut budget.remaining) {
-        Ok(value) => Some(value),
-        Err(Unresolved::Unknown) => Some(unknown()),
+        Ok(value) => value,
         Err(Unresolved::Choice(decision)) if *branches > 0 => {
             *branches -= 1;
             let mut arm = |taken| {
@@ -1146,13 +1193,14 @@ fn alternatives<T>(
                     join,
                 )
             };
-            let yes = arm(true)?;
-            let no = arm(false)?;
-            Some(join(decision, yes, no))
+            let yes = arm(true);
+            let no = arm(false);
+            join(decision, yes, no)
         }
-        Err(Unresolved::Exhausted | Unresolved::Choice(_)) => {
+        Err(Unresolved::Unknown | Unresolved::Choice(_)) => unknown(),
+        Err(Unresolved::Exhausted) => {
             budget.exhaust();
-            None
+            unknown()
         }
     }
 }
@@ -1194,7 +1242,6 @@ fn exact_spellings(
             super::merged::select_facts(&decision, [yes, no], Predicate::normalize_boolean)
         },
     )
-    .unwrap_or_default()
     .into_iter()
     .map(|(text, guard)| (guard, text))
 }
@@ -1533,7 +1580,7 @@ pub(super) struct PrintedArm {
 
 impl TextBuffer {
     /// What this text prints in each outcome of its choices, without the arms nothing is known of.
-    pub(super) fn printed_arms(&self) -> Option<Vec<PrintedArm>> {
+    pub(super) fn printed_arms(&self) -> Vec<PrintedArm> {
         let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
         let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
         alternatives(

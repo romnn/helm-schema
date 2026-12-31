@@ -8619,6 +8619,295 @@ fn tpl_over_a_silent_loop_serialized_helper_keeps_sibling_checks() -> eyre::Resu
     )
 }
 
+/// A map is run through `tpl`, decoded, and one of its members is printed. The demand on that member
+/// belongs to the member in the input, not to the map it came from.
+#[test]
+fn a_member_of_a_rendered_map_carries_its_own_demand() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- $settings := tpl (toYaml .Values.settings) . | fromYaml }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          labels:
+            {{- toYaml $settings.labels | nindent 4 }}
+        spec:
+          containers:
+            - name: app
+              image: demo
+              ports:
+                - containerPort: {{ $settings.nested.port }}
+                - containerPort: {{ $settings.port }}
+    "#};
+    let settings = |port: Value, nested: Value, label: Value| {
+        let nested = json!({"port": nested});
+        json!({"settings": {"port": port, "nested": nested, "labels": {"app": label}}})
+    };
+    let cases = [
+        ("defaults", json!({}), true),
+        (
+            "other ports",
+            settings(json!(81), json!(82), json!("demo")),
+            true,
+        ),
+        (
+            "another label",
+            settings(json!(80), json!(80), json!("x")),
+            true,
+        ),
+        (
+            "a program for a port",
+            settings(json!("{{ 81 }}"), json!(80), json!("demo")),
+            true,
+        ),
+        (
+            "a word for a port",
+            settings(json!("x"), json!(80), json!("demo")),
+            false,
+        ),
+        (
+            "a word for the nested port",
+            settings(json!(80), json!("x"), json!("demo")),
+            false,
+        ),
+        (
+            "a number for a label",
+            settings(json!(80), json!(80), json!(1)),
+            false,
+        ),
+    ];
+    check_chart(
+        "a member of a rendered map",
+        &[("pod.yaml", pod)],
+        &json!({"settings": {"port": 80, "nested": {"port": 80}, "labels": {"app": "demo"}}}),
+        &cases,
+    )
+}
+
+/// Two nested loops may write to the values before a list is run through `tpl`, so the list is a
+/// choice. Each branch of the call runs one arm of it and assumes only of that arm that it holds
+/// no action, so the checks of the object stay in force.
+#[test]
+fn a_program_behind_a_choice_keeps_the_checks_of_its_object() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: demo
+              env:
+                {{- if not .Values.automatic }}
+                {{- if .Values.preset }}
+                {{- range $outer := .Values.clouds }}
+                {{- range $agent := $.Values.agents }}
+                {{- $_ := set $.Values "agent" $agent }}
+                {{- end }}
+                {{- end }}
+                {{- end }}
+                {{- end }}
+                {{- if .Values.env }}
+                {{- tpl (toYaml .Values.env) . | nindent 8 }}
+                {{- end }}
+                - name: LAST
+                  value: {{ .Values.last }}
+    "#};
+    let entry = |value: &str| json!([{"name": "FIRST", "value": value}]);
+    let repair = r#"{{ $_ := set .Values "last" "z" }}"#;
+    let cases = [
+        ("defaults", json!({}), true),
+        ("a list", json!({"env": entry("a")}), true),
+        ("a word", json!({"env": "word"}), false),
+        ("a number", json!({"env": 1.5}), false),
+        (
+            "a list after the loops",
+            json!({"automatic": false, "env": entry("a")}),
+            true,
+        ),
+        (
+            "a word after the loops",
+            json!({"automatic": false, "env": "word"}),
+            false,
+        ),
+        (
+            "a program that prints",
+            json!({"env": entry(r#"{{ "a" }}"#)}),
+            true,
+        ),
+        ("a number in the last value", json!({"last": 5}), false),
+        (
+            "a program that repairs it",
+            json!({"last": 5, "env": entry(repair)}),
+            true,
+        ),
+        (
+            "a program that repairs it after the loops",
+            json!({"automatic": false, "last": 5, "env": entry(repair)}),
+            true,
+        ),
+    ];
+    check_chart(
+        "a program behind a choice",
+        &[("pod.yaml", source)],
+        &json!({
+            "automatic": true, "preset": true, "clouds": {}, "agents": {},
+            "agent": {"enabled": true}, "env": [], "last": "z"
+        }),
+        &cases,
+    )
+}
+
+/// A text merged from several maps has more spellings than one call reads. Those it has read keep
+/// the checks of the object behind it in force, and a program in any of the maps may still repair
+/// that object.
+#[test]
+fn a_program_with_too_many_spellings_keeps_the_ones_it_read() -> eyre::Result<()> {
+    let labels = indoc! {r#"
+        {{- define "render" -}}
+        {{- $text := typeIs "string" .value | ternary .value (toYaml .value) }}
+        {{- if contains "{{" (toJson .value) }}
+        {{- tpl $text .context }}
+        {{- else }}
+        {{- $text }}
+        {{- end }}
+        {{- end -}}
+        {{- $merged := dict }}
+        {{- range list .Values.first .Values.second (dict "fixed" "z") }}
+        {{- $merged = include "render" (dict "value" . "context" $) | fromYaml | merge $merged }}
+        {{- end }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          labels:
+            {{- include "render" (dict "value" (toYaml $merged) "context" $) | nindent 4 }}
+        spec:
+          hostNetwork: {{ .Values.host }}
+          containers:
+            - name: app
+              image: demo
+    "#};
+    let two_words = indoc! {r#"
+        {{- define "settings" -}}
+        directory: {{ printf "%s-%s" .Values.name .Values.path }}
+        {{- end -}}
+        {{- $settings := include "settings" . | fromYaml }}
+        {{- $settings = mergeOverwrite $settings (tpl (toYaml .Values.first) . | fromYaml) }}
+        {{- $_ := tpl ($settings.directory | toString) $ }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          hostNetwork: {{ .Values.host }}
+          containers:
+            - name: app
+              image: demo
+    "#};
+    let one_word = two_words
+        .replace(r#""%s-%s" .Values.name"#, r#""%s""#)
+        .replace(
+            "(tpl (toYaml .Values.first) . | fromYaml)",
+            "(tpl (toYaml .Values.first) . | fromYaml) (toYaml .Values.second | fromYaml)",
+        );
+    let two_maps = labels.replace(r#" (dict "fixed" "z")"#, "");
+    let repair = r#"{{ $_ := set .Values "host" false }}"#;
+    let cases = [
+        ("defaults", json!({}), true),
+        (
+            "maps of words",
+            json!({"first": {"a": "b"}, "second": {"directory": "d"}}),
+            true,
+        ),
+        ("a word for the host network", json!({"host": "x"}), false),
+        (
+            "the same beside a map",
+            json!({"host": "x", "first": {"a": "b"}}),
+            false,
+        ),
+        (
+            "a program in the first map repairs it",
+            json!({"host": "x", "first": {"directory": repair}}),
+            true,
+        ),
+    ];
+    let second = json!({"host": "x", "second": {"directory": repair}});
+    for (label, source, runs_second) in [
+        ("two maps", two_maps.as_str(), true),
+        ("two maps and a fixed one", labels, true),
+        ("two words and a map", two_words, false),
+        ("a word and two maps", one_word.as_str(), true),
+    ] {
+        let mut cases = cases.to_vec();
+        cases.push(("a program in the second map", second.clone(), runs_second));
+        check_chart(
+            label,
+            &[("pod.yaml", source)],
+            &json!({"first": {}, "second": {}, "host": false, "name": "word", "path": "/data"}),
+            &cases,
+        )?;
+    }
+    Ok(())
+}
+
+/// The default program stops the render in one branch of the call and reads a key in the other. The
+/// key counts as read although the first branch has run the program, whichever branch prints a text
+/// that is not known, and with more branches than one call reads.
+#[test]
+fn a_default_program_names_what_it_reads_in_every_branch() -> eyre::Result<()> {
+    let rest = indoc! {r#"
+        {{- $out := tpl (include "pick" .) . }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+          out: {{ $out | quote }}
+    "#};
+    let known_when_on = indoc! {r#"
+        {{- define "pick" -}}
+        {{- if .Values.on -}}
+        {{ .Values.program }}
+        {{- else -}}
+        {{ .Values.program }}-{{ .Values.extra }}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let known_when_off = known_when_on.replace("if .Values.on", "if not .Values.on");
+    let words: String = (0..8)
+        .map(|index| format!("{{{{ if .Values.w{index} }}}}a{{{{ else }}}}b{{{{ end }}}}"))
+        .collect();
+    let many_when_on = known_when_on.replace("-{{ .Values.extra }}", "").replacen(
+        "{{ .Values.program }}",
+        &format!("{words}{{{{ .Values.program }}}}"),
+        1,
+    );
+    let program = r#"{{ if .Values.on }}{{ fail "stop" }}{{ else }}{{ .Values.secret }}{{ end }}"#;
+    for (label, pick) in [
+        ("known when on", known_when_on),
+        ("known when off", known_when_off.as_str()),
+        ("many when on", many_when_on.as_str()),
+    ] {
+        check_chart(
+            label,
+            &[("config.yaml", &format!("{pick}{rest}"))],
+            &json!({"on": false, "program": program}),
+            &[
+                ("defaults", json!({}), true),
+                ("the key it reads", json!({"secret": "word"}), true),
+                (
+                    "a program of the user that reads it",
+                    json!({"on": true, "program": "{{ .Values.secret }}", "secret": "word"}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 /// The defaults hold a program inside the map that is printed and run. What it prints is known, so
 /// the next field keeps its place wherever that text stays inside its quotes.
 #[test]

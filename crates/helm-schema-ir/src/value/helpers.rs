@@ -109,7 +109,7 @@ impl Executor<'_> {
         let targets = match (&tpl_operand, arguments.first()) {
             (Some(source), _) => super::text::programs(source, &state, self.db),
             (None, Some(name)) => super::text::names(&state.heap.freeze(name), &state),
-            (None, None) => Value::unknown(),
+            (None, None) => super::text::Target::Unknown,
         };
         let branches = self.helper_branches(
             targets,
@@ -117,7 +117,7 @@ impl Executor<'_> {
             tpl_operand.as_ref(),
             target_validity.as_ref(),
         );
-        // Programs known in full; the other branches of this call need not run them again.
+        // Programs that run in full. No other branch runs them only to prove that they just read.
         let executed: Vec<_> = branches
             .iter()
             .filter_map(|branch| match &branch.target {
@@ -154,86 +154,74 @@ impl Executor<'_> {
     }
 
     fn named_branches(
-        program: &Value,
+        name: &str,
         state: State,
         target_validity: Option<&super::validity::Heads>,
     ) -> Vec<HelperBranch> {
-        match program.constant() {
-            Some(GuardValue::String(name)) => {
-                let namespace = Rc::clone(&state.namespace);
-                namespace
-                    .resolve(name, state, target_validity)
-                    .into_iter()
-                    .map(|lookup| {
-                        let TemplateLookup { state, resolution } = lookup;
-                        HelperBranch {
-                            state,
-                            target: match resolution {
-                                TemplateResolution::Found(program) => {
-                                    HelperTarget::Program(program)
-                                }
-                                TemplateResolution::Missing => {
-                                    HelperTarget::Abort(AbortReason::MissingTemplate)
-                                }
-                                TemplateResolution::Unknown => HelperTarget::Unknown,
-                            },
-                            tpl_source: None,
+        let namespace = Rc::clone(&state.namespace);
+        namespace
+            .resolve(name, state, target_validity)
+            .into_iter()
+            .map(|lookup| {
+                let TemplateLookup { state, resolution } = lookup;
+                HelperBranch {
+                    state,
+                    target: match resolution {
+                        TemplateResolution::Found(program) => HelperTarget::Program(program),
+                        TemplateResolution::Missing => {
+                            HelperTarget::Abort(AbortReason::MissingTemplate)
                         }
-                    })
-                    .collect()
-            }
-            Some(
-                GuardValue::Null | GuardValue::Bool(_) | GuardValue::Int(_) | GuardValue::Float(_),
-            )
-            | None => vec![HelperBranch {
-                state,
-                target: HelperTarget::Unknown,
-                tpl_source: None,
-            }],
-        }
+                        TemplateResolution::Unknown => HelperTarget::Unknown,
+                    },
+                    tpl_source: None,
+                }
+            })
+            .collect()
     }
 
     fn helper_branches(
         &self,
-        programs: Value,
+        target: super::text::Target,
         state: State,
         source: Option<&FrozenValue>,
         target_validity: Option<&super::validity::Heads>,
     ) -> Vec<HelperBranch> {
-        let mut pending = vec![(state, programs)];
+        use super::text::Target;
+        let mut pending = vec![(state, Rc::new(target), source.cloned())];
         let mut branches = Vec::new();
-        while let Some((state, value)) = pending.pop() {
-            match value.node.as_ref() {
-                ValueNode::Select { decision, yes, no } => {
+        while let Some((state, target, tpl_source)) = pending.pop() {
+            let target = match (target.as_ref(), tpl_source.as_ref()) {
+                (Target::Choice { decision, yes, no }, _) => {
                     for (taken, arm) in [(false, no), (true, yes)] {
                         let branch = state.fork(Rc::clone(decision), taken);
                         if !branch.path_is_infeasible() {
-                            pending.push((branch, arm.clone()));
+                            // The branch runs this arm of the program and no other.
+                            let source = tpl_source.as_ref().map(|program| {
+                                let arm = program.value.under(decision, taken);
+                                FrozenValue::at(Rc::clone(&program.heap), arm)
+                            });
+                            pending.push((branch, Rc::clone(arm), source));
                         }
                     }
+                    continue;
                 }
-                ValueNode::Leaf(_) => {
-                    let Some(operand) = source else {
-                        branches.extend(Self::named_branches(&value, state, target_validity));
-                        continue;
-                    };
-                    if let Some(GuardValue::String(bytes)) = value.constant() {
-                        let source = self.db.parsed_source(bytes, None, "gotpl");
-                        branches.extend(Self::tpl_program_branches(&source, state, operand));
-                    } else {
-                        let target = if Rc::ptr_eq(&value.node, &operand.value.node) {
-                            HelperTarget::Verbatim
-                        } else {
-                            HelperTarget::Unknown
-                        };
-                        branches.push(HelperBranch {
-                            state,
-                            target,
-                            tpl_source: Some(operand.clone()),
-                        });
-                    }
+                (Target::Spelled(name), None) => {
+                    branches.extend(Self::named_branches(name, state, target_validity));
+                    continue;
                 }
-            }
+                (Target::Spelled(text), Some(operand)) => {
+                    let source = self.db.parsed_source(text, None, "gotpl");
+                    branches.extend(Self::tpl_program_branches(&source, state, operand));
+                    continue;
+                }
+                (Target::Itself, Some(_)) => HelperTarget::Verbatim,
+                (Target::Unknown, _) | (Target::Itself, None) => HelperTarget::Unknown,
+            };
+            branches.push(HelperBranch {
+                state,
+                target,
+                tpl_source,
+            });
         }
         branches
     }
@@ -369,7 +357,7 @@ impl Executor<'_> {
         // satisfiable atom can be stated, fall back to widening the subchart's `.Values`
         // or `argument`'s full reach.
         let named = program
-            .map(|program| self.default_program_reads(program, argument, &state, executed))
+            .map(|program| self.default_program_reads(program, argument, &state))
             .unwrap_or_default();
         let write = program.map_or(super::state::OpaqueTplWrite::WidenArgument, |program| {
             let read_only = self.defaults_only_reading(program, argument, &state, executed);

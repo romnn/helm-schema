@@ -2507,7 +2507,7 @@ impl DocumentExecution {
         names: impl FnMut(&[super::Printed]) -> Vec<(Name, Predicate)>,
     ) -> Option<Vec<(Name, Predicate, Vec<helm_schema_core::CapabilityGuard>)>> {
         let arena = &self.exits.first()?.state.heap.arena;
-        Some(arena.selected_names(text.printed_arms()?, names))
+        Some(arena.selected_names(text.printed_arms(), names))
     }
 
     #[tracing::instrument(
