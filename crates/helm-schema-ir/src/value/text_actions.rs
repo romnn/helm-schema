@@ -254,6 +254,9 @@ pub(super) fn read_only_program(
 ) -> Predicate {
     let mut query = Query::new(inputs, memo, (*remaining).min(16_384), false).admitting(read_only);
     query.harmless_only = true;
+    // On top of the allowance, but only a question that would give up spends it, once, and no arm
+    // gets more than the allowance.
+    query.reserve = query.remaining / 2;
     let initial = query.remaining;
     let condition = query.string(program, 0).opener;
     *remaining = remaining.saturating_sub(initial - query.remaining);
@@ -575,6 +578,8 @@ struct Query<'a> {
     /// may.
     uncovered_keys: Option<bool>,
     remaining: usize,
+    /// What [`Self::arms`] may give to an arm that the arm before it left no allowance for.
+    reserve: usize,
     prefix_only: bool,
     /// Per-object content-walk memo keyed by `(read heap, live heap, mode, object)` with owned
     /// `Rc` handles so heap addresses cannot be reused while memoized.
@@ -629,6 +634,7 @@ impl<'a> Query<'a> {
             harmless_only: false,
             uncovered_keys: None,
             remaining,
+            reserve: 0,
             prefix_only,
             content_objects: ahash::AHashMap::new(),
             strings: ahash::AHashMap::new(),
@@ -665,11 +671,13 @@ impl<'a> Query<'a> {
             .take()
             .unwrap_or_else(|| Box::new(Self::new(self.inputs, self.memo, 0, self.prefix_only)));
         strict.remaining = self.remaining;
+        strict.reserve = self.reserve;
         strict.harmless_only = self.harmless_only;
         std::mem::swap(&mut strict.walks, &mut self.walks);
         let answer = question(&mut strict);
         std::mem::swap(&mut strict.walks, &mut self.walks);
         self.remaining = strict.remaining;
+        self.reserve = strict.reserve;
         self.cycle_hits += std::mem::take(&mut strict.cycle_hits);
         self.strict = Some(strict);
         answer
@@ -691,16 +699,9 @@ impl<'a> Query<'a> {
             return truth(text.contains(needle));
         }
         if let ValueNode::Select { decision, yes, no } = value.value.node.as_ref() {
-            let yes = self.substring(
-                &FrozenValue::at(Rc::clone(&value.heap), yes.clone()),
-                needle,
-                depth + 1,
-            );
-            let no = self.substring(
-                &FrozenValue::at(Rc::clone(&value.heap), no.clone()),
-                needle,
-                depth + 1,
-            );
+            let (yes, no) = self.value_arms(&value.heap, yes, no, |query, arm| {
+                query.substring(arm, needle, depth + 1)
+            });
             return self.choose(decision, yes, no);
         }
         if let Some(path) = value.identity() {
@@ -778,6 +779,35 @@ impl<'a> Query<'a> {
                 )
             }
         }
+    }
+
+    /// The answers for both arms of a choice. A document takes one arm, so where the first uses the
+    /// allowance up, the other is asked with the reserve. The outermost choice holds it, so that no
+    /// choice inside the first arm spends it. The question ends with this choice then: an answer cut
+    /// short leaves no allowance, so that nothing around it is remembered as complete.
+    fn arms<S, T>(&mut self, yes: &S, no: &S, mut ask: impl FnMut(&mut Self, &S) -> T) -> (T, T) {
+        let reserve = std::mem::take(&mut self.reserve);
+        let first = ask(self, yes);
+        if self.remaining > 0 {
+            self.reserve = reserve;
+            return (first, ask(self, no));
+        }
+        self.remaining = reserve;
+        let second = ask(self, no);
+        self.remaining = 0;
+        (first, second)
+    }
+
+    /// [`Self::arms`] of a value read in `heap`.
+    fn value_arms<T>(
+        &mut self,
+        heap: &Rc<super::HeapVersion>,
+        yes: &Value,
+        no: &Value,
+        ask: impl FnMut(&mut Self, &FrozenValue) -> T,
+    ) -> (T, T) {
+        let [yes, no] = [yes, no].map(|arm| FrozenValue::at(Rc::clone(heap), arm.clone()));
+        self.arms(&yes, &no, ask)
     }
 
     fn choose(
@@ -965,8 +995,8 @@ impl<'a> Query<'a> {
             if self.prefix_only {
                 return TextShape::unknown();
             }
-            let yes = self.string(&FrozenValue::at(Rc::clone(heap), yes.clone()), depth + 1);
-            let no = self.string(&FrozenValue::at(Rc::clone(heap), no.clone()), depth + 1);
+            let (yes, no) =
+                self.value_arms(heap, yes, no, |query, arm| query.string(arm, depth + 1));
             return self.select(decision, yes, no);
         }
         let ValueNode::Leaf(Leaf { datum, origin }) = value.node.as_ref() else {
@@ -1330,14 +1360,9 @@ impl<'a> Query<'a> {
             if !self.charge(depth) {
                 return TextShape::unknown();
             }
-            let yes = self.formatted(
-                &FrozenValue::at(Rc::clone(&source.heap), yes.clone()),
-                depth + 1,
-            );
-            let no = self.formatted(
-                &FrozenValue::at(Rc::clone(&source.heap), no.clone()),
-                depth + 1,
-            );
+            let (yes, no) = self.value_arms(&source.heap, yes, no, |query, arm| {
+                query.formatted(arm, depth + 1)
+            });
             return self.select(decision, yes, no);
         }
         let mut shape = self.string(source, depth);
@@ -2436,8 +2461,8 @@ impl<'a> Query<'a> {
                     if self.prefix_only {
                         return self.concatenate(shape, TextShape::unknown());
                     }
-                    let yes = self.buffer_rc(yes, depth + 1);
-                    let no = self.buffer_rc(no, depth + 1);
+                    let (yes, no) =
+                        self.arms(yes, no, |query, arm| query.buffer_rc(arm, depth + 1));
                     self.select(decision, yes, no)
                 }
                 TextPart::Repeat(repeat) => self.repeat_shape(repeat, depth + 1),
@@ -2563,16 +2588,9 @@ impl<'a> Query<'a> {
             );
         }
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            let yes = self.json_decode_unsafe(
-                &FrozenValue::at(Rc::clone(heap), yes.clone()),
-                depth + 1,
-                strict_string,
-            );
-            let no = self.json_decode_unsafe(
-                &FrozenValue::at(Rc::clone(heap), no.clone()),
-                depth + 1,
-                strict_string,
-            );
+            let (yes, no) = self.value_arms(heap, yes, no, |query, arm| {
+                query.json_decode_unsafe(arm, depth + 1, strict_string)
+            });
             return self.choose(decision, yes, no);
         }
         if let Some(derivation) = value.operation_preimage() {
@@ -2764,22 +2782,14 @@ impl<'a> Query<'a> {
                 self.payload_contained_term(mode, text.term, depth + 1)
             }
             ValueNode::Select { decision, yes, no } => {
-                let mut eval_branch = |branch: &Value| {
-                    let branch_frozen = FrozenValue::at(Rc::clone(&frozen.heap), branch.clone());
-                    match mode {
-                        PayloadContainment::Decoded(decoder) => self.decoded_text(
-                            ContentsMode::Contained,
-                            decoder,
-                            &branch_frozen,
-                            depth + 1,
-                        ),
-                        PayloadContainment::Serialized { .. } => {
-                            self.payload_contained(mode, &branch_frozen, depth + 1)
-                        }
+                let (yes, no) = self.value_arms(&frozen.heap, yes, no, |query, arm| match mode {
+                    PayloadContainment::Decoded(decoder) => {
+                        query.decoded_text(ContentsMode::Contained, decoder, arm, depth + 1)
                     }
-                };
-                let yes = eval_branch(yes);
-                let no = eval_branch(no);
+                    PayloadContainment::Serialized { .. } => {
+                        query.payload_contained(mode, arm, depth + 1)
+                    }
+                });
                 self.choose(decision, yes, no)
             }
             ValueNode::Leaf(Leaf {
@@ -2924,8 +2934,9 @@ impl<'a> Query<'a> {
                 }
             }
             Some(TextPart::Select { decision, yes, no }) => {
-                let yes = self.payload_contained_buffer(mode, yes, strip_marker, depth + 1);
-                let no = self.payload_contained_buffer(mode, no, strip_marker, depth + 1);
+                let (yes, no) = self.arms(yes, no, |query, arm| {
+                    query.payload_contained_buffer(mode, arm, strip_marker, depth + 1)
+                });
                 self.choose(decision, yes, no)
             }
             _ => TruthCondition::Unknown,
@@ -3150,14 +3161,9 @@ impl<'a> Query<'a> {
         }
         let FrozenValue { value, heap } = source;
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            let yes = self.scalar_check_contained_join(
-                &FrozenValue::at(Rc::clone(heap), yes.clone()),
-                depth + 1,
-            );
-            let no = self.scalar_check_contained_join(
-                &FrozenValue::at(Rc::clone(heap), no.clone()),
-                depth + 1,
-            );
+            let (yes, no) = self.value_arms(heap, yes, no, |query, arm| {
+                query.scalar_check_contained_join(arm, depth + 1)
+            });
             return self.choose(decision, yes, no);
         }
         let Some(path) = value.identity() else {
@@ -3368,18 +3374,9 @@ impl<'a> Query<'a> {
             );
         }
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            let yes = self.scalar_check(
-                check,
-                &FrozenValue::at(Rc::clone(heap), yes.clone()),
-                depth + 1,
-                strict_string,
-            );
-            let no = self.scalar_check(
-                check,
-                &FrozenValue::at(Rc::clone(heap), no.clone()),
-                depth + 1,
-                strict_string,
-            );
+            let (yes, no) = self.value_arms(heap, yes, no, |query, arm| {
+                query.scalar_check(check, arm, depth + 1, strict_string)
+            });
             return self.choose(decision, yes, no);
         }
         if check == ScalarTextCheck::Contained
@@ -3542,16 +3539,9 @@ impl<'a> Query<'a> {
             return Self::scalar_check_constant(check, constant, true);
         }
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            let yes = self.scalar_check_formatted(
-                check,
-                &FrozenValue::at(Rc::clone(heap), yes.clone()),
-                depth + 1,
-            );
-            let no = self.scalar_check_formatted(
-                check,
-                &FrozenValue::at(Rc::clone(heap), no.clone()),
-                depth + 1,
-            );
+            let (yes, no) = self.value_arms(heap, yes, no, |query, arm| {
+                query.scalar_check_formatted(check, arm, depth + 1)
+            });
             return self.choose(decision, yes, no);
         }
         if let Some(derivation) = value.operation_preimage()
@@ -3851,8 +3841,9 @@ impl<'a> Query<'a> {
                 ),
                 TextPart::Frozen(value) => self.scalar_check(check, value, depth + 1, false),
                 TextPart::Select { decision, yes, no } => {
-                    let yes = self.scalar_check_capture_rc(check, yes, depth + 1);
-                    let no = self.scalar_check_capture_rc(check, no, depth + 1);
+                    let (yes, no) = self.arms(yes, no, |query, arm| {
+                        query.scalar_check_capture_rc(check, arm, depth + 1)
+                    });
                     self.choose(decision, yes, no)
                 }
                 TextPart::Repeat(repeat) => {
@@ -3977,8 +3968,9 @@ impl<'a> Query<'a> {
             return truth(text.contains('\\') || text.contains('!'));
         }
         if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-            let yes = self.yaml_escape(&FrozenValue::at(Rc::clone(heap), yes.clone()), depth + 1);
-            let no = self.yaml_escape(&FrozenValue::at(Rc::clone(heap), no.clone()), depth + 1);
+            let (yes, no) = self.value_arms(heap, yes, no, |query, arm| {
+                query.yaml_escape(arm, depth + 1)
+            });
             return self.choose(decision, yes, no);
         }
         if let Some(contents) = self.selected_member_contents(
@@ -4168,14 +4160,9 @@ impl<'a> Query<'a> {
             return self.yaml_escape(frozen, depth + 1);
         }
         if let ValueNode::Select { decision, yes, no } = frozen.value.node.as_ref() {
-            let yes = self.yaml_escape_printf_string(
-                &FrozenValue::at(Rc::clone(&frozen.heap), yes.clone()),
-                depth + 1,
-            );
-            let no = self.yaml_escape_printf_string(
-                &FrozenValue::at(Rc::clone(&frozen.heap), no.clone()),
-                depth + 1,
-            );
+            let (yes, no) = self.value_arms(&frozen.heap, yes, no, |query, arm| {
+                query.yaml_escape_printf_string(arm, depth + 1)
+            });
             return self.choose(decision, yes, no);
         }
         if let Some(derivation) = frozen.value.operation_preimage()
@@ -4373,8 +4360,9 @@ impl<'a> Query<'a> {
                 TextPart::Bytes(text) => truth(text.contains('\\') || text.contains('!')),
                 TextPart::Frozen(value) => self.yaml_escape(value, depth + 1),
                 TextPart::Select { decision, yes, no } => {
-                    let yes = self.yaml_escape_buffer_rc(yes, depth + 1);
-                    let no = self.yaml_escape_buffer_rc(no, depth + 1);
+                    let (yes, no) = self.arms(yes, no, |query, arm| {
+                        query.yaml_escape_buffer_rc(arm, depth + 1)
+                    });
                     self.choose(decision, yes, no)
                 }
                 TextPart::Repeat(repeat) => self.yaml_escape_repeat(repeat, depth + 1),

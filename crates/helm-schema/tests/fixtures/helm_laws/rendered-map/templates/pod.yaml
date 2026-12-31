@@ -1,0 +1,14 @@
+{{- $settings := tpl (toYaml .Values.settings) . | fromYaml }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: demo
+  labels:
+    {{- toYaml $settings.labels | nindent 4 }}
+spec:
+  containers:
+    - name: app
+      image: demo
+      ports:
+        - containerPort: {{ $settings.nested.port }}
+        - containerPort: {{ $settings.port }}

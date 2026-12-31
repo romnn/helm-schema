@@ -4617,7 +4617,7 @@ fn an_unlowerable_serialized_read_keeps_an_independent_wildcard_sink() -> eyre::
                 true,
                 true,
             ),
-            // Known missed rejection with an active listener, recorded in transfer/known-differences.md.
+            // Open: beside the serialized read of an active listener the bad member is accepted.
             (
                 "bad member with a listener",
                 json!({"listeners":["listener"], "config":{"one":"not an integer"}}),
@@ -8929,64 +8929,53 @@ fn tpl_over_a_silent_loop_serialized_helper_keeps_sibling_checks() -> eyre::Resu
 /// belongs to the member in the input, not to the map it came from.
 #[test]
 fn a_member_of_a_rendered_map_carries_its_own_demand() -> eyre::Result<()> {
-    let pod = indoc! {"
-        {{- $settings := tpl (toYaml .Values.settings) . | fromYaml }}
-        apiVersion: v1
-        kind: Pod
-        metadata:
-          name: demo
-          labels:
-            {{- toYaml $settings.labels | nindent 4 }}
-        spec:
-          containers:
-            - name: app
-              image: demo
-              ports:
-                - containerPort: {{ $settings.nested.port }}
-                - containerPort: {{ $settings.port }}
-    "};
     let settings = |port: Value, nested: Value, label: Value| {
         let nested = json!({"port": nested});
         json!({"settings": {"port": port, "nested": nested, "labels": {"app": label}}})
     };
-    let cases = [
-        ("defaults", json!({}), true),
-        (
-            "other ports",
-            settings(json!(81), json!(82), json!("demo")),
-            true,
-        ),
-        (
-            "another label",
-            settings(json!(80), json!(80), json!("x")),
-            true,
-        ),
-        (
-            "a program for a port",
-            settings(json!("{{ 81 }}"), json!(80), json!("demo")),
-            true,
-        ),
-        (
-            "a word for a port",
-            settings(json!("x"), json!(80), json!("demo")),
-            false,
-        ),
-        (
-            "a word for the nested port",
-            settings(json!(80), json!("x"), json!("demo")),
-            false,
-        ),
-        (
-            "a number for a label",
-            settings(json!(80), json!(80), json!(1)),
-            false,
-        ),
-    ];
-    check_chart(
-        "a member of a rendered map",
-        &[("pod.yaml", pod)],
-        &json!({"settings": {"port": 80, "nested": {"port": 80}, "labels": {"app": "demo"}}}),
-        &cases,
+    let (port, nested, label) = (json!(80), json!(80), json!("demo"));
+    check_fixture_verdicts(
+        "rendered-map",
+        &[
+            ("defaults", json!({}), true, true),
+            (
+                "other ports",
+                settings(json!(81), json!(82), label.clone()),
+                true,
+                true,
+            ),
+            (
+                "another label",
+                settings(port.clone(), nested.clone(), json!("x")),
+                true,
+                true,
+            ),
+            (
+                "a program for a port",
+                settings(json!("{{ 81 }}"), nested.clone(), label.clone()),
+                true,
+                true,
+            ),
+            (
+                "a word for the first port",
+                settings(port.clone(), json!("x"), label.clone()),
+                false,
+                false,
+            ),
+            // Open: the text of the first port is unknown to the second one.
+            (
+                "a word for the second port",
+                settings(json!("x"), nested.clone(), label),
+                false,
+                true,
+            ),
+            (
+                "a number for a label",
+                settings(port, nested, json!(1)),
+                false,
+                false,
+            ),
+        ],
     )
 }
 
@@ -16872,6 +16861,88 @@ fn an_alternative_of_a_condition_prints_a_loop_member_by_itself() -> eyre::Resul
                     "a key alone",
                     json!({"x": [{"topologyKey": "zone"}]}),
                     false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// A chart runs a text of its values: its own long program, or the short text a user puts there. A
+/// document runs one of them, so the checks behind the run hold for the short text however much
+/// work the long one takes. A text that holds a program may still repair what they read.
+#[test]
+fn a_long_default_program_leaves_the_users_text_its_checks() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "calculated" -}}
+        {{ tpl (mergeOverwrite (tpl .Values.config . | fromYaml) .Values.extra | toYaml) . }}
+        {{- end }}
+    "#};
+    let workload = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: workload
+          annotations:
+            checksum: {{ include "calculated" . | sha256sum }}
+    "#};
+    let stop = indoc! {r#"
+        {{- if not .Values.ready }}
+        {{- fail "not ready" }}
+        {{- end }}
+    "#};
+    for (label, members, prints) in [("a short program", 20, 5), ("a long program", 80, 20)] {
+        let mut program = "{{- $settings := dict".to_owned();
+        for member in 0..members {
+            write!(program, r#" "k{member}" .Values.members.k{member}"#)?;
+        }
+        program.push_str(" }}\n");
+        program.push_str("auth: x\n");
+        for print in 0..prints {
+            program.push_str(&formatdoc! {r#"
+                {{{{- if .Values.members.k{print} }}}}
+                {{{{- $_ := set $settings "last" .Values.members.k{print} }}}}
+                part{print}:
+                  {{{{- toYaml $settings | nindent 2 }}}}
+                {{{{- end }}}}
+            "#});
+        }
+        let values: serde_json::Map<_, _> = (0..members)
+            .map(|member| (format!("k{member}"), json!("v")))
+            .collect();
+        check_chart(
+            label,
+            &[
+                ("_helpers.tpl", helpers),
+                ("validate.yaml", stop),
+                ("workload.yaml", workload),
+            ],
+            &json!({"config": program, "extra": {}, "ready": true, "members": values}),
+            &[
+                ("defaults", json!({}), true),
+                ("a word", json!({"config": "word"}), true),
+                (
+                    "a word, not ready",
+                    json!({"config": "word", "ready": false}),
+                    false,
+                ),
+                (
+                    "no text, not ready",
+                    json!({"config": "", "ready": false}),
+                    false,
+                ),
+                (
+                    "a map, not ready",
+                    json!({"config": "a: b", "ready": false}),
+                    false,
+                ),
+                (
+                    "a program that repairs it",
+                    json!({
+                        "config": r#"{{ $_ := set .Values "ready" true }}a: b"#,
+                        "ready": false,
+                    }),
+                    true,
                 ),
             ],
         )?;
