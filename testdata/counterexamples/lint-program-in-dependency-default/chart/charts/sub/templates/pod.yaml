@@ -1,0 +1,10 @@
+{{- $_ := tpl .Values.prog . }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: p
+spec:
+  hostNetwork: {{ .Values.host }}
+  containers:
+  - name: c
+    image: nginx

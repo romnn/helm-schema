@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: p
+spec:
+  {{- if not .Values.global.flag }}
+  hostNetwork: {{ .Values.host }}
+  {{- end }}
+  containers:
+  - name: c
+    image: nginx

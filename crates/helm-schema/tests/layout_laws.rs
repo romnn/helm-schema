@@ -4407,8 +4407,13 @@ fn check_chart(
     let mut want = Vec::new();
     for (name, values, expected) in cases {
         let name = name.as_ref();
+        let lint_open = label == "from-yaml-col0-toyaml-error-map"
+            && ((name == "mid empty map yields error map"
+                && *values == json!({"mid": {"k": null}, "flag": true}))
+                || (name == "mid null yields error map"
+                    && *values == json!({"mid": null, "flag": true})));
         let judged_chart::Verdicts { helm, schema } = kubernetes
-            .judge_overlay(runner, &chart, values, &schema)
+            .judge_overlay(runner, &chart, values, &schema, lint_open)
             .wrap_err_with(|| format!("{label}: {name}"))?;
         have.push((name, helm, schema));
         want.push((name, *expected, *expected));
@@ -11704,7 +11709,7 @@ fn mapping_keys_match_go_yaml_coercion_and_kind_collisions() -> eyre::Result<()>
     let chart = PinnedHelmChart::prepare(runner, root)?;
     // Go map iteration between string `"true"` and bool `true` is nondeterministic, so the
     // schema must accept `v1: 123` (valid whenever `"true": "ok"` wins).
-    let verdict = kubernetes.judge_overlay(runner, &chart, &json!({"v1": 123}), &schema)?;
+    let verdict = kubernetes.judge_overlay(runner, &chart, &json!({"v1": 123}), &schema, false)?;
     sim_assert_eq!(have: verdict.schema, want: true, "nondet-key-kind-collision");
     Ok(())
 }
@@ -16047,10 +16052,10 @@ fn from_yaml_of_to_yaml_accepts_keys_over_go_json_simple_key_limit() -> eyre::Re
     let mut want = Vec::new();
     for (name, document, expected) in &cases {
         let probe = chart.adjudicate_file(document.as_bytes(), kube_version)?;
-        let judged_chart::Verdicts { helm, schema } = kubernetes
-            .judge(runner, probe, &schema)
+        let (judged_chart::Verdicts { helm, schema }, lint) = kubernetes
+            .judge(runner, &chart, kube_version, probe, &schema)
             .wrap_err_with(|| format!("flow-roundtrip key limit: {name}"))?;
-        have.push((*name, helm, schema));
+        have.push((*name, helm, schema && lint.is_none()));
         want.push((*name, *expected, *expected));
     }
     sim_assert_eq!(

@@ -77,7 +77,7 @@ fn check_chart(chart: &Path, documents: &[(Value, bool)]) -> eyre::Result<()> {
     let mut want = Vec::new();
     for (document, accepted) in documents {
         let verdicts = kubernetes
-            .judge_overlay(runner, &helm, document, &schema)
+            .judge_overlay(runner, &helm, document, &schema, false)
             .wrap_err_with(|| document.to_string())?;
         have.push((document.to_string(), verdicts));
         want.push((
@@ -509,21 +509,27 @@ fn a_guard_beyond_the_operand_bound_refuses_nothing_wrongly() -> eyre::Result<()
         flags(129, json!(false), true),
     ] {
         sim_assert_eq!(
-            have: kubernetes.judge_overlay(runner, &helm, &document, &schema)?,
+            have: kubernetes.judge_overlay(runner, &helm, &document, &schema, false)?,
             want: Verdicts { helm: true, schema: true },
             "Helm renders and the surviving selected arm admits {document}"
         );
     }
     // Closed root refuses an unread key, proving `selected` survived instead of collapsing to false.
-    let unknown = kubernetes.judge_overlay(runner, &helm, &json!({"unknownKey": true}), &schema)?;
+    let unknown =
+        kubernetes.judge_overlay(runner, &helm, &json!({"unknownKey": true}), &schema, false)?;
     sim_assert_eq!(
         have: unknown,
         want: Verdicts { helm: true, schema: false },
         "closed root rejects an unread key so `selected` acceptance is non-vacuous"
     );
     // Real Helm aborts when all 129 operands and `result` and `selected` hold; widening may accept.
-    let aborting =
-        kubernetes.judge_overlay(runner, &helm, &flags(129, json!(true), true), &schema)?;
+    let aborting = kubernetes.judge_overlay(
+        runner,
+        &helm,
+        &flags(129, json!(true), true),
+        &schema,
+        false,
+    )?;
     assert!(!aborting.helm, "Helm must abort when all 129 guards hold");
     Ok(())
 }

@@ -2,6 +2,7 @@
 //! schema generated for the chart.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -10,13 +11,18 @@ use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema::AnalysisSession;
 use helm_schema::generation::{AuthoringPolicy, GenerateOptions, SchemaProfile};
 use helm_schema::provider::ProviderOptions;
+use helm_schema_test_support::acceptance::adjudicate::{
+    classify_lint_execution, schema_free_lint_rejects,
+};
 use helm_schema_test_support::helm::adjudication::{
     HelmProbe, KubernetesVerdict, OfflineKubernetesValidator, PinnedHelmChart,
 };
 use helm_schema_test_support::helm::invocation::{
-    HelmRunner, RENDER_TIMEOUT, find_helm, output_within,
+    HelmRunner, RENDER_TIMEOUT, find_helm, output_within, preserve_failure,
 };
+use helm_schema_test_support::helm::lint::{LintClassification, LintErrorKind};
 use serde_json::Value;
+use test_util::helm_values::{AcceptanceDocument, ValuesOptions};
 use vfs::{PhysicalFS, VfsPath};
 
 const PINNED_HELM_VERSION: &str = "v4.3.3";
@@ -30,8 +36,21 @@ fn bundle() -> PathBuf {
 pub struct Verdicts {
     /// Helm renders it (on `-f` or `--set`), and Kubernetes accepts every rendered object.
     pub helm: bool,
-    /// The generated schema accepts the values Helm coalesced from it.
+    /// The generated schema accepts the document in the checked commands.
     pub schema: bool,
+}
+
+/// One root schema, compiled for screening and serialized for Helm.
+pub struct GeneratedSchema {
+    validator: jsonschema::Validator,
+    bytes: Vec<u8>,
+}
+
+impl GeneratedSchema {
+    /// Checks one values document against the root schema.
+    pub fn is_valid(&self, values: &Value) -> bool {
+        self.validator.is_valid(values)
+    }
 }
 
 /// One Kubernetes release, with its bundled schemas and the CRD schemas.
@@ -103,7 +122,7 @@ impl Kubernetes {
         directory: &Path,
         authoring: AuthoringPolicy,
         include_subchart_values: bool,
-    ) -> eyre::Result<jsonschema::Validator> {
+    ) -> eyre::Result<GeneratedSchema> {
         let session = AnalysisSession::new(GenerateOptions {
             chart_source: VfsPath::new(PhysicalFS::new(directory)).into(),
             include_tests: false,
@@ -120,12 +139,14 @@ impl Kubernetes {
                 ..Default::default()
             },
         });
-        Ok(jsonschema::validator_for(
-            &session.into_generated_schema()?.schema,
-        )?)
+        let schema = session.into_generated_schema()?.schema;
+        Ok(GeneratedSchema {
+            validator: jsonschema::validator_for(&schema)?,
+            bytes: serde_json::to_vec(&schema)?,
+        })
     }
 
-    /// Both verdicts on the document `probe` rendered (`-f` channel).
+    /// Template verdicts and any lint-only refusal on the same values file.
     #[allow(
         dead_code,
         reason = "used by counterexamples and live_helm_laws; template_behavior uses judge_overlay"
@@ -133,27 +154,103 @@ impl Kubernetes {
     pub fn judge(
         &self,
         runner: &'static HelmRunner,
+        chart: &PinnedHelmChart,
+        kube_version: &str,
         probe: HelmProbe,
-        schema: &jsonschema::Validator,
-    ) -> eyre::Result<Verdicts> {
+        schema: &GeneratedSchema,
+    ) -> eyre::Result<(Verdicts, Option<PathBuf>)> {
         let HelmProbe {
             values,
             rendered,
-            evidence_dir: _,
+            evidence_dir,
         } = probe;
         let helm = rendered.success() && self.validate_rendered(runner, &rendered.stdout, false)?;
         let values = values.ok_or_eyre("Helm could not coalesce the values")?;
-        Ok(Verdicts {
+        let verdicts = Verdicts {
             helm,
             schema: schema.is_valid(values.as_json()),
-        })
+        };
+        let lint = if verdicts.helm && verdicts.schema {
+            let file = evidence_dir.join("values.json");
+            let overlay = ValuesOptions {
+                value_files: vec![file.clone()],
+                ..ValuesOptions::default()
+            }
+            .merge_values()
+            .ok();
+            Self::lint_refusal(chart, kube_version, &file, overlay.as_ref(), schema)?
+        } else {
+            None
+        };
+        Ok((verdicts, lint))
+    }
+
+    fn lint_refusal(
+        chart: &PinnedHelmChart,
+        kube_version: &str,
+        file: &Path,
+        overlay: Option<&Value>,
+        schema: &GeneratedSchema,
+    ) -> eyre::Result<Option<PathBuf>> {
+        // Confirm discrepancies with Helm so a composition gap or a schema-free lint error
+        // cannot turn into a reported schema refusal.
+        let documents = overlay.map(|overlay| chart.acceptance_documents(overlay));
+        if documents.as_ref().is_some_and(|documents| {
+            [
+                AcceptanceDocument::LintRaw,
+                AcceptanceDocument::LintCoalescedTwice,
+            ]
+            .iter()
+            .all(|kind| {
+                documents
+                    .get(kind)
+                    .and_then(|document| document.as_ref().ok())
+                    .is_some_and(|values| schema.is_valid(values))
+            })
+        }) {
+            return Ok(None);
+        }
+        let bytes = fs::read(file)?;
+        let (candidate, evidence) =
+            chart.adjudicate_lint_with_schema(&bytes, kube_version, &schema.bytes)?;
+        let LintClassification::Reject { errors } = classify_lint_execution(&candidate)? else {
+            return Ok(None);
+        };
+        if errors
+            .iter()
+            .all(|error| error.kind == LintErrorKind::Semantic)
+        {
+            return Ok(None);
+        }
+        let control = chart.adjudicate_schema_free_lint(&bytes, kube_version)?;
+        if schema_free_lint_rejects(&classify_lint_execution(&control.execution)?)? {
+            return Ok(None);
+        }
+        if let Some(documents) = documents {
+            for (kind, document) in documents {
+                if let Ok(document) = document {
+                    fs::write(
+                        evidence.join(format!("{kind:?}.json")),
+                        serde_json::to_vec_pretty(&document)?,
+                    )?;
+                }
+            }
+        }
+        let evidence = preserve_failure(&evidence);
+        eprintln!(
+            "lint-only refusal at {}:\n{}{}",
+            evidence.display(),
+            String::from_utf8_lossy(&candidate.stdout),
+            String::from_utf8_lossy(&candidate.stderr)
+        );
+        Ok(Some(evidence))
     }
 
     /// Both verdicts on `overlay` across both Helm value channels (`-f` and `--set`, ADR 0044).
     ///
     /// A document is accepted by Helm if either `-f` (`float64`) or `--set` (`int64`) renders
     /// valid Kubernetes objects; a rejection holds only when both channels fail. The generated
-    /// schema is always checked against Helm's coalesced values document.
+    /// schema checks Helm's template document, plus lint's documents when the file channel renders.
     #[allow(
         dead_code,
         reason = "used by template_behavior and live_helm_laws; counterexamples reads raw YAML files"
@@ -163,9 +260,10 @@ impl Kubernetes {
         runner: &'static HelmRunner,
         chart: &PinnedHelmChart,
         overlay: &Value,
-        schema: &jsonschema::Validator,
+        schema: &GeneratedSchema,
+        expect_lint_refusal: bool,
     ) -> eyre::Result<Verdicts> {
-        self.judge_overlay_with_policy(runner, chart, overlay, schema, false)
+        self.judge_overlay_with_policy(runner, chart, overlay, schema, false, expect_lint_refusal)
     }
 
     /// Like [`Self::judge_overlay`], but allows `Uncertain` Kubernetes verdicts (for envelopes
@@ -179,9 +277,9 @@ impl Kubernetes {
         runner: &'static HelmRunner,
         chart: &PinnedHelmChart,
         overlay: &Value,
-        schema: &jsonschema::Validator,
+        schema: &GeneratedSchema,
     ) -> eyre::Result<Verdicts> {
-        self.judge_overlay_with_policy(runner, chart, overlay, schema, true)
+        self.judge_overlay_with_policy(runner, chart, overlay, schema, true, false)
     }
 
     fn judge_overlay_with_policy(
@@ -189,8 +287,9 @@ impl Kubernetes {
         runner: &'static HelmRunner,
         chart: &PinnedHelmChart,
         overlay: &Value,
-        schema: &jsonschema::Validator,
+        schema: &GeneratedSchema,
         allow_uncertain: bool,
+        expect_lint_refusal: bool,
     ) -> eyre::Result<Verdicts> {
         let probe = chart.adjudicate(overlay)?;
         let HelmProbe {
@@ -203,9 +302,28 @@ impl Kubernetes {
         let helm = helm_file
             || self.helm_accepts_via_set(runner, chart, overlay, &evidence_dir, allow_uncertain)?;
         let values = values.ok_or_eyre("Helm could not coalesce the values")?;
+        let mut allowed = schema.is_valid(values.as_json());
+        let mut lint = None;
+        if helm_file && allowed {
+            let version = chart
+                .kubernetes_version()
+                .ok_or_eyre("chart has no default Kubernetes version")?;
+            lint = Self::lint_refusal(
+                chart,
+                version,
+                &evidence_dir.join("values.json"),
+                Some(overlay),
+                schema,
+            )?;
+        }
+        eyre::ensure!(
+            !expect_lint_refusal || lint.is_some(),
+            "expected the recorded lint-only refusal on {overlay}"
+        );
+        allowed &= lint.is_none() || expect_lint_refusal;
         Ok(Verdicts {
             helm,
-            schema: schema.is_valid(values.as_json()),
+            schema: allowed,
         })
     }
 

@@ -582,7 +582,7 @@ fn refused_though_helm_accepts(
         }
         *refused += 1;
         if kubernetes
-            .judge_overlay(runner, &chart, &document, &schema)?
+            .judge_overlay(runner, &chart, &document, &schema, false)?
             .helm
         {
             disagreements.push(format!("refuses {document} of\n{template}"));
@@ -841,7 +841,7 @@ fn decoded_by_helm(texts: &[String]) -> eyre::Result<Vec<Value>> {
 }
 
 /// A chart that writes one value each into a string, a boolean and an integer slot.
-fn plain_slot_schema() -> eyre::Result<jsonschema::Validator> {
+fn plain_slot_schema() -> eyre::Result<judged_chart::GeneratedSchema> {
     let chart = test_util::scratch::ScratchDir::new("plain-scalar-slots")?;
     write_chart(
         chart.path(),
@@ -1313,14 +1313,19 @@ fn file_verdicts(chart: &Chart) -> eyre::Result<Vec<Verdicts>> {
     let kubernetes = Kubernetes::shared(KUBERNETES_RELEASE)?;
     let runner = HelmRunner::shared()?;
     let (helm, schema) = prepared(&chart.files, kubernetes)?;
+    let version = helm
+        .kubernetes_version()
+        .ok_or_eyre("chart has no default Kubernetes version")?;
     chart
         .documents
         .iter()
         .map(|document| {
             let probe = helm.adjudicate(document)?;
-            kubernetes
-                .judge(runner, probe, &schema)
-                .wrap_err_with(|| document.to_string())
+            let (mut verdicts, lint) = kubernetes
+                .judge(runner, &helm, version, probe, &schema)
+                .wrap_err_with(|| document.to_string())?;
+            verdicts.schema &= lint.is_none();
+            Ok(verdicts)
         })
         .collect()
 }
@@ -1346,7 +1351,7 @@ fn recovered_only() -> AuthoringPolicy {
 fn prepared(
     files: &[(&str, String)],
     kubernetes: &Kubernetes,
-) -> eyre::Result<(PinnedHelmChart, jsonschema::Validator)> {
+) -> eyre::Result<(PinnedHelmChart, judged_chart::GeneratedSchema)> {
     let directory = test_util::scratch::ScratchDir::new("guarded-failures")?;
     let files = files
         .iter()
@@ -1375,11 +1380,31 @@ fn judge(
     let (chart, schema) = prepared(files, kubernetes)?;
     let (mut accepted, mut refused) = (0, 0);
     for document in documents {
+        let lint_open = match name.as_str() {
+            "full map gate" => [
+                json!({"bad":true,"gate":{"on":null}}),
+                json!({"gate":{"on":null},"port":"none"}),
+                json!({"failed":[{"bad":[1]}],"gate":{"on":null}}),
+                json!({"failed":{"only":{"bad":[1]}},"gate":{"on":null}}),
+            ]
+            .contains(document),
+            "outer guard $.Values.gate" => [
+                json!({"failed":[{"bad":[1]}],"gate":{"on":null}}),
+                json!({"failed":{"only":{"bad":[1]}},"gate":{"on":null}}),
+            ]
+            .contains(document),
+            "outer guard or $.Values.gate (hasPrefix \"0\" (sha256sum $.Values.text))" => [
+                json!({"failed":[{"bad":[1]}],"gate":{"on":null},"text":"a"}),
+                json!({"failed":{"only":{"bad":[1]}},"gate":{"on":null},"text":"a"}),
+            ]
+            .contains(document),
+            _ => false,
+        };
         let Verdicts {
             helm,
             schema: allowed,
         } = kubernetes
-            .judge_overlay(runner, &chart, document, &schema)
+            .judge_overlay(runner, &chart, document, &schema, lint_open)
             .wrap_err_with(|| document.to_string())?;
         accepted += usize::from(helm);
         refused += usize::from(!helm);

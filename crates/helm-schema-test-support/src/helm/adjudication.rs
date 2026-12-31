@@ -479,14 +479,18 @@ impl PinnedHelmChart {
         }
         let evidence_dir = self.new_case()?;
         fs::write(evidence_dir.join("values.json"), request.values)?;
-        let baseline = self.lint_in(&baseline_chart, request, &evidence_dir, "lint-baseline")?;
-        let candidate = self.lint_in(&candidate_chart, request, &evidence_dir, "lint-candidate")?;
-        let schema_free = self.lint_in(
-            &self.render_chart,
-            request,
-            &evidence_dir,
-            "lint-schema-free",
-        )?;
+        let lint = |chart, stage| {
+            self.lint_in(
+                chart,
+                request.values,
+                request.kubernetes_version,
+                &evidence_dir,
+                stage,
+            )
+        };
+        let baseline = lint(&baseline_chart, "lint-baseline")?;
+        let candidate = lint(&candidate_chart, "lint-candidate")?;
+        let schema_free = lint(&self.render_chart, "lint-schema-free")?;
         let probe = Arc::new(HelmLintProbe {
             baseline,
             candidate,
@@ -511,24 +515,44 @@ impl PinnedHelmChart {
         values: &[u8],
         kubernetes_version: &str,
     ) -> eyre::Result<SchemaFreeLintProbe> {
-        let evidence_dir = self.new_case()?;
-        fs::write(evidence_dir.join("values.json"), values)?;
-        let execution = self.runner.lint(
-            &TemplateRequest {
-                namespace: self.namespace,
-                chart: &self.render_chart,
-                values,
-                kubernetes_version,
-            },
-            &evidence_dir,
+        let (execution, evidence_dir) = self.lint_probe(
+            &self.render_chart,
+            values,
+            kubernetes_version,
             "lint-schema-free",
-            &self.render_cacheability,
         )?;
-        self.record(&execution.record);
         Ok(SchemaFreeLintProbe {
             execution,
             evidence_dir,
         })
+    }
+
+    /// Runs pinned Helm lint with the given root schema and no dependency schemas.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when chart preparation or the lint invocation fails operationally.
+    pub fn adjudicate_lint_with_schema(
+        &self,
+        values: &[u8],
+        kubernetes_version: &str,
+        schema: &[u8],
+    ) -> eyre::Result<(HelmExecution, PathBuf)> {
+        let chart = self.lint_tree(schema)?;
+        self.lint_probe(&chart, values, kubernetes_version, "lint-candidate")
+    }
+
+    fn lint_probe(
+        &self,
+        chart: &PreparedTree,
+        values: &[u8],
+        kubernetes_version: &str,
+        stage: &str,
+    ) -> eyre::Result<(HelmExecution, PathBuf)> {
+        let evidence_dir = self.new_case()?;
+        fs::write(evidence_dir.join("values.json"), values)?;
+        let execution = self.lint_in(chart, values, kubernetes_version, &evidence_dir, stage)?;
+        Ok((execution, evidence_dir))
     }
 
     fn lint_tree(&self, schema: &[u8]) -> eyre::Result<PreparedTree> {
@@ -557,7 +581,8 @@ impl PinnedHelmChart {
     fn lint_in(
         &self,
         chart: &PreparedTree,
-        request: &LintProbeRequest<'_>,
+        values: &[u8],
+        kubernetes_version: &str,
         case: &Path,
         stage: &str,
     ) -> eyre::Result<HelmExecution> {
@@ -565,8 +590,8 @@ impl PinnedHelmChart {
             &TemplateRequest {
                 namespace: self.namespace,
                 chart,
-                values: request.values,
-                kubernetes_version: request.kubernetes_version,
+                values,
+                kubernetes_version,
             },
             case,
             stage,

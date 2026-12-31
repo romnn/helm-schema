@@ -18,7 +18,11 @@ use judged_chart::{Kubernetes, Verdicts};
 mod judged_chart;
 
 /// The folders of a case's values files, with the verdict each one names.
-const VERDICTS: [(&str, bool); 2] = [("accept", true), ("reject", false)];
+const VERDICTS: [(&str, bool, bool); 3] = [
+    ("accept", true, false),
+    ("reject", false, false),
+    ("lint-open", true, true),
+];
 
 /// A Kubernetes release the cases are replayed at.
 struct Release {
@@ -77,13 +81,16 @@ fn replay(case: &Path, release: &Release, failures: &mut Vec<String>) -> eyre::R
         ..Default::default()
     };
     let compiled = kubernetes.generated_schema(&chart_dir, authoring, false)?;
-    for (folder, expected) in VERDICTS {
+    for (folder, expected, lint_open) in VERDICTS {
+        if lint_open && !case.join(folder).exists() {
+            continue;
+        }
         let documents = sorted_entries(&case.join(folder))?;
         eyre::ensure!(!documents.is_empty(), "{folder}/ holds no values file");
         for document in documents {
             let probe = chart.adjudicate_file(&fs::read(&document)?, version)?;
-            let Verdicts { helm, schema } = kubernetes
-                .judge(runner, probe, &compiled)
+            let (Verdicts { helm, schema }, lint) = kubernetes
+                .judge(runner, &chart, version, probe, &compiled)
                 .wrap_err_with(|| document.display().to_string())?;
             for (judge, accepted) in [("Helm", helm), ("the schema", schema)] {
                 if accepted != expected {
@@ -92,6 +99,18 @@ fn replay(case: &Path, release: &Release, failures: &mut Vec<String>) -> eyre::R
                         document.display()
                     ));
                 }
+            }
+            match (lint_open, lint) {
+                (false, Some(evidence)) => failures.push(format!(
+                    "{} at {name}: lint-only schema refusal; evidence={}",
+                    document.display(),
+                    evidence.display()
+                )),
+                (true, None) => failures.push(format!(
+                    "{} at {name}: expected an open lint-only refusal",
+                    document.display()
+                )),
+                (false, None) | (true, Some(_)) => {}
             }
         }
     }
