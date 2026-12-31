@@ -93,12 +93,16 @@ pub(super) fn provider_schema_use(
                 == helm_schema_core::PlainScalarPlacement::BlockValue);
     let affixed =
         contract_use.kind == ValueKind::PartialScalar && contract_use.text_preimage.is_some();
+    let forbidden_key = contract_use.kind == ValueKind::Serialized
+        && contract_use.digest
+        && !contract_use.stringified;
     if contract_use.source_expr.segments().next().is_none()
         || (matches!(
             contract_use.kind,
             ValueKind::PartialScalar | ValueKind::Serialized
         ) && !quoted_whole_scalar
-            && !affixed)
+            && !affixed
+            && !forbidden_key)
         || (contract_use.stringified
             && !matches!(
                 contract_use.kind,

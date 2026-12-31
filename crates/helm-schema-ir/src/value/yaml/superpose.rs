@@ -637,7 +637,7 @@ impl LayoutBuilder<'_> {
             whole,
             documents: known,
             anywhere,
-        } = self.unknown_reach(&sup, ordinary_keys);
+        } = self.unknown_reach(&sup, &parsed.chunks.owned, ordinary_keys);
         let (partial_unknown, all_unknown) =
             self.place_slots(&sup, &mut parsed.chunks.owned, whole, anywhere);
         for slot in &sup.payload_slots {
@@ -713,8 +713,10 @@ impl LayoutBuilder<'_> {
     fn unknown_reach(
         &self,
         sup: &Superposed,
+        owned_docs: &[DocumentLayout],
         ordinary_keys: Vec<(Span, Predicate)>,
     ) -> UnknownReach {
+        let trailing_limit = trailing_doc_limit(self.output, owned_docs);
         let segments = &sup.context.skeleton.segments;
         let end_of = |count: usize| {
             count
@@ -727,6 +729,10 @@ impl LayoutBuilder<'_> {
         let places = sup
             .unknown_places
             .iter()
+            .filter(|place| {
+                let (first, _) = place.seg_range;
+                trailing_limit.is_none_or(|limit| end_of(first) < limit)
+            })
             .map(|UnknownPlace { seg_range, reach }| {
                 let (first, last) = *seg_range;
                 // A condition over loop members has no form for the whole document: it may hold
@@ -808,9 +814,14 @@ impl LayoutBuilder<'_> {
         mut whole_unknown_parts: Vec<Predicate>,
         mut all_unknown_parts: Vec<Predicate>,
     ) -> (Predicate, Predicate) {
+        let trailing_limit = trailing_doc_limit(self.output, owned_docs);
+        let segs = &sup.context.skeleton.segments;
         let mut confined = Predicate::True;
         for slot in &sup.payload_slots {
-            if !slot.needs_guard() {
+            if !slot.needs_guard()
+                || trailing_limit
+                    .is_some_and(|l| segs.get(slot.seg_idx).is_some_and(|s| s.range.start >= l))
+            {
                 continue;
             }
             let slot_unknown = self.memo.normalize(Predicate::all(vec![
@@ -960,6 +971,7 @@ impl LayoutBuilder<'_> {
                             owned_docs,
                             &chunks,
                             is_manifest,
+                            self.chain.is_some(),
                             span,
                             repeatable,
                         ));
@@ -1126,6 +1138,7 @@ fn region_is_neutral(
     owned_docs: &[DocumentLayout],
     chunks: &[ManifestChunk<'_>],
     is_manifest: bool,
+    projects_members: bool,
     span: Span,
     repeatable: bool,
 ) -> bool {
@@ -1133,10 +1146,16 @@ fn region_is_neutral(
         return neutral_manifest_in_safe_text(text, chunks, span, repeatable);
     }
     owned_docs.first().is_some_and(|doc| {
-        !doc.trailing_content
-            && doc.scope.end == text.len()
-            && neutral_in_safe_text(&doc.ownership, span, repeatable)
-            && !doc.ownership.nodes.iter().any(|n| {
+        if doc.trailing_content
+            || doc.scope.end != text.len()
+            || !neutral_in_safe_text(&doc.ownership, span, repeatable)
+        {
+            return false;
+        }
+        // A projected member keeps its path when a neutral region changes the list length.
+        // Materializing the decoded list requires knowing its items.
+        projects_members
+            || !doc.ownership.nodes.iter().any(|n| {
                 span.start <= n.span.start
                     && n.span.start < span.end
                     && match n.kind {
@@ -1407,7 +1426,9 @@ impl SuperposeWalker<'_, '_> {
         else {
             return None;
         };
-        if !source_prefix.is_empty() {
+        if !source_prefix.is_empty()
+            || decoded_needs_place_capture(&graph, &mut true, false, &mut AHashMap::new())
+        {
             return None;
         }
         let indentation = width.checked_sub(root_column(&graph)?)?;
@@ -2714,6 +2735,193 @@ fn push_inline_select(
         yes: Rc::clone(yes),
         no: Rc::clone(no),
     });
+}
+
+fn trailing_doc_limit(output: FileOutput, docs: &[DocumentLayout]) -> Option<usize> {
+    let doc = docs
+        .first()
+        .filter(|doc| output == FileOutput::YamlDocument && doc.trailing_content)?;
+    Some(doc.scope.end)
+}
+
+fn line_starts_doc_marker(line: &str) -> bool {
+    line.starts_with("---") || line.starts_with("...") || matches!(line, "-" | "--" | "." | "..")
+}
+
+/// Declines inlining decoded text into a manifest when it may introduce a column-0 YAML document
+/// boundary (`---`/`...`) or a column-0 dynamic fragment, handing off to `place_capture`.
+fn decoded_needs_place_capture(
+    graph: &TextBuffer,
+    at_start: &mut bool,
+    indented: bool,
+    seen: &mut AHashMap<(*const TextBuffer, bool, bool), bool>,
+) -> bool {
+    use helm_schema_syntax::is_yaml_line_break as is_break;
+    let key = (std::ptr::from_ref(graph), *at_start, indented);
+    if let Some(&end) = seen.get(&key) {
+        *at_start = end;
+        return false;
+    }
+    for part in &graph.parts {
+        let hit = match part.content() {
+            TextPart::Bytes(bytes) => {
+                let hit = if indented {
+                    bytes.chars().any(|c| c != '\n' && is_break(c))
+                } else {
+                    bytes
+                        .split(is_break)
+                        .enumerate()
+                        .any(|(i, line)| (i > 0 || *at_start) && line_starts_doc_marker(line))
+                };
+                *at_start = !indented && bytes.chars().next_back().map_or(*at_start, is_break);
+                hit
+            }
+            TextPart::Select {
+                decision: _,
+                yes,
+                no,
+            } => {
+                let (mut y, mut n) = (*at_start, *at_start);
+                let hit = decoded_needs_place_capture(yes, &mut y, indented, seen)
+                    || decoded_needs_place_capture(no, &mut n, indented, seen);
+                *at_start = y || n;
+                hit
+            }
+            TextPart::Repeat(repeat) => {
+                let mut end = *at_start;
+                let hit = repeat.bodies.iter().chain(&repeat.breaks).any(|body| {
+                    let mut b = *at_start;
+                    let hit = decoded_needs_place_capture(body, &mut b, indented, seen)
+                        || (b
+                            && !*at_start
+                            && decoded_needs_place_capture(body, &mut true, indented, seen));
+                    end |= b;
+                    hit
+                });
+                *at_start = end;
+                hit
+            }
+            TextPart::Frozen(value) => {
+                value_needs_place_capture(&value.value, at_start, indented, seen)
+            }
+            TextPart::Unknown(_) => false,
+        };
+        if hit {
+            return true;
+        }
+    }
+    seen.insert(key, *at_start);
+    false
+}
+
+fn value_needs_place_capture(
+    value: &Value,
+    at_start: &mut bool,
+    indented: bool,
+    seen: &mut AHashMap<(*const TextBuffer, bool, bool), bool>,
+) -> bool {
+    use helm_schema_syntax::is_yaml_line_break as is_break;
+    if let Some(helm_schema_core::GuardValue::String(text)) = value.constant() {
+        let hit = if indented {
+            text.chars().any(|c| c != '\n' && is_break(c))
+        } else {
+            text.chars().any(is_break) || (*at_start && line_starts_doc_marker(text))
+        };
+        if !text.is_empty() {
+            *at_start = false;
+        }
+        return hit;
+    }
+    match value.node.as_ref() {
+        ValueNode::Select {
+            decision: _,
+            yes,
+            no,
+        } => {
+            let (mut y, mut n) = (*at_start, *at_start);
+            let hit = value_needs_place_capture(yes, &mut y, indented, seen)
+                || value_needs_place_capture(no, &mut n, indented, seen);
+            *at_start = y || n;
+            hit
+        }
+        ValueNode::Leaf(Leaf {
+            datum: Datum::Text(text),
+            origin: _,
+        }) => term_needs_place_capture(text.term(), at_start, indented, seen),
+        ValueNode::Leaf(_) => false,
+    }
+}
+
+fn term_needs_place_capture(
+    mut term: &TextTerm,
+    at_start: &mut bool,
+    indented: bool,
+    seen: &mut AHashMap<(*const TextBuffer, bool, bool), bool>,
+) -> bool {
+    while let TextTerm::Resolved {
+        term: inner,
+        literal: _,
+    } = term
+    {
+        term = inner;
+    }
+    match term {
+        TextTerm::Indent {
+            value,
+            width: 1..,
+            newline: _,
+        } => {
+            let hit = value_needs_place_capture(&value.value, &mut false, true, seen);
+            *at_start = false;
+            hit
+        }
+        TextTerm::Indent {
+            value,
+            width: 0,
+            newline,
+        } => {
+            if *newline {
+                *at_start = !indented;
+            }
+            value_needs_place_capture(&value.value, at_start, indented, seen)
+        }
+        TextTerm::Capture {
+            graph,
+            strip_marker: _,
+        } => decoded_needs_place_capture(graph, at_start, indented, seen),
+        TextTerm::Tpl { source: _, result } => {
+            let hit =
+                *at_start || value_needs_place_capture(&result.value, at_start, indented, seen);
+            *at_start = !indented;
+            hit
+        }
+        TextTerm::Yaml {
+            value: _,
+            pretty: _,
+        }
+        | TextTerm::Json {
+            value: _,
+            pretty: _,
+            escape_html: _,
+            literal: _,
+        } => {
+            let hit = *at_start;
+            *at_start = !indented;
+            hit
+        }
+        TextTerm::Quote { value: _ }
+        | TextTerm::Encoded {
+            value: _,
+            alphabet: _,
+        } => {
+            *at_start = false;
+            false
+        }
+        TextTerm::Resolved {
+            term: _,
+            literal: _,
+        } => false,
+    }
 }
 
 /// The column of the block map that `graph` prints, if its first line is a literal field.

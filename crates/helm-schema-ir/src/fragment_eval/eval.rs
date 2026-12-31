@@ -780,6 +780,30 @@ impl<'a> Projection<'a, '_> {
                     }
                 });
         }
+        let invalid = placement.invalid(self.db.predicate_memo());
+        if invalid != Predicate::False && !edited.contains_key("Error") {
+            let condition = self
+                .db
+                .predicate_memo()
+                .normalize(Predicate::all(vec![ambient.clone(), invalid]));
+            if condition != Predicate::False && !condition.contains_approximation() {
+                let mut error_path = path.clone();
+                error_path.0.push("Error".to_owned());
+                let guard = self.db.guard_condition(condition.clone());
+                for source in condition.value_paths() {
+                    let mut row = ContractUse::with_condition_and_provenances(
+                        source,
+                        error_path.clone(),
+                        ValueKind::Serialized,
+                        guard.clone(),
+                        None,
+                        std::iter::empty(),
+                    );
+                    row.digest = true;
+                    result.extend(self.stamp(row, outer, node, None));
+                }
+            }
+        }
         result
     }
 

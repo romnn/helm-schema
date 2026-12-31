@@ -15322,3 +15322,203 @@ fn from_yaml_of_to_yaml_accepts_keys_over_go_json_simple_key_limit() -> eyre::Re
     );
     Ok(())
 }
+
+/// `fromYaml` decodes only the first YAML document, so second documents behind `---`, conditional
+/// separators, `default`, or inline `---` are never judged against the outer Kubernetes schema.
+#[test]
+fn from_yaml_ignores_second_yaml_document_through_to_yaml() -> eyre::Result<()> {
+    let wrap = |body: &str, tail: &str| {
+        formatdoc! {r#"
+            {{{{- define "d" }}}}
+            {body}{{{{- end }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              first: x
+              {{{{- include "d" . | fromYaml | toYaml | nindent 2 }}}}
+              last: {{{{ .Values.last }}}}
+            {tail}
+        "#}
+    };
+    let two_docs = wrap(
+        indoc! {"
+            a: {{ .Values.x }}
+            ---
+            b: {{ .Values.flag }}
+        "},
+        "immutable: {{ .Values.imm }}",
+    );
+    check_chart(
+        "from-yaml-two-docs",
+        &[("cm.yaml", &two_docs)],
+        &json!({"x": "a", "flag": "b", "last": "c", "imm": false}),
+        &[
+            ("defaults", json!({}), true),
+            ("doc2 value ignored", json!({"flag": true}), true),
+            (
+                "doc2 syntax error ignored",
+                json!({"flag": "[unclosed"}),
+                true,
+            ),
+            ("doc1 wrong type fails", json!({"x": true}), false),
+            ("sibling after splice fails", json!({"last": true}), false),
+        ],
+    )?;
+
+    let cond_sep = wrap(
+        indoc! {"
+            a: {{ .Values.x }}
+            {{- if .Values.sep }}
+            ---
+            {{- end }}
+            b: {{ .Values.flag }}
+        "},
+        "",
+    );
+    check_chart(
+        "from-yaml-conditional-sep",
+        &[("cm.yaml", &cond_sep)],
+        &json!({"x": "a", "flag": "b", "sep": false, "last": "c"}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "no sep keeps b check",
+                json!({"sep": false, "flag": true}),
+                false,
+            ),
+            (
+                "with sep drops b check",
+                json!({"sep": true, "flag": true}),
+                true,
+            ),
+            ("sibling after splice fails", json!({"last": true}), false),
+        ],
+    )?;
+
+    let default_sep = wrap(
+        indoc! {r#"
+            a: {{ default "ok\n---" .Values.x }}
+            b: {{ .Values.flag }}
+        "#},
+        "",
+    );
+    check_chart(
+        "from-yaml-default-sep",
+        &[("cm.yaml", &default_sep)],
+        &json!({"x": "ok", "flag": "b", "last": "c"}),
+        &[
+            ("empty x splits docs", json!({"x": "", "flag": true}), true),
+            (
+                "nonempty x keeps b check",
+                json!({"x": "ok", "flag": true}),
+                false,
+            ),
+            (
+                "sibling after splice fails",
+                json!({"x": "", "last": true}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Inline `---` separators and column-zero `toYaml` syntax errors inside `fromYaml` yield an
+/// `Error` map, accepted by open maps like `ConfigMap.data` while valid siblings stay checked.
+#[test]
+fn from_yaml_col0_to_yaml_error_maps_accept_open_sinks() -> eyre::Result<()> {
+    let wrap = |body: &str| {
+        formatdoc! {r#"
+            {{{{- define "d" }}}}
+            {body}{{{{- end }}}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+            data:
+              first: x
+              {{{{- include "d" . | fromYaml | toYaml | nindent 2 }}}}
+              last: {{{{ .Values.last }}}}
+        "#}
+    };
+    let inline_sep = wrap(indoc! {"
+        a: {{ .Values.x }}
+        --- b: {{ .Values.flag }}
+    "});
+    check_chart(
+        "from-yaml-inline-sep",
+        &[("cm.yaml", &inline_sep)],
+        &json!({"x": "ok", "flag": "b", "last": "c"}),
+        &[
+            ("inline sep drops b check", json!({"flag": true}), true),
+            ("doc1 wrong type fails", json!({"x": true}), false),
+            ("sibling after splice fails", json!({"last": true}), false),
+        ],
+    )?;
+
+    let col0_toyaml = wrap(indoc! {"
+        a: {{ .Values.x }}
+        {{ .Values.mid | toYaml }}
+        b: {{ .Values.flag }}
+    "});
+    check_chart(
+        "from-yaml-col0-toyaml-error-map",
+        &[("cm.yaml", &col0_toyaml)],
+        &json!({"x": "ok", "mid": {"k": "v"}, "flag": "b", "last": "c"}),
+        &[
+            (
+                "mid dashes yields error map",
+                json!({"mid": "---", "flag": true}),
+                true,
+            ),
+            (
+                "mid empty map yields error map",
+                json!({"mid": {"k": null}, "flag": true}),
+                true,
+            ),
+            (
+                "mid null yields error map",
+                json!({"mid": null, "flag": true}),
+                true,
+            ),
+            (
+                "mid map keeps b check",
+                json!({"mid": {"k": "v"}, "flag": true}),
+                false,
+            ),
+        ],
+    )?;
+
+    let cm_set_error = indoc! {r#"
+        {{- define "d" }}
+        {{- if .Values.sibling }}
+        name: beside
+        {{- end }}
+        {{ toYaml .Values.extra }}
+        {{- end }}
+        {{- $d := include "d" . | fromYaml }}
+        {{- $_ := set $d "name" "written" }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data:
+          {{- toYaml $d | nindent 2 }}
+    "#};
+    check_chart(
+        "from-yaml-set-error-map-in-configmap",
+        &[("cm.yaml", cm_set_error)],
+        &json!({"sibling": false, "extra": {"k": "v"}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "sibling + scalar error map",
+                json!({"sibling": true, "extra": "text"}),
+                true,
+            ),
+            (
+                "map value still checked",
+                json!({"extra": {"k": 123}}),
+                false,
+            ),
+        ],
+    )
+}

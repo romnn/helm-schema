@@ -1779,7 +1779,7 @@ impl OutputPlacement {
         pack_invalid_proofs(raw_proofs, memo)
     }
 
-    fn invalid(&self, memo: &PredicateMemo) -> Predicate {
+    pub(crate) fn invalid(&self, memo: &PredicateMemo) -> Predicate {
         let mut failures = Vec::new();
         let mut survivors = vec![self.unknown.clone()];
         for Layout {
@@ -8151,7 +8151,7 @@ impl super::DocumentExecution {
                 chain: Some(&*exit.state.heap.arena),
             },
             &exit.state.heap.arena.predicate_memo,
-            FileOutput::Manifest,
+            FileOutput::YamlDocument,
             &mut SyntaxContexts::default(),
             &exit.state.heap.arena.input_paths.borrow(),
             &exit.state.heap.arena.input_objects.borrow(),
