@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use helm_schema_core::PredicateMemo;
 
 /// Exact scalar content carried by a canonical value leaf.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ScalarContent {
     /// A concrete Go-template scalar.
     Literal(helm_schema_core::GuardValue),

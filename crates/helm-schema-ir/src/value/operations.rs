@@ -1,9 +1,10 @@
-use super::relationship::{Decoder, Item, ValueOperation};
+use super::relationship::{Decoder, Item, SequencePartsPreservation, ValueOperation};
 use super::text::TextTerm;
 use super::{
     AbortReason, Datum, Field, Leaf, MapType, ObjectData, ObjectVersion, Remainder, State,
     TextPart, Value, ValueNode,
 };
+use crate::function_semantics::InputRead;
 use crate::losses::lost;
 use helm_schema_core::{Guard, GuardValue, Predicate, ValuePattern, ValuesPath};
 use helm_schema_syntax::{HelmYamlDocument, HelmYamlError, helm_yaml_document};
@@ -27,13 +28,12 @@ pub(super) fn transfer(
     let Some(function) = invocation.callee.function_name() else {
         return Ok(Value::unknown());
     };
-    let observes_contents =
-        invocation.callee.semantics().input_read == crate::function_semantics::InputRead::Contents;
+    let read = invocation.callee.semantics().input_read;
     let values: Vec<_> = invocation
         .operands
         .iter()
         .map(|operand| {
-            if observes_contents {
+            if read == InputRead::Contents {
                 state.consumed_contents(&operand.value)
             } else {
                 operand.value.clone()
@@ -44,14 +44,23 @@ pub(super) fn transfer(
     let influences = inputs(arguments, state);
     let first = arguments.first().cloned().unwrap_or_else(Value::unknown);
     let last = arguments.last().cloned().unwrap_or_else(Value::unknown);
-    let input = TransferInput {
-        function,
-        arguments,
-        influences,
-        first,
-        last,
+    record_operand_demands(function, arguments, state);
+    let result = match read {
+        InputRead::Decode(decoder) => {
+            let frozen = state.heap.freeze(&first);
+            deserialize_value(decoder, function, &frozen, &influences, state, 0)
+        }
+        InputRead::Value | InputRead::Contents | InputRead::Keyed | InputRead::Scalar => {
+            let input = TransferInput {
+                function,
+                arguments,
+                influences,
+                first,
+                last,
+            };
+            transfer_known(input, state)?
+        }
     };
-    let result = transfer_known(input, state)?;
     Ok(bounded_result(result, arguments, state))
 }
 
@@ -148,7 +157,6 @@ fn record_operand_demands(function: &str, arguments: &[Value], state: &mut State
 
 fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, TransferDemand> {
     let function = input.function;
-    record_operand_demands(function, input.arguments, state);
     match crate::function_semantics::function_semantics(function).behavior {
         crate::function_semantics::OutputBehavior::Encoded(alphabet) => {
             return Ok(transfer_encoded(input, state, alphabet));
@@ -156,7 +164,7 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         crate::function_semantics::OutputBehavior::Opaque
         | crate::function_semantics::OutputBehavior::NonEmpty
         | crate::function_semantics::OutputBehavior::Transform
-        | crate::function_semantics::OutputBehavior::Stringify
+        | crate::function_semantics::OutputBehavior::Frame
         | crate::function_semantics::OutputBehavior::NumericCast
         | crate::function_semantics::OutputBehavior::Arithmetic => {}
     }
@@ -176,11 +184,13 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
             if let Some(GuardValue::String(key)) = input.last.constant() {
                 return Ok(state.get_field(&input.first, key));
             }
-            let receiver = &input.first;
-            let entry = state.at_symbolic_key(receiver, &input.last, |state, key| {
-                state.get_field(receiver, key)
-            });
-            Ok(entry.unwrap_or_else(|lost| unknown_entry(&input, lost, state)))
+            Ok(state.at_symbolic_key(
+                &input.first,
+                &input.last,
+                State::get_field,
+                Value::string(""),
+                |state, lost| unknown_entry(&input, lost, state),
+            ))
         }
         "dig" => return transfer_dig(input, state),
         "toStrings" | "sortAlpha" => return string_slice(input.function, &input.first, state),
@@ -189,10 +199,10 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "without" | "mustWithout" => return transfer_without(input, state),
         "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" | "reverse"
         | "mustReverse" | "rest" | "mustRest" | "compact" | "mustCompact" | "uniq" | "mustUniq" => {
-            transfer_sequence_edit(input, state)
+            return transfer_sequence_edit(input, state);
         }
         "initial" | "mustInitial" => return transfer_initial(input, state),
-        "concat" => transfer_concat(input, state),
+        "concat" => transfer_concat(input.arguments, state),
         "substr" => Ok(transfer_substring(input, state)),
         "split" | "splitn" => Ok(split_map(input.function, input.arguments, state)),
         "splitList" => Ok(transfer_split_list(input, state)),
@@ -212,9 +222,6 @@ fn transfer_known(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
         "len" => transfer_length(input, state),
         "toJson" | "mustToJson" | "toPrettyJson" | "toRawJson" | "mustToRawJson" | "toYaml"
         | "toYamlPretty" => return transfer_serialize(input, state),
-        "fromJson" | "mustFromJson" | "fromYaml" | "fromYamlArray" | "fromJsonArray" => {
-            Ok(transfer_deserialize(input, state))
-        }
         "deepCopy" | "mustDeepCopy" => Ok(copy(&input.first, state, &mut BTreeSet::new(), 0)),
         "quote" | "squote" => Ok(transfer_quote(input, state)),
         "cat" => Ok(transfer_cat(input, state)),
@@ -311,7 +318,7 @@ fn transfer_string_domain(input: TransferInput<'_>, state: &mut State) -> Value 
 }
 
 /// An object of the cluster, or nothing, as Helm finds offline.
-/// Its strings are assumed to hold no template action (ADR 0072 §8).
+/// `tpl` is assumed to print its strings as they are (ADR 0072 §8).
 fn transfer_lookup(input: TransferInput<'_>, state: &State) -> Value {
     let strings = super::string_contents::StringContents {
         action_free: super::Predicate::True,
@@ -335,12 +342,10 @@ fn transfer_base64_decode(input: TransferInput<'_>, state: &mut State) -> Value 
     let Some(strings) = cluster_strings(&input.first) else {
         return transfer_fallback(input, state);
     };
-    known_by_its_strings(
-        &strings,
-        input.influences,
-        crate::losses::uncatalogued_call(input.function),
-        state,
-    )
+    let lost = crate::losses::uncatalogued_call(input.function);
+    let decoded =
+        Value::scalar(super::ScalarType::String, None).with_influences(input.influences, lost);
+    strings.describe(decoded, &state.heap)
 }
 
 /// What holds of the cluster's strings when `value` is one of them.
@@ -525,18 +530,11 @@ fn transfer_find(input: TransferInput<'_>, state: &State) -> Value {
 }
 
 fn transfer_sequence(input: TransferInput<'_>) -> Value {
-    let TransferInput {
-        arguments,
-        influences,
-        function: _,
-        first: _,
-        last: _,
-    } = input;
-    if arguments.len() > 128 {
+    if input.arguments.len() > 128 {
         tracing::debug!(reason = ?super::BoundReason::StringSlots, "widen sequence");
-        Value::influenced(influences, lost!(flat List))
+        Value::influenced(input.influences, lost!(flat List))
     } else {
-        Value::sequence(arguments.to_vec())
+        Value::sequence(input.arguments.to_vec())
     }
 }
 
@@ -1226,8 +1224,7 @@ fn transfer_index(input: TransferInput<'_>, state: &mut State) -> Result<Value, 
                 }
                 state.field(&value, key)
             }
-            Some(GuardValue::Int(index)) => transfer_int_index(&value, *index, &influences, state)
-                .map_err(TransferDemand::Abort)?,
+            Some(GuardValue::Int(index)) => transfer_int_index(&value, *index, &influences, state)?,
             Some(GuardValue::Null | GuardValue::Bool(_) | GuardValue::Float(_)) | None => {
                 index_symbolic_key(&value, key, &influences, state)?
             }
@@ -1254,7 +1251,9 @@ fn index_symbolic_key(
     {
         return Err(TransferDemand::Choice(Rc::clone(decision)));
     }
-    let mut lost = lost!(flat Index);
+    let unknown = |_: &State, lost| {
+        super::heap::unknown_member(std::slice::from_ref(&value), influences.clone(), lost)
+    };
     if state.heap.freeze(&value).go_type() == super::kinds::GoType::Map {
         match state.heap.freeze(key).go_type() {
             super::kinds::GoType::String | super::kinds::GoType::Unknown => {}
@@ -1279,16 +1278,25 @@ fn index_symbolic_key(
             },
         );
         demand_input_type(key, "string", state)?;
-        match state.at_symbolic_key(&value, key, |state, key| state.field(&value, key)) {
-            Ok(member) => return Ok(member),
-            Err(unanswered) => lost = unanswered,
-        }
+        let missing = match value.node.as_ref() {
+            ValueNode::Leaf(Leaf {
+                datum:
+                    Datum::Map { view, .. }
+                    | Datum::Unknown(super::UnknownValue {
+                        types: super::TypeCoverage::Map(view),
+                        ..
+                    }),
+                ..
+            }) => match view {
+                MapType::String => Value::string(""),
+                MapType::Files => Value::nil_byte_sequence(),
+                _ => Value::nil(),
+            },
+            _ => Value::nil(),
+        };
+        return Ok(state.at_symbolic_key(&value, key, State::field, missing, unknown));
     }
-    Ok(super::heap::unknown_member(
-        std::slice::from_ref(&value),
-        influences.clone(),
-        lost,
-    ))
+    Ok(unknown(state, lost!(flat Index)))
 }
 
 /// The call survives only where an untyped input operand has `schema_type`.
@@ -1324,108 +1332,111 @@ fn demand_input_type(
     }
 }
 
+fn index_runs(
+    items: Vec<super::collection::SequenceItem>,
+    index: usize,
+    state: &mut State,
+) -> Result<Value, TransferDemand> {
+    let mut rank = super::collection::Rank::default();
+    let mut prefixes = Vec::new();
+    for item in items {
+        rank.include(state, item.present.as_ref());
+        prefixes.push((rank.contains(state, index), item.value));
+    }
+    let exists = rank.contains(state, index);
+    match state
+        .heap
+        .arena
+        .path_guard(&state.active)
+        .implies_test(&exists)
+    {
+        Some(true) => {}
+        Some(false) => {
+            state.record_failure(&Predicate::True);
+            return Err(TransferDemand::Abort(AbortReason::Type));
+        }
+        None => return Err(TransferDemand::Survival(exists)),
+    }
+    Ok(prefixes
+        .into_iter()
+        .rev()
+        .fold(Value::nil(), |later, (reached, value)| {
+            Value::select(reached, value, later)
+        }))
+}
+
 fn transfer_int_index(
     value: &Value,
     index: i64,
     influences: &BTreeSet<helm_schema_core::ValuesPath>,
     state: &mut State,
-) -> Result<Value, AbortReason> {
-    let Ok(index) = usize::try_from(index) else {
+) -> Result<Value, TransferDemand> {
+    use super::collection::Collection;
+    use super::kinds::GoType;
+
+    let failure = |state: &mut State| {
         state.record_failure(&Predicate::True);
-        return Err(AbortReason::Type);
+        TransferDemand::Abort(AbortReason::Type)
     };
-    match value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Strings(slice),
-            origin: _,
-        }) => {
+    let index = usize::try_from(index).map_err(|_| failure(state))?;
+    let source = state.heap.freeze(value);
+    let unknown = || super::heap::unknown_member([value], influences.clone(), lost!(flat Index));
+    match source.heap.collection(value) {
+        Some(Collection::Strings { slice, .. }) => {
             if index >= slice.length {
-                state.record_failure(&Predicate::True);
-                return Err(AbortReason::Type);
+                return Err(failure(state));
             }
-            Ok(Value::leaf(Datum::Slot {
+            return Ok(Value::leaf(Datum::Slot {
                 backing: slice.backing.clone(),
                 index: slice.start + index,
-            }))
+            }));
         }
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Sequence(sequence),
-            origin: _,
-        }) => {
+        Some(Collection::Sequence(sequence)) => {
             if index >= sequence.length {
-                state.record_failure(&Predicate::True);
-                return Err(AbortReason::Type);
+                return Err(failure(state));
             }
-            Ok(sequence
+            return Ok(sequence
                 .items()
                 .and_then(|items| items.get(index))
                 .cloned()
-                .unwrap_or_else(|| {
-                    super::heap::unknown_member(
-                        std::slice::from_ref(value),
-                        influences.clone(),
-                        lost!(flat Index),
-                    )
-                }))
+                .unwrap_or_else(unknown));
         }
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        })
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => {
-            state.record_requirement(
-                value,
-                &Predicate::True,
-                super::query::RequirementKind::IntIndex { index },
-            );
-            if index == 0
-                && let Some(piece) = first_piece(value)
-            {
-                return Ok(piece);
-            }
-            let source = state.heap.freeze(value);
-            match source.go_type() {
-                super::kinds::GoType::Nil
-                | super::kinds::GoType::Bool
-                | super::kinds::GoType::Int
-                | super::kinds::GoType::Int64
-                | super::kinds::GoType::Uint64
-                | super::kinds::GoType::Float64
-                | super::kinds::GoType::Map => {
-                    if value.is_invalid() || value.identity().is_none() {
-                        state.record_failure(&Predicate::True);
-                    }
-                    Err(AbortReason::Type)
-                }
-                super::kinds::GoType::String
-                | super::kinds::GoType::Slice
-                | super::kinds::GoType::Unknown => {
-                    if let Some(GuardValue::String(text)) = value.constant() {
-                        let Some(&byte) = text.as_bytes().get(index) else {
-                            state.record_failure(&Predicate::True);
-                            return Err(AbortReason::Type);
-                        };
-                        return Ok(Value::scalar(
-                            super::ScalarType::Uint8,
-                            Some(super::scalar_value::ScalarContent::Literal(
-                                GuardValue::Int(i64::from(byte)),
-                            )),
-                        ));
-                    }
-                    Ok(super::heap::unknown_member(
-                        std::slice::from_ref(value),
-                        influences.clone(),
-                        lost!(flat Index),
-                    )
-                    .derived(source, ValueOperation::Item(Item::Index(index))))
-                }
+        Some(Collection::Runs(_)) => {
+            if let Some(items) = source.guarded_items(state) {
+                return index_runs(items, index, state);
             }
         }
+        Some(Collection::Map { .. } | Collection::NilMap) | None => {}
     }
+    state.record_requirement(
+        value,
+        &Predicate::True,
+        super::query::RequirementKind::IntIndex { index },
+    );
+    if index == 0
+        && let Some(piece) = first_piece(value)
+    {
+        return Ok(piece);
+    }
+    if !matches!(
+        source.go_type(),
+        GoType::String | GoType::Slice | GoType::Unknown
+    ) {
+        if value.is_invalid() || value.identity().is_none() {
+            return Err(failure(state));
+        }
+        return Err(TransferDemand::Abort(AbortReason::Type));
+    }
+    if let Some(GuardValue::String(text)) = value.constant() {
+        let byte = text.as_bytes().get(index).ok_or_else(|| failure(state))?;
+        return Ok(Value::scalar(
+            super::ScalarType::Uint8,
+            Some(super::scalar_value::ScalarContent::Literal(
+                GuardValue::Int(i64::from(*byte)),
+            )),
+        ));
+    }
+    Ok(unknown().derived(source, ValueOperation::Item(Item::Index(index))))
 }
 
 /// The first entry of a text split at a literal, which every text has.
@@ -1445,26 +1456,24 @@ fn first_piece(list: &Value) -> Option<Value> {
     ))
 }
 
-fn transfer_sequence_edge(
-    input: TransferInput<'_>,
-    state: &mut State,
-) -> Result<Value, AbortReason> {
-    let TransferInput {
-        function,
-        arguments: _,
-        influences,
-        first,
-        last: _,
-    } = input;
-
+fn require_sequence(value: &Value, state: &mut State) {
     state.record_requirement(
-        &first,
+        value,
         &Predicate::True,
         super::query::RequirementKind::StrictArgument {
             kind: super::kinds::GoType::Slice,
             allows_nil: false,
         },
     );
+}
+
+fn transfer_sequence_edge(
+    input: TransferInput<'_>,
+    state: &mut State,
+) -> Result<Value, AbortReason> {
+    let first = input.first;
+    let function = input.function;
+    require_sequence(&first, state);
 
     if first
         .operation_preimage()
@@ -1499,61 +1508,31 @@ fn transfer_sequence_edge(
         ));
     }
 
-    if let ValueNode::Leaf(Leaf {
-        datum: Datum::Strings(slice),
-        origin: _,
-    }) = first.node.as_ref()
-    {
-        if slice.length == 0 {
-            return Ok(Value::nil());
-        }
-        let index = slice.start
-            + if function == "first" {
-                0
-            } else {
-                slice.length - 1
-            };
-        return Ok(state.consumed(&Value::leaf(Datum::Slot {
-            backing: slice.backing.clone(),
-            index,
-        })));
-    }
-    let Some(items) = sequence_items(&first, state) else {
-        if known_non_sequence(&first, state) {
-            return Err(AbortReason::Type);
-        }
-        return Ok(Value::influenced(
-            influences.clone(),
-            lost!(flat SequenceEdge),
-        ));
+    let Some(mut items) = state.heap.freeze(&first).guarded_items(state) else {
+        return if known_non_sequence(&first, state) {
+            Err(AbortReason::Type)
+        } else {
+            Ok(super::heap::unknown_member(
+                [&first],
+                input.influences,
+                lost!(flat SequenceEdge),
+            ))
+        };
     };
-    Ok(if function == "first" {
-        items.first()
-    } else {
-        items.last()
+    if function == "first" {
+        items.reverse();
     }
-    .cloned()
-    .unwrap_or_else(Value::nil))
+    Ok(items
+        .into_iter()
+        .fold(Value::nil(), |prior, item| match item.present {
+            None => item.value,
+            Some(test) => Value::select(test, item.value, prior),
+        }))
 }
 
-fn transfer_concat(input: TransferInput<'_>, state: &mut State) -> Result<Value, AbortReason> {
-    let TransferInput {
-        function: _,
-        arguments,
-        influences,
-        first: _,
-        last: _,
-    } = input;
-
+fn transfer_concat(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
     for operand in arguments {
-        state.record_requirement(
-            operand,
-            &Predicate::True,
-            super::query::RequirementKind::StrictArgument {
-                kind: super::kinds::GoType::Slice,
-                allows_nil: false,
-            },
-        );
+        require_sequence(operand, state);
     }
 
     let mut result = Some(Vec::new());
@@ -1573,101 +1552,50 @@ fn transfer_concat(input: TransferInput<'_>, state: &mut State) -> Result<Value,
     Ok(match result {
         Some(items) if items.is_empty() => Value::nil_sequence(),
         Some(items) => sequence_with_unknown_capacity(items),
-        None => attach_sequence_parts(
-            super::heap::unknown_member(arguments, influences, lost!(flat Concat)),
-            arguments,
-            super::relationship::SequencePartsPreservation::AllSlices,
-            state,
-        ),
+        None => Value::from_runs(arguments.to_vec(), &state.heap),
     })
 }
 
 fn transfer_initial(input: TransferInput<'_>, state: &mut State) -> Result<Value, TransferDemand> {
-    use super::kinds::GoType;
-
     let subject = &input.first;
-    state.record_requirement(
-        subject,
-        &Predicate::True,
-        super::query::RequirementKind::StrictArgument {
-            kind: GoType::Slice,
-            allows_nil: false,
-        },
-    );
+    require_sequence(subject, state);
     demand_input_type(subject, "array", state)?;
-    transfer_sequence_edit(input, state).map_err(TransferDemand::Abort)
+    transfer_sequence_edit(input, state)
 }
 
-fn attach_sequence_parts(
+/// `value` as a list made from `source`, of which `kept` says what became of its items.
+fn edited_sequence(
     value: Value,
-    parts: &[Value],
-    preservation: super::relationship::SequencePartsPreservation,
+    source: &Value,
+    kept: SequencePartsPreservation,
     state: &State,
 ) -> Value {
-    let mut budget = 32_usize;
-    if parts.is_empty()
-        || !parts
-            .iter()
-            .all(|part| can_track_sequence_parts(part, 0, &mut budget))
+    let operation = ValueOperation::SequenceParts(kept);
+    // Repeating an edit cannot restore an item that the first one lost.
+    if let Some(edit) = source.operation_preimage()
+        && edit.operation == operation
+    {
+        return value.derived(edit.source.clone(), operation);
+    }
+    if source.identity().is_none()
+        && source.operation_preimage().is_none()
+        && matches!(
+            source.node.as_ref(),
+            ValueNode::Leaf(Leaf {
+                datum: Datum::Unknown(_) | Datum::Slot { .. },
+                ..
+            })
+        )
     {
         return value;
     }
-    value.derived(
-        state.heap.freeze(&Value::sequence(parts.to_vec())),
-        super::relationship::ValueOperation::SequenceParts(preservation),
-    )
-}
-
-/// Whether `value` carries concrete or traceable operands worth retaining on a `SequenceParts`
-/// derivation without pinning loop-widened summaries across heap versions.
-fn can_track_sequence_parts(value: &Value, seq_depth: usize, budget: &mut usize) -> bool {
-    let Some(next) = budget.checked_sub(1) else {
-        return false;
-    };
-    *budget = next;
-    match value.node.as_ref() {
-        ValueNode::Select {
-            decision: _,
-            yes,
-            no,
-        } => {
-            can_track_sequence_parts(yes, seq_depth, budget)
-                && can_track_sequence_parts(no, seq_depth, budget)
-        }
-        ValueNode::Leaf(Leaf { datum, origin }) => {
-            if let Some(derivation) = &origin.derivation {
-                match &derivation.operation {
-                    super::relationship::ValueOperation::SequenceParts(_) => {
-                        return seq_depth < 3
-                            && can_track_sequence_parts(
-                                &derivation.source.value,
-                                seq_depth + 1,
-                                budget,
-                            );
-                    }
-                    super::relationship::ValueOperation::Summarized(_) => return true,
-                    _ => {}
-                }
-            }
-            if origin.identity.is_some() {
-                return true;
-            }
-            !matches!(
-                datum,
-                Datum::Unknown(_)
-                    | Datum::Slot {
-                        backing: _,
-                        index: _,
-                    }
-            ) || origin.derivation.is_some()
-        }
-    }
+    value.derived(state.heap.freeze(source), operation)
 }
 
 fn transfer_sequence_edit(
     input: TransferInput<'_>,
     state: &mut State,
-) -> Result<Value, AbortReason> {
+) -> Result<Value, TransferDemand> {
     let TransferInput {
         function,
         arguments: _,
@@ -1676,39 +1604,34 @@ fn transfer_sequence_edit(
         last,
     } = input;
 
-    state.record_requirement(
-        &first,
-        &Predicate::True,
-        super::query::RequirementKind::StrictArgument {
-            kind: super::kinds::GoType::Slice,
-            allows_nil: false,
-        },
-    );
+    require_sequence(&first, state);
 
-    let fallback = |state: &State| {
-        let (parts, preservation) = match function {
-            "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" => (
-                vec![first.clone(), last.clone()],
-                super::relationship::SequencePartsPreservation::SliceAndItem,
-            ),
-            "reverse" | "mustReverse" => (
-                vec![first.clone()],
-                super::relationship::SequencePartsPreservation::AllSlices,
-            ),
-            "rest" | "mustRest" | "initial" | "mustInitial" | "compact" | "mustCompact"
-            | "uniq" | "mustUniq" => (
-                vec![first.clone()],
-                super::relationship::SequencePartsPreservation::SubsetOrTransformed,
-            ),
-            _ => return Value::influenced(influences.clone(), lost!(flat SequenceEdit)),
-        };
-        let value =
-            super::heap::unknown_member(&parts, influences.clone(), lost!(flat SequenceEdit));
-        attach_sequence_parts(value, &parts, preservation, state)
+    let fallback = |state: &State| match function {
+        "append" | "mustAppend" | "push" | "prepend" | "mustPrepend" => {
+            let mut parts = first.edit_runs();
+            let item = Value::sequence(vec![last.clone()]);
+            if matches!(function, "prepend" | "mustPrepend") {
+                parts.insert(0, item);
+            } else {
+                parts.push(item);
+            }
+            Value::from_runs(parts, &state.heap)
+        }
+        "reverse" | "mustReverse" => Value::sequence_runs(
+            vec![first.clone()],
+            &state.heap,
+            SequencePartsPreservation::Reversed,
+        ),
+        _ => edited_sequence(
+            super::heap::unknown_member([&first], influences.clone(), lost!(flat SequenceEdit)),
+            &first,
+            SequencePartsPreservation::Subset,
+            state,
+        ),
     };
     let Some(mut items) = sequence_items(&first, state) else {
         if known_non_sequence(&first, state) {
-            return Err(AbortReason::Type);
+            return Err(TransferDemand::Abort(AbortReason::Type));
         }
         return Ok(fallback(state));
     };
@@ -1730,11 +1653,22 @@ fn transfer_sequence_edit(
             }
             items.truncate(items.len().saturating_sub(1));
         }
-        "compact" | "mustCompact" | "uniq" | "mustUniq" => {
-            let Some(kept) = kept_entries(function, items, state) else {
-                return Ok(fallback(state));
-            };
+        "compact" | "mustCompact" => {
+            let mut kept = Vec::with_capacity(items.len());
+            for item in items {
+                let Some(keep) = state.truth(&scalar_member(&item, state)?) else {
+                    return Ok(fallback(state));
+                };
+                if keep {
+                    kept.push(item);
+                }
+            }
             items = kept;
+        }
+        "uniq" | "mustUniq" => {
+            if items.len() > 1 {
+                return Ok(fallback(state));
+            }
         }
         _ => {
             return Ok(Value::influenced(
@@ -1758,20 +1692,6 @@ fn transfer_sequence_edit(
     )
 }
 
-/// The entries `compact` or `uniq` keeps, where that is decided for each of them.
-fn kept_entries(function: &str, items: Vec<Value>, state: &State) -> Option<Vec<Value>> {
-    if matches!(function, "uniq" | "mustUniq") {
-        return (items.len() <= 1).then_some(items);
-    }
-    let mut kept = Vec::with_capacity(items.len());
-    for item in items {
-        if state.truth(&item)? {
-            kept.push(item);
-        }
-    }
-    Some(kept)
-}
-
 fn sequence_with_unknown_capacity(items: Vec<Value>) -> Value {
     let mut result = Value::sequence(items);
     if let ValueNode::Leaf(Leaf {
@@ -1793,14 +1713,14 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Tr
         last: _,
     } = input;
     let unknown = || {
-        attach_sequence_parts(
+        edited_sequence(
             super::heap::unknown_member(
                 std::slice::from_ref(&first),
                 influences.clone(),
                 lost!(flat Without),
             ),
-            std::slice::from_ref(&first),
-            super::relationship::SequencePartsPreservation::SubsetOrTransformed,
+            &first,
+            SequencePartsPreservation::Subset,
             state,
         )
     };
@@ -1818,21 +1738,13 @@ fn transfer_without(input: TransferInput<'_>, state: &State) -> Result<Value, Tr
     let mut retained = Vec::new();
     'items: for item in items {
         for omit in omitted {
-            let equality =
-                super::invoke::deep_equal(state, omit, &item).map(|value| state.consumed(&value));
-            match equality.as_ref().and_then(Value::constant) {
+            let equality = state.consumed(&super::invoke::deep_equal(state, omit, &item));
+            match equality.constant() {
                 Some(GuardValue::Bool(true)) => continue 'items,
                 Some(GuardValue::Bool(false)) => {}
                 _ => {
-                    for value in equality.iter().chain(std::iter::once(&item)) {
-                        if let ValueNode::Select {
-                            decision,
-                            yes: _,
-                            no: _,
-                        } = value.node.as_ref()
-                        {
-                            return Err(TransferDemand::Choice(Rc::clone(decision)));
-                        }
+                    if let ValueNode::Select { decision, .. } = equality.node.as_ref() {
+                        return Err(TransferDemand::Choice(Rc::clone(decision)));
                     }
                     return Ok(unknown());
                 }
@@ -1990,7 +1902,7 @@ fn split_list_value(
     }
 }
 
-fn transfer_regex_split(input: TransferInput<'_>, state: &State) -> Value {
+fn transfer_regex_split(input: TransferInput<'_>, state: &mut State) -> Value {
     let TransferInput {
         function: _,
         arguments,
@@ -2008,81 +1920,43 @@ fn transfer_regex_split(input: TransferInput<'_>, state: &State) -> Value {
     let Some(GuardValue::String(pattern)) = pattern.constant().filter(|_| *limit < 0) else {
         return Value::influenced(influences, lost!(flat Split));
     };
-    let Some(pattern) = helm_schema_core::re2_to_ecma_pattern(pattern) else {
+    let Some(separator) = helm_schema_core::re2_literal(pattern).filter(|sep| !sep.is_empty())
+    else {
         return Value::influenced(influences, lost!(flat Split));
     };
-    let Ok(parsed) = regex_syntax::Parser::new().parse(&pattern) else {
-        return Value::influenced(influences, lost!(flat Split));
-    };
-    let regex_syntax::hir::HirKind::Literal(literal) = parsed.kind() else {
-        return Value::influenced(influences, lost!(flat Split));
-    };
-    let Ok(separator) = std::str::from_utf8(&literal.0) else {
-        return Value::influenced(influences, lost!(flat Split));
-    };
-    if helm_schema_core::escape_regex_literal(separator) != pattern {
-        return Value::influenced(influences, lost!(flat Split));
-    }
-    Value::leaf(Datum::Unknown(super::UnknownValue {
-        types: super::TypeCoverage::Sequence,
-        aliases: super::Reach::empty(),
-    }))
-    .with_influences(influences, lost!(flat Split))
-    .derived(
-        state.heap.freeze(source),
-        super::relationship::ValueOperation::SplitLiteral {
-            separator: separator.to_owned(),
-        },
+    let guard = state.heap.arena.path_guard(&state.active);
+    let mut remaining_leaves = 32_usize;
+    split_list_value(
+        source,
+        &separator,
+        &guard,
+        &influences,
+        state,
+        &mut remaining_leaves,
     )
+    .unwrap_or_else(|| Value::influenced(influences, lost!(flat Split)))
 }
 
 fn transfer_join(input: TransferInput<'_>, state: &mut State) -> Result<Value, TransferDemand> {
-    let TransferInput {
-        function: _,
-        arguments: _,
-        influences,
-        first,
-        last,
-    } = input;
-
-    // The joined text references no object.
-    let text = || super::heap::unknown_member(&[], influences.clone(), lost!(flat Join));
-    let Some(GuardValue::String(separator)) = first.constant() else {
-        return Ok(text());
+    let Some(GuardValue::String(separator)) = input.first.constant() else {
+        return Ok(super::heap::unknown_member(
+            &[],
+            input.influences,
+            lost!(flat Join),
+        ));
     };
-    if matches!(
-        last.node.as_ref(),
-        ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        }
-    ) {
-        let guard = state.heap.arena.path_guard(&state.active);
-        let mut memo = ahash::AHashMap::new();
-        let mut budget = 256_usize;
-        let mut any_const = false;
-        if let Some(joined) = join_selected_value(
-            separator,
-            &last,
-            &guard,
-            &influences,
-            state,
-            &mut memo,
-            &mut budget,
-            &mut any_const,
-        ) && any_const
-        {
-            return Ok(joined);
-        }
-        return Ok(unknown_join(separator, &last, influences, state));
+    let list = &input.last;
+    if sequence_items(list, state).is_none()
+        && let Some(joined) = join_runs(separator, list, state)
+    {
+        return Ok(joined);
     }
-    if let Some(items) = sequence_items(&last, state)
+    if let Some(items) = settled_items(list, state)?
         && let Some(strings) = string_members(&items, state)?
     {
         return Ok(Value::string(&strings.join(separator)));
     }
-    Ok(unknown_join(separator, &last, influences, state))
+    Ok(unknown_join(separator, list, input.influences, state))
 }
 
 fn unknown_join(
@@ -2107,93 +1981,76 @@ fn unknown_join(
     )
 }
 
-fn string_members_const(values: &[Value], state: &State) -> Option<Vec<String>> {
-    let mut strings = Vec::new();
-    for value in values {
-        let value = selected_member(value, state);
+fn join_runs(separator: &str, list: &Value, state: &State) -> Option<Value> {
+    let mut output = super::TextBuffer::default();
+    let yes = state.test(&Value::literal(GuardValue::Bool(true)));
+    let no = state.test(&Value::literal(GuardValue::Bool(false)));
+    let mut emitted = Rc::clone(&no);
+    let rest = |part: &Value, reversed: bool| {
+        if Rc::ptr_eq(&part.node, &list.node) {
+            return None;
+        }
+        let mut part = state.consumed(part);
+        // `join` leaves nil items out: only a list without one prints an item for sure.
+        let nil = Value::literal(GuardValue::Null);
+        let holds_nil = super::invoke::sequence_contains(state, &part, &nil)
+            .unwrap_or_else(|| state.unknown_test());
+        let arena = &state.heap.arena;
+        let all_print = arena.choose_test(holds_nil, state.unknown_test(), Rc::clone(&yes));
+        let held = arena.choose_test(state.test(&part), all_print, Rc::clone(&no));
+        if reversed {
+            let order = SequencePartsPreservation::Reversed;
+            part = Value::sequence_runs(vec![part], &state.heap, order);
+        }
+        let inputs = state.heap.freeze(&part).inputs();
+        Some((held, unknown_join(separator, &part, inputs, state)))
+    };
+    for item in state.heap.freeze(list).guarded_parts(state, &rest)? {
+        let value = state.read_scalar(&item.value);
         if value.constant() == Some(&GuardValue::Null) {
             continue;
         }
-        strings.push(scalar_text(&value)?);
-    }
-    Some(strings)
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "recursive memoized join folder threads separator, guard, influences, budget, and const flag"
-)]
-fn join_selected_value(
-    separator: &str,
-    value: &Value,
-    guard: &super::guard::RuntimeGuard,
-    influences: &BTreeSet<helm_schema_core::ValuesPath>,
-    state: &State,
-    memo: &mut ahash::AHashMap<*const ValueNode, Value>,
-    budget: &mut usize,
-    any_const: &mut bool,
-) -> Option<Value> {
-    let key = Rc::as_ptr(&value.node);
-    if let Some(cached) = memo.get(&key) {
-        return Some(cached.clone());
-    }
-    let next = budget.checked_sub(1)?;
-    *budget = next;
-    let result = match value.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => {
-            match decision
-                .constant_outcome()
-                .or_else(|| guard.implies_test(decision))
-            {
-                Some(true) => join_selected_value(
-                    separator, yes, guard, influences, state, memo, budget, any_const,
-                )?,
-                Some(false) => join_selected_value(
-                    separator, no, guard, influences, state, memo, budget, any_const,
-                )?,
-                None => {
-                    let yes = join_selected_value(
-                        separator, yes, guard, influences, state, memo, budget, any_const,
-                    )?;
-                    let no = join_selected_value(
-                        separator, no, guard, influences, state, memo, budget, any_const,
-                    )?;
-                    if Rc::ptr_eq(&yes.node, &no.node)
-                        || (yes.constant().is_some() && yes.constant() == no.constant())
-                    {
-                        yes
-                    } else {
-                        Value::select(Rc::clone(decision), yes, no)
-                    }
-                }
+        let mut next = super::TextBuffer::default();
+        let buffer = if item.present.is_some() {
+            &mut next
+        } else {
+            &mut output
+        };
+        match emitted.constant_outcome() {
+            Some(true) => buffer.bytes(separator),
+            Some(false) => {}
+            None => {
+                let mut sep = super::TextBuffer::default();
+                sep.bytes(separator);
+                buffer.select(Rc::clone(&emitted), sep, super::TextBuffer::default());
             }
         }
-        ValueNode::Leaf(_) => {
-            if let Some(items) = sequence_items(value, state)
-                && let Some(strings) = string_members_const(&items, state)
-            {
-                *any_const = true;
-                Value::string(&strings.join(separator))
-            } else {
-                unknown_join(separator, value, influences.clone(), state)
+        if let Some(text) = scalar_text(&value) {
+            buffer.bytes(&text);
+        } else {
+            let item = state.heap.freeze(&value);
+            if item.go_type() != super::kinds::GoType::String {
+                return None;
             }
+            buffer.emit(item);
         }
-    };
-    memo.insert(key, result.clone());
-    Some(result)
+        emitted = if let Some(present) = item.present {
+            output.select(Rc::clone(&present), next, super::TextBuffer::default());
+            state
+                .heap
+                .arena
+                .choose_test(present, Rc::clone(&yes), emitted)
+        } else {
+            Rc::clone(&yes)
+        };
+    }
+    Some(super::text::capture(&output, false))
 }
 
 fn transfer_length(input: TransferInput<'_>, state: &mut State) -> Result<Value, AbortReason> {
     use super::kinds::GoType;
 
-    let TransferInput {
-        function: _,
-        arguments: _,
-        influences: _,
-        first,
-        last: _,
-    } = input;
-
+    let first = input.first;
     state.record_requirement(
         &first,
         &Predicate::True,
@@ -2207,24 +2064,14 @@ fn transfer_length(input: TransferInput<'_>, state: &mut State) -> Result<Value,
     let operand = state.heap.freeze(&first);
     let count = if operand.go_type() == GoType::Map {
         state.map_length(&first)
-    } else {
-        let length = match first.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Sequence(sequence),
-                origin: _,
-            }) => Some(sequence.length),
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Strings(slice),
-                origin: _,
-            }) => Some(slice.length),
-            _ => match first.constant() {
-                Some(GuardValue::String(text)) => Some(text.len()),
-                _ => None,
-            },
-        };
-        length
-            .and_then(|length| i64::try_from(length).ok())
+    } else if let Some(collection) = operand.heap.collection(&first) {
+        collection.length(state)
+    } else if let Some(GuardValue::String(text)) = first.constant() {
+        i64::try_from(text.len())
+            .ok()
             .map(|length| Value::literal(GuardValue::Int(length)))
+    } else {
+        None
     };
     let nonempty = state.test(count.as_ref().unwrap_or(&first));
     let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
@@ -2363,28 +2210,14 @@ fn transfer_serialize(
             )),
         };
     };
-    let text = if function == "toPrettyJson" {
-        serde_json::to_string_pretty(&json).ok()
-    } else {
-        serde_json::to_string(&json).ok()
-    };
-    let text = text.map(|text| {
-        let text = text
-            .replace('\u{2028}', "\\u2028")
-            .replace('\u{2029}', "\\u2029");
-        if matches!(function, "toJson" | "mustToJson" | "toPrettyJson") {
-            text.replace('<', "\\u003c")
-                .replace('>', "\\u003e")
-                .replace('&', "\\u0026")
-        } else {
-            text
-        }
-    });
+    let pretty = function == "toPrettyJson";
+    let escape_html = matches!(function, "toJson" | "mustToJson" | "toPrettyJson");
+    let text = super::text::json_text(&json, pretty, escape_html);
     Ok(Value::frozen_text(
         super::text::TextTerm::Json {
             value: frozen,
-            pretty: function == "toPrettyJson",
-            escape_html: matches!(function, "toJson" | "mustToJson" | "toPrettyJson"),
+            pretty,
+            escape_html,
             literal: text.map(GuardValue::String),
         },
         influences.clone(),
@@ -2464,26 +2297,6 @@ pub(super) fn string_language_truth(
     Some(super::ordering::certified_truth(
         state, matched, unmatched, exact, influences,
     ))
-}
-
-fn transfer_deserialize(input: TransferInput<'_>, state: &mut State) -> Value {
-    let TransferInput {
-        function,
-        arguments: _,
-        influences,
-        first,
-        last: _,
-    } = input;
-
-    let decoder = match function {
-        "fromYaml" => Decoder::YamlMap,
-        "fromYamlArray" => Decoder::YamlSequence,
-        "fromJson" => Decoder::JsonMap,
-        "fromJsonArray" => Decoder::JsonSequence,
-        _ => Decoder::JsonValue,
-    };
-    let frozen = state.heap.freeze(&first);
-    deserialize_value(decoder, function, &frozen, &influences, state, 0)
 }
 
 /// Decodes a frozen text arm against the heap it captured.
@@ -4008,18 +3821,11 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
             Value::string,
         );
     }
-    if function == "toString"
-        && matches!(
-            last.node.as_ref(),
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Text(_),
-                origin: _,
-            })
-        )
-    {
-        return last;
-    }
     if function == "toString" {
+        let frozen = state.heap.freeze(&last);
+        if let Some(string) = frozen.immutable_string() {
+            return string.clone();
+        }
         let value = scalar_text(&last).map_or_else(
             || {
                 Value::scalar(super::ScalarType::String, None)
@@ -4028,7 +3834,7 @@ fn transfer_string_transform(input: TransferInput<'_>, state: &State) -> Value {
             |text| Value::string(&text),
         );
         return value.derived(
-            state.heap.freeze(&last),
+            frozen,
             super::relationship::ValueOperation::Format(super::relationship::TextFormat::Value),
         );
     }
@@ -4088,11 +3894,7 @@ fn trim_value(source: &super::FrozenValue, remaining: &std::cell::Cell<usize>) -
             ..
         }) = leaf.node.as_ref()
         {
-            let term = match text.term() {
-                TextTerm::Resolved { term, literal: _ } => term.as_ref(),
-                term => term,
-            };
-            match term {
+            match text.term() {
                 // `quote` returns either `""` (for nil) or a Go double-quoted string `"..."`,
                 // so `trim` never removes any edge character.
                 TextTerm::Quote { value: _ } => return leaf.clone(),
@@ -4701,20 +4503,11 @@ fn printf_quoted(value: &Value, state: &State, remaining: &mut usize) -> Value {
 }
 
 fn printf_string(value: &Value, state: &State) -> Value {
-    printf_string_with_budget(value, state, &mut 128)
+    value.map_choices(|leaf| printf_string_leaf(leaf, state))
 }
 
-fn printf_string_with_budget(value: &Value, state: &State, remaining: &mut usize) -> Value {
+fn printf_string_leaf(value: &Value, state: &State) -> Value {
     use helm_schema_core::{Guard, Predicate};
-    if *remaining == 0 {
-        return Value::influenced(value.inputs(), lost!(flat Printf));
-    }
-    *remaining -= 1;
-    if let ValueNode::Select { decision, yes, no } = value.node.as_ref() {
-        let yes = printf_string_with_budget(yes, state, remaining);
-        let no = printf_string_with_budget(no, state, remaining);
-        return Value::select(Rc::clone(decision), yes, no);
-    }
     if state.heap.freeze(value).go_type() == super::kinds::GoType::String {
         return value.clone();
     }
@@ -7026,7 +6819,7 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
     ) {
         first.clone()
     } else {
-        let values = if let Some(values) = sequence_items(first, state) {
+        let values = if let Some(values) = settled_items(first, state)? {
             values
         } else if first.constant() == Some(&GuardValue::Null) {
             Vec::new()
@@ -7054,19 +6847,19 @@ fn string_slice(function: &str, first: &Value, state: &mut State) -> Result<Valu
             if function == "sortAlpha" {
                 widen_string_slice_targets(first, &influences, state);
             }
-            return Ok(attach_sequence_parts(
+            return Ok(edited_sequence(
                 string_slice_unknown(influences),
-                std::slice::from_ref(first),
-                super::relationship::SequencePartsPreservation::SubsetOrTransformed,
+                first,
+                SequencePartsPreservation::Transformed,
                 state,
             ));
         };
         let capacity = values.len();
         let Some(strings) = string_members(&values, state)? else {
-            return Ok(attach_sequence_parts(
+            return Ok(edited_sequence(
                 string_slice_unknown(influences),
-                std::slice::from_ref(first),
-                super::relationship::SequencePartsPreservation::SubsetOrTransformed,
+                first,
+                SequencePartsPreservation::Transformed,
                 state,
             ));
         };
@@ -7213,79 +7006,27 @@ fn sort_strings_in_place(
     Ok(())
 }
 
-fn selected_member(value: &Value, state: &State) -> Value {
+/// A concrete member is needed when its value determines the shape or order
+/// of the result. Resume the same transfer under the decision that blocks it.
+fn scalar_member(value: &Value, state: &State) -> Result<Value, TransferDemand> {
+    let value = state.read_scalar(value);
     match value.node.as_ref() {
-        ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => state.consumed(value),
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        }) => value.clone(),
+        ValueNode::Select { decision, .. } => Err(TransferDemand::Choice(Rc::clone(decision))),
+        ValueNode::Leaf(_) => Ok(value),
     }
-}
-
-fn select_string_has_const(value: &Value, limit: usize) -> Option<bool> {
-    let mut leaves = 0_usize;
-    let mut has_const = false;
-    let mut stack = vec![value];
-    while let Some(current) = stack.pop() {
-        match current.node.as_ref() {
-            ValueNode::Select {
-                decision: _,
-                yes,
-                no,
-            } => {
-                stack.push(yes);
-                stack.push(no);
-            }
-            ValueNode::Leaf(_) => {
-                leaves += 1;
-                if leaves > limit {
-                    return None;
-                }
-                if current.constant() == Some(&GuardValue::Null) || scalar_text(current).is_some() {
-                    has_const = true;
-                }
-            }
-        }
-    }
-    Some(has_const)
 }
 
 fn string_members(values: &[Value], state: &State) -> Result<Option<Vec<String>>, TransferDemand> {
     let mut strings = Vec::new();
-    let mut first_choice = None;
     for value in values {
-        let value = selected_member(value, state);
-        if let ValueNode::Select {
-            decision,
-            yes: _,
-            no: _,
-        } = value.node.as_ref()
-        {
-            if !select_string_has_const(&value, 128).unwrap_or(false) {
-                return Ok(None);
-            }
-            if first_choice.is_none() {
-                first_choice = Some(Rc::clone(decision));
-            }
-            continue;
-        }
+        let value = scalar_member(&state.consumed(value), state)?;
         if value.constant() == Some(&GuardValue::Null) {
             continue;
         }
         let Some(text) = scalar_text(&value) else {
             return Ok(None);
         };
-        if first_choice.is_none() {
-            strings.push(text);
-        }
-    }
-    if let Some(decision) = first_choice {
-        return Err(TransferDemand::Choice(decision));
+        strings.push(text);
     }
     Ok(Some(strings))
 }
@@ -7355,44 +7096,29 @@ pub(super) fn map_fields(value: &Value, state: &State) -> Option<MapFields> {
     }
 }
 
-pub(super) fn sequence_items(value: &Value, state: &State) -> Option<Vec<Value>> {
-    match value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Sequence(sequence),
-            origin: _,
-        }) => Some(
-            sequence
-                .items()?
-                .iter()
-                .map(|value| state.consumed(value))
-                .collect(),
-        ),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Strings(slice),
-            origin: _,
-        }) => {
-            let storage = state.heap.version.object(&slice.backing)?;
-            let ObjectData::Strings(slots) = &storage.data else {
-                return None;
-            };
-            Some(
-                slots
-                    .get(slice.start..slice.start.checked_add(slice.length)?)?
-                    .iter()
-                    .map(|value| state.consumed(value))
-                    .collect(),
-            )
-        }
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        })
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => None,
+/// The items of a list whose length and order the call needs. A choice between the lists that
+/// make it up has to be decided first.
+fn settled_items(list: &Value, state: &State) -> Result<Option<Vec<Value>>, TransferDemand> {
+    if let Some(items) = sequence_items(list, state) {
+        return Ok(Some(items));
     }
+    let active = state.heap.arena.path_guard(&state.active);
+    if let Some(decision) = list.list_choice(&|test| active.implies_test(test)) {
+        return Err(TransferDemand::Choice(Rc::clone(decision)));
+    }
+    let items = state.heap.freeze(list).guarded_items(state);
+    Ok(items.and_then(|items| {
+        items
+            .into_iter()
+            .map(|item| item.present.is_none().then_some(item.value))
+            .collect()
+    }))
+}
+
+fn sequence_items(value: &Value, state: &State) -> Option<Vec<Value>> {
+    let collection = state.heap.version.collection(value)?;
+    let items = collection.items()?;
+    Some(items.iter().map(|item| state.consumed(item)).collect())
 }
 
 pub(super) fn fresh_map(
@@ -7719,12 +7445,7 @@ fn slice_fallback(first: &Value, influences: BTreeSet<ValuesPath>, state: &State
     if capacity != length {
         return value;
     }
-    attach_sequence_parts(
-        value,
-        std::slice::from_ref(first),
-        super::relationship::SequencePartsPreservation::SubsetOrTransformed,
-        state,
-    )
+    edited_sequence(value, first, SequencePartsPreservation::Subset, state)
 }
 
 fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
@@ -7817,7 +7538,6 @@ fn slice(arguments: &[Value], state: &mut State) -> Result<Value, AbortReason> {
 struct MergeCall<'a> {
     sources: &'a [Value],
     all_arguments: &'a [Value],
-    influences: &'a BTreeSet<ValuesPath>,
     overwrite: bool,
 }
 
@@ -7833,7 +7553,6 @@ fn merge(arguments: &[Value], state: &mut State, overwrite: bool) -> Value {
     let call = MergeCall {
         sources,
         all_arguments: arguments,
-        influences: &influences,
         overwrite,
     };
     let result = merge_destination(&destination, &call, state, &Rc::default(), 0);
@@ -8040,10 +7759,7 @@ fn value_nil_map_status(
                     budget,
                 );
             }
-            if let Some(taken) = decision
-                .constant_outcome()
-                .or_else(|| active.implies_test(decision))
-            {
+            if let Some(taken) = active.implies_test(decision) {
                 return value_nil_map_status(
                     if taken { yes } else { no },
                     state,
@@ -8116,16 +7832,12 @@ fn merge_sources_into_destination(
         (materialized, target)
     } else {
         // Mergo writes only the destination, but nested source maps alias into the result.
-        let lost = lost!(flat Merge);
-        let aliases =
-            widen_merge_target(destination, call.sources, call.all_arguments, state, lost);
-        return Value::with_influences(
-            Value::leaf(Datum::Unknown(super::UnknownValue {
-                types: super::TypeCoverage::Unresolved,
-                aliases,
-            })),
-            call.influences.clone(),
-            lost,
+        return widen_merge_target(
+            destination,
+            call.sources,
+            call.all_arguments,
+            state,
+            lost!(flat Merge),
         );
     };
     for source in call.sources {
@@ -8306,30 +8018,23 @@ pub(super) fn widen_merge_destination(
     state: &mut State,
     lost: &'static crate::losses::Lost,
 ) -> Value {
-    let influences = inputs(arguments, state);
-    let Some((first, sources)) = arguments.split_first() else {
-        return Value::influenced(influences, lost);
-    };
-    let aliases = widen_merge_target(first, sources, arguments, state, lost);
-    Value::with_influences(
-        Value::leaf(Datum::Unknown(super::UnknownValue {
-            types: super::TypeCoverage::Unresolved,
-            aliases,
-        })),
-        influences,
-        lost,
-    )
+    match arguments.split_first() {
+        Some((first, sources)) => widen_merge_target(first, sources, arguments, state, lost),
+        None => Value::influenced(BTreeSet::new(), lost),
+    }
 }
 
 /// Widens only `destination`, recording nested `sources` aliases in both the widened destination's
-/// reach and the returned alias reach (mergo shares nested source maps with the destination).
+/// reach and the returned map's (mergo shares nested source maps with the destination). The
+/// strings of that map are those of the operands.
 fn widen_merge_target(
     destination: &Value,
     sources: &[Value],
     all_arguments: &[Value],
     state: &mut State,
     lost: &'static crate::losses::Lost,
-) -> super::Reach {
+) -> Value {
+    let influences = inputs(all_arguments, state);
     let mut source_aliases = super::Reach::empty();
     for source in sources {
         source_aliases = source_aliases.union(&member_aliases(source, state));
@@ -8349,8 +8054,19 @@ fn widen_merge_target(
         state,
         lost,
     );
-    moved.state(state);
-    member_aliases(destination, state).union(&source_aliases)
+    let strings = moved.state(state);
+    let merged = Value::with_influences(
+        Value::leaf(Datum::Unknown(super::UnknownValue {
+            types: super::TypeCoverage::Unresolved,
+            aliases: member_aliases(destination, state).union(&source_aliases),
+        })),
+        influences,
+        lost,
+    );
+    match strings {
+        Some(strings) => Rc::new(strings).describe(merged, &state.heap),
+        None => merged,
+    }
 }
 
 /// Widens only the bounded objects and input prefixes a single unknown map entry may alias,
@@ -8456,19 +8172,19 @@ impl MovedStrings {
         Self { maps, strings }
     }
 
-    /// States it of the maps the write left unknown.
-    fn state(self, state: &mut State) {
+    /// States it of the maps the write left unknown, and returns it.
+    fn state(self, state: &mut State) -> Option<super::string_contents::StringContents> {
         let Self { maps, strings } = self;
-        let Some(strings) = strings else {
-            return;
+        let strings = strings?;
+        let now = |state: &State| super::string_contents::StringContents {
+            read_at: state.heap.version.id,
+            ..strings.clone()
         };
         for map in maps {
-            let strings = super::string_contents::StringContents {
-                read_at: state.heap.version.id,
-                ..strings.clone()
-            };
+            let strings = now(state);
             state.heap.state_strings(&map, strings);
         }
+        Some(now(state))
     }
 }
 
@@ -9058,17 +8774,10 @@ fn reach_select_fields(
 
 fn known_non_sequence(value: &Value, state: &State) -> bool {
     use super::kinds::GoType;
-    match state.heap.freeze(value).go_type() {
-        GoType::Nil
-        | GoType::Bool
-        | GoType::String
-        | GoType::Int
-        | GoType::Int64
-        | GoType::Uint64
-        | GoType::Float64
-        | GoType::Map => true,
-        GoType::Slice | GoType::Unknown => false,
-    }
+    !matches!(
+        state.heap.freeze(value).go_type(),
+        GoType::Slice | GoType::Unknown
+    )
 }
 
 fn unknown_decoded_from(

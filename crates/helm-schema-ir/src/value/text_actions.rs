@@ -393,6 +393,15 @@ enum ScalarTextCheck {
 }
 
 impl ScalarTextCheck {
+    /// The same question about every string of a value.
+    fn contents(self) -> Option<ContentsMode> {
+        match self {
+            Self::Contained => Some(ContentsMode::Contained),
+            Self::Marker => Some(ContentsMode::Marker),
+            Self::DecodedScalar { allow_bang: _ } => None,
+        }
+    }
+
     const fn allow_null_unformatted(self, strict_string: bool) -> bool {
         match self {
             Self::Contained => strict_string,
@@ -411,6 +420,20 @@ impl ScalarTextCheck {
                         .any(|ch| is_decoded_scalar_hazard_char(ch, allow_bang))
             }
         }
+    }
+
+    fn capture_bytes_hazard(self, text: &str, strip_marker: bool) -> Option<TruthCondition> {
+        if self == Self::Contained && text.chars().any(ValuePattern::is_contained_forbidden_char) {
+            return Some(truth(true));
+        }
+        if text.contains(REMOVED_MARKER) {
+            return Some(if strip_marker {
+                TruthCondition::Unknown
+            } else {
+                truth(true)
+            });
+        }
+        None
     }
 
     fn domain_excludes(self, pattern: &str) -> bool {
@@ -2149,13 +2172,15 @@ impl<'a> Query<'a> {
             read_only,
             yaml_escape_free,
             contained,
-            from_cluster: _,
+            from_cluster,
             unbounded_writes,
             read_at,
         } = strings;
-        if heap.unbounded_writes != *unbounded_writes {
+        // A write changes the maps a value references, never the text it holds itself.
+        if !reachable.is_empty() && heap.unbounded_writes != *unbounded_writes {
             return None;
         }
+        let unmarked = Predicate::True;
         let guard = match mode {
             ContentsMode::Action { bytes_as_text: _ } => match (read_only, &self.admitted) {
                 (Some(contents), Some(admitted)) if admitted.covers(&contents.defaults) => {
@@ -2174,6 +2199,7 @@ impl<'a> Query<'a> {
                 }
                 condition
             }
+            ContentsMode::Marker if *from_cluster => &unmarked,
             ContentsMode::Marker | ContentsMode::TrimmedPlacement => return None,
         };
         let clean =
@@ -2290,7 +2316,7 @@ impl<'a> Query<'a> {
                 break;
             };
             if seen_regions.insert(region.clone()) {
-                pending.extend(heap.written_inputs_under(&region)?);
+                pending.extend(heap.written_inputs_under(&region, &BTreeSet::new())?);
             }
         }
         (changed.len() <= 8).then_some(changed)
@@ -3056,23 +3082,15 @@ impl<'a> Query<'a> {
                 unknown_writes: _,
                 input_path: _,
                 layers: _,
-            } if check == ScalarTextCheck::Contained && strict_string == Some(true) => {
-                Some(self.contents_with_mode(
-                    frozen,
-                    ContentsMode::Contained,
-                    depth + 1,
-                    &mut BTreeSet::new(),
-                ))
-            }
+            } => self.scalar_check_joined_parts(check, frozen, derivation, depth, strict_string),
             ValueOperation::Summarized(strings)
-                if check == ScalarTextCheck::Contained
-                    && frozen.go_type() == super::kinds::GoType::String =>
+                if frozen.go_type() == super::kinds::GoType::String =>
             {
                 self.summarized_contents(
                     strings,
                     &super::Reach::empty(),
                     heap,
-                    ContentsMode::Contained,
+                    check.contents()?,
                     depth,
                     &mut BTreeSet::new(),
                 )
@@ -3086,6 +3104,68 @@ impl<'a> Query<'a> {
             ),
             _ => None,
         }
+    }
+
+    /// Checks a `JoinedParts` union under the caller's formatting semantics (`strict_string`).
+    ///
+    /// String-typed or string-requiring checks reuse `contents_with_mode` directly, including
+    /// layered joins.
+    /// Unlayered untyped joins evaluate each member part under the caller's own scalar check so
+    /// container-joining formats (`fmt.Sprint`) and raw `<no value>` emission keep their stricter
+    /// rules on non-string parts.
+    fn scalar_check_joined_parts(
+        &mut self,
+        check: ScalarTextCheck,
+        frozen: &FrozenValue,
+        derivation: &super::relationship::Derivation,
+        depth: usize,
+        strict_string: Option<bool>,
+    ) -> Option<TruthCondition> {
+        let ValueOperation::JoinedParts {
+            join_id: _,
+            unknown_writes,
+            input_path: _,
+            layers,
+        } = &derivation.operation
+        else {
+            return None;
+        };
+        if (strict_string == Some(true) || frozen.go_type() == super::kinds::GoType::String)
+            && let Some(mode) = check.contents()
+        {
+            return Some(self.contents_with_mode(frozen, mode, depth + 1, &mut BTreeSet::new()));
+        }
+        if !layers.is_empty() {
+            return None;
+        }
+        let ValueNode::Leaf(Leaf { datum, origin: _ }) = frozen.value.node.as_ref() else {
+            return None;
+        };
+        let referenced = summary_references(datum).is_none_or(|reach| !reach.is_empty());
+        if referenced && frozen.heap.unknown_writes != *unknown_writes {
+            return Some(TruthCondition::Unknown);
+        }
+        let items = derivation
+            .source
+            .heap
+            .collection(&derivation.source.value)?
+            .items()?;
+        if items.is_empty() {
+            return None;
+        }
+        let mut results = Vec::with_capacity(items.len());
+        for item in items {
+            let part = FrozenValue::at(Rc::clone(&frozen.heap), item.clone());
+            let cond = match strict_string {
+                Some(strict) => self.scalar_check(check, &part, depth + 1, strict),
+                None => self.scalar_check_formatted(check, &part, depth + 1),
+            };
+            if cond.when_false_with_memo(self.memo) == Predicate::False {
+                return Some(TruthCondition::Unknown);
+            }
+            results.push(cond);
+        }
+        Some(self.only_false(&self.any(results)))
     }
 
     fn scalar_check_empty_key_member(&mut self, source: &FrozenValue) -> TruthCondition {
@@ -3587,22 +3667,13 @@ impl<'a> Query<'a> {
             match node.content() {
                 TextPart::Bytes(text) if text.is_empty() => {}
                 TextPart::Bytes(text) => {
+                    if let Some(hazard) = check.capture_bytes_hazard(text, strip_marker) {
+                        return hazard;
+                    }
                     if non_empty_parts == 0 {
                         first_safe_start = !text.starts_with(' ') && !text.starts_with('\n');
                     }
                     non_empty_parts += 1;
-                    if check == ScalarTextCheck::Contained
-                        && text.chars().any(ValuePattern::is_contained_forbidden_char)
-                    {
-                        return truth(true);
-                    }
-                    if text.contains(REMOVED_MARKER) {
-                        return if strip_marker {
-                            TruthCondition::Unknown
-                        } else {
-                            truth(true)
-                        };
-                    }
                     if bytes_ends_with_prefix
                         || (saw_dynamic
                             && !bytes_since_dynamic_has_non_marker_byte
@@ -4671,41 +4742,6 @@ impl<'a> Query<'a> {
         TruthCondition::from_subsets_with_memo(Predicate::False, clean, false, self.memo)
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "shared covered-input helper carries both heap snapshots, active object, and exclusions"
-    )]
-    fn covered_input_contents(
-        &self,
-        path: &helm_schema_core::ValuesPath,
-        decoded: bool,
-        heaps: (&super::HeapVersion, &super::HeapVersion),
-        target: Option<&super::ObjectId>,
-        excluded: &BTreeSet<String>,
-        own_fields: &BTreeSet<String>,
-        mode: ContentsMode,
-    ) -> TruthCondition {
-        let (heap, live_heap) = heaps;
-        if !decoded {
-            let written = if std::ptr::eq(heap, live_heap) {
-                let mut combined = excluded.clone();
-                combined.extend(own_fields.iter().cloned());
-                live_heap.input_members_may_be_written_excluding_object(path, &combined, target)
-            } else {
-                live_heap.input_members_may_be_written_excluding_object(path, excluded, target)
-            };
-            if written {
-                return TruthCondition::Unknown;
-            }
-        }
-        TruthCondition::from_subsets_with_memo(
-            Predicate::False,
-            self.clean_input(path, mode),
-            false,
-            self.memo,
-        )
-    }
-
     fn sequence_parts_contents(
         &mut self,
         source: &Value,
@@ -5015,21 +5051,20 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
     fn covered_input(
         &mut self,
         path: &helm_schema_core::ValuesPath,
-        decoded: bool,
-        heap: &super::HeapVersion,
-        target: Option<&super::ObjectId>,
-        excluded: &BTreeSet<String>,
-        own_fields: &BTreeSet<String>,
+        reader: Option<&super::layers::MapContentsContext<'_>>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> TruthCondition {
-        self.query.covered_input_contents(
-            path,
-            decoded,
-            (heap, self.live_heap),
-            target,
-            excluded,
-            own_fields,
-            self.mode,
-        )
+        let mut guards = Vec::new();
+        if let Some(reader) = reader {
+            let Some(written) = self.written_guards(path, reader, depth, active) else {
+                return TruthCondition::Unknown;
+            };
+            guards = written;
+        }
+        guards.push(self.query.clean_input(path, self.mode));
+        let clean = self.query.memo.normalize(Predicate::all(guards));
+        self.clean_subset(clean)
     }
 
     fn decoded_text(
@@ -5088,34 +5123,25 @@ impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
         let live_ref = super::json_query::HeapRef::Shared(&live_heap);
         if live_object.revision != source_object.revision {
             if live_remainder != source_remainder {
+                let reader = super::layers::MapContentsContext {
+                    target: Some(target),
+                    path: live_heap.input_paths.get(target),
+                    heap: &live_ref,
+                    excluded,
+                    own_fields: &empty,
+                };
                 let extra_rem = match live_remainder {
                     super::Remainder::Closed => None,
-                    super::Remainder::Input => Some(match live_heap.input_paths.get(target) {
-                        Some(path) => self.covered_input(
-                            path,
-                            false,
-                            &live_heap,
-                            Some(target),
-                            excluded,
-                            &empty,
-                        ),
+                    super::Remainder::Input => Some(match reader.path {
+                        Some(path) => self.covered_input(path, Some(&reader), depth, active),
                         None => TruthCondition::Unknown,
                     }),
                     super::Remainder::Decoded { decoder, source } => {
                         Some(self.decoded_text(*decoder, source, depth + 1))
                     }
-                    super::Remainder::Layered(layers) => Some(layers.contents(
-                        &super::layers::MapContentsContext {
-                            target: Some(target),
-                            path: live_heap.input_paths.get(target),
-                            heap: &live_heap,
-                            excluded,
-                            own_fields: &empty,
-                        },
-                        depth + 1,
-                        active,
-                        self,
-                    )),
+                    super::Remainder::Layered(layers) => {
+                        Some(layers.contents(&reader, depth + 1, active, self))
+                    }
                     super::Remainder::Open | super::Remainder::Unknown { inputs: _ } => {
                         Some(TruthCondition::Unknown)
                     }
@@ -5393,7 +5419,7 @@ impl ContentsFact<'_, '_, '_> {
                 | ContentsMode::YamlEscape {
                     strict_flow_stable: false,
                     bytes_as_text: _,
-                } => self.examine_written_identity(frozen, path, depth, active),
+                } => self.examine_written_identity(frozen, path, excluded, depth, active),
                 ContentsMode::YamlEscape {
                     strict_flow_stable: true,
                     bytes_as_text: _,
@@ -5401,7 +5427,7 @@ impl ContentsFact<'_, '_, '_> {
                 | ContentsMode::Marker
                 | ContentsMode::Contained
                 | ContentsMode::TrimmedPlacement => {
-                    self.examine_written_contained_identity(frozen, path, excluded)
+                    self.examine_written_contained_identity(frozen, path, excluded, depth, active)
                 }
             };
         }
@@ -5477,33 +5503,66 @@ impl ContentsFact<'_, '_, '_> {
         }
     }
 
-    /// The strings of an input tree whose maps may hold writes: those the input gave, and those
-    /// the written maps hold now.
-    fn examine_written_identity(
+    /// What rules out what the walk asks about in the input maps at or under `path` that hold a
+    /// write, both now and as `reader` found them. The map it reads for answers for itself.
+    /// `None` where nothing does.
+    fn written_guards(
         &mut self,
-        frozen: &FrozenValue,
         path: &helm_schema_core::ValuesPath,
+        reader: &super::layers::MapContentsContext<'_>,
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
-    ) -> Option<TruthCondition> {
+    ) -> Option<Vec<Predicate>> {
         const MAX_WRITTEN: usize = 8;
+        let super::layers::MapContentsContext {
+            target,
+            path: _,
+            heap,
+            excluded,
+            own_fields,
+        } = *reader;
+        let read = heap.shared()?;
+        let mut excluded = excluded.clone();
         let mut heaps = vec![Rc::clone(self.live_heap)];
-        if !Rc::ptr_eq(&frozen.heap, self.live_heap) {
-            heaps.push(Rc::clone(&frozen.heap));
+        if Rc::ptr_eq(read, self.live_heap) {
+            excluded.extend(own_fields.iter().cloned());
+        } else {
+            heaps.push(Rc::clone(read));
         }
         let mut guards = Vec::new();
         for heap in &heaps {
-            let written = heap.written_inputs_under(path)?;
+            let written = heap.written_inputs_under(path, &excluded)?;
             if written.len() > MAX_WRITTEN {
                 return None;
             }
-            for object in &written {
+            for object in written.iter().filter(|object| Some(*object) != target) {
                 guards.push(
                     self.query
                         .map_guard(object, heap, self.mode, depth, active)?,
                 );
             }
         }
+        Some(guards)
+    }
+
+    /// The strings of an input tree whose maps may hold writes: those the input gave, and those
+    /// the written maps hold now.
+    fn examine_written_identity(
+        &mut self,
+        frozen: &FrozenValue,
+        path: &helm_schema_core::ValuesPath,
+        excluded: &BTreeSet<String>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> Option<TruthCondition> {
+        let reader = super::layers::MapContentsContext {
+            target: None,
+            path: Some(path),
+            heap: &super::json_query::HeapRef::Shared(&frozen.heap),
+            excluded,
+            own_fields: &BTreeSet::new(),
+        };
+        let mut guards = self.written_guards(path, &reader, depth, active)?;
         if guards.is_empty() {
             return Some(self.query.input_condition(path, self.mode));
         }
@@ -5522,6 +5581,8 @@ impl ContentsFact<'_, '_, '_> {
         frozen: &FrozenValue,
         path: &helm_schema_core::ValuesPath,
         excluded: &BTreeSet<String>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
     ) -> Option<TruthCondition> {
         use super::heap_snapshot::InputWriteScope;
 
@@ -5582,6 +5643,9 @@ impl ContentsFact<'_, '_, '_> {
             }
             _ => Predicate::False,
         };
+        if let Some(region) = self.examine_written_identity(frozen, path, excluded, depth, active) {
+            clean = Predicate::Or(vec![clean, region.when_false_with_memo(self.query.memo)]);
+        }
         // A skipped write preserves containers too.
         // A saved reference can share children with the live map, so both reads must agree.
         if !self.live_heap.unindexed_input_members_may_be_written(path)
@@ -5704,8 +5768,10 @@ impl ContentsFact<'_, '_, '_> {
             return TruthCondition::Unknown;
         };
         let live_heap = Rc::clone(self.live_heap);
-        if live_heap.unknown_writes != *unknown_writes
-            || frozen.heap.unknown_writes != *unknown_writes
+        let referenced = summary_references(datum).is_none_or(|reach| !reach.is_empty());
+        if referenced
+            && (live_heap.unknown_writes != *unknown_writes
+                || frozen.heap.unknown_writes != *unknown_writes)
         {
             return TruthCondition::Unknown;
         }
@@ -5754,7 +5820,7 @@ impl ContentsFact<'_, '_, '_> {
                 &super::layers::MapContentsContext {
                     target: None,
                     path: input_path.as_ref(),
-                    heap: &branch_heap.0,
+                    heap: &super::json_query::HeapRef::Shared(&branch_heap.0),
                     excluded: &empty,
                     own_fields: &empty,
                 },
@@ -5795,9 +5861,6 @@ impl ContentsFact<'_, '_, '_> {
         depth: usize,
         active: &mut BTreeSet<super::ObjectId>,
     ) -> TruthCondition {
-        if matches!(self.mode, ContentsMode::Marker) {
-            return TruthCondition::Unknown;
-        }
         if let Some(derivation) = &origin.derivation
             && let Some(cond) =
                 self.examine_unknown_derivation(datum, derivation, frozen, depth, active)

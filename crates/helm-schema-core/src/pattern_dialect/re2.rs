@@ -4,6 +4,7 @@ thread_local! {
     static CONVERTED_ECMA: PatternCache<String> = PatternCache::default();
     static CONVERTED_RUST_ANCHORED: PatternCache<String> = PatternCache::default();
     static CONVERTED_RUST_UNANCHORED: PatternCache<String> = PatternCache::default();
+    static EXTRACTED_LITERAL: PatternCache<String> = PatternCache::default();
 }
 
 const MAX_REPEAT: u32 = 1000;
@@ -16,6 +17,7 @@ const LINE_START: &str = r"(?:^|\n)";
 enum TargetDialect {
     Ecma,
     RustUtf8 { allow_anchors: bool },
+    Literal,
 }
 
 /// Parses the shared subset of Go regexp and ECMA-262 and returns its portable spelling.
@@ -29,6 +31,23 @@ pub fn re2_to_ecma_pattern(source: &str) -> Option<String> {
     }
     CONVERTED_ECMA.with(|cache| {
         memoized_pattern(cache, source, |source| convert(source, TargetDialect::Ecma))
+    })
+}
+
+/// Returns the single literal string matched by the Go RE2 expression `source`, if its language
+/// consists solely of that string.
+///
+/// Abstains with `None` for anchors, alternations, variable repeats, multi-character or negated
+/// classes (including Go literal classes such as `[a&&a]`), inline flags, and unsupported syntax.
+#[must_use]
+pub fn re2_literal(source: &str) -> Option<String> {
+    if source.len() > MAX_SOURCE_BYTES {
+        return None;
+    }
+    EXTRACTED_LITERAL.with(|cache| {
+        memoized_pattern(cache, source, |source| {
+            convert(source, TargetDialect::Literal)
+        })
     })
 }
 
@@ -82,6 +101,7 @@ fn convert(source: &str, dialect: TargetDialect) -> Option<String> {
             }
             (false, anchored)
         }
+        TargetDialect::Literal => (false, false),
     };
     let (expression, alternative) = parser.expression(0)?;
     // Counted expansion stays below Go's regexp compiler limit.
@@ -91,6 +111,7 @@ fn convert(source: &str, dialect: TargetDialect) -> Option<String> {
     let allow_end_anchor = match dialect {
         TargetDialect::Ecma => true,
         TargetDialect::RustUtf8 { allow_anchors } => allow_anchors,
+        TargetDialect::Literal => false,
     };
     let end_anchor = allow_end_anchor && parser.eat("$");
     if !parser.source.is_empty()
@@ -165,6 +186,9 @@ impl Parser<'_> {
         let mut expression = self.sequence(depth)?;
         let mut alternative = false;
         while self.eat("|") {
+            if self.dialect == TargetDialect::Literal {
+                return None;
+            }
             alternative = true;
             self.output.push('|');
             let branch = self.sequence(depth)?;
@@ -180,9 +204,30 @@ impl Parser<'_> {
             self.source.as_bytes().first(),
             None | Some(b')' | b'|' | b'$')
         ) {
+            let start = self.output.len();
             let atom = self.atom(depth)?;
             let repeat = self.repeat();
             let piece = repeated(atom, repeat, self.dialect)?;
+            if self.dialect == TargetDialect::Literal {
+                if repeat.max != Some(repeat.min) {
+                    return None;
+                }
+                match repeat.min {
+                    0 => self.output.truncate(start),
+                    1 => {}
+                    count => {
+                        let piece_len = self.output.len() - start;
+                        let extra = piece_len.checked_mul(usize::try_from(count - 1).ok()?)?;
+                        if self.output.len().checked_add(extra)? > MAX_SOURCE_BYTES {
+                            return None;
+                        }
+                        let chunk = self.output.get(start..)?.to_owned();
+                        for _ in 1..count {
+                            self.output.push_str(&chunk);
+                        }
+                    }
+                }
+            }
             if expression.nonempty_wide_run && piece.nonempty_wide_run {
                 return None;
             }
@@ -193,24 +238,42 @@ impl Parser<'_> {
     }
 
     fn atom(&mut self, depth: u8) -> Option<Atom> {
+        let is_literal = self.dialect == TargetDialect::Literal;
         let admits_astral = match self.next_char()? {
             '(' if depth < MAX_GROUP_DEPTH => {
-                self.output.push('(');
-                if self.eat("?:") {
+                if !is_literal {
+                    self.output.push('(');
+                }
+                if self.eat("?:") && !is_literal {
                     self.output.push_str("?:");
                 }
                 let (group, _) = self.expression(depth + 1)?;
                 self.eat(")").then_some(())?;
-                self.output.push(')');
+                if !is_literal {
+                    self.output.push(')');
+                }
                 return Some(Atom::Group(group));
             }
-            '[' => self.class()?,
+            '[' => {
+                let parsed = self.class()?;
+                if is_literal {
+                    self.output.push(parsed.single_char?);
+                }
+                parsed.admits_astral
+            }
             '\\' => match self.escape(false)? {
                 Member::Scalar(scalar) => {
-                    self.output.push_str(&scalar.spelling);
+                    if is_literal {
+                        self.output.push(scalar.character);
+                    } else {
+                        self.output.push_str(&scalar.spelling);
+                    }
                     false
                 }
                 Member::Perl(perl) => {
+                    if is_literal {
+                        return None;
+                    }
                     self.output.push_str(if perl.negated { "[^" } else { "[" });
                     self.output.push_str(perl.members);
                     self.output.push(']');
@@ -220,8 +283,12 @@ impl Parser<'_> {
             '(' | '.' | '^' | '*' | '+' | '?' => return None,
             '{' if counted_repeat(self.source).is_some() => return None,
             character => {
-                self.output
-                    .push_str(&scalar(character, false, false)?.spelling);
+                let scalar = scalar(character, false, false)?;
+                if is_literal {
+                    self.output.push(scalar.character);
+                } else {
+                    self.output.push_str(&scalar.spelling);
+                }
                 false
             }
         };
@@ -256,13 +323,15 @@ impl Parser<'_> {
             return Repeat::ONCE;
         };
         self.eat("?");
-        if let Some(token) = original.get(..original.len() - self.source.len()) {
+        if self.dialect != TargetDialect::Literal
+            && let Some(token) = original.get(..original.len() - self.source.len())
+        {
             self.output.push_str(token);
         }
         repeat
     }
 
-    fn class(&mut self) -> Option<bool> {
+    fn class(&mut self) -> Option<ParsedClass> {
         let original = self.source;
         let mut negated = self.eat("^");
         // A second raw hyphen can turn the first into a range endpoint in Go.
@@ -292,6 +361,17 @@ impl Parser<'_> {
         if members.is_empty() && !leading_hyphen {
             return None;
         }
+        if self.dialect == TargetDialect::Literal {
+            let single_char = if negated {
+                None
+            } else {
+                single_class_char(leading_hyphen, trailing_hyphen, &members)
+            };
+            return Some(ParsedClass {
+                admits_astral: false,
+                single_char,
+            });
+        }
         if !leading_hyphen && !trailing_hyphen {
             match members.as_mut_slice() {
                 [(Member::Perl(first), None), (Member::Perl(second), None)]
@@ -301,7 +381,10 @@ impl Parser<'_> {
                     self.output.push('[');
                     self.output
                         .push_str(original.get(..original.len() - self.source.len())?);
-                    return Some(!negated);
+                    return Some(ParsedClass {
+                        admits_astral: !negated,
+                        single_char: None,
+                    });
                 }
                 [(Member::Perl(perl), None)] if perl.negated => {
                     negated = !negated;
@@ -337,7 +420,10 @@ impl Parser<'_> {
             self.output.push('-');
         }
         self.output.push(']');
-        Some(negated)
+        Some(ParsedClass {
+            admits_astral: negated,
+            single_char: None,
+        })
     }
 
     fn class_member(&mut self) -> Option<Member> {
@@ -407,12 +493,46 @@ impl Parser<'_> {
                 spelling: format!("\\{escape}"),
             },
             character if character.is_ascii() && !character.is_ascii_alphanumeric() => {
+                if self.dialect == TargetDialect::Literal && !character.is_ascii_punctuation() {
+                    return None;
+                }
                 scalar(character, in_class, true)?
             }
             _ => return None,
         };
         Some(Member::Scalar(scalar))
     }
+}
+
+struct ParsedClass {
+    admits_astral: bool,
+    single_char: Option<char>,
+}
+
+fn single_class_char(
+    leading_hyphen: bool,
+    trailing_hyphen: bool,
+    members: &[(Member, Option<Scalar>)],
+) -> Option<char> {
+    let mut only = (leading_hyphen || trailing_hyphen).then_some('-');
+    for (member, end) in members {
+        let Member::Scalar(start) = member else {
+            return None;
+        };
+        if let Some(end) = end
+            && end.character != start.character
+        {
+            return None;
+        }
+        if let Some(existing) = only {
+            if existing != start.character {
+                return None;
+            }
+        } else {
+            only = Some(start.character);
+        }
+    }
+    only
 }
 
 enum Member {
@@ -505,7 +625,7 @@ fn repeated(atom: Atom, repeat: Repeat, dialect: TargetDialect) -> Option<Expres
                     nonempty_wide_run: min == 1,
                 }
             }
-            TargetDialect::RustUtf8 { .. } => Expression::EMPTY,
+            TargetDialect::RustUtf8 { .. } | TargetDialect::Literal => Expression::EMPTY,
         },
         Atom::Group(expression) => {
             // Surrogate halves split across runs can move into the one run that

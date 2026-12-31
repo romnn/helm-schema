@@ -1110,10 +1110,11 @@ fn partial_projection_skips_only_an_absorbed_sibling_() -> eyre::Result<()> {
                 .select(&outer, yes, sibling.clone());
             let sibling_key = sibling.id();
             assert!(!arena.guards.borrow().projections.contains_key(&sibling_key));
-            let projection = arena
-                .guards
-                .borrow_mut()
-                .project(&guard, &arena.predicate_memo);
+            let projection = arena.guards.borrow_mut().project(
+                &guard,
+                super::Projection::unknown,
+                &arena.predicate_memo,
+            );
             let absorbed = !exact_outer && constant_yes.is_none();
             sim_assert_eq!(
                 have: arena.guards.borrow().projections.contains_key(&sibling_key),
@@ -1841,7 +1842,8 @@ fn reading_mixed_text_respects_an_edge_in_a_large_path() {
     for _ in 0..3 {
         read = state.consumed(&read);
         assert!(Rc::ptr_eq(&read.node, &mixed.node));
-        sim_assert_eq!(have: state.consumed(&known), want: Value::string("fixed"));
+        let known = state.consumed(&known);
+        sim_assert_eq!(have: state.heap.freeze(&known).exact_text(), want: Some("fixed".to_owned()));
     }
 }
 

@@ -915,6 +915,12 @@ pub(super) fn join_frame_value(
     if Rc::ptr_eq(&yes.node, &no.node) {
         return yes.clone();
     }
+    if let Some(taken) = decision.constant_outcome() {
+        return if taken { yes } else { no }.clone();
+    }
+    if let Some(joined) = Value::join_sequences(&decision, yes, no, yes_heap) {
+        return joined;
+    }
     if super::heap_select::value_join_fits(yes, no) {
         return Value::select(decision, yes.clone(), no.clone());
     }

@@ -1,7 +1,4 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Mutex,
-};
+use std::{collections::BTreeMap, sync::Mutex};
 
 use color_eyre::eyre;
 use helm_schema_core::{
@@ -108,7 +105,7 @@ fn provider_resolution_phase_resolves_each_exact_and_concrete_use_once() -> eyre
         resource,
         is_self_range_collection: false,
         source_reach: helm_schema_core::SourceReach::Any,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,

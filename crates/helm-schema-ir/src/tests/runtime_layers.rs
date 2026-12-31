@@ -85,3 +85,47 @@ fn dropped_values_never_answer_for_their_successors() {
         want: member("c.member", "d.member")
     );
 }
+
+#[test]
+fn a_merge_reaches_the_same_copy_child_before_and_after_its_first_read() -> eyre::Result<()> {
+    for read_first in [false, true] {
+        let mut state = State::new(Value::nil());
+        let receiver = state.heap.map(Remainder::Closed);
+        let id = state.map_target(&receiver).ok_or_eyre("receiver missing")?;
+        let source = state.decoded_input_map(&ValuesPath::parse("source"));
+        let overlay = state.decoded_input_map(&ValuesPath::parse("overlay"));
+        let source_id = state.map_target(&source).ok_or_eyre("source missing")?;
+        let read = |state: &mut State| {
+            let _ = state.layered_field(&source_id, "child", &[]);
+            state
+                .allocated_children(&source_id)
+                .into_iter()
+                .find(|(key, _)| key == "child")
+                .map(|(_, child)| child)
+                .ok_or_eyre("child missing")
+        };
+        assert!(state.merge_into(&id, &source, true, 0, &Rc::default()));
+        let before = if read_first {
+            let child = read(&mut state)?;
+            Some((child, Rc::clone(&state.heap.version)))
+        } else {
+            None
+        };
+        assert!(state.merge_into(&id, &overlay, true, 0, &Rc::default()));
+        let child = read(&mut state)?;
+        let member = |state: &mut State, heap: &Rc<crate::value::HeapVersion>| {
+            state.object_member_at(heap, &child, &mut MemberRead::new(Some("value")), 0)
+        };
+        let after = Rc::clone(&state.heap.version);
+        let written = super::field_as_value(member(&mut state, &after)).ok_or_eyre("no value")?;
+        let replacement = ValuesPath::parse("overlay.child.value");
+        assert!(written.inputs().contains(&replacement));
+        if let Some((original, heap)) = before {
+            sim_assert_eq!(have: &child, want: &original);
+            let captured =
+                super::field_as_value(member(&mut state, &heap)).ok_or_eyre("no value")?;
+            assert!(!captured.inputs().contains(&replacement));
+        }
+    }
+    Ok(())
+}

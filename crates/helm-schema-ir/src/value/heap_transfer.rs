@@ -78,34 +78,56 @@ impl Store {
                 }
                 store
             }
-            HeapUpdate::Join { decision, yes, no } => {
-                let paths = arena.input_paths.borrow();
-                let input_objects = arena.input_objects.borrow();
-                let mut members =
-                    super::heap_select::MemberJoin::with_heaps(arena, decision, id, yes, no);
-                let mut widened = AHashMap::new();
-                Store::join(&yes.store, &no.store, |object, left, right| {
-                    let mut budget = WorkBudget::new(super::work::OBJECT_WORK);
-                    join_object(
-                        &JoinObject {
-                            id,
-                            arena,
-                            paths: &paths,
-                            input_objects: &input_objects,
-                            yes,
-                            no,
-                            object,
-                        },
-                        left,
-                        right,
-                        &mut budget,
-                        &mut members,
-                        &mut widened,
-                    )
-                })
-            }
+            HeapUpdate::Join { decision, yes, no } => join_branches(arena, decision, id, yes, no),
         }
     }
+}
+
+fn join_branches(
+    arena: &Arena,
+    decision: &Rc<super::FrozenTest>,
+    id: SnapshotId,
+    yes: &Rc<HeapVersion>,
+    no: &Rc<HeapVersion>,
+) -> Store {
+    let paths = arena.input_paths.borrow();
+    let input_objects = arena.input_objects.borrow();
+    let mut members = super::heap_select::MemberJoin::with_heaps(arena, decision, id, yes, no);
+    let mut widened = AHashMap::new();
+    let join = |object: &ObjectId,
+                left: Option<Rc<ObjectVersion>>,
+                right: Option<Rc<ObjectVersion>>,
+                members: &mut super::heap_select::MemberJoin<'_>,
+                widened: &mut AHashMap<WidenedPair, Rc<ObjectVersion>>| {
+        let mut budget = WorkBudget::new(super::work::OBJECT_WORK);
+        join_object(
+            &JoinObject {
+                id,
+                arena,
+                paths: &paths,
+                input_objects: &input_objects,
+                yes,
+                no,
+                object,
+            },
+            left,
+            right,
+            &mut budget,
+            members,
+            widened,
+        )
+    };
+    let mut joined = Store::join(&yes.store, &no.store, |object, left, right| {
+        join(object, left, right, &mut members, &mut widened)
+    });
+    for object in members.named_copies(yes, no) {
+        if joined.multiplicity(&object).is_none()
+            && let Some(storage) = join(&object, None, None, &mut members, &mut widened)
+        {
+            joined.install(&object, storage);
+        }
+    }
+    joined
 }
 
 fn write_field(
@@ -225,29 +247,25 @@ fn join_object(
     if let Some(storage) = pair.as_ref().and_then(|pair| widened.get(pair)) {
         return Some(Rc::clone(storage));
     }
-    let baseline = if yes_object.is_none() || no_object.is_none() {
-        if let Some(path) = paths.get(object) {
-            let missing = if yes_object.is_none() { yes } else { no };
-            let remainder =
-                super::layers::input_remainder_without_merges(missing, input_objects, path)
-                    .unwrap_or(Remainder::Input);
-            Some(Rc::new(ObjectVersion {
-                revision: id,
-                multiplicity: Multiplicity::Singleton,
-                data: ObjectData::Map {
-                    fields: Rc::default(),
-                    remainder,
-                },
-                strings: None,
-            }))
-        } else {
-            arena.derived.borrow().get(object).cloned()
-        }
-    } else {
-        None
+    // A map only one branch named holds on the other what its ancestors hold there.
+    let unnamed = |branch: &Rc<HeapVersion>| {
+        let Some(path) = paths.get(object) else {
+            return super::State::copied_at(branch, object);
+        };
+        let remainder = super::layers::input_remainder_without_merges(branch, input_objects, path)
+            .unwrap_or(Remainder::Input);
+        Some(Rc::new(ObjectVersion {
+            revision: id,
+            multiplicity: Multiplicity::Singleton,
+            data: ObjectData::Map {
+                fields: Rc::default(),
+                remainder,
+            },
+            strings: None,
+        }))
     };
-    let yes_object = yes_object.or_else(|| baseline.clone());
-    let no_object = no_object.or(baseline);
+    let yes_object = yes_object.or_else(|| unnamed(yes));
+    let no_object = no_object.or_else(|| unnamed(no));
     match (yes_object, no_object) {
         (Some(yes_object), Some(no_object)) => {
             tracing::debug_span!(target: "helm_schema_ir::counters::heap_store", "heap_join_objects")

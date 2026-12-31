@@ -19,6 +19,7 @@ pub(super) struct StringContents {
     /// `toYaml` writes every string as itself, inside the block its call site opens.
     pub(super) contained: Option<ContainedStrings>,
     /// Whether the strings are data of the cluster, and with them what base64 decodes them to.
+    /// No template printed them, so they hold no `<no value>`.
     pub(super) from_cluster: bool,
     /// The last write of unknown extent that had run: a later one may have changed any map. A
     /// write that names what it reaches gives those maps new versions instead.

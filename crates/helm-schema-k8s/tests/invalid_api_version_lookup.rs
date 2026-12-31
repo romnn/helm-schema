@@ -45,7 +45,7 @@ fn provider_use(resource: ResourceRef) -> ProviderSchemaUse {
         strip_marker: false,
         resource,
         is_self_range_collection: false,
-        template_supplied_member_keys: std::collections::BTreeSet::default(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,

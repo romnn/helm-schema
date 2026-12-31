@@ -177,6 +177,15 @@ struct Projection {
     sufficient: Predicate,
 }
 
+impl Projection {
+    fn unknown() -> Self {
+        Self {
+            necessary: Predicate::True,
+            sufficient: Predicate::False,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Hash)]
 struct ProjectionUnionKey {
     parts: Vec<Predicate>,
@@ -2605,7 +2614,11 @@ impl RuntimeGuard {
         Some(search.collect_true_bindings(context))
     }
 
+    /// The outcome every path under this guard has. A constant test has one on any path.
     pub(super) fn implies_test(&self, test: &FrozenTest) -> Option<bool> {
+        if let Some(outcome) = test.constant_outcome() {
+            return Some(outcome);
+        }
         let queries = match self {
             Self::Branch(node) => Some(&node.queries),
             Self::False | Self::True => None,
@@ -3683,16 +3696,28 @@ impl DecisionStore {
         result
     }
 
+    /// Projects the whole guard. Where that is too much work, `parts` tells what the tests it is
+    /// composed of prove on their own.
     fn project(
         &mut self,
         guard: &RuntimeGuard,
+        parts: impl FnOnce() -> Projection,
         memo: &helm_schema_core::PredicateMemo,
     ) -> Projection {
         let mut remaining = MAX_PROJECTION_WORK;
+        let mut whole = self.project_with_work(guard, &mut remaining);
+        if remaining == 0 {
+            let parts = parts();
+            whole = Projection {
+                necessary: Predicate::all(vec![whole.necessary, parts.necessary]),
+                sufficient: Predicate::Or(vec![whole.sufficient, parts.sufficient]),
+            };
+            remaining = MAX_PROJECTION_WORK;
+        }
         let Projection {
             necessary,
             sufficient,
-        } = self.project_with_work(guard, &mut remaining);
+        } = whole;
         let exact = necessary == sufficient;
         let necessary = normalize_projection(necessary, memo, &mut remaining);
         let sufficient = if exact {
@@ -3718,10 +3743,7 @@ impl DecisionStore {
         if matches!(guard, RuntimeGuard::Branch(_)) {
             let Some(next) = remaining.checked_sub(1) else {
                 tracing::debug!(reason = ?super::BoundReason::BudgetPredicate, "widen exhausted runtime guard projection");
-                return Projection {
-                    necessary: Predicate::True,
-                    sufficient: Predicate::False,
-                };
+                return Projection::unknown();
             };
             *remaining = next;
         }
@@ -4037,7 +4059,7 @@ impl Arena {
             };
             let known = self.path_guard_in(&mut store, &active);
             let test = self.guard_test(&mut store, guard);
-            if test.constant_outcome() != Some(true) && known.implies_test(&test) != Some(true) {
+            if known.implies_test(&test) != Some(true) {
                 active.push(DecisionEdge { test, taken: true }, kind);
             }
         }
@@ -4099,39 +4121,56 @@ impl Arena {
         if yes.constant_outcome() == Some(true) && no.constant_outcome() == Some(false) {
             return decision;
         }
+        let yes = DecisionEdge {
+            test: yes,
+            taken: true,
+        };
+        let no = DecisionEdge {
+            test: no,
+            taken: true,
+        };
+        let parts = || {
+            let proof = |yes: &Predicate, no: &Predicate| {
+                super::merged::select_proof(
+                    decision.coverage,
+                    Some([&decision.when_true, &decision.when_false]),
+                    yes.clone(),
+                    no.clone(),
+                    std::convert::identity,
+                )
+            };
+            Projection {
+                necessary: proof(&yes.test.when_false, &no.test.when_false).negated(),
+                sufficient: proof(&yes.test.when_true, &no.test.when_true),
+            }
+        };
         let mut store = self.guards.borrow_mut();
         let condition = store.edge(
             &DecisionEdge {
-                test: decision,
+                test: Rc::clone(&decision),
                 taken: true,
             },
             &self.next_decision,
             &mut GuardWorkBudget::new(MAX_PROJECTION_WORK),
         );
-        let yes = store.edge(
-            &DecisionEdge {
-                test: yes,
-                taken: true,
-            },
+        let yes_guard = store.edge(
+            &yes,
             &self.next_decision,
             &mut GuardWorkBudget::new(MAX_PROJECTION_WORK),
         );
-        let no = store.edge(
-            &DecisionEdge {
-                test: no,
-                taken: true,
-            },
+        let no_guard = store.edge(
+            &no,
             &self.next_decision,
             &mut GuardWorkBudget::new(MAX_PROJECTION_WORK),
         );
         let runtime = store.choice(
             &condition,
-            &yes,
-            &no,
+            &yes_guard,
+            &no_guard,
             &self.next_decision,
             &mut GuardWorkBudget::new(MAX_PROJECTION_WORK),
         );
-        self.guard_test(&mut store, runtime)
+        self.composed_test(&mut store, runtime, parts)
     }
 
     pub(super) fn runtime_path(&self, edges: &[DecisionEdge]) -> RuntimeGuard {
@@ -4147,6 +4186,15 @@ impl Arena {
         fields(nodes = store.nodes.len(), applications = store.applications.len(), projections = store.projections.len(), tests = store.tests.len())
     )]
     fn guard_test(&self, store: &mut DecisionStore, runtime: RuntimeGuard) -> Rc<FrozenTest> {
+        self.composed_test(store, runtime, Projection::unknown)
+    }
+
+    fn composed_test(
+        &self,
+        store: &mut DecisionStore,
+        runtime: RuntimeGuard,
+        parts: impl FnOnce() -> Projection,
+    ) -> Rc<FrozenTest> {
         store.collect_unused();
         let key = runtime.id();
         if let Some(test) = store.tests.get(&key).and_then(Weak::upgrade) {
@@ -4155,7 +4203,7 @@ impl Arena {
         let Projection {
             necessary,
             sufficient,
-        } = store.project(&runtime, &self.predicate_memo);
+        } = store.project(&runtime, parts, &self.predicate_memo);
         self.intern_guard_test(store, runtime, &necessary, sufficient)
     }
 

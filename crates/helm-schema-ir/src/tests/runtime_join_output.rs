@@ -73,7 +73,10 @@ fn thirty_two_element_ranges_keep_both_surviving_output_histories() {
         .map(|(_, text)| text.as_value())
         .collect::<Vec<_>>();
     sim_assert_eq!(have: values.len(), want: 1);
-    let mut pending = values;
+    let mut pending = values
+        .iter()
+        .map(|value| crate::value::text::spelled(value, &|_| None))
+        .collect::<Vec<_>>();
     let mut leaves = Vec::new();
     while let Some(value) = pending.pop() {
         match value.node.as_ref() {

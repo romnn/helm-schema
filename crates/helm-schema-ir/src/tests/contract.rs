@@ -183,9 +183,9 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
     });
     contract_use.omitted_members.insert(
         "automountServiceAccountToken".to_string(),
-        vec![Guard::Truthy {
+        helm_schema_core::GuardDnf::from_guards([Guard::Truthy {
             path: helm_schema_core::ValuesPath::parse("serviceAccount.keepAutomount"),
-        }],
+        }]),
     );
     contract.push(contract_use);
 
@@ -261,14 +261,10 @@ fn contract_ir_maps_value_paths_without_touching_rendered_yaml_path() -> eyre::R
     sim_assert_eq!(
         have: value_use
             .omitted_members
-            .get("automountServiceAccountToken")
-            .map(Vec::as_slice),
-        want: Some(
-            [Guard::Truthy {
-                path: helm_schema_core::ValuesPath::parse("subchart.serviceAccount.keepAutomount"),
-            }]
-            .as_slice()
-        )
+            .get("automountServiceAccountToken"),
+        want: Some(&helm_schema_core::GuardDnf::from_guards([Guard::Truthy {
+            path: helm_schema_core::ValuesPath::parse("subchart.serviceAccount.keepAutomount"),
+        }]))
     );
     Ok(())
 }

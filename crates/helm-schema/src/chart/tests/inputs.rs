@@ -175,7 +175,12 @@ fn review_child_metadata_error_precedes_root_defaults_error() -> eyre::Result<()
 fn review_physical_lint_values_belong_only_to_root() -> eyre::Result<()> {
     let charts = snapshot(&[
         ("Chart.yaml", ROOT),
-        ("values.yaml", "\u{feff}text: |\n  x"),
+        (
+            "values.yaml",
+            indoc! {"
+            \u{feff}text: |
+              x"},
+        ),
         ("charts/leaf/Chart.yaml", CHILD),
         ("charts/leaf/values.yaml", "childOnly: true"),
     ])?;
@@ -276,7 +281,12 @@ fn review_metadata_collisions_keep_only_successful_winners() {
         (r#"annotations: {1: one, "1": two}"#, Some(None)),
         (r#"annotations: {1: [], "1": {}}"#, None),
         (r#"annotations: {1: {null: 1}, "1": ok}"#, None),
-        ("Description: []\ndescription: ok", None),
+        (
+            indoc! {"
+            Description: []
+            description: ok"},
+            None,
+        ),
     ] {
         let manifest = format!("{ROOT}{metadata}\n");
         let have = match snapshot(&[("Chart.yaml", &manifest)]) {
@@ -326,7 +336,13 @@ fn review_values_collisions_keep_only_successful_winners() -> eyre::Result<()> {
 fn review_raw_separator_keeps_the_physical_lint_document() -> eyre::Result<()> {
     let charts = snapshot(&[
         ("Chart.yaml", ROOT),
-        ("values.yaml", "root: retained\n---#raw: lint\n"),
+        (
+            "values.yaml",
+            indoc! {"
+            root: retained
+            ---#raw: lint
+        "},
+        ),
     ])?;
     let root = charts.first().ok_or_eyre("root chart")?;
     sim_assert_eq!(have: root.files.defaults()?, want: &serde_yaml::from_str::<Value>("root: retained")?);

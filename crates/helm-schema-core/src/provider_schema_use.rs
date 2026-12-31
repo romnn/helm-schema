@@ -14,6 +14,17 @@ pub enum SourceReach {
     Any,
 }
 
+/// Whether the input's own member reaches a slot that a sibling or an edit can also fill.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum MemberReach {
+    /// An edit removed or replaced it.
+    Never,
+    /// It surely does under this guard.
+    When(crate::ConditionalGuard),
+    /// No guard states when it does.
+    Unproved,
+}
+
 /// Contract fact that needs a Kubernetes resource schema lookup.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProviderSchemaUse {
@@ -41,9 +52,9 @@ pub struct ProviderSchemaUse {
     /// This stays per-use because another render of the same values path may
     /// read more of it: the slot's demand holds only for what reaches it.
     pub source_reach: SourceReach,
-    /// Literal member keys the template writes beside the splice in the
-    /// same mapping; the slot schema's `required` must not re-demand them.
-    pub template_supplied_member_keys: std::collections::BTreeSet<String>,
+    /// When neither a sibling nor an edit supplies a required key. None means no proof.
+    pub template_supplied_member_keys:
+        std::collections::BTreeMap<String, Option<crate::ConditionalGuard>>,
     /// Set when the rendered text is one separator-delimited segment of the
     /// source string; the slot schema constrains that segment only.
     pub split_segment: Option<SplitSegmentUse>,
@@ -60,11 +71,8 @@ pub struct ProviderSchemaUse {
     /// The provider receives YAML null, which can require source presence
     /// without constraining the types Sprig quotes.
     pub nil_omitting: bool,
-    /// Literal member keys a guard-scoped `omit` may remove from the
-    /// rendered map before the sink reads it: the slot's whole-payload
-    /// typing must exclude them, and each key's member typing is re-added
-    /// only under its RETAIN guards (empty means never).
-    pub omitted_members: std::collections::BTreeMap<String, Vec<crate::ConditionalGuard>>,
+    /// For members that can be removed or replaced, whether the input's own reaches the sink.
+    pub omitted_members: std::collections::BTreeMap<String, MemberReach>,
     /// Decoded conditions gating the render this use rides. Synthesized
     /// merge-layer arms must carry them: without the gates a dormant state
     /// (KPS's `defaultRules.create: false`) would still be typed by the

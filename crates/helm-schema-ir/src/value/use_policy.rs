@@ -569,31 +569,6 @@ impl RelationshipUse<'_> {
             }
     }
 
-    /// Whether the use serializes the whole of the source that `text` prints unchanged.
-    pub(crate) fn is_serialized(&self, text: &Self) -> bool {
-        self.kind == crate::ValueKind::YamlSerialized
-            && !self.stringified
-            && !self.digest
-            && self.merged.is_none()
-            && self.capture.is_none()
-            && self.output_path.is_empty()
-            && self.omitted_members.is_empty()
-            && self.source == text.source
-            && text.split_segment.is_none()
-            && text
-                .text_preimage
-                .as_ref()
-                .is_none_or(|relation| *relation == helm_schema_core::TextPreimage::default())
-    }
-
-    /// Where the source is a text.
-    pub(crate) fn text_condition(&self) -> Predicate {
-        Predicate::from(Guard::TypeIs {
-            path: self.source.as_ref().clone(),
-            schema_type: "string".to_owned(),
-        })
-    }
-
     /// Whether the use prints its source as the raw text of a scalar.
     pub(crate) fn prints_text(&self) -> bool {
         self.kind == crate::ValueKind::Scalar

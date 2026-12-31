@@ -25,7 +25,7 @@ use super::spelling::{
 };
 use super::{
     ChunkParseError, DocumentLayout, LayoutBuilder, LayoutContext, ManifestChunks, NodeRef,
-    ParsedDocuments, REMOVED_MARKER, SelectedSpan, SerializerSpelling, SlotGuard, SyntaxContexts,
+    ParsedDocuments, REMOVED_MARKER, SelectedSpan, SerializerSpelling, SyntaxContexts,
     flow_ancestor, indented_spelling, marker_ranges, possible_layout_guard, segments_in,
     selection_guard, token, token_query,
 };
@@ -174,6 +174,15 @@ struct LocalRegion {
     line_anchor: Option<(usize, usize)>,
 }
 
+impl LocalRegion {
+    /// The whole lines that may be missing with the text `printed`. The start of an anchored
+    /// arm's line is printed without the arm; only the proof that the arm is neutral takes it.
+    fn whole_lines(&self, printed: Span) -> Span {
+        let lead_back = self.line_anchor.map_or(0, |(lead_back, _)| lead_back);
+        Span::new(printed.start.saturating_sub(lead_back), printed.end)
+    }
+}
+
 struct Superposed {
     context: LayoutContext,
     payload_slots: Vec<PayloadSlot>,
@@ -198,9 +207,6 @@ struct ExpandedSelect {
     extra_indent: usize,
 }
 
-/// The slots whose payload is judged only where the condition holds.
-type SlotGuards = Vec<(Span, Predicate, Option<SlotGuard>)>;
-
 struct CertifiedLayout {
     context: LayoutContext,
     documents: ManifestChunks,
@@ -208,7 +214,6 @@ struct CertifiedLayout {
     all_unknown: Predicate,
     /// The documents known only under a condition of their own.
     known: Vec<(Span, Predicate)>,
-    slot_guards: SlotGuards,
 }
 
 enum StructuralOutcome {
@@ -288,38 +293,14 @@ impl LayoutBuilder<'_> {
                     fork,
                     empty: (emptied, taken),
                 } => {
-                    let (children, uncovered) = self.split_pin_state(&pin_state, &fork);
-                    let fits = completed + pending.len() + children.len() <= MAX_PINNED_LAYOUTS;
-                    tracing::debug!(
-                        target: "helm_schema_ir::value::yaml::superpose",
-                        decision_id = fork.id,
-                        cause = emptied.id,
-                        when_true = ?fork.when_true,
-                        when_false = ?fork.when_false,
-                        coverage = ?fork.coverage,
-                        pinned_len = pin_state.pinned.len(),
+                    self.queue_pinned_layouts(
+                        pin_state,
+                        &fork,
+                        emptied,
+                        taken,
+                        &mut pending,
                         completed,
-                        pending = pending.len(),
-                        fits,
-                        "pinning structural decision"
                     );
-                    if fits {
-                        if uncovered != Predicate::False {
-                            self.unknown.push(uncovered);
-                        }
-                        // The combinations that depart least from the chart's own values come
-                        // first: most installations use them, whatever room the others leave.
-                        let (shipped, others): (Vec<_>, Vec<_>) = children
-                            .into_iter()
-                            .partition(|child| !self.departs_from_defaults(child));
-                        for child in shipped.into_iter().rev() {
-                            pending.push_front(child);
-                        }
-                        pending.extend(others);
-                    } else {
-                        self.lose(lost!(LayoutOverflow, LayoutContexts));
-                        pending.push_front(pin_state.with_empty_arm(emptied, taken));
-                    }
                 }
                 StructuralOutcome::Widen(loss) => {
                     tracing::debug!(
@@ -341,17 +322,72 @@ impl LayoutBuilder<'_> {
         );
     }
 
+    fn queue_pinned_layouts(
+        &mut self,
+        pin_state: PinState,
+        fork: &Rc<FrozenTest>,
+        emptied: Rc<FrozenTest>,
+        taken: bool,
+        pending: &mut VecDeque<PinState>,
+        completed: usize,
+    ) {
+        let (children, uncovered) = self.split_pin_state(&pin_state, fork);
+        let fits = completed + pending.len() + children.len() <= MAX_PINNED_LAYOUTS;
+        tracing::debug!(
+            target: "helm_schema_ir::value::yaml::superpose",
+            decision_id = fork.id,
+            cause = emptied.id,
+            when_true = ?fork.when_true,
+            when_false = ?fork.when_false,
+            coverage = ?fork.coverage,
+            pinned_len = pin_state.pinned.len(),
+            completed,
+            pending = pending.len(),
+            fits,
+            "pinning structural decision"
+        );
+        // The combinations that depart least from the chart's own values come first:
+        // most installations use them, whatever room the others leave.
+        let (mut shipped, others): (Vec<_>, Vec<_>) = children
+            .into_iter()
+            .partition(|child| !self.departs_from_defaults(child));
+        if !fits {
+            self.lose(lost!(LayoutOverflow, LayoutContexts));
+        }
+        if fits || shipped.len() == 1 && self.defaults_exclude(&emptied, !taken) {
+            if uncovered != Predicate::False {
+                self.unknown.push(uncovered);
+            }
+            if fits {
+                pending.extend(others);
+            } else {
+                self.unknown
+                    .extend(others.into_iter().map(|child| child.ambient));
+            }
+            while let Some(child) = shipped.pop() {
+                pending.push_front(child);
+            }
+        } else {
+            pending.push_front(pin_state.with_empty_arm(emptied, taken));
+        }
+    }
+
     /// Whether the chart's own values exclude the side that `state` pinned last. The condition of
     /// the whole file does not count: a file that is off by default is mostly used with the
     /// defaults of everything else.
     fn departs_from_defaults(&self, state: &PinState) -> bool {
+        state
+            .pinned
+            .last()
+            .is_some_and(|(decision, taken)| self.defaults_exclude(decision, *taken))
+    }
+
+    fn defaults_exclude(&self, decision: &FrozenTest, taken: bool) -> bool {
         let Some(defaults) = self.chain.and_then(|arena| arena.chart_defaults.get()) else {
             return false;
         };
-        state.pinned.last().is_some_and(|(decision, taken)| {
-            let guard = possible_layout_guard(decision, *taken);
-            super::super::validity::condition_holds_on_defaults(&guard, defaults) == Some(false)
-        })
+        let guard = possible_layout_guard(decision, taken);
+        super::super::validity::condition_holds_on_defaults(&guard, defaults) == Some(false)
     }
 
     fn seal_certified_layout(&mut self, certified: CertifiedLayout, ambient: Predicate) -> bool {
@@ -361,7 +397,6 @@ impl LayoutBuilder<'_> {
             partial_unknown,
             all_unknown,
             known,
-            slot_guards,
         } = certified;
         for (range, condition) in known {
             context.selections.push(SelectedSpan {
@@ -372,7 +407,6 @@ impl LayoutBuilder<'_> {
                 capability: None,
                 local: false,
                 repeat: false,
-                slot: None,
                 decoded: false,
             });
         }
@@ -394,21 +428,9 @@ impl LayoutBuilder<'_> {
                 capability: None,
                 local: false,
                 repeat: false,
-                slot: None,
                 decoded: false,
             });
             context.condition = self.memo.normalize(Predicate::all(vec![ambient, covered]));
-        }
-        for (range, condition, slot) in slot_guards {
-            context.selections.push(SelectedSpan {
-                range,
-                condition,
-                capability: None,
-                local: true,
-                repeat: false,
-                slot,
-                decoded: false,
-            });
         }
         if context.condition == Predicate::False {
             false
@@ -520,7 +542,6 @@ impl LayoutBuilder<'_> {
             capability,
             local,
             repeat: false,
-            slot: None,
             decoded: false,
         }
     }
@@ -617,15 +638,15 @@ impl LayoutBuilder<'_> {
             documents: known,
             anywhere,
         } = self.unknown_reach(&sup, ordinary_keys);
-        let (partial_unknown, all_unknown, mut slot_guards) =
-            self.collect_partial_slot_guards(&sup, &parsed.chunks.owned, whole, anywhere);
+        let (partial_unknown, all_unknown) =
+            self.place_slots(&sup, &mut parsed.chunks.owned, whole, anywhere);
         for slot in &sup.payload_slots {
             if let Some((decision, taken)) = &slot.select_guard
                 && let Some(seg) = sup.context.skeleton.segments.get(slot.seg_idx)
                 && seg.range.start < seg.range.end
             {
                 let sel = self.decision_arm_selection(decision, *taken, seg.range, true);
-                slot_guards.push((seg.range, sel.condition, None));
+                sup.context.selections.push(sel);
             }
         }
         StructuralOutcome::Certified(Box::new(CertifiedLayout {
@@ -634,7 +655,6 @@ impl LayoutBuilder<'_> {
             partial_unknown,
             all_unknown,
             known,
-            slot_guards,
         }))
     }
 
@@ -781,15 +801,14 @@ impl LayoutBuilder<'_> {
         ordinary_keys
     }
 
-    fn collect_partial_slot_guards(
+    fn place_slots(
         &self,
         sup: &Superposed,
-        owned_docs: &[DocumentLayout],
+        owned_docs: &mut [DocumentLayout],
         mut whole_unknown_parts: Vec<Predicate>,
         mut all_unknown_parts: Vec<Predicate>,
-    ) -> (Predicate, Predicate, SlotGuards) {
-        let mut slot_guards = Vec::new();
-        let total_len = sup.context.skeleton.text.len();
+    ) -> (Predicate, Predicate) {
+        let mut confined = Predicate::True;
         for slot in &sup.payload_slots {
             if !slot.needs_guard() {
                 continue;
@@ -801,37 +820,28 @@ impl LayoutBuilder<'_> {
             if slot_unknown == Predicate::False {
                 continue;
             }
-            all_unknown_parts.push(slot_unknown.clone());
-            if let Some(slot_range) = slot_nested_in_literal_pair(sup, owned_docs, slot) {
-                // When the slot sits strictly indented under a literal block-mapping key (e.g.
-                // `labels: {{- include "tplvalues.render" ... | nindent 4 }}`), an action-free
-                // string with no unindented YAML line break cannot escape its pair to alter
-                // earlier sibling fields; keep `!unknown_guard` on the slot itself and
-                // `!slot_unknown` on the trailing suffix `[slot_range.end..total_len)`.
-                whole_unknown_parts.push(Predicate::all(vec![
-                    slot_unknown.clone(),
-                    slot.detected.prefix_safe_guard.negated(),
+            crate::losses::record_with(lost!(LayoutUnresolved), || slot_unknown.value_paths());
+            if place_nested_slot(sup, owned_docs, slot, slot_unknown.negated()).is_some() {
+                let safe = self.memo.normalize(Predicate::Or(vec![
+                    slot_unknown.negated(),
+                    slot.detected.prefix_safe_guard.clone(),
                 ]));
-                slot_guards.push((
-                    slot_range,
-                    slot.detected.unknown_guard.negated(),
-                    Some(SlotGuard::Value),
-                ));
-                if slot_range.end < total_len {
-                    slot_guards.push((
-                        Span::new(slot_range.end, total_len),
-                        slot_unknown.negated(),
-                        Some(SlotGuard::Rest),
-                    ));
+                // The raw text can rewrite any member of its collection. Outside it a claim
+                // needs just the shared proof that the text cannot escape the containing key.
+                confined = super::prefix::extend(&confined, safe, self.chain, self.memo);
+                if self.output == FileOutput::Manifest {
+                    continue;
                 }
             } else {
-                whole_unknown_parts.push(slot_unknown);
+                whole_unknown_parts.push(slot_unknown.clone());
             }
+            all_unknown_parts.push(slot_unknown);
         }
+        whole_unknown_parts.push(confined.negated());
+        all_unknown_parts.push(confined.negated());
         (
             self.memo.normalize(Predicate::Or(whole_unknown_parts)),
             self.memo.normalize(Predicate::Or(all_unknown_parts)),
-            slot_guards,
         )
     }
 
@@ -922,7 +932,7 @@ impl LayoutBuilder<'_> {
         let mut repeat_parents = AHashMap::new();
         let mut first_widen: Option<StructuralOutcome> = None;
         for (region, in_block, selection) in outermost_first(sup, block_text) {
-            let span = selection.range;
+            let span = region.whole_lines(selection.range);
             if matches!(region.kind, LocalRegionKind::Decoded) {
                 if !in_block && !parsed.refused(span) && !stands_alone(text, owned_docs, span) {
                     first_widen.get_or_insert(StructuralOutcome::Widen(lost!(LayoutUnresolved)));
@@ -990,7 +1000,8 @@ impl LayoutBuilder<'_> {
                 snippet = ?text.get(span.start..span.end.min(span.start + 160)),
                 "non-neutral local region"
             );
-            let outcome = pin_for_non_neutral_region(sup, &region.kind, span, header_conflict);
+            let outcome =
+                pin_for_non_neutral_region(sup, &region.kind, selection.range, header_conflict);
             if matches!(outcome, StructuralOutcome::Pin { .. }) {
                 return Some(outcome);
             }
@@ -1265,7 +1276,6 @@ impl SuperposeWalker<'_, '_> {
                 capability: None,
                 local: true,
                 repeat: false,
-                slot: None,
                 decoded: true,
             };
             self.record_local_region(seg_start, selection, LocalRegionKind::Decoded, None);
@@ -1526,17 +1536,12 @@ impl SuperposeWalker<'_, '_> {
             );
             return;
         }
-        let at_start = self.at_line_start_or_indent();
         let mut inline = InlineCheck::new(self.builder.syntax);
         if !is_text
             && !has_capability
             && is_inline_scalar_buffer(yes, &mut inline)
             && is_inline_scalar_buffer(no, &mut inline)
-            && (!at_start
-                || ({
-                    let mut rem = 128;
-                    buffer_is_dynamic_only(yes, &mut rem) && buffer_is_dynamic_only(no, &mut rem)
-                }))
+            && (!self.at_line_start_or_indent() || token::begin_line([yes, no], ""))
         {
             push_inline_select(decision, [yes, no], node, &mut self.state);
             return;
@@ -1635,17 +1640,32 @@ impl SuperposeWalker<'_, '_> {
         false
     }
 
-    fn arm_line_anchor_span(
+    /// How far before the arm its line begins, if the arm is anchored to it.
+    fn arm_line_anchor(
         &self,
         need_pad: bool,
         line_prefix_lf: Option<usize>,
-        first_emitted_inline: &mut bool,
         start: usize,
         emitted_span: Span,
+        (first_segment, prev_slots_len): (usize, usize),
         prev_regions_len: usize,
-    ) -> (usize, usize, bool) {
-        let emitted = emitted_span.end > emitted_span.start;
+    ) -> Option<usize> {
+        // A slot gets its text once its shape is known. Until then only its segment tells that
+        // the arm prints there.
+        let slots = self
+            .state
+            .payload_slots
+            .get(prev_slots_len..)
+            .unwrap_or_default();
+        let ends_in_slot = slots
+            .last()
+            .is_some_and(|slot| slot.seg_idx + 1 == self.state.context.skeleton.segments.len());
+        let begins_with_slot = slots
+            .first()
+            .is_some_and(|slot| slot.seg_idx == first_segment);
+        let emitted = emitted_span.end > emitted_span.start || !slots.is_empty();
         let starts_nl = emitted
+            && !begins_with_slot
             && self
                 .state
                 .context
@@ -1655,6 +1675,7 @@ impl SuperposeWalker<'_, '_> {
                 .get(emitted_span.start)
                 == Some(&b'\n');
         let ends_nl_or_indent = emitted
+            && !ends_in_slot
             && self
                 .state
                 .context
@@ -1666,19 +1687,17 @@ impl SuperposeWalker<'_, '_> {
                     trimmed.is_empty() || trimmed.ends_with('\n')
                 });
         if need_pad && emitted {
-            (start, 0, true)
+            Some(0)
         } else if !need_pad
             && emitted
             && !starts_nl
             && !ends_nl_or_indent
             && let Some(last_lf) = line_prefix_lf
-            && !*first_emitted_inline
             && self.can_extend_to_line_anchor(last_lf, start, prev_regions_len)
         {
-            *first_emitted_inline = true;
-            (last_lf, start - last_lf, true)
+            Some(start - last_lf)
         } else {
-            (start, 0, false)
+            None
         }
     }
 
@@ -1715,6 +1734,10 @@ impl SuperposeWalker<'_, '_> {
                 return;
             }
             let after_pad = self.state.context.skeleton.text.len();
+            let printed = (
+                self.state.context.skeleton.segments.len(),
+                self.state.payload_slots.len(),
+            );
             self.walk_buffer(
                 arm,
                 &Frame {
@@ -1733,28 +1756,29 @@ impl SuperposeWalker<'_, '_> {
             {
                 continue;
             }
-            let (arm_start, lead_back, is_anchored) = self.arm_line_anchor_span(
+            let lead_back = self.arm_line_anchor(
                 need_pad,
-                line_prefix.as_ref().map(|&(last_lf, _)| last_lf),
-                &mut first_emitted_inline,
+                line_prefix
+                    .as_ref()
+                    .filter(|_| !first_emitted_inline)
+                    .map(|&(last_lf, _)| last_lf),
                 start,
                 Span::new(after_pad, end),
+                printed,
                 prev_regions_len,
             );
-            let sel = self.builder.decision_arm_selection(
-                decision,
-                taken,
-                Span::new(arm_start, end),
-                true,
-            );
+            first_emitted_inline |= lead_back.is_some() && !need_pad;
+            let sel =
+                self.builder
+                    .decision_arm_selection(decision, taken, Span::new(start, end), true);
             let reg_idx = self.state.local_regions.len();
             self.record_local_region(
                 seg_start,
                 sel,
                 LocalRegionKind::Arm(Rc::clone(decision), taken),
-                is_anchored.then_some((lead_back, 0)),
+                lead_back.map(|lead_back| (lead_back, 0)),
             );
-            if is_anchored && self.state.local_regions.len() > reg_idx {
+            if lead_back.is_some() && self.state.local_regions.len() > reg_idx {
                 anchored_regions.push(reg_idx);
             }
         }
@@ -1829,7 +1853,6 @@ impl SuperposeWalker<'_, '_> {
                 capability: None,
                 local: true,
                 repeat: true,
-                slot: None,
                 decoded: false,
             };
             let kind = if repeatable {
@@ -1916,10 +1939,7 @@ impl SuperposeWalker<'_, '_> {
     }
 
     fn at_line_start_or_indent(&self) -> bool {
-        let text = &self.state.context.skeleton.text;
-        let line_start = text.rfind('\n').map_or(0, |i| i + 1);
-        text.get(line_start..)
-            .is_some_and(|rest| rest.bytes().all(|b| b == b' '))
+        ends_with_line_start(&self.state.context.skeleton.text)
     }
 
     fn line_indent_prefix(&self) -> Option<(usize, String)> {
@@ -2010,18 +2030,19 @@ fn superposed_arms(sup: &Superposed) -> impl Iterator<Item = LaidArm> {
     arms.chain(inlines)
 }
 
-/// The text that `region` prints. An anchored arm also claims the start of its line, which is
-/// printed without it.
-fn text_of_region(sup: &Superposed, region: &LocalRegion) -> Option<Span> {
-    let lead_back = region.line_anchor.map_or(0, |(lead_back, _)| lead_back);
-    let claimed = sup.context.selections.get(region.selection_idx)?.range;
-    Some(Span::new(claimed.start + lead_back, claimed.end))
+/// The text that each region prints.
+fn printed_regions(sup: &Superposed) -> impl Iterator<Item = Span> {
+    sup.local_regions.iter().map(|region| {
+        let selection = sup.context.selections.get(region.selection_idx);
+        selection.map_or(Span::new(0, 0), |selection| selection.range)
+    })
 }
 
 /// The documents that text at `printed` can change. Helm splits a file at its separator lines
 /// before it reads any YAML, so a document is safe behind a separator that is printed whenever
 /// the document or that text is.
 fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
+    const SEPARATOR_LINE_START: &str = concat!('\n', "---");
     let text = &sup.context.skeleton.text;
     let mut documents = split_manifest_ranges(text);
     let separators: Vec<Span> = documents
@@ -2033,16 +2054,12 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
                     .get(left.end..right.start)
                     .map_or(0, |separator| separator.trim_end().len());
             // It separates only at the start of a line, so the break before it belongs to it.
-            Span::new(end.saturating_sub("\n---".len()), end)
+            Span::new(end.saturating_sub(SEPARATOR_LINE_START.len()), end)
         })
         // Text in front of the one that begins the file would stand in its line.
-        .filter(|separator| text.get(separator.start..separator.end) == Some("\n---"))
+        .filter(|separator| text.get(separator.start..separator.end) == Some(SEPARATOR_LINE_START))
         .collect();
-    let regions: Vec<Span> = sup
-        .local_regions
-        .iter()
-        .filter_map(|region| text_of_region(sup, region))
-        .collect();
+    let regions: Vec<Span> = printed_regions(sup).collect();
     let holds = |region: &Span, span: Span| region.start <= span.start && span.end <= region.end;
     // Text laid out empty touches its neighbours, but only what reaches beyond it on both sides
     // holds it.
@@ -2085,11 +2102,7 @@ fn documents_changed_from(sup: &Superposed, printed: Span) -> Vec<Span> {
 
 /// Which regions are pieces of the text of a block scalar that can be missing.
 fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<bool> {
-    let ranges: Vec<Span> = sup
-        .local_regions
-        .iter()
-        .map(|region| text_of_region(sup, region).unwrap_or(Span::new(0, 0)))
-        .collect();
+    let ranges: Vec<Span> = printed_regions(sup).collect();
     let mut inside = vec![false; ranges.len()];
     for document in documents {
         if document.ownership.blocks.is_empty() {
@@ -2115,23 +2128,6 @@ fn regions_of_block_text(sup: &Superposed, documents: &[DocumentLayout]) -> Vec<
         }
     }
     inside
-}
-
-fn block_scalar_first_line(text: &str, span: Span) -> Option<usize> {
-    let mut lines = text
-        .get(span.start..span.end)?
-        .split_inclusive(helm_schema_syntax::is_yaml_line_break);
-    let mut end = span.start + lines.next()?.len();
-    for line in lines {
-        end += line.len();
-        if line
-            .chars()
-            .any(|c| c != ' ' && !helm_schema_syntax::is_yaml_line_break(c))
-        {
-            return Some(end);
-        }
-    }
-    None
 }
 
 /// Whether every body of a loop prints entries of the same collection. The text of a block scalar
@@ -2214,96 +2210,80 @@ fn overlaps_root_header(chunk: &ManifestChunk<'_>, span: Span) -> bool {
         })
 }
 
-fn slot_nested_in_literal_pair(
+fn place_nested_slot(
     sup: &Superposed,
-    owned_docs: &[DocumentLayout],
+    owned_docs: &mut [DocumentLayout],
     slot: &PayloadSlot,
-) -> Option<Span> {
+    condition: Predicate,
+) -> Option<()> {
+    let spelling = &slot.detected;
     if slot.dropped_arm
-        || slot.detected.prefix_safe_guard == Predicate::False
-        || !slot.detected.lead_prefix.contains('\n')
-        || !slot.detected.non_serializer_starts_newline
+        || spelling.prefix_safe_guard == Predicate::False
+        || !spelling.lead_prefix.contains('\n')
+        || !spelling.non_serializer_starts_newline
     {
         return None;
     }
     let seg = sup.context.skeleton.segments.get(slot.seg_idx)?;
     let doc = owned_docs
-        .iter()
+        .iter_mut()
         .find(|doc| doc.offset <= seg.range.start && seg.range.end <= doc.scope.end)?;
     let owned = &doc.ownership;
-    let local_seg = Span::new(seg.range.start - doc.offset, seg.range.end - doc.offset);
-    let outer_indent = sup
-        .context
-        .terms
-        .get(slot.piece)
-        .map_or(0, |term| term.indentation);
-    let effective_indent = slot
-        .detected
+    let text = &owned.skeleton.text;
+    let local = Span::new(seg.range.start - doc.offset, seg.range.end - doc.offset);
+    let (index, shape) = super::serialization_node(owned, local)?;
+    let node = owned.nodes.get(index)?;
+    let indent = spelling
         .non_serializer_indent
-        .saturating_add(outer_indent);
-    for (pair_idx, pair) in owned.nodes.iter().enumerate() {
-        if pair.kind != YamlNodeKind::Pair {
-            continue;
-        }
-        let Some(val_idx) = owned.pair_value(pair_idx) else {
-            continue;
-        };
-        let Some(val) = owned.nodes.get(val_idx) else {
-            continue;
-        };
-        // go-yaml includes trailing newlines in block mapping/sequence spans; trim YAML
-        // whitespace before checking that the pair value lives entirely inside `local_seg`.
-        let val_end = owned
-            .skeleton
-            .text
-            .get(val.span.start..val.span.end)
-            .map_or(val.span.end, |slice| {
-                val.span.start + slice.trim_end_matches([' ', '\n', '\r']).len()
-            });
-        if val.span.start < local_seg.start || val_end > local_seg.end {
-            continue;
-        }
-        let Some(key) = owned
-            .nodes
-            .iter()
-            .skip(pair_idx + 1)
-            .take_while(|child| child.span.start <= pair.span.end)
-            .find(|child| child.parent == Some(pair_idx) && child.key)
-        else {
-            continue;
-        };
-        if segments_in(&owned.skeleton, key.span).any(|segment| segment.placeholder) {
-            return None;
-        }
-        if owned
-            .skeleton
-            .text
-            .get(key.span.start..key.span.end)
-            .is_some_and(|text| text.trim() == "<<")
+        .saturating_add(sup.context.terms.get(slot.piece)?.indentation);
+    let value = if matches!(node.kind, YamlNodeKind::Pair | YamlNodeKind::Item) {
+        let collection = owned.nodes.get(node.parent?)?;
+        if !matches!(
+            collection.kind,
+            YamlNodeKind::Mapping | YamlNodeKind::Sequence
+        ) || byte_column(text, collection.span.start) != indent
+            || !text
+                .get(local.end..)?
+                .split('\n')
+                .next()?
+                .trim_matches([' ', '\r'])
+                .is_empty()
         {
             return None;
         }
-        let mut ancestor = pair.parent;
-        while let Some(idx) = ancestor {
-            let Some(node) = owned.nodes.get(idx) else {
-                break;
-            };
-            if matches!(
-                node.kind,
-                YamlNodeKind::FlowMapping
-                    | YamlNodeKind::FlowSequence
-                    | YamlNodeKind::BlockScalar { indent: _ }
-            ) {
-                return None;
-            }
-            ancestor = node.parent;
-        }
-        let pair_col = byte_column(&owned.skeleton.text, pair.span.start);
-        if effective_indent > pair_col {
-            return Some(seg.range);
-        }
+        collection
+    } else {
+        node
+    };
+    let pair_index = value.parent?;
+    let pair = owned.nodes.get(pair_index)?;
+    if pair.kind != YamlNodeKind::Pair
+        || value.key
+        || flow_ancestor(owned, pair).is_some()
+        || indent <= byte_column(text, pair.span.start)
+    {
+        return None;
     }
-    None
+    let key = owned
+        .nodes
+        .iter()
+        .skip(pair_index + 1)
+        .find(|key| key.parent == Some(pair_index) && key.key)?;
+    if segments_in(&owned.skeleton, key.span).any(|s| s.placeholder)
+        || text.get(key.span.start..key.span.end)?.trim() == "<<"
+    {
+        return None;
+    }
+    doc.slots.insert(
+        slot.piece,
+        super::NestedSlot {
+            node: index,
+            shape,
+            scope: super::site_span(local, value.span),
+            condition,
+        },
+    );
+    Some(())
 }
 
 fn classify_all_payload_slots(sup: &mut Superposed, owned_docs: &[DocumentLayout]) {
@@ -2597,8 +2577,7 @@ fn apply_payload_slots(sup: &mut Superposed) -> bool {
             e.checked_sub(1).and_then(|i| new_segments.get(i)),
             sup.context.selections.get_mut(region.selection_idx),
         ) {
-            let lead_back = region.line_anchor.map_or(0, |(lb, _)| lb);
-            sel.range = Span::new(first.range.start.saturating_sub(lead_back), last.range.end);
+            sel.range = Span::new(first.range.start, last.range.end);
         }
     }
     for inline in &mut sup.inline_selects {
@@ -2609,6 +2588,12 @@ fn apply_payload_slots(sup: &mut Superposed) -> bool {
     sup.context.skeleton.text = new_text;
     sup.context.skeleton.segments = new_segments;
     true
+}
+
+/// Whether the last line of `text` holds nothing but its indentation.
+fn ends_with_line_start(text: &str) -> bool {
+    let line = text.rsplit('\n').next().unwrap_or(text);
+    line.bytes().all(|byte| byte == b' ')
 }
 
 /// The innermost node whose bytes hold `local`.
@@ -2624,19 +2609,22 @@ fn inline_select_certified(owned: &YamlOwnership, local: Span, inline: &InlineSe
     let Some(node) = enclosing_token(owned, local) else {
         return false;
     };
-    if node.key {
-        let mut remaining = 128;
-        if !buffer_is_dynamic_only(&inline.yes, &mut remaining)
-            || !buffer_is_dynamic_only(&inline.no, &mut remaining)
-        {
-            return false;
-        }
+    let text = &owned.skeleton.text;
+    let (before, behind) = (text.get(..local.start), text.get(local.end..));
+    if before.is_some_and(ends_with_line_start)
+        && !token::begin_line([&inline.yes, &inline.no], behind.unwrap_or_default())
+    {
+        return false;
     }
     match node.kind {
-        YamlNodeKind::BlockScalar { indent: _ } => {
-            block_scalar_first_line(&owned.skeleton.text, node.span)
-                .is_some_and(|after_first| local.start >= after_first)
-        }
+        YamlNodeKind::BlockScalar { indent: _ } => neutral_block_text(
+            owned,
+            &[OptionalSpan {
+                span: local,
+                repeatable: false,
+            }],
+        )
+        .contains(&true),
         YamlNodeKind::Scalar(style) => {
             let choice = token::Choice {
                 piece: inline.piece,
@@ -2660,65 +2648,6 @@ fn inline_select_certified(owned: &YamlOwnership, local: Span, inline: &InlineSe
             })
         }
         _ => false,
-    }
-}
-
-fn buffer_is_dynamic_only(buffer: &TextBuffer, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return false;
-    };
-    *remaining = next;
-    buffer.parts.iter().any(|part| match part.content() {
-        TextPart::Frozen(v) => {
-            v.exact_text().is_none() && value_is_dynamic_only(&v.value, remaining)
-        }
-        TextPart::Select {
-            decision: _,
-            yes,
-            no,
-        } => buffer_is_dynamic_only(yes, remaining) && buffer_is_dynamic_only(no, remaining),
-        TextPart::Bytes(_) | TextPart::Repeat(_) | TextPart::Unknown(_) => false,
-    })
-}
-
-fn value_is_dynamic_only(value: &Value, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return false;
-    };
-    *remaining = next;
-    if value.constant().is_some() {
-        return false;
-    }
-    match value.node.as_ref() {
-        ValueNode::Select {
-            decision: _,
-            yes,
-            no,
-        } => value_is_dynamic_only(yes, remaining) && value_is_dynamic_only(no, remaining),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(text),
-            origin: _,
-        }) => term_is_dynamic_only(text.term(), remaining),
-        ValueNode::Leaf(_) => true,
-    }
-}
-
-fn term_is_dynamic_only(term: &TextTerm, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return false;
-    };
-    *remaining = next;
-    match term {
-        TextTerm::Resolved { term, literal: _ } => term_is_dynamic_only(term, remaining),
-        TextTerm::Capture {
-            graph,
-            strip_marker: _,
-        } => buffer_is_dynamic_only(graph, remaining),
-        TextTerm::Tpl { source: _, result } => value_is_dynamic_only(&result.value, remaining),
-        TextTerm::Quote { value } | TextTerm::Encoded { value, alphabet: _ } => {
-            value.exact_text().is_none() && value_is_dynamic_only(&value.value, remaining)
-        }
-        TextTerm::Yaml { .. } | TextTerm::Json { .. } | TextTerm::Indent { .. } => false,
     }
 }
 

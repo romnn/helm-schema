@@ -1,8 +1,5 @@
 //! Resource headers and List envelopes recovered from executed YAML ownership.
 
-use std::cell::RefCell;
-use std::collections::BTreeMap;
-
 use helm_schema_core::{
     CapabilityGuard, Guard, GuardValue, KindBranch, Predicate, PredicateKind, PredicateMemo,
     ResourceRef, ValuesPath,
@@ -10,8 +7,8 @@ use helm_schema_core::{
 use helm_schema_syntax::YamlNodeKind;
 
 use crate::analysis_db::IrAnalysisDb;
-use crate::value::DocumentExecution;
-use crate::value::yaml::{EmittedPiece, NodeIx, PLACEMENT_ALLOWANCE, PlacedDocument};
+use crate::value::yaml::{MappingEntry, NodeIx, PLACEMENT_ALLOWANCE, PlacedDocument};
+use crate::value::{DocumentExecution, Printed};
 
 pub(crate) struct PlacedResource {
     pub(crate) node: NodeIx,
@@ -30,12 +27,11 @@ struct NamedValue {
     is_default: bool,
 }
 
-#[derive(Default)]
-struct HeaderNodes {
-    kind: Vec<NodeIx>,
-    api_version: Vec<NodeIx>,
-    items: Vec<NodeIx>,
-    has_computed_key: bool,
+struct Headers {
+    kinds: Vec<NamedValue>,
+    versions: Vec<NamedValue>,
+    items: Vec<(NodeIx, Predicate)>,
+    capabilities: Vec<CapabilityGuard>,
 }
 
 #[cfg(test)]
@@ -94,25 +90,58 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
         })
     }
 
-    fn headers(&self, mapping: NodeIx) -> HeaderNodes {
-        let mut headers = HeaderNodes::default();
-        for pair in self.document.children(mapping) {
-            let Some(key) = self.document.mapping_key(*pair) else {
+    fn headers(&self, index: NodeIx) -> Option<Headers> {
+        let mapping =
+            self.execution
+                .with_relationship_query(PLACEMENT_ALLOWANCE, |mut query| {
+                    self.document
+                        .mapping(index, self.execution, self.memo, &mut query)
+                })?;
+        let mut kind = Vec::new();
+        let mut api_version = Vec::new();
+        let mut items = Vec::new();
+        let mut unknown = false;
+        for (pair, entry) in mapping.entries {
+            let MappingEntry::Field(field) = entry else {
+                unknown = true;
                 continue;
             };
-            let Some(key) = self.document.literal_key(key) else {
-                headers.has_computed_key = true;
+            let Some(name) = field.name else {
+                unknown = true;
                 continue;
             };
-            let value = self.document.pair_value(*pair);
-            match key {
-                "kind" => headers.kind.extend(value),
-                "apiVersion" => headers.api_version.extend(value),
-                "items" => headers.items.extend(value),
-                _ => {}
+            let target = match name.as_ref() {
+                "apiVersion" => &mut api_version,
+                "kind" => &mut kind,
+                "items" => &mut items,
+                _ => continue,
+            };
+            if let Some(value) = self.document.pair_value(pair) {
+                target.push((value, field.survives));
             }
         }
-        headers
+        let capabilities = self
+            .document
+            .header_capabilities(index, &kind, &api_version)?;
+        let kinds = self.selected_names(&kind);
+        let mut versions = self.selected_names(&api_version);
+        if versions.is_empty() {
+            if unknown {
+                return None;
+            }
+            versions.push(NamedValue {
+                condition: Predicate::True,
+                text: String::new(),
+                capabilities: Vec::new(),
+                is_default: false,
+            });
+        }
+        Some(Headers {
+            kinds,
+            versions,
+            items,
+            capabilities,
+        })
     }
 
     fn mapping(
@@ -123,33 +152,16 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
         path_prefix: &[String],
         resources: &mut Vec<PlacedResource>,
     ) {
-        let HeaderNodes {
-            kind,
-            api_version,
+        let Some(Headers {
+            kinds,
+            versions,
             items,
-            has_computed_key,
-        } = self.headers(index);
-        let Some(mut capabilities) = self
-            .document
-            .header_capabilities(index, &kind, &api_version)
+            mut capabilities,
+        }) = self.headers(index)
         else {
             return;
         };
         capabilities.extend_from_slice(inherited_capabilities);
-        let overwrites = has_computed_key.then(|| self.mapping_survivors(index));
-        let kinds = self.selected_names(&kind, overwrites.as_ref());
-        let mut versions = self.selected_names(&api_version, overwrites.as_ref());
-        if versions.is_empty() {
-            if has_computed_key {
-                return;
-            }
-            versions.push(NamedValue {
-                condition: Predicate::True,
-                text: String::new(),
-                capabilities: Vec::new(),
-                is_default: false,
-            });
-        }
         for NamedValue {
             condition: kind_condition,
             text: kind,
@@ -181,13 +193,15 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
                     continue;
                 };
                 if kind == "List" && version == "v1" {
-                    for items in &items {
+                    for (items, survives) in &items {
                         let selected = self.document.placement_guard(*items);
                         self.list_items(
                             *items,
-                            &self
-                                .memo
-                                .normalize(Predicate::all(vec![condition.clone(), selected])),
+                            &self.memo.normalize(Predicate::all(vec![
+                                condition.clone(),
+                                survives.clone(),
+                                selected,
+                            ])),
                             &capabilities,
                             path_prefix,
                             resources,
@@ -254,72 +268,20 @@ impl<'a, 'b, 'm> ResourceProjection<'a, 'b, 'm> {
         )
     }
 
-    fn mapping_survivors(&self, index: NodeIx) -> BTreeMap<NodeIx, Predicate> {
-        let pairs = self.document.children(index);
-        let splices = pairs
-            .iter()
-            .filter_map(|pair| {
-                let guard = self
-                    .document
-                    .splice_guard(*pair, self.execution, self.memo)?;
-                Some((*pair, guard))
-            })
-            .collect();
-        self.execution
-            .with_relationship_query(PLACEMENT_ALLOWANCE, |query| {
-                let query = RefCell::new(query);
-                self.document
-                    .mapping_survivors(pairs, &splices, self.memo, |pair, key| {
-                        self.document.splice_member_absent(
-                            pair,
-                            key,
-                            &mut query.borrow_mut(),
-                            self.memo,
-                        )
-                    })
-            })
-            .unwrap_or_default()
-    }
-
-    fn selected_names(
-        &self,
-        indices: &[NodeIx],
-        overwrites: Option<&BTreeMap<NodeIx, Predicate>>,
-    ) -> Vec<NamedValue> {
+    fn selected_names(&self, indices: &[(NodeIx, Predicate)]) -> Vec<NamedValue> {
         let mut names = Vec::new();
-        let mut remaining = Predicate::True;
-        for index in indices.iter().rev().take(128) {
-            if self.document.kind(*index).is_none() {
-                continue;
-            }
-            let active = self.document.selection_guard(*index);
-            let survives = overwrites.map_or_else(
-                || remaining.clone(),
-                |survivors| {
-                    self.document
-                        .parent(*index)
-                        .and_then(|pair| survivors.get(&pair).cloned())
-                        .unwrap_or(Predicate::False)
-                },
-            );
-            for mut name in self.names(*index).unwrap_or_default().into_iter().rev() {
+        for (index, survives) in indices {
+            for mut name in self.names(*index).unwrap_or_default() {
                 name.condition = self.memo.normalize(Predicate::all(vec![
                     name.condition,
                     survives.clone(),
-                    active.clone(),
                     self.document.placement_guard(*index),
                 ]));
                 if name.condition != Predicate::False {
                     names.push(name);
                 }
             }
-            if overwrites.is_none() {
-                remaining = self
-                    .memo
-                    .normalize(Predicate::all(vec![remaining, active.negated()]));
-            }
         }
-        names.reverse();
         names
     }
 
@@ -393,157 +355,37 @@ fn scalar_names(
     db: &IrAnalysisDb,
 ) -> Option<Vec<NamedValue>> {
     let memo = db.predicate_memo();
-    let alternatives = document.expanded_pieces(node, memo)?;
-    let mut names = Vec::new();
-    for (guard, seq) in alternatives {
-        let ambient = memo.normalize(Predicate::all(vec![document.condition.clone(), guard]));
-        if ambient == Predicate::False {
-            continue;
-        }
-        names.extend(named_values_for_sequence(seq, ambient, execution, db)?);
-    }
-    Some(names)
-}
-
-struct MultiHole<'a> {
-    value: &'a crate::value::FrozenValue,
-    suffix: String,
-}
-
-fn named_values_for_sequence(
-    seq: Vec<EmittedPiece<'_>>,
-    ambient: Predicate,
-    execution: &DocumentExecution,
-    db: &IrAnalysisDb,
-) -> Option<Vec<NamedValue>> {
-    let memo = db.predicate_memo();
-    let mut before = String::new();
-    let mut after = String::new();
-    let mut hole = None;
-    let mut extra_holes: Vec<MultiHole<'_>> = Vec::new();
-    for item in seq {
-        match item {
-            EmittedPiece::Bytes(text) if hole.is_none() => before.push_str(text),
-            EmittedPiece::Bytes(text) if extra_holes.is_empty() => after.push_str(text),
-            EmittedPiece::Bytes(text) => {
-                if let Some(last) = extra_holes.last_mut() {
-                    last.suffix.push_str(text);
-                }
-            }
-            EmittedPiece::Frozen(value) if hole.is_none() => hole = Some(value),
-            EmittedPiece::Frozen(value) => extra_holes.push(MultiHole {
-                value,
-                suffix: String::new(),
-            }),
-        }
-    }
-    let Some(value) = hole else {
-        return Some(
-            decoded_name(&before)
-                .map(|text| NamedValue {
-                    condition: ambient,
-                    text,
-                    capabilities: Vec::new(),
-                    is_default: false,
-                })
-                .into_iter()
-                .collect(),
-        );
-    };
-    if extra_holes.is_empty() {
-        let selected = value.selected_names(|leaf| {
-            if let Some(exact) = leaf.exact_text() {
-                decoded_name(&format!("{before}{exact}{after}"))
-                    .map(|text| ((text, false), Predicate::True))
-                    .into_iter()
-                    .collect()
-            } else {
-                relationship_names(leaf, execution, &before, &after, db)
-            }
-        });
-        return Some(
-            selected
-                .into_iter()
-                .filter_map(|((text, is_default), condition, capabilities)| {
-                    let condition =
-                        memo.normalize(Predicate::all(vec![ambient.clone(), condition]));
-                    (condition != Predicate::False).then_some(NamedValue {
-                        condition,
-                        text,
-                        capabilities,
-                        is_default,
-                    })
-                })
-                .collect(),
-        );
-    }
-    named_values_for_multi_holes(
-        before,
-        ambient,
-        MultiHole {
-            value,
-            suffix: after,
-        },
-        extra_holes,
-        memo,
-    )
-}
-
-fn named_values_for_multi_holes(
-    before: String,
-    ambient: Predicate,
-    first: MultiHole<'_>,
-    extra_holes: Vec<MultiHole<'_>>,
-    memo: &PredicateMemo,
-) -> Option<Vec<NamedValue>> {
-    let mut assembled = vec![(before, ambient, Vec::new())];
-    for MultiHole {
-        value: part_value,
-        suffix,
-    } in std::iter::once(first).chain(extra_holes)
-    {
-        let selected = part_value.selected_names(|leaf| {
-            leaf.exact_text()
-                .map(|exact| (exact, Predicate::True))
-                .into_iter()
-                .collect()
-        });
-        if selected.is_empty() {
-            return None;
-        }
-        let mut next = Vec::new();
-        for (prefix, prefix_cond, prefix_caps) in &assembled {
-            for (piece_text, piece_cond, piece_caps) in &selected {
-                let condition = memo.normalize(Predicate::all(vec![
-                    prefix_cond.clone(),
-                    piece_cond.clone(),
-                ]));
-                if condition == Predicate::False {
-                    continue;
-                }
-                if next.len() >= 32 {
-                    return None;
-                }
-                let mut capabilities = prefix_caps.clone();
-                capabilities.extend(piece_caps.iter().cloned());
-                next.push((
-                    format!("{prefix}{piece_text}{suffix}"),
-                    condition,
-                    capabilities,
-                ));
+    let selected = execution.printed_names(&document.printed(node)?, |parts| {
+        let mut before = String::new();
+        let mut after = String::new();
+        let mut input = None;
+        for part in parts {
+            match part {
+                Printed::Text(text) if input.is_none() => before.push_str(text),
+                Printed::Text(text) => after.push_str(text),
+                Printed::Value(value) if input.is_none() => input = Some(value),
+                Printed::Value(_) => return Vec::new(),
             }
         }
-        assembled = next;
-    }
-    Some(
-        assembled
+        if let Some(value) = input {
+            return relationship_names(value, execution, &before, &after, db);
+        }
+        decoded_name(&before)
+            .map(|text| ((text, false), Predicate::True))
             .into_iter()
-            .filter_map(|(raw, condition, capabilities)| {
-                decoded_name(&raw).map(|text| NamedValue {
+            .collect()
+    })?;
+    Some(
+        selected
+            .into_iter()
+            .filter_map(|((text, is_default), condition, capabilities)| {
+                let condition =
+                    memo.normalize(Predicate::all(vec![document.condition.clone(), condition]));
+                (condition != Predicate::False).then_some(NamedValue {
                     condition,
                     text,
                     capabilities,
-                    is_default: false,
+                    is_default,
                 })
             })
             .collect(),

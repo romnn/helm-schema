@@ -63,12 +63,9 @@ pub struct ContractUse {
     /// Executed text relation from this input to the complete scalar spelling.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_preimage: Option<crate::TextPreimage>,
-    /// Literal member keys the TEMPLATE writes beside this fragment splice
-    /// in the same mapping (`- name: tmp` next to `toYaml .Values.tmpVolume`):
-    /// the rendered object already has them, so a provider slot's object
-    /// requiredness must not re-demand them from the user value.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
-    pub template_supplied_member_keys: std::collections::BTreeSet<String>,
+    /// For keys that a sibling or an edit can supply, when the printed map still lacks them.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub template_supplied_member_keys: std::collections::BTreeMap<String, GuardDnf>,
     /// Set when the rendered text is one separator-delimited segment of the
     /// source string rather than the raw value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -85,13 +82,9 @@ pub struct ContractUse {
     /// Only whole plain block values turn this empty text into an explicit YAML null.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nil_omitting: bool,
-    /// Literal member keys a guard-scoped `omit` may remove from the
-    /// rendered map before the sink reads it. Each key maps to the sound
-    /// RETAIN guards under which the key certainly survives (the omitting
-    /// arm certainly did not run); an empty guard list means the key's
-    /// survival is undecidable and its sink typing must abstain entirely.
+    /// For keys that can be removed or overwritten, when the input value reaches the sink.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub omitted_members: std::collections::BTreeMap<String, Vec<Guard>>,
+    pub omitted_members: std::collections::BTreeMap<String, GuardDnf>,
     /// Set when the slot renders fresh text DERIVED from the value
     /// (`include … | sha256sum` checksum annotations): the sink observes
     /// neither the value nor its serialization, so the row grants its
@@ -161,7 +154,7 @@ impl ContractUse {
             strip_marker: false,
             plain_scalar_placement: PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::new(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -227,7 +220,7 @@ impl ContractUse {
             strip_marker: _,
             plain_scalar_placement: _,
             text_preimage: _,
-            template_supplied_member_keys: _,
+            template_supplied_member_keys,
             split_segment: _,
             merge_layers,
             range_key: _,
@@ -237,27 +230,23 @@ impl ContractUse {
             merge_operand: _,
         } = self;
         *source_expr = map(source_expr.clone());
-        match mapped.as_deref_mut() {
-            Some(mapped) => condition.map_value_paths_shared_in(map, mapped),
-            None => condition.map_value_paths(map),
+        for proof in std::iter::once(condition)
+            .chain(template_supplied_member_keys.values_mut())
+            .chain(omitted_members.values_mut())
+        {
+            match mapped.as_deref_mut() {
+                Some(cache) => proof.map_value_paths_shared_in(map, cache),
+                None => proof.map_value_paths(map),
+            }
         }
         if let Some(head) = validity {
             (*head, _) = head.map_value_paths_changed(map, mapped.as_deref_mut());
         }
         match merge_layers {
             Some(MergeProjection::Selected { member }) => {
-                (*member, _) = member
-                    .clone()
-                    .map_value_paths_changed(map, mapped.as_deref_mut());
+                (*member, _) = member.clone().map_value_paths_changed(map, mapped);
             }
             None => {}
-        }
-        for retain_guards in omitted_members.values_mut() {
-            for guard in retain_guards {
-                (*guard, _) = guard
-                    .clone()
-                    .map_value_paths_changed(map, mapped.as_deref_mut());
-            }
         }
     }
 }

@@ -968,29 +968,33 @@ impl<'a> DecodeCtx<'a> {
             return None;
         }
         match node.content() {
-            TextPart::Frozen(frozen) => match mode {
-                OutputDecodeMode::SerializedRoot {
-                    decoder,
-                    function,
-                    yaml_depth,
-                } => Some(super::operations::deserialize_value(
-                    decoder,
-                    function,
-                    frozen,
-                    self.influences,
-                    state,
-                    yaml_depth + 1,
-                )),
-                OutputDecodeMode::SerializedValue { yaml_depth } => {
-                    deserialize_yaml_node(frozen, state, yaml_depth + 1)
+            TextPart::Frozen(frozen) => {
+                let frozen =
+                    &FrozenValue::at(Rc::clone(&frozen.heap), state.read_scalar(&frozen.value));
+                match mode {
+                    OutputDecodeMode::SerializedRoot {
+                        decoder,
+                        function,
+                        yaml_depth,
+                    } => Some(super::operations::deserialize_value(
+                        decoder,
+                        function,
+                        frozen,
+                        self.influences,
+                        state,
+                        yaml_depth + 1,
+                    )),
+                    OutputDecodeMode::SerializedValue { yaml_depth } => {
+                        deserialize_yaml_node(frozen, state, yaml_depth + 1)
+                    }
+                    OutputDecodeMode::PlainScalar => {
+                        Some(decode_plain_hole(&frozen.value, self.origin, state, 0))
+                    }
+                    OutputDecodeMode::QuotedScalar(_) => {
+                        Some(decode_quoted_hole(&frozen.value, self.origin, state, 0))
+                    }
                 }
-                OutputDecodeMode::PlainScalar => {
-                    Some(decode_plain_hole(&frozen.value, self.origin, state, 0))
-                }
-                OutputDecodeMode::QuotedScalar(_) => {
-                    Some(decode_quoted_hole(&frozen.value, self.origin, state, 0))
-                }
-            },
+            }
             TextPart::Bytes(bytes) => match mode {
                 OutputDecodeMode::SerializedRoot {
                     decoder,

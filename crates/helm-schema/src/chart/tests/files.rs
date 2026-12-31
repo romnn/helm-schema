@@ -8,6 +8,18 @@ use test_util::prelude::sim_assert_eq;
 
 use super::*;
 
+const ROOT_CHART: &str = indoc! {"
+    name: root
+    version: 0.1.0"};
+
+const LEAF_CHART: &str = indoc! {"
+    name: leaf
+    version: 0.1.0"};
+
+const CHILD_CHART: &str = indoc! {"
+    name: child
+    version: 0.1.0"};
+
 const DEMO_MANIFEST: &str = indoc! {"
     name: demo
     version: 0.1.0
@@ -46,7 +58,7 @@ fn directory_and_archive_twins_expose_the_same_ordered_entries() -> eyre::Result
         ("templates/_helpers.tpl", "{{ define \"banner\" }}{{ end }}"),
         ("files/banner.txt", "Hello"),
         ("crds/record.yaml", "kind: CustomResourceDefinition"),
-        ("charts/child/Chart.yaml", "name: child\nversion: 0.1.0"),
+        ("charts/child/Chart.yaml", CHILD_CHART),
         ("Chart.yaml", DEMO_MANIFEST),
     ];
     let root = VfsPath::new(vfs::MemoryFS::new());
@@ -160,10 +172,7 @@ fn file_roles_follow_chart_file_classification() -> eyre::Result<()> {
         &chart_dir.join("templates/_script.txt")?,
         "{{ .Values.script }}\n",
     )?;
-    test_util::write(
-        &chart_dir.join("charts/child/Chart.yaml")?,
-        "name: child\nversion: 0.1.0",
-    )?;
+    test_util::write(&chart_dir.join("charts/child/Chart.yaml")?, CHILD_CHART)?;
     test_util::write(&chart_dir.join("charts/child/config/child.json")?, "{}\n")?;
 
     test_util::write(
@@ -281,7 +290,7 @@ fn case_sensitive_template_selection_keeps_distinct_directory_entries() -> eyre:
 #[test]
 fn vendored_metadata_failure_precedes_later_invalid_package() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join("charts/a/Chart.yaml")?, "name: [")?;
     test_util::write(&root.join("charts/z.tgz")?, "invalid archive")?;
     let error = super::super::discover_chart_contexts(&root.into(), false)
@@ -480,7 +489,7 @@ fn discover_directory(
 #[test]
 fn directory_reads_helmignore_before_the_walk() -> eyre::Result<()> {
     let (root, opens) = ObservedFs::with_denied(&["/.helmignore"]);
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join(".helmignore")?, "*")?;
     let error = discover_directory(root, false).expect_err("unreadable .helmignore");
     assert!(matches!(error, CliError::Vfs(_)), "{error:?}");
@@ -491,7 +500,7 @@ fn directory_reads_helmignore_before_the_walk() -> eyre::Result<()> {
 #[test]
 fn mount_with_files_but_without_a_manifest_is_an_error() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join("charts/no-manifest/file.yaml")?, "opaque")?;
     let error = discover_directory(root, false).expect_err("missing child manifest");
     assert!(matches!(error, CliError::Vfs(_)), "{error:?}");
@@ -507,7 +516,7 @@ fn directory_prunes_ignored_paths_before_opening_members() -> eyre::Result<()> {
     let skipped = "/templates/ignored/fifo";
     let retained = "/templates/retained/control.yaml";
     let (root, opens) = ObservedFs::with_denied(&[skipped]);
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join(".helmignore")?, "templates/ignored/")?;
     test_util::write(&root.join(skipped)?, "")?;
     test_util::write(&root.join(retained)?, "retained")?;
@@ -521,7 +530,7 @@ fn directory_prunes_ignored_paths_before_opening_members() -> eyre::Result<()> {
 #[test]
 fn legacy_snapshot_archive_cap_does_not_truncate_templates() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     let template = "{{ define \"my-helper\" }}my answer{{ end }}";
     test_util::write(&root.join("templates/charts/helper.tgz")?, template)?;
     let charts = discover_directory(root, false)?;
@@ -537,7 +546,7 @@ fn direct_input_lookup_caches_backend_hit_and_miss() -> eyre::Result<()> {
         ..ObservedFs::default()
     });
     let lower = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&upper.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&upper.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&upper.join("VALUES.YAML")?, "answer: upper")?;
     test_util::write(&lower.join("Values.Yaml")?, "answer: lower")?;
     let root = VfsPath::new(vfs::OverlayFS::new(&[upper.clone(), lower]));
@@ -555,10 +564,7 @@ fn direct_input_lookup_caches_backend_hit_and_miss() -> eyre::Result<()> {
 fn legacy_snapshot_reuses_chart_local_values_flag_bytes() -> eyre::Result<()> {
     let scratch = test_util::scratch::ScratchDir::new("chart-loader-local-values")?;
     let values = scratch.path().join("values.yaml");
-    std::fs::write(
-        scratch.path().join("Chart.yaml"),
-        "name: root\nversion: 0.1.0",
-    )?;
+    std::fs::write(scratch.path().join("Chart.yaml"), ROOT_CHART)?;
     std::fs::write(&values, "answer: original")?;
     let source = crate::chart_source::RootChartSource::open(scratch.path(), LoadBudget::default())?;
     let charts = crate::chart::discover_chart_contexts(&source, false)?;
@@ -572,16 +578,10 @@ fn legacy_snapshot_reuses_chart_local_values_flag_bytes() -> eyre::Result<()> {
 #[test]
 fn legacy_snapshot_vendored_archive_keeps_its_containing_source() -> eyre::Result<()> {
     let scratch = test_util::scratch::ScratchDir::new("chart-loader-package-parent")?;
-    std::fs::write(
-        scratch.path().join("Chart.yaml"),
-        "name: root\nversion: 0.1.0",
-    )?;
+    std::fs::write(scratch.path().join("Chart.yaml"), ROOT_CHART)?;
     std::fs::create_dir(scratch.path().join("charts"))?;
     let package = scratch.path().join("charts/leaf.tgz");
-    std::fs::write(
-        &package,
-        tarball("leaf", &[("Chart.yaml", "name: leaf\nversion: 0.1.0")])?,
-    )?;
+    std::fs::write(&package, tarball("leaf", &[("Chart.yaml", LEAF_CHART)])?)?;
     let source = crate::chart_source::RootChartSource::open(scratch.path(), LoadBudget::default())?;
     let charts = crate::chart::discover_chart_contexts(&source, false)?;
     let leaf = charts.get(1).ok_or_eyre("leaf chart")?;
@@ -640,7 +640,7 @@ fn non_utf8_manifest_is_a_vfs_read_error() -> eyre::Result<()> {
 #[test]
 fn non_utf8_requirements_are_a_vfs_read_error() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join("requirements.yaml")?, [0xff])?;
     assert_vfs_invalid_data(
         discover_directory(root, false).expect_err("invalid requirements"),
@@ -651,7 +651,7 @@ fn non_utf8_requirements_are_a_vfs_read_error() -> eyre::Result<()> {
 #[test]
 fn non_utf8_defaults_are_a_vfs_read_error() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join("values.yaml")?, [0xff])?;
     let charts = discover_directory(root, false)?;
     assert_vfs_invalid_data(
@@ -671,10 +671,7 @@ fn native_values_flag_preserves_non_utf8_filename_and_reuses_bytes() -> eyre::Re
     let skipped = scratch.path().join("templates/tests");
     std::fs::create_dir_all(&skipped)?;
     let values = skipped.join(OsStr::from_bytes(b"values-\xff.yaml"));
-    std::fs::write(
-        scratch.path().join("Chart.yaml"),
-        "name: root\nversion: 0.1.0",
-    )?;
+    std::fs::write(scratch.path().join("Chart.yaml"), ROOT_CHART)?;
     std::fs::write(&values, "answer: original")?;
     let source = crate::chart_source::RootChartSource::open(scratch.path(), LoadBudget::default())?;
     let charts = crate::chart::discover_chart_contexts(&source, false)?;
@@ -691,11 +688,16 @@ fn native_values_flag_preserves_non_utf8_filename_and_reuses_bytes() -> eyre::Re
 #[test]
 fn selection_law_directory_filters_but_archive_does_not() -> eyre::Result<()> {
     let entries = [
-        ("Chart.yaml", "name: root\nversion: 0.1.0"),
+        ("Chart.yaml", ROOT_CHART),
         (".helmignore", "charts/[^x]eaf/\n"),
-        ("charts/leaf/Chart.yaml", "name: leaf\nversion: 0.1.0"),
+        ("charts/leaf/Chart.yaml", LEAF_CHART),
         ("charts/leaf/templates/run.yaml", "leaf"),
-        ("charts/xeaf/Chart.yaml", "name: xeaf\nversion: 0.1.0"),
+        (
+            "charts/xeaf/Chart.yaml",
+            indoc! {"
+            name: xeaf
+            version: 0.1.0"},
+        ),
         ("charts/xeaf/templates/run.yaml", "xeaf"),
     ];
     let root = VfsPath::new(vfs::MemoryFS::new());
@@ -731,7 +733,7 @@ fn selection_law_directory_filters_but_archive_does_not() -> eyre::Result<()> {
 fn selection_law_directory_filters_below_retained_child() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
     for (name, contents) in [
-        ("Chart.yaml", "name: root\nversion: 0.1.0"),
+        ("Chart.yaml", ROOT_CHART),
         (
             ".helmignore",
             indoc! {"
@@ -742,7 +744,7 @@ fn selection_law_directory_filters_below_retained_child() -> eyre::Result<()> {
                 charts/leaf/requirements.yaml
             "},
         ),
-        ("charts/leaf/Chart.yaml", "name: leaf\nversion: 0.1.0"),
+        ("charts/leaf/Chart.yaml", LEAF_CHART),
         ("charts/leaf/.helmignore", "templates/keep.yaml\n"),
         ("charts/leaf/values.yaml", "enabled: true"),
         ("charts/leaf/requirements.yaml", "dependencies: []"),
@@ -770,7 +772,7 @@ fn selection_law_directory_filters_below_retained_child() -> eyre::Result<()> {
 #[test]
 fn selection_law_skips_prefixed_nested_mounts_and_keeps_packages() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     let package = |name: &str, template: &str| {
         tarball(
             "wrapper",
@@ -867,10 +869,7 @@ fn selection_law_uses_exact_mount_extension_and_never_searches_archive_roots() -
             false,
         )
     };
-    let displaced = tarball(
-        "wrapper",
-        &[("nested/Chart.yaml", "name: root\nversion: 0.1.0")],
-    )?;
+    let displaced = tarball("wrapper", &[("nested/Chart.yaml", ROOT_CHART)])?;
     assert!(matches!(
         read(&displaced),
         Err(CliError::NoChartYamlInArchive { .. })
@@ -879,12 +878,12 @@ fn selection_law_uses_exact_mount_extension_and_never_searches_archive_roots() -
     let valid = tarball(
         "wrapper",
         &[
-            ("Chart.yaml", "name: leaf\nversion: 0.1.0"),
+            ("Chart.yaml", LEAF_CHART),
             ("templates/run.yaml", "retained"),
         ],
     )?;
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     let good = root.join("charts/leaf.tgz")?;
     test_util::write(&good, &valid)?;
     let charts = discover_directory(root.clone(), false)?;
@@ -922,7 +921,7 @@ fn native_directory_selects_symlink_targets_and_prunes_oversized_files() -> eyre
     let target = scratch.path().join("outside");
     std::fs::create_dir_all(root.join("templates"))?;
     std::fs::create_dir_all(&target)?;
-    std::fs::write(root.join("Chart.yaml"), "name: root\nversion: 0.1.0")?;
+    std::fs::write(root.join("Chart.yaml"), ROOT_CHART)?;
     let controls = target.join("control.yaml");
     std::fs::write(&controls, "retained")?;
     std::os::unix::fs::symlink(&target, root.join("templates/link"))?;
@@ -960,7 +959,7 @@ fn native_directory_selects_symlink_targets_and_prunes_oversized_files() -> eyre
 #[test]
 fn directory_and_archive_strip_bom_from_selected_payloads() -> eyre::Result<()> {
     let entries = [
-        ("Chart.yaml", "name: root\nversion: 0.1.0"),
+        ("Chart.yaml", ROOT_CHART),
         ("payload.txt", "\u{feff}retained"),
     ];
     let root = VfsPath::new(vfs::MemoryFS::new());
@@ -986,7 +985,9 @@ fn directory_input_prepares_a_source_manifest_before_selection() -> eyre::Result
     test_util::write(&root.join(".helmignore")?, "Chart.template.yaml\n")?;
     test_util::write(
         &root.join("Chart.template.yaml")?,
-        "name: prepared\nversion: 0.1.0",
+        indoc! {"
+            name: prepared
+            version: 0.1.0"},
     )?;
     test_util::write(&root.join("templates/control.yaml")?, "retained")?;
     let charts = discover_directory(root.clone(), false)?;
@@ -994,7 +995,12 @@ fn directory_input_prepares_a_source_manifest_before_selection() -> eyre::Result
     assert!(chart.files.file("Chart.template.yaml").is_none());
     sim_assert_eq!(have: crate::chart::build_define_index(&charts)?.get_file("prepared/templates/control.yaml"), want: Some("retained"));
 
-    test_util::write(&root.join("Chart.yaml")?, "name: existing\nversion: 0.1.0")?;
+    test_util::write(
+        &root.join("Chart.yaml")?,
+        indoc! {"
+        name: existing
+        version: 0.1.0"},
+    )?;
     let charts = discover_directory(root, false)?;
     sim_assert_eq!(have: crate::chart::build_define_index(&charts)?.get_file("existing/templates/control.yaml"), want: Some("retained"));
     Ok(())
@@ -1003,10 +1009,7 @@ fn directory_input_prepares_a_source_manifest_before_selection() -> eyre::Result
 #[test]
 fn native_snapshot_bytes_belong_to_one_analysis_session() -> eyre::Result<()> {
     let scratch = test_util::scratch::ScratchDir::new("chart-loader-sessions")?;
-    std::fs::write(
-        scratch.path().join("Chart.yaml"),
-        "name: root\nversion: 0.1.0",
-    )?;
+    std::fs::write(scratch.path().join("Chart.yaml"), ROOT_CHART)?;
     let values_path = scratch.path().join("values.yaml");
     std::fs::write(&values_path, "answer: first")?;
     let source = crate::chart_source::RootChartSource::open(scratch.path(), LoadBudget::default())?;
@@ -1021,7 +1024,7 @@ fn native_snapshot_bytes_belong_to_one_analysis_session() -> eyre::Result<()> {
 #[test]
 fn directory_loader_rejects_a_directory_in_place_of_helmignore() -> eyre::Result<()> {
     let root = VfsPath::new(vfs::MemoryFS::new());
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     test_util::write(&root.join("templates/control.yaml")?, "retained")?;
     let ignored = root.join(".helmignore")?;
     ignored.create_dir()?;
@@ -1047,7 +1050,7 @@ fn review_law_reads_large_self_ignored_rules() -> eyre::Result<()> {
     let mut rules = b"/.helmignore\n".to_vec();
     rules.extend(b"# short comment\n".repeat(5 * 1024 * 1024 / 8));
     test_util::write(&root.join(".helmignore")?, rules)?;
-    test_util::write(&root.join("Chart.yaml")?, "name: root\nversion: 0.1.0")?;
+    test_util::write(&root.join("Chart.yaml")?, ROOT_CHART)?;
     let chart = load_directory(&root, true)?;
     assert!(chart.file(".helmignore").is_none());
     assert!(chart.file("Chart.yaml").is_some());

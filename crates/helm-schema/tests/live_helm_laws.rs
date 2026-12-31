@@ -409,32 +409,57 @@ impl Random {
     }
 }
 
+/// What stands before the entries, their column, how one begins, and what stands behind them.
+const LINE_BREAK_PLACES: &[(&str, &str, &str, &str)] = &[
+    (
+        indoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: x}
+            data:
+        "},
+        "  ",
+        "key: ",
+        "immutable: {{ .Values.typed }}\n",
+    ),
+    (
+        indoc! {"
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: x
+              annotations:
+        "},
+        "    ",
+        "key: ",
+        indoc! {"
+            spec:
+              hostNetwork: {{ .Values.typed }}
+              containers: [{name: c, image: i}]
+        "},
+    ),
+    (
+        indoc! {"
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: x}
+            spec:
+              containers:
+                - name: c
+                  image: i
+                  args:
+        "},
+        "        ",
+        "- ",
+        "      tty: {{ .Values.typed }}\n",
+    ),
+];
+
 /// A manifest with choices that begin and end around the last line breaks before a typed field, and
 /// how many they are. A line that loses its break makes that field a part of a block scalar, of a
 /// comment or of another value.
 fn choices_around_line_breaks(random: &mut Random) -> (String, usize) {
-    /// What stands before the entries, their column, how one begins, and what stands behind them.
-    const PLACES: &[(&str, &str, &str, &str)] = &[
-        (
-            "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\ndata:\n",
-            "  ",
-            "key: ",
-            "immutable: {{ .Values.typed }}\n",
-        ),
-        (
-            "apiVersion: v1\nkind: Pod\nmetadata:\n  name: x\n  annotations:\n",
-            "    ",
-            "key: ",
-            "spec:\n  hostNetwork: {{ .Values.typed }}\n  containers: [{name: c, image: i}]\n",
-        ),
-        (
-            "apiVersion: v1\nkind: Pod\nmetadata: {name: x}\nspec:\n  containers:\n    - name: c\n      image: i\n      args:\n",
-            "        ",
-            "- ",
-            "      tty: {{ .Values.typed }}\n",
-        ),
-    ];
-    let (before, column, entry, after) = random.pick(PLACES);
+    let (before, column, entry, after) = random.pick(LINE_BREAK_PLACES);
     let mut text = before.to_owned();
     for index in 0..=random.below(3) {
         text.push_str(column);
@@ -494,7 +519,10 @@ fn choices_around_line_breaks(random: &mut Random) -> (String, usize) {
         .iter()
         .map(|_| match random.below(15) {
             0 => "{{ else }}other{{ end }}".to_owned(),
-            1 => "{{ else }}other\n{{ end }}".to_owned(),
+            1 => indoc! {"
+                {{ else }}other
+                {{ end }}"}
+            .to_owned(),
             2 => format!("{{{{ else }}}}\n{column}  other{{{{ end }}}}"),
             _ => "{{ end }}".to_owned(),
         })
@@ -924,14 +952,37 @@ const EDITS: [&str; 15] = [
 const PLACES: [&str; 5] = [
     "      pair: TEXT\n",
     "      pair: ab:TEXT\n",
-    "      list:\n      - TEXT\n      - last\n",
-    "      pair: TEXT\n      {{- with .Values.deeper }}\n        {{- toYaml . | nindent 8 }}\n      {{- end }}\n",
-    "      - TEXT\n      {{- with .Values.deeper }}\n        {{- toYaml . | nindent 8 }}\n      {{- end }}\n",
+    indoc! {"
+        \x20     list:
+              - TEXT
+              - last
+    "},
+    indoc! {"
+        \x20     pair: TEXT
+              {{- with .Values.deeper }}
+                {{- toYaml . | nindent 8 }}
+              {{- end }}
+    "},
+    indoc! {"
+        \x20     - TEXT
+              {{- with .Values.deeper }}
+                {{- toYaml . | nindent 8 }}
+              {{- end }}
+    "},
 ];
 
 /// Places beside Helm's document separator, with another document behind it. At the start of a line
 /// the text itself can be the separator.
-const SEPARATED_PLACES: [&str; 2] = ["      pair: TEXT\n---\nNEXT", "      pair: a\nTEXT\nNEXT"];
+const SEPARATED_PLACES: [&str; 2] = [
+    indoc! {"
+          pair: TEXT
+    ---
+    NEXT"},
+    indoc! {"
+          pair: a
+    TEXT
+    NEXT"},
+];
 
 /// A free field that prints an edited text of two values, with typed fields behind it.
 fn edited_text_charts(place: &str, edits: &[&str], documents: &[Value]) -> Vec<Chart> {
@@ -973,8 +1024,14 @@ fn edited_text_charts(place: &str, edits: &[&str], documents: &[Value]) -> Vec<C
                             free:
                     "#},
                 &place.replace("TEXT", &printed).replace("NEXT", next),
-                "  retry:\n    attempts: {{ .Values.attempts }}\n",
-                "  addPrefix:\n    prefix: {{ .Values.close }}\n",
+                indoc! {"
+                    \x20 retry:
+                        attempts: {{ .Values.attempts }}
+                "},
+                indoc! {"
+                    \x20 addPrefix:
+                        prefix: {{ .Values.close }}
+                "},
             ]
             .concat();
             charts.push(Chart {
@@ -1021,8 +1078,10 @@ const ODD_TEXTS: &[&str] = &[
     "a: 'b",
     "|",
     ">-",
-    "a\nb",
-    "\na",
+    indoc! {"
+        a
+        b"},
+    concat!('\n', "a"),
     "a\n",
     " a",
     "<no value>\"a",
@@ -1057,7 +1116,7 @@ fn odd_documents(others: &[Value]) -> Vec<Value> {
     for left in ODD_TEXTS {
         // What ends the quote that the text opens, two fields later.
         let close = left.matches(['"', '\'']).next().unwrap_or("ok");
-        for right in ["", ":", "\n  a: "] {
+        for right in ["", ":", concat!('\n', "  a: ")] {
             let document = json!({
                 "left": left, "right": right, "close": close, "attempts": "no",
             });
@@ -1136,7 +1195,7 @@ fn an_edited_text_keeps_the_lines_behind_it() -> eyre::Result<()> {
                 chart.name
             );
         }
-        if has_deeper || place.contains("\nTEXT") {
+        if has_deeper || place.contains(concat!('\n', "TEXT")) {
             continue;
         }
         // A replacement behind `trim` may turn a letter into a blank that `trim` never saw, so a
@@ -1204,7 +1263,7 @@ fn a_trimmed_helper_keeps_the_breaks_between_its_lines() -> eyre::Result<()> {
             let template = [
                 "{{- define \"lines\" }}\n",
                 &lines.join("\n"),
-                "\n{{- end }}\n",
+                concat!('\n', "{{- end }}", '\n'),
                 indoc! {r#"
                     apiVersion: v1
                     kind: Service

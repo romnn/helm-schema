@@ -391,6 +391,14 @@ impl PredicateMemo {
         Some(components.into_iter().map(Predicate::all).collect())
     }
 
+    /// Whether no guard of `left` can interact with one of `right`: both hold together wherever
+    /// each of them can hold.
+    #[must_use]
+    pub fn independent(&self, left: &Predicate, right: &Predicate) -> bool {
+        self.split_disjoint_conjunction(&Predicate::And(vec![left.clone(), right.clone()]))
+            .is_some()
+    }
+
     fn fallback_may_be_true(&self, simplified: Predicate) -> bool {
         if let Some((previous, entry)) = self
             .fallback_feasibility

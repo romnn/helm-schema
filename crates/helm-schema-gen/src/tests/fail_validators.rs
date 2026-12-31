@@ -4222,7 +4222,13 @@ fn ranged_member_fail_respects_outer_gate_and_single_var_integer_ranges() {
           {{- end }}
           ok: "yes"
     "#};
-    let schema = schema_for_values_yaml(parse_ir(src), Some("strict: true\nitems: []\n"));
+    let schema = schema_for_values_yaml(
+        parse_ir(src),
+        Some(indoc! {"
+        strict: true
+        items: []
+    "}),
+    );
     for (instance, want, label) in [
         (
             serde_json::json!({ "strict": true, "items": ["a", "b"] }),

@@ -669,16 +669,7 @@ fn metadata_schema(evidence: &ContractPathSchemaEvidence) -> Value {
                     } else {
                         metadata_field_schema(field)
                     };
-                    let policy = crate::resolve_policy::ProviderValueUsePolicy::new(
-                        use_.kind,
-                        use_.stringified,
-                        use_.is_self_range_collection,
-                        use_.template_supplied_member_keys.clone(),
-                        use_.split_segment.clone(),
-                        use_.omitted_members.clone(),
-                    )
-                    .with_plain_scalar_placement(use_.plain_scalar_placement)
-                    .with_text_preimage(use_.text_preimage.clone());
+                    let policy = crate::resolve_policy::ProviderValueUsePolicy::for_use(use_);
                     occurrences.push(demanded_schema(
                         ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
                             .unwrap_or(schema),

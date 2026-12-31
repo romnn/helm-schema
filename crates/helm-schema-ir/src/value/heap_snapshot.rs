@@ -258,13 +258,16 @@ impl HeapVersion {
         self.input_writes_overlap(path, excluded, |_, _| true)
     }
 
-    /// The input maps at or under `path` that hold a write. `None` where a write of unknown
-    /// extent may have reached any.
-    pub(super) fn written_inputs_under(&self, path: &ValuesPath) -> Option<Vec<ObjectId>> {
+    /// The input maps at or under `path`, outside its `excluded` keys, that hold a write. `None`
+    /// where a write of unknown extent may have reached any.
+    pub(super) fn written_inputs_under(
+        &self,
+        path: &ValuesPath,
+        excluded: &BTreeSet<String>,
+    ) -> Option<Vec<ObjectId>> {
         if self.store.has_unknown_write() {
             return None;
         }
-        let none = BTreeSet::new();
         let mut written = Vec::new();
         self.input_paths.visit(|object, _| {
             let Some(storage) = self.borrowed_object(object) else {
@@ -278,40 +281,13 @@ impl HeapVersion {
                             literal_prefix: _,
                             child: _,
                         }
-                ) && original_path_writes_members(original, path, &none, &storage.data)
+                ) && original_path_writes_members(original, path, excluded, &storage.data)
             };
             if self.input_paths.original_paths(object).iter().any(under) {
                 written.push(object.clone());
             }
         });
         Some(written)
-    }
-
-    /// Like [`Self::input_members_may_be_written`], except writes on `self_object` itself for
-    /// the exact literal `path` are ignored when `self_object` is still a map (because the
-    /// caller is already walking `self_object`'s own fields, layers, and copy children).
-    pub(super) fn input_members_may_be_written_excluding_object(
-        &self,
-        path: &ValuesPath,
-        excluded: &BTreeSet<String>,
-        self_object: Option<&ObjectId>,
-    ) -> bool {
-        self.input_writes_overlap(path, excluded, |original, object| {
-            !(self_object == Some(object)
-                && matches!(
-                    classify_path_overlap(original, path),
-                    PathOverlap::Same {
-                        literal_prefix: true
-                    }
-                )
-                && matches!(
-                    self.borrowed_object(object).map(|obj| &obj.data),
-                    Some(ObjectData::Map {
-                        fields: _,
-                        remainder: _,
-                    })
-                ))
-        })
     }
 
     /// Classifies all writes overlapping `path` (outside `excluded`) so callers can retain
@@ -457,6 +433,51 @@ impl HeapVersion {
                 });
         });
         changed
+    }
+
+    /// How many objects allocated from `first_object` on nothing older references: a file's own
+    /// maps and lists, which end with it. `started` is a version from before the first of them.
+    pub(super) fn unreferenced_since(
+        &self,
+        first_object: u64,
+        started: super::SnapshotId,
+    ) -> usize {
+        let (mut pending, mut unreferenced) = (Vec::new(), BTreeSet::new());
+        for object in self.store.objects() {
+            if object.ordinal >= first_object {
+                unreferenced.insert(object);
+            } else if self
+                .borrowed_object(&object)
+                .is_some_and(|version| version.revision.ordinal > started.ordinal)
+            {
+                pending.push(object);
+            }
+        }
+        while let Some(object) = pending.pop() {
+            let Some(version) = self.borrowed_object(&object) else {
+                continue;
+            };
+            let super::Reach::Bounded(reach) = super::heap::data_reach(&version.data) else {
+                return 0;
+            };
+            let mut children = Vec::new();
+            if !super::layers::push_allocated_copy_children(
+                &object,
+                &version.data,
+                self,
+                (&mut BTreeSet::new(), &mut children),
+                || true,
+            ) {
+                return 0;
+            }
+            children.extend(reach.objects.iter().cloned());
+            pending.extend(
+                children
+                    .into_iter()
+                    .filter(|child| unreferenced.remove(child)),
+            );
+        }
+        unreferenced.len()
     }
 
     pub(super) fn has_allocated_object(&self, object: &ObjectId) -> bool {

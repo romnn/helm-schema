@@ -118,7 +118,7 @@ fn materialized_input_maps_recover_only_their_original_pristine_backing() -> eyr
 }
 
 #[test]
-fn conditional_and_unknown_writers_never_keep_original_input_proofs() -> eyre::Result<()> {
+fn a_conditional_writer_leaves_the_original_input_where_it_does_not_run() -> eyre::Result<()> {
     let mut initial = input_state()?;
     let object = materialize(&mut initial, "x")?;
     let condition = Predicate::truthy_path("choose");
@@ -144,7 +144,10 @@ fn conditional_and_unknown_writers_never_keep_original_input_proofs() -> eyre::R
         &no,
     )
     .ok_or_eyre("conditional input join missing")?;
-    sim_assert_eq!(have: raw_format_inputs(&Value::input(ValuesPath::parse("x")), &joined), want: Vec::<RawFormatInput>::new());
+    sim_assert_eq!(
+        have: raw_format_inputs(&Value::input(ValuesPath::parse("x")), &joined),
+        want: vec![RawFormatInput { condition: Predicate::truthy_path("choose").negated(), path: ValuesPath::parse("x") }],
+    );
     // An unknown write that reaches every object.
     crate::value::operations::invalidate_all(&mut initial, lost!(UnparsedAction));
     sim_assert_eq!(have: raw_format_inputs(&Value::input(ValuesPath::parse("fresh")), &initial), want: Vec::<RawFormatInput>::new());

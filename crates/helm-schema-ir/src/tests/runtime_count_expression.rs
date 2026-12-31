@@ -109,7 +109,7 @@ fn check_counts(
         ] {
             sim_assert_eq!(have: guard_holds(&precise(counts.below(threshold, arena))?, &assignment, arena), want: active && *want < threshold, "mask={mask}, threshold={threshold}");
         }
-        sim_assert_eq!(have: guard_holds(&precise(counts.overflow(arena))?, &assignment, arena), want: active && *want == OUTPUT_EVENT_LIMIT + 1);
+        sim_assert_eq!(have: guard_holds(&counts.overflow(arena), &assignment, arena), want: active && *want == OUTPUT_EVENT_LIMIT + 1);
     }
     Ok(())
 }
@@ -138,7 +138,7 @@ fn count_thresholds_preserve_nested_costs_saturation_reset_and_restriction() -> 
         .min(OUTPUT_EVENT_LIMIT + 1)
     });
     check_counts(&counts, &expected, [true; 8], &tests, &state.heap.arena)?;
-    let overflow = precise(counts.overflow(&state.heap.arena))?;
+    let overflow = counts.overflow(&state.heap.arena);
     counts.reset_overflow(overflow);
     let reset = expected.map(|count| {
         if count == OUTPUT_EVENT_LIMIT + 1 {
@@ -166,7 +166,7 @@ fn count_thresholds_preserve_nested_costs_saturation_reset_and_restriction() -> 
 }
 
 #[test]
-fn count_work_exhaustion_is_sticky_without_an_exact_threshold() -> eyre::Result<()> {
+fn a_count_too_costly_to_split_keeps_the_count_of_its_largest_branch() -> eyre::Result<()> {
     let mut state = State::new(Value::nil());
     let condition = Predicate::truthy_path("choice");
     let decision =
@@ -184,15 +184,15 @@ fn count_work_exhaustion_is_sticky_without_an_exact_threshold() -> eyre::Result<
             .below_with(OUTPUT_EVENT_LIMIT, &state.heap.arena, &mut query)
             .is_err()
     );
-    assert!(counts.is_exhausted());
-    assert!(!independent.is_exhausted());
-    assert!(counts.below(OUTPUT_EVENT_LIMIT, &state.heap.arena).is_err());
+    assert!(counts.is_full());
+    assert!(!independent.is_full());
+    sim_assert_eq!(have: precise(counts.below(OUTPUT_EVENT_LIMIT, &state.heap.arena))?, want: RuntimeGuard::False);
     counts.increment();
-    assert!(counts.is_exhausted());
+    assert!(counts.is_full());
     let restricted = counts.restrict(&RuntimeGuard::True, &state.heap.arena);
-    assert!(restricted.is_exhausted());
+    assert!(restricted.is_full());
     let merged = BranchCounts::selected(&decision, &restricted, &low, &state.heap.arena);
-    assert!(merged.is_exhausted());
+    assert!(!merged.is_full());
     assert!(merged.overflow_under(&RuntimeGuard::True, &state.heap.arena));
 
     let mut output = TextBuffer::default();
@@ -202,10 +202,16 @@ fn count_work_exhaustion_is_sticky_without_an_exact_threshold() -> eyre::Result<
     output.bytes("suffix");
     assert!(matches!(
         output.parts.iter().collect::<Vec<_>>().as_slice(),
-        [crate::value::OutputNode {
-            occurrences: _,
-            part: TextPart::Unknown(_)
-        }]
+        [
+            crate::value::OutputNode {
+                occurrences: _,
+                part: TextPart::Bytes(_)
+            },
+            crate::value::OutputNode {
+                occurrences: _,
+                part: TextPart::Unknown(_)
+            }
+        ]
     ));
     assert!(output.exact_text().is_none());
     let reset = &output
@@ -213,19 +219,39 @@ fn count_work_exhaustion_is_sticky_without_an_exact_threshold() -> eyre::Result<
         .as_ref()
         .ok_or_eyre("counter missing")?
         .counts;
-    assert!(!reset.is_exhausted());
     assert!(reset.definitely_below(2));
 
     state.observation_count = counts.clone();
     assert!(state.reserve_observation().is_empty());
     assert!(state.output_widened);
-    assert!(state.observation_count.is_exhausted());
     state.invocation_count = counts;
     assert!(state.reserve_invocation().is_empty());
     assert!(!state.invocation_records_complete);
     assert!(!state.invocations_complete());
     sim_assert_eq!(have: precise(BranchCounts::default().below(OUTPUT_EVENT_LIMIT, &state.heap.arena))?, want: RuntimeGuard::True);
     Ok(())
+}
+
+#[test]
+fn a_small_count_too_costly_to_split_still_has_room() {
+    let mut state = State::new(Value::nil());
+    let condition = Predicate::truthy_path("choice");
+    let decision =
+        state
+            .heap
+            .arena
+            .decision(condition.clone(), condition.negated(), Coverage::Exact);
+    let [low, high] = [1, 3].map(|count| BranchCounts::constant_on(count, RuntimeGuard::True));
+    let counts = BranchCounts::selected(&decision, &low, &high, &state.heap.arena);
+    counts.forget_branches();
+    assert!(counts.definitely_below(4));
+    assert!(counts.definitely_at_least(3));
+    state.observation_count = counts.clone();
+    sim_assert_eq!(have: state.reserve_observation().len(), want: 1);
+    assert!(!state.output_widened);
+    state.invocation_count = counts;
+    sim_assert_eq!(have: state.reserve_invocation().len(), want: 1);
+    assert!(state.invocations_complete());
 }
 
 #[test]
@@ -249,8 +275,8 @@ fn guard_work_exhaustion_does_not_publish_a_threshold_or_poison_a_clone() {
             .below_with(OUTPUT_EVENT_LIMIT, &state.heap.arena, &mut query)
             .is_err()
     );
-    assert!(counts.is_exhausted());
-    assert!(!independent.is_exhausted());
+    assert!(counts.is_full());
+    assert!(!independent.is_full());
     assert!(
         independent
             .below(OUTPUT_EVENT_LIMIT, &state.heap.arena)
@@ -286,7 +312,7 @@ fn fully_admitted_domain_preserves_the_exact_ambient_guard() -> eyre::Result<()>
     });
     let active = arena.path_guard(&state.active);
     let admitted = counts.restrict(&active, &arena);
-    let (slots, rejected) = precise(state.reserve_count(&admitted, 17))?;
+    let (slots, rejected) = state.reserve_count(&admitted, 17);
 
     // The live arm has room even though the global count bounds include a full sibling.
     // Its existing control guard does not need a bounded budget projection.
@@ -304,7 +330,7 @@ fn fully_admitted_domain_preserves_the_exact_ambient_guard() -> eyre::Result<()>
     .into();
     let active = arena.path_guard(&state.active);
     let full = counts.restrict(&active, &arena);
-    let (slots, rejected) = precise(state.reserve_count(&full, 18))?;
+    let (slots, rejected) = state.reserve_count(&full, 18);
     sim_assert_eq!(have: slots.len(), want: 0);
     sim_assert_eq!(have: rejected, want: true);
     Ok(())
@@ -483,7 +509,6 @@ fn unreachable_counts_release_history_before_certification() {
     let history = Rc::downgrade(&expression);
     let counts = BranchCounts::with_state(CountState::Exact(expression), RuntimeGuard::False);
     assert!(counts.is_empty());
-    assert!(!counts.is_exhausted());
     assert!(history.upgrade().is_none());
 }
 
@@ -505,11 +530,11 @@ fn count_storage_has_a_structural_bound_below_the_event_limit() -> eyre::Result<
             &arena,
         );
     }
-    // Every execution emits at most one event; only retained structure exhausts here.
-    assert!(count.is_exhausted());
-    assert!(count.overflow(&arena).is_err());
+    // Every execution emits at most one event, however the branches are told apart.
+    assert!(count.definitely_below(2));
+    assert!(count.overflow(&arena).is_impossible());
 
-    // Both parsed bodies enter the helper with the same exhausted count.
+    // Both parsed bodies enter the helper with the same count.
     let mut state = State::new(Value::nil());
     state
         .output
@@ -520,8 +545,8 @@ fn count_storage_has_a_structural_bound_below_the_event_limit() -> eyre::Result<
     let (counted, crossings) = count_crossings(|| {
         run_capture("{{ range 0 }}{{ end }}suffix", &Value::nil(), state.clone())
     });
-    sim_assert_eq!(have: counted?.exact_text(), want: None);
-    sim_assert_eq!(have: crossings, want: 1);
+    sim_assert_eq!(have: counted?.exact_text(), want: Some("suffix".to_owned()));
+    sim_assert_eq!(have: crossings, want: 0);
 
     let (bounded, crossings) = count_crossings(|| run_capture("suffix", &Value::nil(), state));
     let bounded = bounded?;
@@ -549,7 +574,6 @@ fn count_query_exhaustion_records_one_text_crossing() -> eyre::Result<()> {
     let counts = BranchCounts::with_state(CountState::Exact(expression), RuntimeGuard::True);
     let mut after_increment = counts.clone();
     after_increment.increment();
-    assert!(!after_increment.is_exhausted());
     assert!(!after_increment.definitely_below(OUTPUT_EVENT_LIMIT + 1));
     assert!(!after_increment.definitely_at_least(OUTPUT_EVENT_LIMIT + 1));
 
@@ -581,7 +605,7 @@ fn unrestricted_reservations_release_obsolete_count_domains() -> eyre::Result<()
     };
     let obsolete = Rc::downgrade(node);
     let counts = BranchCounts::constant_on(0, domain);
-    let (slots, rejected) = precise(state.reserve_count(&counts, 0))?;
+    let (slots, rejected) = state.reserve_count(&counts, 0);
     assert!(!rejected);
     drop(counts);
 
@@ -615,12 +639,12 @@ fn reservations_freeze_admission_under_irrelevant_domain_extensions() -> eyre::R
     );
     let domain = arena.path_guard(&state.active);
     let counts = counts.restrict(&domain, &arena);
-    let (slots, rejected) = precise(state.reserve_count(&counts, 3))?;
+    let (slots, rejected) = state.reserve_count(&counts, 3);
     assert!(rejected);
     let slot = slots.first().ok_or_eyre("missing partial reservation")?;
     sim_assert_eq!(have: slot.condition.predicate().normalize_boolean(), want: Predicate::all(vec![ambient.clone(), room]).normalize_boolean());
     let (all, rejected) =
-        precise(state.reserve_count(&BranchCounts::default().restrict(&domain, &arena), 4))?;
+        state.reserve_count(&BranchCounts::default().restrict(&domain, &arena), 4);
     assert!(!rejected);
     let all = all.first().ok_or_eyre("missing ambient reservation")?;
     state.active.clear();
@@ -662,7 +686,7 @@ fn admission_keeps_correlations_between_partial_domain_and_threshold() -> eyre::
         &arena,
     )
     .restrict(&domain, &arena);
-    let (slots, rejected) = precise(state.reserve_count(&counts, 5))?;
+    let (slots, rejected) = state.reserve_count(&counts, 5);
     assert!(rejected);
     let slot = slots.first().ok_or_eyre("missing correlated reservation")?;
     // (opaque OR input) AND (NOT opaque OR input) is input, even with opaque coverage.
@@ -672,7 +696,7 @@ fn admission_keeps_correlations_between_partial_domain_and_threshold() -> eyre::
 }
 
 #[test]
-fn reservations_preserve_joined_127_128_129_boundaries() -> eyre::Result<()> {
+fn reservations_preserve_joined_127_128_129_boundaries() {
     let mut state = State::new(Value::nil());
     let arena = Rc::clone(&state.heap.arena);
     let branch = Predicate::truthy_path("branch");
@@ -700,7 +724,7 @@ fn reservations_preserve_joined_127_128_129_boundaries() -> eyre::Result<()> {
                 &arena,
             )
             .restrict(&domain, &arena);
-            let (slots, rejected) = precise(state.reserve_count(&counts, 19))?;
+            let (slots, rejected) = state.reserve_count(&counts, 19);
             sim_assert_eq!(have: rejected, want: yes >= OUTPUT_EVENT_LIMIT || no >= OUTPUT_EVENT_LIMIT);
             let actual = Predicate::Or(
                 slots
@@ -728,7 +752,6 @@ fn reservations_preserve_joined_127_128_129_boundaries() -> eyre::Result<()> {
             sim_assert_eq!(have: actual, want: expected, "yes={yes}, no={no}");
         }
     }
-    Ok(())
 }
 
 #[test]
@@ -753,7 +776,7 @@ fn bounded_partial_projection_keeps_the_ambient_restriction() -> eyre::Result<()
         &arena,
     )
     .restrict(&arena.path_guard(&state.active), &arena);
-    let (slots, _) = precise(state.reserve_count(&counts, 20))?;
+    let (slots, _) = state.reserve_count(&counts, 20);
     let slot = slots.first().ok_or_eyre("bounded reservation missing")?;
     assert!(!slot.condition.exact());
     sim_assert_eq!(have: slot.condition.predicate().normalize_boolean(), want: ambient);
@@ -770,7 +793,6 @@ impl BranchCounts {
         let expression = match &*self.state.borrow() {
             CountState::Empty => return Ok(RuntimeGuard::False),
             CountState::Exact(expression) => std::rc::Rc::clone(expression),
-            CountState::Exhausted => return Err(crate::value::BoundReason::BudgetNodes),
         };
         let result = query
             .below(&expression, threshold, arena)
@@ -778,7 +800,7 @@ impl BranchCounts {
                 query.select(&selected, &self.domain, &RuntimeGuard::False, arena)
             });
         if result.is_err() {
-            self.exhaust();
+            self.forget_branches();
         }
         result
     }
@@ -793,7 +815,7 @@ impl BranchCounts {
 }
 
 #[test]
-fn exhausted_counts_do_not_force_the_active_runtime_guard() {
+fn full_counts_do_not_force_the_active_runtime_guard() {
     let mut state = State::new(Value::nil());
     state.active = crate::value::path::Path::from(
         (0..64)
@@ -810,10 +832,10 @@ fn exhausted_counts_do_not_force_the_active_runtime_guard() {
             })
             .collect::<Vec<_>>(),
     );
-    state.observation_count.exhaust();
-    state.invocation_count.exhaust();
+    let full = BranchCounts::constant_on(OUTPUT_EVENT_LIMIT + 1, RuntimeGuard::True);
+    state.observation_count = full.clone();
+    state.invocation_count = full;
     let before = state.heap.arena.created_runtime_nodes();
-    assert!(!state.invocations_complete());
     assert!(state.reserve_observation().is_empty());
     assert!(state.reserve_invocation().is_empty());
     assert!(state.output_widened);

@@ -50,7 +50,11 @@ fn chart_schema() -> eyre::Result<Value> {
     std::fs::create_dir(chart.path().join("templates"))?;
     std::fs::write(
         chart.path().join("Chart.yaml"),
-        "apiVersion: v2\nname: dash-args\nversion: 1.0.0\n",
+        indoc! {"
+            apiVersion: v2
+            name: dash-args
+            version: 1.0.0
+        "},
     )?;
     std::fs::write(chart.path().join("values.yaml"), VALUES)?;
     std::fs::write(chart.path().join("templates/deployment.yaml"), DEPLOYMENT)?;

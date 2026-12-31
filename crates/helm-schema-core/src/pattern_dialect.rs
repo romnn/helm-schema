@@ -8,8 +8,8 @@ use serde_json::Value;
 
 mod re2;
 
-pub use re2::re2_to_ecma_pattern;
 pub(crate) use re2::re2_to_rust_pattern;
+pub use re2::{re2_literal, re2_to_ecma_pattern};
 
 type PatternCache<T> = RefCell<AHashMap<String, Option<T>>>;
 

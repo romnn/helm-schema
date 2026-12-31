@@ -1257,11 +1257,15 @@ fn contract_ir_unconditional_use_subsumes_matching_guarded_overlay() {
     ]);
 
     let overlays = conditional_overlays_for(&signals);
+    let targets = overlays
+        .iter()
+        .map(|overlay| overlay.target_value_path.encode())
+        .collect::<Vec<_>>();
     sim_assert_eq!(
-        have: overlays.len(),
-        want: 0,
-        "the guarded use adds no evidence beyond the identical unconditional use: {:?}",
-        overlays
+        have: targets,
+        want: vec!["other.path"],
+        "the guarded use adds no evidence beyond the identical unconditional use, and a loop over \
+         another value is a condition like any other: {overlays:?}"
     );
     assert!(
         signals
@@ -1269,12 +1273,6 @@ fn contract_ir_unconditional_use_subsumes_matching_guarded_overlay() {
             .get(&conditional_path("feature.host"))
             .is_some_and(|evidence| evidence.facts.has_unconditional_render_use),
         "the surviving use should remain unconditional",
-    );
-    assert!(
-        !overlays
-            .iter()
-            .any(|overlay| overlay.target_value_path == conditional_path("other.path")),
-        "unsupported range-guarded paths must still stay on the wide/base path: {overlays:?}"
     );
 }
 
@@ -1673,6 +1671,7 @@ fn unsupported_conditional_row_does_not_promote_sink_evidence() {
     );
 }
 
+/// Helm serializes `port` only where `listeners` has items, and takes any type there.
 #[test]
 fn foreign_range_retains_serialized_tolerance() -> eyre::Result<()> {
     let signals = signals_for(vec![ContractUse::new(
@@ -1687,15 +1686,10 @@ fn foreign_range_retains_serialized_tolerance() -> eyre::Result<()> {
     let evidence = signals
         .evidence_for(&conditional_path("port"))
         .ok_or_eyre("port evidence")?;
-    assert!(evidence.has_unlowerable_serialized_use);
-    assert!(!evidence.facts.used_as_serialized);
+    assert!(evidence.facts.used_as_serialized);
     sim_assert_eq!(
         have: evidence.provider_schema_uses.as_slice(),
         want: &[] as &[helm_schema_core::ProviderSchemaUse]
-    );
-    sim_assert_eq!(
-        have: evidence.conditional_overlays.as_slice(),
-        want: &[] as &[helm_schema_core::ConditionalPathOverlay]
     );
     Ok(())
 }

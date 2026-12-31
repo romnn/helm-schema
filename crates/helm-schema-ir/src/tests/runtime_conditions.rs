@@ -52,9 +52,7 @@ fn reservation_carries_raw_threshold_without_ambient_support() -> eyre::Result<(
         });
         let domain = arena.path_guard(&state.active);
         let restricted = counts.restrict(&domain, &arena);
-        let (slots, rejected) = state
-            .reserve_count(&restricted, index)
-            .map_err(|reason| eyre::eyre!("reservation exhausted: {reason:?}"))?;
+        let (slots, rejected) = state.reserve_count(&restricted, index);
         sim_assert_eq!(have: rejected, want: true);
         let slot = slots.first().ok_or_eyre("reservation missing")?;
         sim_assert_eq!(have: slot.condition.admitted.clone(), want: arena.intersect_runtime_guards(&domain, &raw));
@@ -197,9 +195,7 @@ fn reservation_retains_joint_admission_across_repeated_materialization() -> eyre
         &arena,
     )
     .restrict(&domain, &arena);
-    let (slots, rejected) = state
-        .reserve_count(&counts, 0)
-        .map_err(|reason| eyre::eyre!("reservation exhausted: {reason:?}"))?;
+    let (slots, rejected) = state.reserve_count(&counts, 0);
     sim_assert_eq!(have: rejected, want: true);
     let condition = &slots.first().ok_or_eyre("reservation missing")?.condition;
     let joint_id = arena.intersect_runtime_guards(&domain, &raw).id();

@@ -17,10 +17,35 @@ fn contained_excludes_merge_keys_forbidden_chars_and_explicit_block_indent() {
     );
     sim_assert_eq!(have: pattern.matches(&json!({"a": "<<"})), want: Some(true));
     sim_assert_eq!(have: pattern.matches(&json!({"<< ": "b"})), want: Some(true));
-    for uncontained in [" a\nb", " a\n", "\n", "\n\n", "\na", "\n a", "\u{7f}"] {
+    for uncontained in [
+        indoc::indoc! {"
+         a
+        b"},
+        " a\n",
+        "\n",
+        concat!('\n', '\n'),
+        concat!('\n', "a"),
+        concat!('\n', " a"),
+        "\u{7f}",
+    ] {
         sim_assert_eq!(have: pattern.matches(&json!(uncontained)), want: Some(false));
     }
-    for contained in [" ", " a", "a\nb", "a\n b", "a\n", "a\nb\n", ""] {
+    for contained in [
+        " ",
+        " a",
+        indoc::indoc! {"
+        a
+        b"},
+        indoc::indoc! {"
+        a
+         b"},
+        "a\n",
+        indoc::indoc! {"
+        a
+        b
+    "},
+        "",
+    ] {
         sim_assert_eq!(have: pattern.matches(&json!(contained)), want: Some(true));
     }
 }

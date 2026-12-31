@@ -58,15 +58,14 @@ pub(super) trait Fact {
         depth: usize,
         active: &mut BTreeSet<ObjectId>,
     ) -> Self::Output;
-    /// [`Fact::covered`] for members read from the original input at `path`.
+    /// [`Fact::covered`] for members read from the original input at `path`: from its maps, which
+    /// writes may have changed, by the map of `reader`, or decoded from its text without one.
     fn covered_input(
         &mut self,
         path: &ValuesPath,
-        decoded: bool,
-        heap: &HeapVersion,
-        target: Option<&ObjectId>,
-        excluded: &BTreeSet<String>,
-        own_fields: &BTreeSet<String>,
+        reader: Option<&super::layers::MapContentsContext<'_>>,
+        depth: usize,
+        active: &mut BTreeSet<ObjectId>,
     ) -> Self::Output;
     /// [`Fact::covered`] for members decoded from frozen source text (`fromJson` / `fromYaml`).
     fn decoded_text(
@@ -282,26 +281,20 @@ pub(super) fn object<F: Fact>(
         results.push(stated);
         return fact.join(results);
     }
+    let reader = super::layers::MapContentsContext {
+        target: Some(target),
+        path: heap.input_paths.get(target),
+        heap: source,
+        excluded,
+        own_fields: &own_fields,
+    };
     let unwritten = match remainder {
         Remainder::Closed => None,
-        Remainder::Input => Some(match heap.input_paths.get(target) {
-            Some(path) => {
-                fact.covered_input(path, false, heap, Some(target), excluded, &own_fields)
-            }
+        Remainder::Input => Some(match reader.path {
+            Some(path) => fact.covered_input(path, Some(&reader), depth + 1, active),
             None => fact.unknown(),
         }),
-        Remainder::Layered(layers) => Some(layers.contents(
-            &super::layers::MapContentsContext {
-                target: Some(target),
-                path: heap.input_paths.get(target),
-                heap,
-                excluded,
-                own_fields: &own_fields,
-            },
-            depth + 1,
-            active,
-            fact,
-        )),
+        Remainder::Layered(layers) => Some(layers.contents(&reader, depth + 1, active, fact)),
         Remainder::Decoded { decoder, source } => {
             Some(fact.decoded_text(*decoder, source, depth + 1))
         }

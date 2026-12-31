@@ -389,7 +389,7 @@ fn marker_provenance_uses_graph_boundaries_for_manifests_and_notes() {
 fn serializer_nindent_keeps_leading_lf_until_trimmed() -> eyre::Result<()> {
     let db = crate::analysis_db::IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     for (source, want_lead) in [
-        (r"{{ toYaml .Values.x | nindent 2 -}}", "\n  "),
+        (r"{{ toYaml .Values.x | nindent 2 -}}", concat!('\n', "  ")),
         (r"{{ toYaml .Values.x | nindent 2 | trim -}}", ""),
     ] {
         let execution =

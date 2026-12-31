@@ -6,7 +6,7 @@ use super::{
     Operand, State, Value, ValueNode,
 };
 use super::{CallOutcome, CompletedExecution, Execution};
-use crate::function_semantics::{SuccessType, function_semantics};
+use crate::function_semantics::{InputRead, SuccessType, function_semantics};
 use crate::losses::lost;
 use helm_schema_ast::TemplateExpr;
 use helm_schema_core::{Guard, GuardValue, Predicate};
@@ -46,7 +46,7 @@ fn transfers_values(invocation: &Invocation) -> bool {
     }
     let semantics = function_semantics(function);
     if semantics.heap_effect != crate::function_semantics::HeapEffect::ReadOnly
-        || semantics.input_read == crate::function_semantics::InputRead::Keyed
+        || semantics.input_read == InputRead::Keyed
     {
         return false;
     }
@@ -367,11 +367,14 @@ impl Executor<'_> {
                     true,
                 );
             }
-            return CallOutcome {
-                execution: Execution {
-                    exits: self.helper_alternatives(invocation, state, &mut remaining),
-                },
-            };
+            return self.helper(invocation, state);
+        }
+        let mut invocation = invocation;
+        let semantics = invocation.callee.semantics();
+        for (index, operand) in invocation.operands.iter_mut().enumerate() {
+            if semantics.reads_spelling(index) {
+                operand.value = state.read_scalar(&state.heap.version.consume(&operand.value));
+            }
         }
         let values_fallback_source = values_fallback_source(&invocation, &state);
         let exits = if transfers_values(&invocation) {
@@ -381,10 +384,14 @@ impl Executor<'_> {
             let mut queries = std::collections::BTreeMap::new();
             let plan = transfer_values(&invocation, &mut state, &mut remaining, &mut queries);
             finish_value_plan(plan, state)
-        } else if matches!(
-            invocation.callee.function_name(),
-            Some("eq" | "ne" | "list" | "tuple" | "splitList" | "fail")
-        ) {
+        } else if matches!(semantics.input_read, InputRead::Decode(_))
+            || matches!(
+                invocation.callee.function_name(),
+                Some("eq" | "ne" | "list" | "tuple" | "splitList" | "fail")
+            )
+        {
+            // These readers handle choices within one call. In particular a decoder
+            // joins decoded values without forking its enclosing helper.
             Self::transfer_invocation(&invocation, state, false, &mut remaining)
         } else {
             // A full binary split over `L` leaf combinations visits `2 * L - 1` states; keep
@@ -426,40 +433,6 @@ impl Executor<'_> {
         .finish()
     }
 
-    fn helper_alternatives(
-        &self,
-        mut invocation: Invocation,
-        state: State,
-        remaining: &mut usize,
-    ) -> Vec<Exit> {
-        if *remaining > 0 {
-            *remaining -= 1;
-            if let Some(operand) = invocation.operands.first_mut() {
-                operand.value = state.consumed(&operand.value);
-                if let ValueNode::Select {
-                    decision,
-                    yes: _,
-                    no: _,
-                } = operand.value.node.as_ref()
-                {
-                    let decision = Rc::clone(decision);
-                    let mut exits = super::ExitBuffer::default();
-                    for taken in [true, false] {
-                        let branch = state.fork(Rc::clone(&decision), taken);
-                        if !branch.path_is_infeasible() {
-                            exits.extend(self.helper_alternatives(
-                                invocation.clone(),
-                                branch,
-                                remaining,
-                            ));
-                        }
-                    }
-                    return exits.finish();
-                }
-            }
-        }
-        self.helper(invocation, state).into_exits()
-    }
     fn widen_exhausted_transfer_alternatives(
         invocation: &Invocation,
         mut state: State,
@@ -548,14 +521,14 @@ impl Executor<'_> {
         let function_name = invocation.callee.function_name();
         let mut opaque = Vec::new();
         for (index, operand) in invocation.operands.iter().enumerate() {
-            if operand_stored_verbatim(invocation, &state, index) {
+            if operand_read_whole(invocation, &state, index) {
                 continue;
             }
             let value = state.consumed(&operand.value);
             if index >= 1 && skip_merge_sources && select_within_budget(&value, 64) {
                 continue;
             }
-            if index == 0 && reads_choice_whole(function_name, &value, &state) {
+            if index == 0 && function_name == Some("omit") {
                 continue;
             }
             if preserves_map_lookup_select(
@@ -592,14 +565,10 @@ impl Executor<'_> {
                     let preserves_select = match function_name {
                         Some("printf") => index >= 1,
                         Some("set") => index == 0 || index == 2,
-                        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => {
-                            index == 0
-                        }
                         Some(
                             "toString" | "print" | "println" | "splitList" | "join" | "toJson"
                             | "mustToJson" | "toPrettyJson" | "toRawJson" | "mustToRawJson"
-                            | "toYaml" | "toYamlPretty" | "fromJson" | "mustFromJson" | "fromYaml"
-                            | "fromJsonArray" | "fromYamlArray",
+                            | "toYaml" | "toYamlPretty",
                         ) => true,
                         Some("merge" | "mustMerge" | "mergeOverwrite" | "mustMergeOverwrite") => {
                             select_within_budget(&value, 64)
@@ -711,13 +680,15 @@ impl Executor<'_> {
             "hasKey" => {
                 let key = arguments.get(1).cloned().unwrap_or_else(Value::unknown);
                 let Some(GuardValue::String(key)) = key.constant() else {
-                    let presence = state
-                        .at_symbolic_key(&first, &key, |state, key| {
-                            state.field_presence(&first, key)
-                        })
-                        .unwrap_or_else(|lost| {
+                    let presence = state.at_symbolic_key(
+                        &first,
+                        &key,
+                        State::field_presence,
+                        Value::literal(GuardValue::Bool(false)),
+                        |_, lost| {
                             Value::influenced(input_views.into_iter().flatten().collect(), lost)
-                        });
+                        },
+                    );
                     return normal(state, presence);
                 };
                 let presence = state.field_presence(&first, key);
@@ -902,44 +873,12 @@ fn preserves_map_lookup_select(
     }
 }
 
-fn operand_stored_verbatim(invocation: &Invocation, state: &State, index: usize) -> bool {
+fn operand_read_whole(invocation: &Invocation, state: &State, index: usize) -> bool {
     match invocation.callee.function_name() {
         Some("dict") => index % 2 == 1,
-        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => index == 1,
+        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend" | "concat") => true,
         Some("set") => index == 2 && state.values_install(invocation).is_none(),
         _ => false,
-    }
-}
-
-/// Whether a transfer keeps the choice of its first operand inside its result, so that splitting
-/// the call gains nothing: `omit` answers per member, and a list edit names items only where every
-/// alternative of the list does.
-fn reads_choice_whole(function: Option<&str>, value: &Value, state: &State) -> bool {
-    match function {
-        Some("omit") => true,
-        Some("append" | "mustAppend" | "push" | "prepend" | "mustPrepend") => {
-            !every_alternative_names_items(value, state, &mut 64)
-        }
-        _ => false,
-    }
-}
-
-/// Whether every alternative of `value` is a list whose items are known one by one.
-fn every_alternative_names_items(value: &Value, state: &State, budget: &mut usize) -> bool {
-    let Some(next) = budget.checked_sub(1) else {
-        return false;
-    };
-    *budget = next;
-    match value.node.as_ref() {
-        ValueNode::Select {
-            decision: _,
-            yes,
-            no,
-        } => {
-            every_alternative_names_items(yes, state, budget)
-                && every_alternative_names_items(no, state, budget)
-        }
-        ValueNode::Leaf(_) => super::operations::sequence_items(value, state).is_some(),
     }
 }
 
@@ -1380,10 +1319,7 @@ fn deep_copy_value(
     match subject.node.as_ref() {
         ValueNode::Select { decision, yes, no } if depth < 8 => {
             let known = state.heap.arena.path_guard(&state.active);
-            match decision
-                .constant_outcome()
-                .or_else(|| known.implies_test(decision))
-            {
+            match known.implies_test(decision) {
                 Some(true) => deep_copy_value(state, yes, failure_validity, depth + 1),
                 Some(false) => deep_copy_value(state, no, failure_validity, depth + 1),
                 None => {
@@ -1468,10 +1404,7 @@ fn deep_copy_input_leaf(
             flow: Flow::Abort(AbortReason::Type),
         }
     };
-    match decision
-        .constant_outcome()
-        .or_else(|| known.implies_test(&decision))
-    {
+    match known.implies_test(&decision) {
         Some(true) => vec![abort(state)],
         Some(false) => {
             let copied = super::operations::deep_copy(subject, &mut state);
@@ -1536,20 +1469,12 @@ fn membership_invocation(mut state: State, function: &str, arguments: &[Value]) 
             }
         },
         GoType::Slice => {
-            let value = super::operations::sequence_items(&haystack, &state).map_or_else(
-                unknown,
-                |items| {
-                    let mut result = Value::literal(GuardValue::Bool(false));
-                    for item in &items {
-                        let member = deep_equal(&state, &needle, item)
-                            .unwrap_or_else(|| unknown_comparison(&state, &needle, item));
-                        let decision = state.test(&result);
-                        result =
-                            Value::select(decision, Value::literal(GuardValue::Bool(true)), member);
-                    }
-                    result
-                },
-            );
+            let value =
+                sequence_contains(&state, &haystack, &needle).map_or_else(unknown, |test| {
+                    let [yes, no] =
+                        [true, false].map(|held| Value::literal(GuardValue::Bool(held)));
+                    Value::select(test, yes, no)
+                });
             normal(state, value)
         }
         GoType::Bool
@@ -1572,22 +1497,9 @@ fn membership_invocation(mut state: State, function: &str, arguments: &[Value]) 
                 let result = unknown();
                 return normal(state, result);
             };
-            let value = match needle.constant() {
-                Some(literal @ (GuardValue::String(_) | GuardValue::Bool(_))) => {
-                    equality_predicate(
-                        &state,
-                        Guard::ContainsEquals {
-                            path: path.clone(),
-                            value: literal.clone(),
-                        }
-                        .into(),
-                        false,
-                    )
-                }
-                Some(GuardValue::Null | GuardValue::Int(_) | GuardValue::Float(_)) | None => {
-                    unknown()
-                }
-            };
+            let value = input_contains(path, &needle)
+                .map(|guard| equality_predicate(&state, guard, false))
+                .unwrap_or_else(unknown);
             let accepted = Predicate::Or(vec![
                 super::kinds::input_nil_predicate(path),
                 Predicate::from(Guard::TypeIs {
@@ -1601,12 +1513,77 @@ fn membership_invocation(mut state: State, function: &str, arguments: &[Value]) 
     }
 }
 
+fn input_contains(path: &helm_schema_core::ValuesPath, needle: &Value) -> Option<Predicate> {
+    let literal @ (GuardValue::String(_) | GuardValue::Bool(_) | GuardValue::Null) =
+        needle.constant()?
+    else {
+        return None;
+    };
+    Some(
+        Guard::ContainsEquals {
+            path: path.clone(),
+            value: literal.clone(),
+        }
+        .into(),
+    )
+}
+
+pub(super) fn sequence_contains(
+    state: &State,
+    haystack: &Value,
+    needle: &Value,
+) -> Option<Rc<super::FrozenTest>> {
+    use super::merged::Bounds;
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+    let mut members = super::MAX_SCALAR_DISPATCH_STATES;
+    state
+        .heap
+        .freeze(haystack)
+        .sequence_test(state, &mut remaining, |heap, part| {
+            if let Some(guard) = part
+                .identity()
+                .and_then(|path| input_contains(path, needle))
+            {
+                return Bounds::exact(guard);
+            }
+            let Some(items) = heap.collection(part).and_then(|view| view.items()) else {
+                return Bounds::unknown();
+            };
+            let Some(left) = members.checked_sub(items.len()) else {
+                crate::losses::record_with(lost!(flat SequenceEdit), || part.inputs());
+                return Bounds::unknown();
+            };
+            members = left;
+            Bounds::any(
+                items
+                    .iter()
+                    .map(|item| {
+                        let item = state.consumed(item);
+                        let equal = deep_equal(state, needle, &item);
+                        Bounds::select(
+                            &state.test(&equal),
+                            Bounds::decided(true),
+                            Bounds::decided(false),
+                        )
+                    })
+                    .collect(),
+            )
+        })
+}
+
 /// `reflect.DeepEqual` of a needle and one constant member, when it is exact in every transport.
 ///
 /// A string member equals exactly the string needles spelling it, so a needle derived through
 /// executed text transforms (quoting, printing, trimming) lifts that one-word language to its
 /// inputs.
-pub(super) fn deep_equal(state: &State, needle: &Value, item: &Value) -> Option<Value> {
+pub(super) fn deep_equal(state: &State, needle: &Value, item: &Value) -> Value {
+    state.read_scalar(item).map_choices(|member| {
+        deep_equal_leaf(state, needle, member)
+            .unwrap_or_else(|| unknown_comparison(state, needle, member))
+    })
+}
+
+fn deep_equal_leaf(state: &State, needle: &Value, item: &Value) -> Option<Value> {
     let frozen = state.heap.freeze(item);
     let item_type = frozen.go_type();
     let needle_type = state.heap.freeze(needle).go_type();

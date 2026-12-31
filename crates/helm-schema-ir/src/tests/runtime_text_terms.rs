@@ -326,24 +326,11 @@ fn repeated_specialization_retains_the_branch_of_a_mixed_text_choice() {
             TextBuffer::join(Rc::clone(&decision), &input, &literal, &state.heap.arena)
         };
         let captured = super::capture(&graph, false);
-        let expected = if literal_taken {
-            Value::select(
-                Rc::clone(&decision),
-                Value::string("fixed"),
-                captured.clone(),
-            )
-        } else {
-            Value::select(
-                Rc::clone(&decision),
-                captured.clone(),
-                Value::string("fixed"),
-            )
-        };
         let mut actual = captured.under_runtime(&RuntimeGuard::True);
 
-        // One decision and two leaves retain both alternatives across repeated queries.
-        for iteration in 0..128 {
-            sim_assert_eq!(have: &actual, want: &expected, "literal_taken={literal_taken}, iteration={iteration}");
+        // Until the decision is known, both arms belong to the same frozen graph.
+        for _ in 0..128 {
+            assert!(Rc::ptr_eq(&actual.node, &captured.node));
             sim_assert_eq!(have: actual.under(&decision, literal_taken).constant().cloned(), want: Some(GuardValue::String("fixed".to_owned())));
             sim_assert_eq!(have: actual.under(&decision, !literal_taken), want: captured.clone());
             actual = actual.under_runtime(&RuntimeGuard::True);
@@ -712,7 +699,7 @@ fn spellings(printed: &FrozenValue) -> Vec<Option<crate::value::yaml::DetectedSe
 #[test]
 fn guarded_tpl_keeps_one_serialized_spelling_across_the_call() {
     let spelling = crate::value::yaml::DetectedSerializer {
-        lead_prefix: "\n        ".to_owned(),
+        lead_prefix: concat!('\n', "        ").to_owned(),
         trail_suffix: String::new(),
         indent_width: 8,
         flow_node: false,
@@ -834,13 +821,145 @@ fn shared_joins_visit_each_slice_once() {
         );
         let mut visits = 0;
         let mut remaining = depth + 1;
-        let filled = list.built_list(&mut remaining, |_, _| visits += 1);
+        let frozen = state.heap.freeze(&list);
+        let filled = frozen
+            .sequence_checks(&mut remaining, |_, _, _| visits += 1)
+            .map(|test| test.must);
         sim_assert_eq!(have: remaining, want: 0);
         let mut short = depth;
-        sim_assert_eq!(have: list.built_list(&mut short, |_, _| {}), want: None);
+        sim_assert_eq!(have: frozen.sequence_checks(&mut short, |_, _, _| {}).map(|test| test.must), want: None);
         sim_assert_eq!(have: visits, want: 1, "depth {depth}");
         sim_assert_eq!(have: filled, want: Some(helm_schema_core::Predicate::truthy_path("extra")));
     }
+}
+
+#[test]
+fn ten_sources_charge_each_shared_run_once() -> eyre::Result<()> {
+    use crate::value::merged::Bounds;
+    use crate::value::{Coverage, State, Value};
+    use helm_schema_core::{Predicate, ValuesPath};
+
+    let state = State::new(Value::nil());
+    let heap = &state.heap;
+    let mut list = Value::sequence(Vec::new());
+    let mut paths = Vec::new();
+    for n in 1..=10 {
+        let path = ValuesPath::parse(&format!("source{n}"));
+        paths.push(path.clone());
+        let source = Value::input(path);
+        // An opaque choice can repeat the entire prefix. The number of
+        // positions doubles, while each source remains reachable on both arms.
+        // Only the empty list, which reads no input, is seen at two snapshots.
+        let test = heap
+            .arena
+            .decision(Predicate::False, Predicate::False, Coverage::Partial);
+        let twice = Value::from_runs(vec![list.clone(), list.clone()], heap);
+        let choice = Value::select(test, twice, list);
+        list = Value::from_runs(vec![choice, source], heap);
+        let frozen = heap.freeze(&list);
+        let mut remaining = 255;
+        let mut seen = Vec::new();
+        let filled = frozen
+            .sequence_checks(&mut remaining, |path, slice, guard| {
+                assert!(slice);
+                sim_assert_eq!(have: guard, want: Predicate::True);
+                seen.push(path.clone());
+            })
+            .ok_or_eyre("source placement")?;
+        sim_assert_eq!(have: 255 - remaining, want: 2 + 4 * n);
+        seen.sort();
+        let mut expected = paths.clone();
+        expected.sort();
+        sim_assert_eq!(have: seen, want: expected);
+        let mut remaining = 255;
+        let test = frozen
+            .nonempty(&state, &mut remaining)
+            .ok_or_eyre("nonempty")?;
+        sim_assert_eq!(have: 255 - remaining, want: 2 + 4 * n);
+        sim_assert_eq!(have: &test.when_true, want: &filled.must);
+        sim_assert_eq!(have: test.coverage, want: Coverage::Exact);
+        let mut remaining = 255;
+        let mut reads = 0;
+        let member = frozen
+            .sequence_test(&state, &mut remaining, |_, part| {
+                reads += 1;
+                Bounds::decided(part.identity() == paths.first())
+            })
+            .ok_or_eyre("membership")?;
+        sim_assert_eq!(have: 255 - remaining, want: 2 + 4 * n);
+        sim_assert_eq!(have: reads, want: n + 2);
+        sim_assert_eq!(have: member.constant_outcome(), want: Some(true));
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_sequence_distinguishes_decisions_and_snapshots() -> eyre::Result<()> {
+    use crate::value::{Coverage, State, Value};
+    use helm_schema_core::{Predicate, ValuesPath};
+    let state = State::new(Value::nil());
+    let other = State::new(Value::nil());
+    let input = Value::input(ValuesPath::parse("extra"));
+    let run = |name: &str| {
+        let p = Predicate::truthy_path(name);
+        let test = state
+            .heap
+            .arena
+            .decision(p.clone(), p.negated(), Coverage::Exact);
+        Value::select(test, input.clone(), Value::sequence(Vec::new()))
+    };
+    let left = run("left");
+    let right = run("right");
+    let a = Value::from_runs(vec![left.clone(), left.clone(), right], &state.heap);
+    let b = Value::from_runs(vec![left], &other.heap);
+    let list = Value::from_runs(vec![a, b], &state.heap);
+    let mut guards = Vec::new();
+    let filled = state
+        .heap
+        .freeze(&list)
+        .sequence_checks(&mut 64, |_, _, guard| guards.push(guard));
+    sim_assert_eq!(have: filled.is_some(), want: true);
+    let [both, other] = guards.as_slice() else {
+        eyre::bail!("one visit in each snapshot: {guards:?}");
+    };
+    let left = Predicate::truthy_path("left");
+    let either = Predicate::Or(vec![left.clone(), Predicate::truthy_path("right")]);
+    assert!(either.exactly_implies(both) && both.exactly_implies(&either));
+    sim_assert_eq!(have: other, want: &left);
+    Ok(())
+}
+
+#[test]
+fn guarded_sequence_keeps_both_shared_ends_and_one_run_per_append() -> eyre::Result<()> {
+    use crate::value::{Coverage, State, Value};
+    use helm_schema_core::Predicate;
+    let state = State::new(Value::nil());
+    let decision = |name: &str| {
+        let predicate = Predicate::truthy_path(name);
+        state
+            .heap
+            .arena
+            .decision(predicate.clone(), predicate.negated(), Coverage::Exact)
+    };
+    let branch = |word| Value::sequence(["first", word, "last"].map(Value::string).to_vec());
+    let mut list =
+        Value::join_sequences(&decision("pick"), &branch("a"), &branch("b"), &state.heap)
+            .ok_or_eyre("a list on both arms")?;
+    let items = state
+        .heap
+        .freeze(&list)
+        .guarded_items(&state)
+        .ok_or_eyre("ordered entries")?;
+    sim_assert_eq!(have: items.iter().map(|item| item.present.is_some()).collect::<Vec<_>>(), want: vec![false, false, false]);
+    for n in 1..=12 {
+        let mut parts = list.edit_runs();
+        parts.push(Value::sequence(vec![Value::string("new")]));
+        let added = Value::from_runs(parts, &state.heap);
+        list = Value::join_sequences(&decision(&format!("extra{n}")), &added, &list, &state.heap)
+            .ok_or_eyre("shared prefix")?;
+        sim_assert_eq!(have: list.edit_runs().len(), want: 3+n);
+    }
+    Ok(())
 }
 
 #[test]

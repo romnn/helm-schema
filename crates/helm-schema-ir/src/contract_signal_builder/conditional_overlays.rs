@@ -1,9 +1,12 @@
 use std::rc::Rc;
 
+use helm_schema_core::MemberReach;
+
 use super::{
     BTreeSet, ConditionalGuard, ContractUse, Guard, Predicate, ProviderSchemaUse, ValueKind,
     ValuesPath,
 };
+use crate::losses::lost;
 
 pub(super) fn lowerable_conditional_guard_set(
     contract_use: &ContractUse,
@@ -28,9 +31,8 @@ pub(super) fn lowerable_conditional_guard_set(
     for predicate in predicates {
         // The row's own iteration (`range .Values.x` around a render of
         // `.Values.x` itself) is how the row fires, not a foreign
-        // condition; the overlay keys on the residual conjuncts. A range
-        // over a DIFFERENT path stays unlowerable unless a key-equality
-        // pins the exact member the iteration must contain.
+        // condition; the overlay keys on the residual conjuncts. A key-equality
+        // on a range over a different path already says that it runs.
         if matches!(
             predicate.kind(),
             helm_schema_core::PredicateKind::Guard(Guard::Range { path })
@@ -110,6 +112,14 @@ pub(super) fn provider_schema_use(
     }
     let resource = contract_use.resource.clone()?;
 
+    let member_guard = |proof: &helm_schema_core::GuardDnf| {
+        let condition = proof.predicate().normalize_boolean();
+        let guard = predicate_to_guard(&condition, None);
+        if guard.is_none() && condition != Predicate::False {
+            crate::losses::record_with(lost!(RequirementGuard), || condition.value_paths());
+        }
+        guard
+    };
     Some(ProviderSchemaUse {
         value_path: contract_use.source_expr.clone(),
         path: contract_use.path.clone(),
@@ -119,7 +129,11 @@ pub(super) fn provider_schema_use(
         strip_marker: contract_use.strip_marker,
         text_preimage: contract_use.text_preimage.clone(),
         resource,
-        template_supplied_member_keys: contract_use.template_supplied_member_keys.clone(),
+        template_supplied_member_keys: contract_use
+            .template_supplied_member_keys
+            .iter()
+            .map(|(key, proof)| (key.clone(), member_guard(proof)))
+            .collect(),
         split_segment: contract_use.split_segment.clone(),
         merge_layers: contract_use.merge_layers.clone(),
         range_key: contract_use.range_key,
@@ -127,16 +141,13 @@ pub(super) fn provider_schema_use(
         omitted_members: contract_use
             .omitted_members
             .iter()
-            .map(|(key, retain_guards)| {
-                // A retain guard that cannot lower keeps the subtraction
-                // but drops the re-add arm: the member's typing then
-                // abstains, which only accepts more.
-                let guards = retain_guards
-                    .iter()
-                    .map(|guard| guard_to_conditional_guard(guard, None))
-                    .collect::<Option<Vec<_>>>()
-                    .unwrap_or_default();
-                (key.clone(), guards)
+            .map(|(key, proof)| {
+                let reach = if proof.is_never() {
+                    MemberReach::Never
+                } else {
+                    member_guard(proof).map_or(MemberReach::Unproved, MemberReach::When)
+                };
+                (key.clone(), reach)
             })
             .collect(),
         is_self_range_collection: self_range_guarded
@@ -258,7 +269,6 @@ fn extend_lowerable_predicate(
     match predicate.kind() {
         helm_schema_core::PredicateKind::True
         | helm_schema_core::PredicateKind::False
-        | helm_schema_core::PredicateKind::Guard(Guard::Range { .. })
         | helm_schema_core::PredicateKind::Approximate {
             sound_subset: None, ..
         } => return None,

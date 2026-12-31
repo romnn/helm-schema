@@ -1,3 +1,4 @@
+use super::collection::Collection;
 use super::scalar_value::ScalarContent;
 use super::{
     Coverage, Datum, Field, FrozenTest, FrozenValue, Leaf, ObjectData, ScalarType, State, Value,
@@ -611,7 +612,7 @@ impl State {
             self.record_default_fallback_reads(invocation, condition, validity.as_ref());
         }
         match semantics.input_read {
-            InputRead::Value => {}
+            InputRead::Value | InputRead::Scalar | InputRead::Decode(_) => {}
             InputRead::Contents => {
                 if let Some(receiver) = receiver {
                     self.record_container_read(receiver);
@@ -1990,7 +1991,7 @@ impl State {
         } else {
             unknown
         };
-        self.consumed_under(&field_value(field, &unknown, &Value::nil()), enclosing)
+        self.consumed_under(&field_value(&field, &unknown, &Value::nil()), enclosing)
     }
 
     /// A member of `value`, already consumed for the field read.
@@ -2060,7 +2061,7 @@ impl State {
                     .and_then(|id| self.layered_field(id, key, enclosing))
                     .unwrap_or(field);
                 let field = self.consumed_field(&field);
-                self.consumed_under(&field_value(field, &unknown, &Value::nil()), enclosing)
+                self.consumed_under(&field_value(&field, &unknown, &Value::nil()), enclosing)
             }
             // A nil map reads every key as missing.
             ValueNode::Leaf(Leaf {
@@ -2158,7 +2159,7 @@ impl State {
         } else {
             Value::string("")
         };
-        self.consumed(&field_value(field, &unknown, &Value::string("")))
+        self.consumed(&field_value(&field, &unknown, &Value::string("")))
     }
 
     fn unknown_map_child(
@@ -2424,80 +2425,15 @@ impl State {
                 return Some(false);
             }
         }
-        match value.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        target: None,
-                        view: _,
-                    },
-                origin: _,
-            }) => Some(false),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Strings(super::StringSlice {
-                        backing: _,
-                        start: _,
-                        length,
-                        capacity: _,
-                    })
-                    | Datum::Sequence(super::InterfaceSequence {
-                        storage: _,
-                        start: _,
-                        length,
-                        capacity: _,
-                    }),
-                origin: _,
-            }) => Some(*length != 0),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        target: Some(id),
-                        view,
-                    },
-                origin: _,
-            }) => self
-                .map_length_of_consumed(value)
-                .and_then(|length| length.constant().cloned())
-                .and_then(|length| match length {
-                    GuardValue::Int(length) => Some(length != 0),
-                    _ => None,
-                })
-                .or_else(|| self.map_has_present_field(id, *view).then_some(true)),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Text(_)
-                    | Datum::Scalar {
-                        go_type: _,
-                        content: _,
-                    }
-                    | Datum::Slot {
-                        backing: _,
-                        index: _,
-                    }
-                    | Datum::Unknown(_),
-                origin: _,
-            })
-            | ValueNode::Select {
-                decision: _,
-                yes: _,
-                no: _,
-            } => None,
+        if self.heap.version.collection(value).is_some() {
+            let mut remaining = 64;
+            return self
+                .heap
+                .freeze(value)
+                .nonempty(self, &mut remaining)?
+                .constant_outcome();
         }
-    }
-    fn map_has_present_field(&self, id: &super::ObjectId, view: super::MapType) -> bool {
-        super::hosts::go_type(view) == super::kinds::GoType::Map
-            && self.heap.version.object(id).is_some_and(|storage| {
-                matches!(
-                    &storage.data,
-                    ObjectData::Map {
-                        fields,
-                        remainder: _,
-                    } if fields
-                        .values()
-                        .any(|field| matches!(self.consumed_field(field), Field::Present(_)))
-                )
-            })
+        None
     }
 
     pub(super) fn test(&self, value: &Value) -> Rc<FrozenTest> {
@@ -2621,88 +2557,6 @@ impl State {
         }
     }
 }
-impl Value {
-    /// Slices whose entries all survive in this list, followed by any single entries.
-    pub(super) fn joined_parts(&self) -> Option<(&[Self], &[Self])> {
-        use super::relationship::{SequencePartsPreservation, ValueOperation};
-        let derivation = self.operation_preimage()?;
-        let ValueOperation::SequenceParts(preservation) = derivation.operation else {
-            return None;
-        };
-        let ValueNode::Leaf(Leaf {
-            datum: Datum::Sequence(sequence),
-            origin: _,
-        }) = derivation.source.value.node.as_ref()
-        else {
-            return None;
-        };
-        let parts = sequence.items()?;
-        match preservation {
-            SequencePartsPreservation::AllSlices => Some((parts, &[])),
-            SequencePartsPreservation::SliceAndItem => parts.split_at_checked(1),
-            SequencePartsPreservation::SubsetOrTransformed => None,
-        }
-    }
-
-    /// Repeating a slice changes its length, but neither its nonemptiness nor
-    /// the checks on its entries. A single appended entry has a different role.
-    pub(super) fn built_list(
-        &self,
-        remaining: &mut usize,
-        mut visit: impl FnMut(&ValuesPath, bool),
-    ) -> Option<Predicate> {
-        if !matches!(
-            self.node.as_ref(),
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Sequence(_),
-                origin: _
-            })
-        ) && self.joined_parts().is_none()
-        {
-            return None;
-        }
-        let mut pending = vec![self];
-        let mut seen = AHashSet::new();
-        let mut tests = Vec::new();
-        while let Some(value) = pending.pop() {
-            if !seen.insert(Rc::as_ptr(&value.node)) {
-                continue;
-            }
-            *remaining = remaining.checked_sub(1)?;
-            if let Some(path) = value.identity() {
-                visit(path, true);
-                tests.push(Predicate::from(Guard::Truthy { path: path.clone() }));
-            } else if let ValueNode::Leaf(Leaf {
-                datum: Datum::Sequence(list),
-                origin: _,
-            }) = value.node.as_ref()
-            {
-                if list
-                    .storage
-                    .as_ref()
-                    .is_some_and(|storage| storage.is_bytes())
-                {
-                    return None;
-                }
-                if list.length != 0 {
-                    tests.push(Predicate::True);
-                }
-            } else {
-                let (slices, entries) = value.joined_parts()?;
-                pending.extend(slices);
-                for entry in entries {
-                    *remaining = remaining.checked_sub(1)?;
-                    if let Some(path) = entry.identity() {
-                        visit(path, false);
-                    }
-                    tests.push(Predicate::True);
-                }
-            }
-        }
-        Some(Predicate::Or(tests).normalize_boolean())
-    }
-}
-
 struct TruthBudget<'a> {
     visits: usize,
     leaves: usize,
@@ -2730,6 +2584,13 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
     budget.visits -= 1;
     // A literal arm already decides truth under its own guard. For two computed
     // strings, read emptiness once before building a runtime guard per leaf.
+    if let Some((decision, [yes, no])) = super::text::chosen_texts(value)
+        && (yes.constant().is_some() || no.constant().is_some())
+    {
+        let yes = truth_test(state, &yes, budget);
+        let no = truth_test(state, &no, budget);
+        return state.heap.arena.choose_test(Rc::clone(decision), yes, no);
+    }
     let text = match value.node.as_ref() {
         ValueNode::Select { yes, no, .. } => {
             let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
@@ -2749,50 +2610,18 @@ fn truth_test(state: &State, value: &Value, budget: &mut TruthBudget<'_>) -> Rc<
     {
         return Rc::clone(decision);
     }
-    if let Some(filled) = value.built_list(&mut budget.visits, |_, _| {}) {
+    if state.heap.version.collection(value).is_some() {
         return state
             .heap
-            .arena
-            .decision(filled.clone(), filled.negated(), Coverage::Exact);
+            .freeze(value)
+            .nonempty(state, &mut budget.visits)
+            .unwrap_or_else(|| budget.unknown(state));
     }
     if let Some(nonzero) = numeric_cast_truth(state, value) {
         return truth_test(state, &nonzero, budget);
     }
     if let Some(test) = derived_string_truth_test(state, value, budget) {
         return test;
-    }
-    if let ValueNode::Leaf(Leaf {
-        datum: Datum::Map {
-            target: Some(id),
-            view: _,
-        },
-        origin: _,
-    }) = value.node.as_ref()
-        && let Some(path) = State::input_map_path(&state.heap.freeze(value), id, false)
-    {
-        if budget.leaves == 0 {
-            return budget.unknown(state);
-        }
-        budget.leaves -= 1;
-        let condition = Predicate::from(Guard::Truthy { path });
-        return state
-            .heap
-            .arena
-            .decision(condition.clone(), condition.negated(), Coverage::Exact);
-    }
-    if let ValueNode::Leaf(Leaf {
-        datum: Datum::Map {
-            target: Some(id),
-            view: _,
-        },
-        origin: _,
-    }) = value.node.as_ref()
-        && let Some(test) = state.layered_truth(id)
-    {
-        return test;
-    }
-    if let Some(length) = state.map_length_of_consumed(value) {
-        return truth_test(state, &length, budget);
     }
     match value.node.as_ref() {
         ValueNode::Select { decision, yes, no } => {
@@ -2905,15 +2734,7 @@ pub(super) fn map_object_id(value: &Value) -> Option<&super::ObjectId> {
 }
 
 pub(super) fn field_needs_unknown(field: &Field) -> bool {
-    match field {
-        Field::Unknown => true,
-        Field::Absent | Field::Present(_) => false,
-        Field::Select {
-            decision: _,
-            yes,
-            no,
-        } => field_needs_unknown(yes) || field_needs_unknown(no),
-    }
+    field.project(|_| false, || false, || true, |_, yes, no| yes || no)
 }
 
 /// Collects one stored object's dependencies; false when the budget ran out. An opaque object's
@@ -2997,43 +2818,60 @@ fn remainder_inputs(
     true
 }
 
-fn field_value(field: Field, unknown: &Value, absent: &Value) -> Value {
-    match field {
-        Field::Present(value) => value,
-        Field::Absent => absent.clone(),
-        Field::Unknown => unknown.clone(),
-        Field::Select { decision, yes, no } => {
-            let mut memo = AHashMap::new();
-            let yes = field_value_memo(&yes, unknown, absent, &mut memo);
-            let no = field_value_memo(&no, unknown, absent, &mut memo);
-            Value::select(decision, yes, no)
+impl Field {
+    /// Projects each shared choice once, preserving its original decision.
+    pub(super) fn project<T: Clone>(
+        &self,
+        present: impl Fn(&Value) -> T,
+        absent: impl Fn() -> T,
+        unknown: impl Fn() -> T,
+        mut select: impl FnMut(&Rc<FrozenTest>, T, T) -> T,
+    ) -> T {
+        fn visit<T: Clone>(
+            field: &Field,
+            present: &impl Fn(&Value) -> T,
+            absent: &impl Fn() -> T,
+            unknown: &impl Fn() -> T,
+            select: &mut impl FnMut(&Rc<FrozenTest>, T, T) -> T,
+            memo: &mut AHashMap<*const Field, T>,
+        ) -> T {
+            match field {
+                Field::Present(value) => present(value),
+                Field::Absent => absent(),
+                Field::Unknown => unknown(),
+                Field::Select { decision, yes, no } => {
+                    let key = std::ptr::from_ref(field);
+                    if let Some(cached) = memo.get(&key) {
+                        return cached.clone();
+                    }
+                    let yes = visit(yes, present, absent, unknown, select, memo);
+                    let no = visit(no, present, absent, unknown, select, memo);
+                    let result = select(decision, yes, no);
+                    memo.insert(key, result.clone());
+                    result
+                }
+            }
         }
+        visit(
+            self,
+            &present,
+            &absent,
+            &unknown,
+            &mut select,
+            &mut AHashMap::new(),
+        )
     }
 }
 
-fn field_value_memo(
-    field: &Field,
-    unknown: &Value,
-    absent: &Value,
-    memo: &mut AHashMap<*const Field, Value>,
-) -> Value {
-    match field {
-        Field::Present(value) => value.clone(),
-        Field::Absent => absent.clone(),
-        Field::Unknown => unknown.clone(),
-        Field::Select { decision, yes, no } => {
-            let key = std::ptr::from_ref(field);
-            if let Some(cached) = memo.get(&key) {
-                return cached.clone();
-            }
-            let yes = field_value_memo(yes, unknown, absent, memo);
-            let no = field_value_memo(no, unknown, absent, memo);
-            let value = Value::select(Rc::clone(decision), yes, no);
-            memo.insert(key, value.clone());
-            value
-        }
-    }
+pub(super) fn field_value(field: &Field, unknown: &Value, absent: &Value) -> Value {
+    field.project(
+        Value::clone,
+        || absent.clone(),
+        || unknown.clone(),
+        |decision, yes, no| Value::select(Rc::clone(decision), yes, no),
+    )
 }
+
 impl FrozenValue {
     pub(crate) fn literal(&self) -> Option<&GuardValue> {
         self.value.constant()
@@ -3305,66 +3143,51 @@ impl FrozenValue {
     }
 }
 
-impl FrozenValue {
-    pub(crate) fn selected_names<Name: Clone + PartialEq>(
+impl super::Arena {
+    /// The names that `names` reads in the arms of a text, each with where it is printed.
+    pub(super) fn selected_names<Name: Clone + PartialEq>(
         &self,
-        mut names: impl FnMut(&Self) -> Vec<(Name, Predicate)>,
+        arms: Vec<super::text::PrintedArm>,
+        mut names: impl FnMut(&[super::text::Printed]) -> Vec<(Name, Predicate)>,
     ) -> Vec<(Name, Predicate, Vec<helm_schema_core::CapabilityGuard>)> {
         use super::guard::RuntimeGuard;
-        let Some(arena) = self.heap.arena.upgrade() else {
-            return Vec::new();
-        };
         let mut selections = Vec::<(_, Vec<_>, _, RuntimeGuard)>::new();
-        visit_header_alternatives(
-            self,
-            Predicate::True,
-            &mut Vec::new(),
-            &mut |leaf, _, edges| {
-                let names = names(leaf);
-                if names.is_empty() {
-                    return;
+        for super::text::PrintedArm { edges, parts } in arms {
+            let mut capabilities = Vec::new();
+            let mut decisions = Vec::new();
+            for edge in edges {
+                if let Some(guard) = edge.test.capability_guard(edge.taken) {
+                    capabilities.push(guard);
+                } else {
+                    decisions.push(edge);
                 }
-                let mut capabilities = Vec::new();
-                let mut decisions = Vec::new();
-                for super::DecisionEdge { test, taken } in edges {
-                    if let Some(guard) = test.capability_guard(*taken) {
-                        capabilities.push(guard);
-                    } else {
-                        decisions.push(super::DecisionEdge {
-                            test: Rc::clone(test),
-                            taken: *taken,
-                        });
-                    }
+            }
+            capabilities.sort_unstable();
+            capabilities.dedup();
+            let guard = self.runtime_path(&decisions);
+            // Prove the name after unioning its original selectors.
+            // An opaque decision may have both outcomes emit the same name on a shared domain.
+            for (text, condition) in names(&parts) {
+                if let Some((_, _, _, prior)) =
+                    selections
+                        .iter_mut()
+                        .find(|(name, requirements, proof, _)| {
+                            *name == text && *requirements == capabilities && *proof == condition
+                        })
+                {
+                    *prior = self.union_runtime_guards(prior, &guard);
+                } else {
+                    selections.push((text, capabilities.clone(), condition, guard.clone()));
                 }
-                capabilities.sort_unstable();
-                capabilities.dedup();
-                let guard = arena.runtime_path(&decisions);
-                // Prove the name after unioning its original selectors.
-                // An opaque decision may have both outcomes emit the same name on a shared domain.
-                for (text, condition) in names {
-                    if let Some((_, _, _, prior)) =
-                        selections
-                            .iter_mut()
-                            .find(|(name, requirements, proof, _)| {
-                                *name == text
-                                    && *requirements == capabilities
-                                    && *proof == condition
-                            })
-                    {
-                        *prior = arena.union_runtime_guards(prior, &guard);
-                    } else {
-                        selections.push((text, capabilities.clone(), condition, guard.clone()));
-                    }
-                }
-            },
-        );
+            }
+        }
         selections
             .into_iter()
             .filter_map(|(text, capabilities, condition, guard)| {
                 let activation = match guard {
                     RuntimeGuard::False => return None,
                     RuntimeGuard::True => Predicate::True,
-                    RuntimeGuard::Branch(_) => arena.budget_test(guard).when_true.clone(),
+                    RuntimeGuard::Branch(_) => self.budget_test(guard).when_true.clone(),
                 };
                 (activation != Predicate::False).then_some((
                     text,
@@ -3374,11 +3197,20 @@ impl FrozenValue {
             })
             .collect()
     }
+}
 
+impl FrozenValue {
     #[cfg(test)]
     pub(crate) fn alternatives(&self) -> Vec<super::ValueAlternative> {
+        // A text keeps its choices inside. Reading it tells them apart.
+        let value = super::text::spelled(&self.value, &|_| None);
         let mut result = Vec::new();
-        alternative_views(self, Predicate::True, true, &mut result);
+        alternative_views(
+            &Self::at(Rc::clone(&self.heap), value),
+            Predicate::True,
+            true,
+            &mut result,
+        );
         result
     }
 
@@ -3388,7 +3220,7 @@ impl FrozenValue {
     }
 }
 
-fn runtime_type(value: &Value, remaining: &mut usize) -> super::kinds::GoType {
+pub(super) fn runtime_type(value: &Value, remaining: &mut usize) -> super::kinds::GoType {
     use super::kinds::GoType;
     if *remaining == 0 {
         return GoType::Unknown;
@@ -3542,58 +3374,6 @@ fn ancestor_nil_domain(
     })
 }
 
-fn visit_header_alternatives(
-    value: &FrozenValue,
-    condition: Predicate,
-    decisions: &mut Vec<super::DecisionEdge>,
-    visit: &mut impl FnMut(&FrozenValue, Predicate, &[super::DecisionEdge]),
-) {
-    if matches!(
-        value.value.node.as_ref(),
-        ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _
-        }
-    ) && value.identity().is_some()
-    {
-        visit(value, condition, decisions);
-        return;
-    }
-    match value.value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        }) => visit(value, condition, decisions),
-        ValueNode::Select { decision, yes, no } => {
-            for (taken, arm) in [(true, yes), (false, no)] {
-                let predicate = if decision.coverage != Coverage::Exact {
-                    Predicate::True
-                } else if taken {
-                    decision.when_true.clone()
-                } else {
-                    decision.when_false.clone()
-                };
-                let condition =
-                    Predicate::all(vec![condition.clone(), predicate]).normalize_boolean();
-                if condition == Predicate::False {
-                    continue;
-                }
-                decisions.push(super::DecisionEdge {
-                    test: Rc::clone(decision),
-                    taken,
-                });
-                visit_header_alternatives(
-                    &FrozenValue::at(Rc::clone(&value.heap), arm.clone()),
-                    condition,
-                    decisions,
-                    visit,
-                );
-                decisions.pop();
-            }
-        }
-    }
-}
 #[cfg(test)]
 fn alternative_views(
     value: &FrozenValue,
@@ -3674,37 +3454,12 @@ impl State {
                     .unwrap_or(Field::Unknown),
             )),
             ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        target: Some(id),
-                        view: _,
-                    },
-                origin: _,
-            }) => Some(self.consumed_field(&self.heap.version.field(id, key))),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        target: None,
-                        view: _,
-                    },
-                origin: _,
-            }) => Some(Field::Absent),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Text(_)
-                    | Datum::Scalar {
-                        go_type: _,
-                        content: _,
-                    }
-                    | Datum::Sequence(_)
-                    | Datum::Strings(_)
-                    | Datum::Slot {
-                        backing: _,
-                        index: _,
-                    }
-                    | Datum::Unknown(_),
-                origin: _,
-            }) => None,
+                datum: Datum::Map { target, .. },
+                ..
+            }) => Some(target.as_ref().map_or(Field::Absent, |id| {
+                self.consumed_field(&self.heap.version.field(id, key))
+            })),
+            ValueNode::Leaf(_) => None,
         }
     }
     pub(super) fn get_field(&mut self, value: &Value, key: &str) -> Value {
@@ -3758,7 +3513,7 @@ impl State {
                 self.record_container_read(value);
             }
             let result = self.consumed_under(
-                &field_value(field.clone(), &Value::unknown(), &Value::string("")),
+                &field_value(field, &Value::unknown(), &Value::string("")),
                 enclosing,
             );
             self.record_value_read(&result, super::ReadCoverage::ExactPath);
@@ -3782,7 +3537,7 @@ impl State {
             ValueNode::Leaf(Leaf { datum, origin }) => {
                 let unknown = self.get_unknown_leaf_field(value, datum, origin, key);
                 stored.map_or(unknown.clone(), |field| {
-                    self.consumed(&field_value(field, &unknown, &Value::string("")))
+                    self.consumed(&field_value(&field, &unknown, &Value::string("")))
                 })
             }
         };
@@ -3871,7 +3626,7 @@ impl State {
             Value::influenced(self.heap.freeze(value).inputs(), lost!(flat FieldAccess))
         };
         field.map_or(unknown.clone(), |field| {
-            self.consumed(&field_presence_value(field, &unknown))
+            self.consumed(&field_presence_value(&field, &unknown))
         })
     }
 
@@ -4141,41 +3896,13 @@ fn lookup_values_equivalent(left: &Value, right: &Value) -> bool {
     }
 }
 
-pub(super) fn field_presence_value(field: Field, unknown: &Value) -> Value {
-    match field {
-        Field::Present(_) => Value::literal(GuardValue::Bool(true)),
-        Field::Absent => Value::literal(GuardValue::Bool(false)),
-        Field::Unknown => unknown.clone(),
-        Field::Select { decision, yes, no } => {
-            let mut memo = AHashMap::new();
-            let yes = field_presence_value_memo(&yes, unknown, &mut memo);
-            let no = field_presence_value_memo(&no, unknown, &mut memo);
-            Value::select(decision, yes, no)
-        }
-    }
-}
-
-fn field_presence_value_memo(
-    field: &Field,
-    unknown: &Value,
-    memo: &mut AHashMap<*const Field, Value>,
-) -> Value {
-    match field {
-        Field::Present(_) => Value::literal(GuardValue::Bool(true)),
-        Field::Absent => Value::literal(GuardValue::Bool(false)),
-        Field::Unknown => unknown.clone(),
-        Field::Select { decision, yes, no } => {
-            let key = std::ptr::from_ref(field);
-            if let Some(cached) = memo.get(&key) {
-                return cached.clone();
-            }
-            let yes = field_presence_value_memo(yes, unknown, memo);
-            let no = field_presence_value_memo(no, unknown, memo);
-            let value = Value::select(Rc::clone(decision), yes, no);
-            memo.insert(key, value.clone());
-            value
-        }
-    }
+pub(super) fn field_presence_value(field: &Field, unknown: &Value) -> Value {
+    field.project(
+        |_| Value::literal(GuardValue::Bool(true)),
+        || Value::literal(GuardValue::Bool(false)),
+        || unknown.clone(),
+        |decision, yes, no| Value::select(Rc::clone(decision), yes, no),
+    )
 }
 
 fn extend_aliases(
@@ -4445,8 +4172,7 @@ impl State {
     }
 
     pub(super) fn map_length(&self, value: &Value) -> Option<Value> {
-        let value = self.consumed_contents(value);
-        self.map_length_of_consumed(&value)
+        self.map_length_of_consumed(&self.consumed_contents(value))
     }
 
     fn map_length_of_consumed(&self, value: &Value) -> Option<Value> {
@@ -4456,58 +4182,46 @@ impl State {
                 self.map_length_of_consumed(yes)?,
                 self.map_length_of_consumed(no)?,
             )),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        target: None,
-                        view: _,
-                    },
-                origin: _,
-            }) => Some(Value::literal(GuardValue::Int(0))),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        target: Some(id),
-                        view: _,
-                    },
-                origin: _,
-            }) => {
-                let storage = self.heap.version.object(id)?;
-                let ObjectData::Map {
-                    fields,
-                    remainder: super::Remainder::Closed,
-                } = &storage.data
-                else {
-                    return None;
-                };
-                let mut length = Value::literal(GuardValue::Int(0));
-                for field in fields.values() {
-                    let presence = field_length(&self.consumed_field(field));
-                    length = add_lengths(&length, &presence, &mut 255);
-                }
-                Some(length)
-            }
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Text(_)
-                    | Datum::Scalar {
-                        go_type: _,
-                        content: _,
-                    }
-                    | Datum::Sequence(_)
-                    | Datum::Strings(_)
-                    | Datum::Slot {
-                        backing: _,
-                        index: _,
-                    }
-                    | Datum::Unknown(_),
-                origin: _,
-            }) => None,
+            ValueNode::Leaf(_) => match self.heap.version.collection(value)? {
+                map @ (Collection::NilMap | Collection::Map { .. }) => map.length(self),
+                Collection::Sequence(_) | Collection::Runs(_) | Collection::Strings { .. } => None,
+            },
         }
     }
 }
 
-fn specialize_field(field: &Field, guard: &super::guard::RuntimeGuard) -> Field {
+impl Collection<'_> {
+    pub(super) fn length(&self, state: &State) -> Option<Value> {
+        let count = match self {
+            Self::NilMap => 0,
+            Self::Map {
+                fields,
+                remainder: super::Remainder::Closed,
+                ..
+            } => {
+                let mut length = Value::literal(GuardValue::Int(0));
+                for field in fields.values() {
+                    let presence = field_length(&state.consumed_field(field));
+                    length = add_lengths(&length, &presence, &mut 255);
+                }
+                return Some(length);
+            }
+            Self::Map { .. } => return None,
+            Self::Runs(value) => {
+                let mut rank = super::collection::Rank::default();
+                for item in state.heap.freeze(value).guarded_items(state)? {
+                    rank.include(state, item.present.as_ref());
+                }
+                return Some(rank.value());
+            }
+            Self::Sequence(sequence) => sequence.length,
+            Self::Strings { slice, heap: _ } => slice.length,
+        };
+        Some(Value::literal(GuardValue::Int(i64::try_from(count).ok()?)))
+    }
+}
+
+pub(super) fn specialize_field(field: &Field, guard: &super::guard::RuntimeGuard) -> Field {
     if !matches!(field, Field::Select { .. }) {
         return field.clone();
     }
@@ -4554,36 +4268,12 @@ fn specialize_field_memo(
 }
 
 fn field_length(field: &Field) -> Value {
-    match field {
-        Field::Absent => Value::literal(GuardValue::Int(0)),
-        Field::Present(_) => Value::literal(GuardValue::Int(1)),
-        Field::Unknown => Value::unknown(),
-        Field::Select { decision, yes, no } => {
-            let mut memo = AHashMap::new();
-            let yes = field_length_memo(yes, &mut memo);
-            let no = field_length_memo(no, &mut memo);
-            Value::select(Rc::clone(decision), yes, no)
-        }
-    }
-}
-
-fn field_length_memo(field: &Field, memo: &mut AHashMap<*const Field, Value>) -> Value {
-    match field {
-        Field::Absent => Value::literal(GuardValue::Int(0)),
-        Field::Present(_) => Value::literal(GuardValue::Int(1)),
-        Field::Unknown => Value::unknown(),
-        Field::Select { decision, yes, no } => {
-            let key = std::ptr::from_ref(field);
-            if let Some(cached) = memo.get(&key) {
-                return cached.clone();
-            }
-            let yes = field_length_memo(yes, memo);
-            let no = field_length_memo(no, memo);
-            let value = Value::select(Rc::clone(decision), yes, no);
-            memo.insert(key, value.clone());
-            value
-        }
-    }
+    field.project(
+        |_| Value::literal(GuardValue::Int(1)),
+        || Value::literal(GuardValue::Int(0)),
+        Value::unknown,
+        |decision, yes, no| Value::select(Rc::clone(decision), yes, no),
+    )
 }
 
 pub(super) fn add_lengths(left: &Value, right: &Value, remaining: &mut usize) -> Value {

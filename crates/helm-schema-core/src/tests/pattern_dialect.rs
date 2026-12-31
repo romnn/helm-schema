@@ -596,3 +596,69 @@ fn re2_to_rust_pattern_shares_go_repeat_rules_and_handles_utf8_classes() {
         );
     }
 }
+
+#[test]
+fn re2_literal_extracts_exact_go_literals_and_abstains_on_non_literals() {
+    for (source, want) in [
+        ("", ""),
+        (",", ","),
+        ("=", "="),
+        (r"\n", "\n"),
+        (r"\t\r\f\v\a", "\t\r\x0C\x0B\x07"),
+        (r"\.\+\\\[", r".+\["),
+        (r"\x0a", "\n"),
+        (r"\x{20}", " "),
+        ("(?:foo)", "foo"),
+        ("(bar)", "bar"),
+        ("[a]", "a"),
+        ("[aa]", "a"),
+        ("[a-a]", "a"),
+        ("[-]", "-"),
+        (r"[\n]", "\n"),
+        ("a{3}", "aaa"),
+        ("(?:ab){2}?", "abab"),
+        ("a{0}", ""),
+        ("a{01}", "a{01}"),
+    ] {
+        sim_assert_eq!(
+            have: super::re2_literal(source),
+            want: Some(want.to_owned()),
+            "{source:?}"
+        );
+    }
+    for source in [
+        // Go RE2 treats `[a&&a]` as the 2-char class `{a, &}`, never Rust's intersection.
+        "[a&&a]",
+        "[ab]",
+        "[a-b]",
+        "[a-]",
+        "[^a]",
+        r"[\d]",
+        r"\d",
+        r"\s",
+        r"\w",
+        r"\ ",
+        ".",
+        "^a",
+        "a$",
+        "a|b",
+        "a|a",
+        "a*",
+        "a+",
+        "a?",
+        "a{1,2}",
+        "a{1,}",
+        "(?i)a",
+        "(?m)a",
+        "(?P<x>a)",
+        "(a{100}){100}",
+        "[a",
+        "a)",
+    ] {
+        sim_assert_eq!(
+            have: super::re2_literal(source),
+            want: None,
+            "{source:?} must abstain"
+        );
+    }
+}

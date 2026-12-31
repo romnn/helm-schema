@@ -1,6 +1,6 @@
 //! Provider-presence projections over structurally transformed sources.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use color_eyre::eyre;
 use helm_schema_core::{
@@ -35,7 +35,7 @@ fn hpa_merge_layer_use(
         ),
         is_self_range_collection: false,
         source_reach: helm_schema_core::SourceReach::Any,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: Some(helm_schema_core::MergeProjection::Selected { member: selection }),
         range_key: false,

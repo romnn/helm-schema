@@ -43,10 +43,7 @@ pub(super) fn ends(
         }
         ScalarStyle::Plain => (LexicalState::PlainStart, 0),
     };
-    let mut transfer = Transfer {
-        known: AHashMap::new(),
-        remaining: TRANSFER_LIMIT,
-    };
+    let mut transfer = Transfer::new();
     let mut ends = Ends::from([start]);
     let range = Span::new(node.span.start + skip, node.span.end);
     for segment in segments_in(&owned.skeleton, range) {
@@ -75,12 +72,37 @@ pub(super) fn ends(
     Some(states.into_keys().collect())
 }
 
+/// Whether a line that begins with a choice begins at the same column under every alternative:
+/// each prints a word there, or nothing before the text `behind`. The blanks an alternative prints
+/// itself move the line, and an entry is more than a word: the layout then needs those bytes.
+pub(super) fn begin_line(arms: [&Rc<TextBuffer>; 2], behind: &str) -> bool {
+    let mut transfer = Transfer::new();
+    arms.into_iter().all(|arm| {
+        transfer
+            .buffer(arm, &Ends::from([LexicalState::LineStart]))
+            .is_some_and(|ends| {
+                ends.iter().all(|end| match end {
+                    LexicalState::LineWord => true,
+                    LexicalState::LineStart => !behind.starts_with([' ', '\t']),
+                    _ => false,
+                })
+            })
+    })
+}
+
 struct Transfer {
     known: AHashMap<(*const (), LexicalState), Ends>,
     remaining: usize,
 }
 
 impl Transfer {
+    fn new() -> Self {
+        Self {
+            known: AHashMap::new(),
+            remaining: TRANSFER_LIMIT,
+        }
+    }
+
     fn each(
         &mut self,
         starts: &Ends,

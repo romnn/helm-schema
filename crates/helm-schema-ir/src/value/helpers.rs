@@ -27,8 +27,21 @@ struct CallerFrame {
     loops: Vec<LoopFrame>,
 }
 
+impl CallerFrame {
+    fn take_from(state: &mut State) -> Self {
+        Self {
+            program: state.program,
+            namespace: Rc::clone(&state.namespace),
+            output: std::mem::take(&mut state.output),
+            loops: std::mem::take(&mut state.loops),
+        }
+    }
+}
+
 pub(super) enum HelperTarget {
     Program(Rc<ParsedProgram>),
+    /// A `tpl` operand without an action prints itself.
+    Verbatim,
     Abort(AbortReason),
     Unknown,
 }
@@ -56,7 +69,7 @@ impl HelperTarget {
                 };
                 (Some(program.id()), provenance)
             }
-            Self::Abort(_) | Self::Unknown => (None, None),
+            Self::Verbatim | Self::Abort(_) | Self::Unknown => (None, None),
         };
         CallKey {
             namespace: state.namespace.id(),
@@ -86,33 +99,45 @@ impl Executor<'_> {
             .iter()
             .map(|operand| operand.value.clone())
             .collect();
-        let caller = CallerFrame {
-            program: state.program,
-            namespace: Rc::clone(&state.namespace),
-            output: std::mem::take(&mut state.output),
-            loops: std::mem::take(&mut state.loops),
-        };
+        let caller = CallerFrame::take_from(&mut state);
         let argument = arguments.get(1).cloned().unwrap_or_else(Value::nil);
         let target_validity = state.selected_target_validity(invocation.operands.first());
         let tpl_operand = arguments
             .first()
             .filter(|_| function == "tpl")
             .map(|value| state.heap.freeze(value));
-        let branches = if let Some(operand) = tpl_operand.as_ref() {
-            self.tpl_branches(operand, state)
-        } else {
-            Self::named_branches(arguments.first(), state, target_validity.as_ref())
+        let targets = match (&tpl_operand, arguments.first()) {
+            (Some(source), _) => super::text::programs(source, &state, self.db),
+            (None, Some(name)) => super::text::names(&state.heap.freeze(name), &state),
+            (None, None) => Value::unknown(),
         };
+        let branches = self.helper_branches(
+            targets,
+            state,
+            tpl_operand.as_ref(),
+            target_validity.as_ref(),
+        );
         // Programs known in full; the other branches of this call need not run them again.
         let executed: Vec<_> = branches
             .iter()
             .filter_map(|branch| match &branch.target {
                 HelperTarget::Program(program) if tpl_operand.is_some() => Some(Rc::clone(program)),
-                HelperTarget::Program(_) | HelperTarget::Abort(_) | HelperTarget::Unknown => None,
+                HelperTarget::Program(_)
+                | HelperTarget::Verbatim
+                | HelperTarget::Abort(_)
+                | HelperTarget::Unknown => None,
             })
             .collect();
         let mut exits = super::ExitBuffer::default();
         for branch in branches {
+            if matches!(branch.target, HelperTarget::Verbatim) {
+                let mut state = branch.state;
+                state.output = caller.output.clone();
+                state.loops.clone_from(&caller.loops);
+                let text = arguments.first().map(|program| state.consumed(program));
+                exits.extend(normal(state, text.unwrap_or_else(Value::unknown)));
+                continue;
+            }
             let tpl_source = branch.tpl_source.clone();
             let mut branch_exits = self.execute_helper_branch(
                 &function,
@@ -129,11 +154,11 @@ impl Executor<'_> {
     }
 
     fn named_branches(
-        program: Option<&Value>,
+        program: &Value,
         state: State,
         target_validity: Option<&super::validity::Heads>,
     ) -> Vec<HelperBranch> {
-        match program.and_then(Value::constant) {
+        match program.constant() {
             Some(GuardValue::String(name)) => {
                 let namespace = Rc::clone(&state.namespace);
                 namespace
@@ -168,8 +193,13 @@ impl Executor<'_> {
         }
     }
 
-    fn tpl_branches(&self, operand: &FrozenValue, state: State) -> Vec<HelperBranch> {
-        let programs = super::text::programs(operand, &state, self.db);
+    fn helper_branches(
+        &self,
+        programs: Value,
+        state: State,
+        source: Option<&FrozenValue>,
+        target_validity: Option<&super::validity::Heads>,
+    ) -> Vec<HelperBranch> {
         let mut pending = vec![(state, programs)];
         let mut branches = Vec::new();
         while let Some((state, value)) = pending.pop() {
@@ -183,13 +213,22 @@ impl Executor<'_> {
                     }
                 }
                 ValueNode::Leaf(_) => {
+                    let Some(operand) = source else {
+                        branches.extend(Self::named_branches(&value, state, target_validity));
+                        continue;
+                    };
                     if let Some(GuardValue::String(bytes)) = value.constant() {
                         let source = self.db.parsed_source(bytes, None, "gotpl");
                         branches.extend(Self::tpl_program_branches(&source, state, operand));
                     } else {
+                        let target = if Rc::ptr_eq(&value.node, &operand.value.node) {
+                            HelperTarget::Verbatim
+                        } else {
+                            HelperTarget::Unknown
+                        };
                         branches.push(HelperBranch {
                             state,
-                            target: HelperTarget::Unknown,
+                            target,
                             tpl_source: Some(operand.clone()),
                         });
                     }
@@ -235,7 +274,8 @@ impl Executor<'_> {
             target,
             tpl_source,
         } = branch;
-        let call = target.call_key(&state, function, arguments.first());
+        let operand = arguments.first().map(|value| state.consumed(value));
+        let call = target.call_key(&state, function, operand.as_ref());
         let recursive = state.calls.len() >= 16
             || call.program.is_some()
                 && state.calls.iter().any(|parent| {
@@ -254,7 +294,8 @@ impl Executor<'_> {
                 }
                 self.parsed_body(&program, state)
             }
-            target @ (HelperTarget::Program(_) | HelperTarget::Unknown) => {
+            target
+            @ (HelperTarget::Program(_) | HelperTarget::Verbatim | HelperTarget::Unknown) => {
                 let branch = HelperBranch {
                     state,
                     target,
@@ -295,7 +336,7 @@ impl Executor<'_> {
                 );
                 targets.is_some()
             }),
-            HelperTarget::Abort(_) | HelperTarget::Unknown => false,
+            HelperTarget::Verbatim | HelperTarget::Abort(_) | HelperTarget::Unknown => false,
         };
         let printed = match &target {
             HelperTarget::Program(program)
@@ -303,7 +344,10 @@ impl Executor<'_> {
             {
                 self.printed_by_recursion(program, argument, &state)
             }
-            HelperTarget::Program(_) | HelperTarget::Abort(_) | HelperTarget::Unknown => None,
+            HelperTarget::Program(_)
+            | HelperTarget::Verbatim
+            | HelperTarget::Abort(_)
+            | HelperTarget::Unknown => None,
         };
         let program = matches!(target, HelperTarget::Unknown)
             .then_some(tpl_source.as_ref())
@@ -316,7 +360,7 @@ impl Executor<'_> {
             HelperTarget::Program(_) if recursive => {
                 lost!(HelperRecursion, CallDepth)
             }
-            HelperTarget::Program(_) | HelperTarget::Abort(_) => {
+            HelperTarget::Program(_) | HelperTarget::Verbatim | HelperTarget::Abort(_) => {
                 lost!(HelperTarget)
             }
         };
@@ -581,7 +625,7 @@ fn restore_caller(
                 },
             )
         } else {
-            super::text::capture(&exit.state.output, false)
+            super::text::printed_by_helper(&exit.state.output)
         };
         exit.state.output = caller.output.clone();
         if let Flow::Normal(normal) = &mut exit.flow {

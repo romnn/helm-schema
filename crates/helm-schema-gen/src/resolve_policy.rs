@@ -241,19 +241,31 @@ pub(crate) struct ProviderValueUsePolicy {
     stringified: bool,
     plain_scalar_placement: helm_schema_core::PlainScalarPlacement,
     is_self_range_collection: bool,
-    template_supplied_member_keys: std::collections::BTreeSet<String>,
+    members: SplicedMembers,
     split_segment: Option<helm_schema_core::SplitSegmentUse>,
-    omitted_members: std::collections::BTreeMap<String, Vec<ConditionalGuard>>,
 }
 
 impl ProviderValueUsePolicy {
+    pub(crate) fn for_use(use_: &helm_schema_core::ProviderSchemaUse) -> Self {
+        Self::new(
+            use_.kind,
+            use_.stringified,
+            use_.is_self_range_collection,
+            use_.template_supplied_member_keys.keys().cloned().collect(),
+            use_.split_segment.clone(),
+            use_.omitted_members.keys().cloned().collect(),
+        )
+        .with_plain_scalar_placement(use_.plain_scalar_placement)
+        .with_text_preimage(use_.text_preimage.clone())
+    }
+
     pub(crate) fn new(
         kind: ValueKind,
         stringified: bool,
         is_self_range_collection: bool,
         template_supplied_member_keys: std::collections::BTreeSet<String>,
         split_segment: Option<helm_schema_core::SplitSegmentUse>,
-        omitted_members: std::collections::BTreeMap<String, Vec<ConditionalGuard>>,
+        omitted_members: std::collections::BTreeSet<String>,
     ) -> Self {
         Self {
             kind,
@@ -261,16 +273,11 @@ impl ProviderValueUsePolicy {
             stringified,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             is_self_range_collection,
-            template_supplied_member_keys,
+            members: SplicedMembers {
+                supplied: template_supplied_member_keys,
+                omitted: omitted_members,
+            },
             split_segment,
-            omitted_members,
-        }
-    }
-
-    fn spliced_members(&self) -> SplicedMembers<'_> {
-        SplicedMembers {
-            supplied: &self.template_supplied_member_keys,
-            omitted: &self.omitted_members,
         }
     }
 
@@ -325,20 +332,9 @@ impl ResolvePolicy {
             // value only where the serialization is contained, so a typed provider sink
             // projects back through containment. Opaque fragment output does not provide that
             // identity guarantee; only a sequence placement is structurally load-bearing there.
-            ValueKind::YamlSerialized => {
-                let serialized = scalar_preimage::serialized_yaml_provider_preimage(
-                    policy.spliced_members().necessary(schema.clone()),
-                );
-                Some(
-                    if policy.plain_scalar_placement
-                        == helm_schema_core::PlainScalarPlacement::TextOrSerialized
-                    {
-                        scalar_preimage::text_or_serialized_preimage(schema.clone(), serialized)
-                    } else {
-                        serialized
-                    },
-                )
-            }
+            ValueKind::YamlSerialized => Some(scalar_preimage::serialized_yaml_provider_preimage(
+                policy.members.necessary(schema.clone()),
+            )),
             // A self-ranged FRAGMENT use renders loop-body ITEMS derived
             // from the members, so the slot's item schema types the
             // rendered items, never the source's members: rangeability
@@ -933,20 +929,17 @@ impl ResolvePolicy {
 }
 
 /// What the template does to the members of a map between the input and the sink.
-struct SplicedMembers<'a> {
-    /// Literal sibling keys in the splice's own mapping (metrics-server's `- name: tmp` beside
-    /// `toYaml .Values.tmpVolume` at a Volume slot). A sibling may be conditional, so the sink
-    /// holds these members or lacks them.
-    supplied: &'a std::collections::BTreeSet<String>,
-    /// Members a guard-scoped `omit` may remove before the sink reads the map (external-secrets'
-    /// OpenShift-adapted `runAsUser`). Keys with lowerable retain guards come back as dedicated
-    /// conditional arms.
-    omitted: &'a std::collections::BTreeMap<String, Vec<ConditionalGuard>>,
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct SplicedMembers {
+    /// Keys the template may supply, on either side of the splice.
+    supplied: std::collections::BTreeSet<String>,
+    /// Keys an omission or later write can hide from the sink.
+    omitted: std::collections::BTreeSet<String>,
 }
 
-impl SplicedMembers<'_> {
+impl SplicedMembers {
     fn changes(&self, key: &str) -> bool {
-        self.supplied.contains(key) || self.omitted.contains_key(key)
+        self.supplied.contains(key) || self.omitted.contains(key)
     }
 
     /// The demand a sink's `schema` makes on the source: every source the sink can accept meets it.
@@ -996,7 +989,7 @@ impl SplicedMembers<'_> {
                 .entry("properties")
                 .or_insert_with(|| Value::Object(serde_json::Map::new()));
             if let Some(properties) = properties.as_object_mut() {
-                for key in self.omitted.keys() {
+                for key in &self.omitted {
                     properties.insert(key.clone(), empty_schema());
                 }
             }
@@ -1066,10 +1059,7 @@ impl SplicedMembers<'_> {
                 ("type" | "description", _) => Some(operand.clone()),
                 ("required", Value::Array(keys)) => keys
                     .iter()
-                    .all(|key| {
-                        key.as_str()
-                            .is_some_and(|key| !self.omitted.contains_key(key))
-                    })
+                    .all(|key| key.as_str().is_some_and(|key| !self.omitted.contains(key)))
                     .then(|| operand.clone()),
                 ("properties", Value::Object(members)) => members
                     .iter()

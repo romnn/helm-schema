@@ -16,15 +16,15 @@ use std::rc::Rc;
 
 use ahash::{AHashMap, AHashSet};
 use helm_schema_core::{
-    CollectionDomain, CollectionQuantifier, Guard, PlainScalarPlacement, Predicate, PredicateMemo,
-    Validity, ValuesPath,
+    CollectionDomain, CollectionQuantifier, Guard, GuardDnf, PlainScalarPlacement, Predicate,
+    PredicateMemo, Validity, ValuesPath,
 };
 use helm_schema_syntax::{
     ScalarStyle, Skeleton, SkeletonSegment, Span, YamlNodeKind, YamlOwnership,
 };
 
 use super::guard::RuntimeGuard;
-use super::merged::{Bounds, combine_select_guards};
+use super::merged::{Bounds, combine_select_guards, select_facts};
 use super::output::FailureProof;
 use super::quoted::{self, LexicalState, States};
 use super::relationship::{Item, TextFormat, ValueOperation};
@@ -70,19 +70,6 @@ impl NodeRef {
     }
 }
 
-/// What a condition of a slot speaks about that prints a serialized value or, where the condition
-/// fails, a raw text.
-///
-/// Either one is the whole value of a literal key and stays below that key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SlotGuard {
-    /// The serialized value in the slot itself.
-    Value,
-    /// The rest of the document. This guards later YAML placements without narrowing the template
-    /// execution guard of later pieces.
-    Rest,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SelectedSpan {
     range: Span,
@@ -90,7 +77,6 @@ struct SelectedSpan {
     capability: Option<helm_schema_core::CapabilityGuard>,
     local: bool,
     repeat: bool,
-    slot: Option<SlotGuard>,
     /// Text that a template decoded and printed again. One token that cannot be read takes all of
     /// it away, and Helm goes on without it.
     decoded: bool,
@@ -178,6 +164,7 @@ struct DocumentLayout {
     boundaries: Vec<PrefixBoundary>,
     selections: Vec<SelectedSpan>,
     serializations: Vec<SerializationSite>,
+    slots: BTreeMap<usize, NestedSlot>,
 }
 
 #[derive(Debug, Default)]
@@ -187,7 +174,41 @@ struct DocumentNodeIndex {
     block_values: AHashMap<Span, bool>,
 }
 
+/// Where a raw alternative can change the value of an enclosing block key.
+/// The assumption needed to use its serialized placement never selects which tokens print.
+#[derive(Clone, Debug)]
+struct NestedSlot {
+    node: usize,
+    shape: PayloadShape,
+    scope: Span,
+    condition: Predicate,
+}
+
 impl DocumentLayout {
+    fn assumptions(&self) -> impl Iterator<Item = &Predicate> {
+        self.selections
+            .iter()
+            .map(|sel| &sel.condition)
+            .chain(self.slots.values().map(|slot| &slot.condition))
+    }
+
+    fn selected(&self, span: Span, except: Option<usize>) -> Predicate {
+        let active = selection_guard(&self.selections, span);
+        if self.slots.is_empty() {
+            return active;
+        }
+        let placed = self
+            .slots
+            .iter()
+            .filter(|(piece, slot)| {
+                Some(**piece) != except
+                    && slot.scope.start <= span.start
+                    && span.end <= slot.scope.end
+            })
+            .map(|(_, slot)| slot.condition.clone());
+        Predicate::all(std::iter::once(active).chain(placed).collect())
+    }
+
     fn block_value(&self, span: Span) -> bool {
         self.node_index().block_values.get(&span) == Some(&true)
     }
@@ -240,6 +261,128 @@ struct IndexedNode {
 /// A node of a placed YAML document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct NodeIx(usize);
+
+/// The same frozen alternatives answer every earlier key in this mapping.
+struct MappingSplice<'a> {
+    active: Predicate,
+    site: Span,
+    alternatives: Option<Vec<(Predicate, &'a FrozenValue)>>,
+}
+
+impl<'a> MappingSplice<'a> {
+    fn member_absent(
+        &self,
+        key: &str,
+        query: &mut super::relationship::RelationshipQuery<'a, '_>,
+        memo: &PredicateMemo,
+    ) -> Predicate {
+        let Some(alternatives) = &self.alternatives else {
+            return Predicate::False;
+        };
+        let member = [key.to_owned()];
+        let guards = query.with_allowance(PLACEMENT_ALLOWANCE, |query| {
+            alternatives
+                .iter()
+                .map(|(condition, value)| {
+                    let presence = query.member_presence(value, &member);
+                    if presence.unknown != Predicate::False {
+                        crate::losses::record_with(lost!(UnknownField), || value.inputs());
+                    }
+                    Predicate::all(vec![condition.clone(), presence.absent])
+                })
+                .collect()
+        });
+        memo.normalize(Predicate::Or(guards))
+    }
+}
+
+/// Writes in document order, including splices that yield no input claims.
+#[derive(Default)]
+pub(crate) struct PlacedMapping<'a> {
+    pub(crate) entries: Vec<(NodeIx, MappingEntry<'a>)>,
+}
+
+pub(crate) enum MappingEntry<'a> {
+    Field(PlacedField<'a>),
+    /// The bytes that a serializer prints as members, and when.
+    Splice {
+        active: Predicate,
+        site: Span,
+    },
+}
+
+pub(crate) struct PlacedField<'a> {
+    pub(crate) key: NodeIx,
+    pub(crate) name: Option<Cow<'a, str>>,
+    /// Where the key spells this name.
+    named: Predicate,
+    pub(crate) written: Predicate,
+    pub(crate) survives: Predicate,
+}
+
+pub(crate) struct SpliceMembers<'a> {
+    pub(crate) exclusive: Predicate,
+    pub(crate) required: BTreeMap<&'a str, GuardDnf>,
+    pub(crate) retained: BTreeMap<&'a str, GuardDnf>,
+}
+
+impl PlacedDocument<'_> {
+    /// A sibling on either side supplies a required key. Only later writes replace its value.
+    /// The rows of the splice hold only where it prints, so a proof about a sibling does not repeat
+    /// the choices that print both: equal writes in two copies of the mapping stay equal.
+    pub(crate) fn splice_members<'m>(
+        &self,
+        mapping: &'m PlacedMapping<'_>,
+        splice: NodeIx,
+        (active, site): (&Predicate, Span),
+        memo: &PredicateMemo,
+    ) -> SpliceMembers<'m> {
+        let mut inactive = Vec::new();
+        let mut required = BTreeMap::new();
+        let mut retained = BTreeMap::new();
+        for (other, entry) in &mapping.entries {
+            if *other == splice {
+                continue;
+            }
+            let field = match entry {
+                MappingEntry::Splice { active, site: _ } => {
+                    inactive.push(active.negated());
+                    continue;
+                }
+                MappingEntry::Field(field) => field,
+            };
+            let Some(name) = field.name.as_deref() else {
+                inactive.push(field.written.negated());
+                continue;
+            };
+            let selected = self.span(field.key).map_or(Predicate::True, |key| {
+                guard_beside(&self.document.selections, site, key)
+            });
+            let written = memo.normalize(Predicate::all(vec![selected, field.named.clone()]));
+            if written != Predicate::True
+                && !memo.may_be_true(Predicate::all(vec![active.clone(), written.clone()]))
+            {
+                continue;
+            }
+            let absent = GuardDnf::from_conjunction([super::validity::under_approximate(
+                &written.negated(),
+            )]);
+            for map in
+                std::iter::once(&mut required).chain((*other > splice).then_some(&mut retained))
+            {
+                map.entry(name)
+                    .and_modify(|proof: &mut GuardDnf| *proof = proof.conjoined(&absent))
+                    .or_insert_with(|| absent.clone());
+            }
+        }
+        let unique = memo.normalize(Predicate::all(inactive));
+        SpliceMembers {
+            exclusive: memo.normalize(super::validity::under_approximate(&unique)),
+            required,
+            retained,
+        }
+    }
+}
 
 /// A literal run or a hole of a placed scalar, in output order.
 pub(crate) enum Piece<'a> {
@@ -640,6 +783,12 @@ fn execution_guard_buffer(
     Some(Predicate::all(guards))
 }
 
+fn decoded_key(text: &str) -> Option<String> {
+    let value = helm_schema_syntax::decoded_yaml_value(&format!("{text}: null"))?;
+    let map = value.as_object()?;
+    map.keys().next().filter(|_| map.len() == 1).cloned()
+}
+
 impl<'a> PlacedDocument<'a> {
     fn span(&self, node: NodeIx) -> Option<Span> {
         self.ownership.nodes.get(node.0).map(|node| node.span)
@@ -709,6 +858,37 @@ impl<'a> PlacedDocument<'a> {
             }
         }
         Some(pieces)
+    }
+
+    /// The captured text that prints all of `node` and nothing beside it, with its first hole.
+    pub(crate) fn printed_text(&self, node: NodeIx) -> Option<(ObservationId, PlacedTerm<'a>)> {
+        let span = self.span(node)?;
+        let hole = self.terms(span).find(|part| part.placeholder)?;
+        let prints =
+            |part: PlacedTerm<'_>, id: ObservationId| part.context().any(|other| other == id);
+        let before = Span::new(span.start.saturating_sub(1), span.start);
+        let after = Span::new(span.end, span.end + 1);
+        let id = hole.context().find(|id| {
+            self.terms(span).all(|part| prints(part, *id))
+                && ![before, after]
+                    .into_iter()
+                    .flat_map(|beside| self.terms(beside))
+                    .any(|part| prints(part, *id))
+        })?;
+        Some((id, hole))
+    }
+
+    /// The text of `node` as one graph.
+    pub(crate) fn printed(&self, node: NodeIx) -> Option<TextBuffer> {
+        let parts = self
+            .pieces(node)?
+            .into_iter()
+            .map(|piece| match piece {
+                Piece::Literal(text) => Some(TextPart::Bytes(text.to_owned()).into()),
+                Piece::Hole(term) => term.node.node().cloned(),
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(TextBuffer::immutable_text(parts))
     }
 
     /// Expands the exact selected spellings of a scalar, including choices inside holes.
@@ -796,96 +976,138 @@ impl<'a> PlacedDocument<'a> {
         self.document.ownership.pair_value(pair.0).map(NodeIx)
     }
 
-    /// Where the serialized payload spliced at `pair` writes its members into the mapping.
-    pub(crate) fn splice_guard(
+    fn mapping_splice(
         &self,
         pair: NodeIx,
         execution: &super::DocumentExecution,
         memo: &PredicateMemo,
-    ) -> Option<Predicate> {
+    ) -> Option<MappingSplice<'a>> {
         let slot = self.serialization_site(pair)?;
-        let placement = self.serialization(pair)?;
-        let executed = placement
-            .term
-            .execution_guard(execution, memo, &mut { PLACEMENT_ALLOWANCE });
-        Some(memo.normalize(Predicate::all(vec![
+        let site = site_span(slot.range, self.span(pair)?);
+        let term = self.serialized_term(slot)?;
+        let executed = term.execution_guard(execution, memo, &mut { PLACEMENT_ALLOWANCE });
+        // An indentless list adds no key even when its spelling occupies a mapping pair.
+        let active = memo.normalize(Predicate::all(vec![
             self.condition.clone(),
-            self.term_selection_guard(&placement.term),
+            self.term_selection_guard(&term),
             executed,
             super::validity::under_approximate(&slot.list.must).negated(),
-        ])))
+        ]));
+        let alternatives = term.frozen_alternatives();
+        if alternatives.is_none() {
+            crate::losses::record_with(lost!(LayoutUnresolved), || term.inputs());
+        }
+        Some(MappingSplice {
+            active,
+            site,
+            alternatives,
+        })
     }
 
-    /// Where the serialized payload spliced at `pair` provably has no member `key`.
-    pub(crate) fn splice_member_absent(
+    pub(crate) fn mapping(
         &self,
-        pair: NodeIx,
-        key: &str,
+        index: NodeIx,
+        execution: &super::DocumentExecution,
+        memo: &PredicateMemo,
         query: &mut super::relationship::RelationshipQuery<'a, '_>,
-        memo: &PredicateMemo,
-    ) -> Predicate {
-        let Some(alternatives) = self
-            .serialization(pair)
-            .and_then(|placement| placement.term.frozen_alternatives())
-        else {
-            return Predicate::False;
-        };
-        let guards = query.with_allowance(PLACEMENT_ALLOWANCE, |query| {
-            alternatives
-                .into_iter()
-                .map(|(condition, value)| {
-                    let presence = query.member_presence(value, &[key.to_owned()]);
-                    Predicate::all(vec![condition, presence.absent])
-                })
-                .collect()
-        });
-        memo.normalize(Predicate::Or(guards))
-    }
-
-    pub(crate) fn mapping_survivors(
-        &self,
-        pairs: &[NodeIx],
-        payloads: &BTreeMap<NodeIx, Predicate>,
-        memo: &PredicateMemo,
-        payload_member_absent: impl Fn(NodeIx, &str) -> Predicate,
-    ) -> BTreeMap<NodeIx, Predicate> {
-        let mut known = BTreeMap::<String, Predicate>::new();
+    ) -> PlacedMapping<'_> {
+        let mut known = BTreeMap::new();
         let mut unknown = Predicate::False;
         let mut any = Predicate::False;
-        let mut later_payloads = Vec::new();
-        let mut survivors = BTreeMap::new();
-        for pair in pairs.iter().rev() {
-            let active = self
-                .mapping_key(*pair)
-                .map_or(Predicate::False, |key| self.selection_guard(key));
-            if let Some(payload) = payloads.get(pair) {
-                later_payloads.push((*pair, payload));
-            } else if let Some(key) = self
-                .mapping_key(*pair)
-                .and_then(|key| self.literal_key(key))
-            {
-                let previous = known.get(key).cloned().unwrap_or(Predicate::False);
-                let mut guards = vec![unknown.negated(), previous.negated()];
-                for (later, active) in &later_payloads {
-                    let absent = payload_member_absent(*later, key);
-                    guards.push(Predicate::Or(vec![active.negated(), absent]));
-                }
-                let surviving = memo.normalize(Predicate::all(guards));
-                let surviving = memo.normalize(super::validity::under_approximate(&surviving));
-                survivors.insert(*pair, surviving);
-                known.insert(
-                    key.to_owned(),
-                    memo.normalize(Predicate::Or(vec![previous, active.clone()])),
-                );
-            } else {
-                let surviving = memo.normalize(any.negated());
-                let surviving = memo.normalize(super::validity::under_approximate(&surviving));
-                survivors.insert(*pair, surviving);
-                unknown = memo.normalize(Predicate::Or(vec![unknown, active.clone()]));
+        let mut later_splices = Vec::new();
+        let mut entries = Vec::new();
+        for &pair in self.children(index).iter().rev() {
+            if let Some(splice) = self.mapping_splice(pair, execution, memo) {
+                let active = splice.active.clone();
+                any = memo.normalize(Predicate::Or(vec![any, active.clone()]));
+                let site = splice.site;
+                entries.push((pair, MappingEntry::Splice { active, site }));
+                later_splices.push(splice);
+                continue;
             }
-            any = memo.normalize(Predicate::Or(vec![any, active]));
+            let Some(key) = self.mapping_key(pair) else {
+                continue;
+            };
+            let selected = self.selection_guard(key);
+            for (name, guard) in self.key_names(key, memo) {
+                let written = memo.normalize(Predicate::all(vec![selected.clone(), guard.clone()]));
+                if written == Predicate::False {
+                    continue;
+                }
+                let mut guards = Vec::new();
+                if let Some(name) = &name {
+                    let later = known.entry(name.clone()).or_insert(Predicate::False);
+                    guards.extend([unknown.negated(), later.negated()]);
+                    for splice in &later_splices {
+                        let absent = splice.member_absent(name, query, memo);
+                        guards.push(Predicate::Or(vec![splice.active.negated(), absent]));
+                    }
+                    *later = memo.normalize(Predicate::Or(vec![later.clone(), written.clone()]));
+                } else {
+                    unknown = memo.normalize(Predicate::Or(vec![unknown, written.clone()]));
+                    guards.push(any.negated());
+                }
+                let survives = memo.normalize(Predicate::all(vec![
+                    written.clone(),
+                    super::validity::under_approximate(&memo.normalize(Predicate::all(guards))),
+                ]));
+                let field = PlacedField {
+                    key,
+                    name,
+                    named: guard,
+                    written,
+                    survives,
+                };
+                entries.push((pair, MappingEntry::Field(field)));
+            }
+            any = memo.normalize(Predicate::Or(vec![any, selected]));
         }
-        survivors
+        entries.reverse();
+        PlacedMapping { entries }
+    }
+
+    fn key_names(
+        &self,
+        key: NodeIx,
+        memo: &PredicateMemo,
+    ) -> Vec<(Option<Cow<'_, str>>, Predicate)> {
+        if let Some(name) = self.literal_key(key) {
+            return vec![(Some(Cow::Borrowed(name)), Predicate::True)];
+        }
+        let mut names = BTreeMap::new();
+        let mut budget = super::work::WorkBudget::new(PLACEMENT_ALLOWANCE);
+        if let Some(pieces) = self.pieces(key)
+            && let Some(parts) = pieces
+                .into_iter()
+                .map(|piece| match piece {
+                    Piece::Literal(bytes) => {
+                        Some(OutputNode::from(TextPart::Bytes(bytes.to_owned())))
+                    }
+                    Piece::Hole(term) => term.node.node().cloned(),
+                })
+                .collect::<Option<Vec<_>>>()
+        {
+            let text = TextBuffer::immutable_text(parts);
+            for (guard, spelling) in super::text::buffer_arms(&text, &mut budget) {
+                if let Some(name) = decoded_key(&spelling) {
+                    let written = names
+                        .entry(Some(Cow::Owned(name)))
+                        .or_insert(Predicate::False);
+                    *written = memo.normalize(Predicate::Or(vec![written.clone(), guard]));
+                }
+            }
+        }
+        let unknown = memo.normalize(Predicate::Or(names.values().cloned().collect()).negated());
+        if unknown != Predicate::False {
+            crate::losses::record_with(lost!(LayoutUnresolved), || {
+                self.holes(key)
+                    .iter()
+                    .flat_map(PlacedTerm::inputs)
+                    .collect()
+            });
+            names.insert(None, unknown);
+        }
+        names.into_iter().collect()
     }
 
     pub(crate) fn literal_key(&self, node: NodeIx) -> Option<&str> {
@@ -906,8 +1128,7 @@ impl<'a> PlacedDocument<'a> {
                     .text
                     .get(node.span.start..node.span.end)?;
                 if node.kind == YamlNodeKind::Scalar(ScalarStyle::DoubleQuoted) {
-                    return helm_schema_syntax::decoded_yaml_value(&format!("{text}: null"))
-                        .and_then(|mapping| mapping.as_object()?.keys().next().cloned());
+                    return decoded_key(text);
                 }
                 helm_schema_syntax::parse_yaml_key(&format!("{text}:"))
             })
@@ -916,18 +1137,9 @@ impl<'a> PlacedDocument<'a> {
 
     pub(crate) fn completion_guard(&self) -> Predicate {
         let end = self.ownership.skeleton.text.len();
-        // `Span::new(end, end)` is an EOF sentinel, not a node inside a trailing optional block;
-        // calling `span_selection_guard` here would falsely require any `SelectedSpan` ending at
-        // `end` to be active for the whole document. Document-suffix survival guards from earlier
-        // nested serializer slots still govern completion past those slots.
-        let mut parts = vec![self.prefix_guard(Span::new(end, end))];
-        for selection in &self.document.selections {
-            if selection.slot == Some(SlotGuard::Rest) && end <= selection.range.end {
-                parts.push(selection.condition.clone());
-            }
-        }
-        Predicate::all(parts)
+        self.prefix_guard(Span::new(end, end))
     }
+
     pub(crate) fn block_value(&self, node: NodeIx) -> bool {
         self.span(node)
             .is_some_and(|span| self.document.block_value(span))
@@ -970,7 +1182,7 @@ impl<'a> PlacedDocument<'a> {
         target = "helm_schema_ir::value::placement_queries"
     )]
     fn span_selection_guard(&self, span: Span) -> Predicate {
-        selection_guard(&self.document.selections, span)
+        self.document.selected(span, None)
     }
 
     fn span_placement_guard(&self, span: Span) -> Predicate {
@@ -989,20 +1201,20 @@ impl<'a> PlacedDocument<'a> {
     pub(crate) fn header_capabilities(
         &self,
         mapping: NodeIx,
-        kind: &[NodeIx],
-        api_version: &[NodeIx],
+        kind: &[(NodeIx, Predicate)],
+        api_version: &[(NodeIx, Predicate)],
     ) -> Option<Vec<helm_schema_core::CapabilityGuard>> {
         let literal_pair = matches!(
             (kind, api_version),
-            ([kind], [version]) if self.literal_header(*kind) && self.literal_header(*version)
+            ([(kind, _)], [(version, _)]) if self.literal_header(*kind) && self.literal_header(*version)
         );
         let fixed_literal = [kind, api_version].into_iter().any(|fields| {
-            matches!(fields, [value] if self.literal_header(*value)
+            matches!(fields, [(value, _)] if self.literal_header(*value)
             && self.header_span(*value).is_some_and(|header| {
                 !self.document.selections.iter().any(|span| span.local && span.overlaps(header))
             }))
         });
-        let known = kind.iter().chain(api_version).all(|value| {
+        let known = kind.iter().chain(api_version).all(|(value, _)| {
             self.header_selection_known(
                 *value,
                 literal_pair,
@@ -1055,11 +1267,12 @@ impl<'a> PlacedDocument<'a> {
     }
 
     fn ancestor_selection_guard(&self, node: NodeIx) -> Predicate {
-        if !self
-            .document
-            .selections
-            .iter()
-            .any(|selection| selection.local)
+        if self.document.slots.is_empty()
+            && !self
+                .document
+                .selections
+                .iter()
+                .any(|selection| selection.local)
         {
             return Predicate::True;
         }
@@ -1130,24 +1343,14 @@ impl<'a> PlacedDocument<'a> {
     pub(crate) fn slot_text_guard(&self, node: NodeIx) -> Option<Predicate> {
         let site = self.serialization_site(node)?;
         let span = self.span(node)?;
-        let selections = &self.document.selections;
-        let slot = selections.iter().position(|selection| {
-            selection.slot == Some(SlotGuard::Value) && selection.range == site.range
-        })?;
-        let mut guards = vec![
+        if site.member_splice || !self.document.slots.contains_key(&site.piece) {
+            return None;
+        }
+        Some(Predicate::all(vec![
             self.ancestor_selection_guard(node),
             self.prefix_guard(Span::new(site.range.start, site.range.start)),
-        ];
-        guards.extend(
-            selections
-                .iter()
-                .enumerate()
-                .filter(|(index, selection)| {
-                    *index != slot && selection.local && selection.covers(span)
-                })
-                .map(|(_, selection)| selection.condition.clone()),
-        );
-        Some(Predicate::all(guards))
+            self.document.selected(span, Some(site.piece)),
+        ]))
     }
 
     pub(crate) fn term_selection_guard(&self, term: &PlacedTerm<'_>) -> Predicate {
@@ -2028,7 +2231,6 @@ fn seal_exit_placement(
                     capability: Some(capability),
                     local: false,
                     repeat: false,
-                    slot: None,
                     decoded: false,
                 }));
         }
@@ -2163,8 +2365,8 @@ fn record_document_unconditional_predicates(
     for condition in chained_conditions(document) {
         collector.record_unconditional_predicate(condition);
     }
-    for selection in &document.selections {
-        collector.record_unconditional_predicate(&selection.condition);
+    for condition in document.assumptions() {
+        collector.record_unconditional_predicate(condition);
     }
 }
 
@@ -2174,9 +2376,10 @@ fn collect_document_term_inputs(
     next_start: Option<usize>,
     collector: &mut super::validity::ConditionalInputCollector<'_, '_, '_>,
 ) {
-    let has_local_selections = document.selections.iter().any(|selection| {
-        selection.local && selection.slot.is_none() && selection.capability.is_none()
-    });
+    let has_local_selections = document
+        .selections
+        .iter()
+        .any(|selection| selection.local && selection.capability.is_none());
     let mut piece_ranges: AHashMap<usize, Vec<Span>> = AHashMap::new();
     if has_local_selections {
         for segment in &document.ownership.skeleton.segments {
@@ -2218,8 +2421,8 @@ fn document_unconditional_summary(
     for condition in chained_conditions(document) {
         acc = acc.join(cache.predicate_summary(condition));
     }
-    for selection in &document.selections {
-        acc = acc.join(cache.predicate_summary(&selection.condition));
+    for condition in document.assumptions() {
+        acc = acc.join(cache.predicate_summary(condition));
     }
     acc
 }
@@ -2240,8 +2443,8 @@ fn document_scope_summary(
     for condition in chained_conditions(document) {
         acc = acc.join(cache.predicate_summary(condition));
     }
-    for selection in &document.selections {
-        acc = acc.join(cache.predicate_summary(&selection.condition));
+    for condition in document.assumptions() {
+        acc = acc.join(cache.predicate_summary(condition));
     }
     for term in &layout.terms {
         if next_start.is_some_and(|end| term.start >= end) {
@@ -2268,7 +2471,6 @@ fn local_piece_guard(selections: &[SelectedSpan], ranges: &[Span]) -> Predicate 
                 .iter()
                 .filter(|selection| {
                     selection.local
-                        && selection.slot.is_none()
                         && selection.capability.is_none()
                         && selection.range.start <= range.start
                         && range.end <= selection.range.end
@@ -2740,8 +2942,7 @@ impl LayoutBuilder<'_> {
             .filter_map(|span| span.in_document(&document))
             .collect();
         document.serializations = serialization_sites(
-            &document.ownership,
-            &document.selections,
+            &document,
             terms,
             &mut self.lexical,
             self.memo,
@@ -2749,16 +2950,11 @@ impl LayoutBuilder<'_> {
         );
         let doc_bound_ranges = super::validity::positive_range_collections(&document.condition);
         let result = quoted_tokens(
-            &document.ownership,
-            &document.serializations,
+            &document,
             terms,
             &mut self.lexical,
-            (
-                &document.selections,
-                &doc_bound_ranges,
-                self.memo,
-                matches!(self.output, FileOutput::Manifest),
-            ),
+            &doc_bound_ranges,
+            self.memo,
             self.chain,
         );
         document.boundaries = result.boundaries;
@@ -2951,6 +3147,7 @@ impl SyntaxContexts {
                         boundaries: Vec::new(),
                         selections: Vec::new(),
                         serializations: Vec::new(),
+                        slots: BTreeMap::new(),
                     });
                 }
                 Err(err) => {
@@ -2990,6 +3187,7 @@ impl SyntaxContexts {
                         boundaries: Vec::new(),
                         selections: Vec::new(),
                         serializations: Vec::new(),
+                        slots: BTreeMap::new(),
                     });
                 }
                 Err(err) => {
@@ -3327,11 +3525,7 @@ impl<'a> LexicalTransfers<'a> {
         } else if let Some(derivation) = value.value.operation_preimage() {
             self.derived(derivation, state, memo)
         } else if let Some(path) = value.identity() {
-            if value.go_type() == super::kinds::GoType::String {
-                quoted::input(initial, path, memo)
-            } else {
-                quoted::formatted_input(initial, path, value.go_type(), memo)
-            }
+            quoted::printed_input(state, path, value.go_type(), &[], memo)
         } else if let Some(text) = value.exact_text() {
             self.known_text(state, &text, memo)
         } else {
@@ -3348,7 +3542,7 @@ impl<'a> LexicalTransfers<'a> {
                             memo,
                         )
                     });
-                    Self::choice(decision, branches, memo)
+                    select_facts(decision, branches, |guard| memo.normalize(guard))
                 }
                 ValueNode::Leaf(Leaf {
                     datum:
@@ -3410,8 +3604,9 @@ impl<'a> LexicalTransfers<'a> {
         state: LexicalState,
         memo: &PredicateMemo,
     ) -> States {
-        if let Some(text) = derivation.substring_source() {
-            return self.edited_value(text, state, quoted::EditedOp::Substring, &[], &[], memo);
+        if let Some((text, before)) = derivation.substring_source() {
+            let piece = quoted::EditedOp::Substring;
+            return self.edited_value(text, state, piece, before.as_slice(), &[], memo);
         }
         match &derivation.operation {
             ValueOperation::Item(Item::MergedKey(merged)) => {
@@ -3534,7 +3729,7 @@ impl<'a> LexicalTransfers<'a> {
                 let branch = FrozenValue::at(Rc::clone(&source.heap), branch.clone());
                 self.joined(&branch, separator, state, memo)
             });
-            return Self::choice(decision, branches, memo);
+            return select_facts(decision, branches, |guard| memo.normalize(guard));
         }
         let Some(path) = source.identity().filter(|path| {
             !path
@@ -3573,7 +3768,7 @@ impl<'a> LexicalTransfers<'a> {
                     memo,
                 )
             });
-            return Self::choice(decision, branches, memo);
+            return select_facts(decision, branches, |guard| memo.normalize(guard));
         }
         let path = source.identity();
         let Some(unchanged_guard) = self.unchanged_guard(source, memo) else {
@@ -3722,7 +3917,7 @@ impl<'a> LexicalTransfers<'a> {
                     memo,
                 )
             });
-            return Self::choice(decision, branches, memo);
+            return select_facts(decision, branches, |guard| memo.normalize(guard));
         }
         if let Some(split) = transforms
             .iter()
@@ -3761,7 +3956,7 @@ impl<'a> LexicalTransfers<'a> {
             return quoted::range_key(state, path, transforms);
         }
         if let Some(path) = value.identity() {
-            return quoted::transformed_input(state, path, transforms, memo);
+            return quoted::printed_input(state, path, value.go_type(), transforms, memo);
         }
         if let Some(states) = domain_states(value, state, transforms) {
             return states;
@@ -3796,9 +3991,9 @@ impl<'a> LexicalTransfers<'a> {
         transforms: &[super::relationship::TextTransform],
         memo: &PredicateMemo,
     ) -> States {
-        if let Some(text) = derivation.substring_source() {
+        if let Some((text, before)) = derivation.substring_source() {
             let piece = quoted::EditedOp::Substring;
-            return self.edited_value(text, state, piece, &[], transforms, memo);
+            return self.edited_value(text, state, piece, before.as_slice(), transforms, memo);
         }
         match &derivation.operation {
             super::relationship::ValueOperation::Trim => self.edited_value(
@@ -4126,53 +4321,6 @@ impl<'a> LexicalTransfers<'a> {
         }
     }
 
-    fn choice(decision: &FrozenTest, branches: [States; 2], memo: &PredicateMemo) -> States {
-        let [yes, no] = branches;
-        if yes == no {
-            return yes;
-        }
-        let mut result = States::new();
-        if let Some([when_true, when_false]) = decision.certified_guards() {
-            for (end, condition) in &yes {
-                if no.get(end) == Some(condition) {
-                    quoted::merge(&mut result, *end, condition.clone(), memo);
-                } else {
-                    quoted::merge(
-                        &mut result,
-                        *end,
-                        Predicate::all(vec![when_true.clone(), condition.clone()]),
-                        memo,
-                    );
-                }
-            }
-            for (end, condition) in &no {
-                if yes.get(end) != Some(condition) {
-                    quoted::merge(
-                        &mut result,
-                        *end,
-                        Predicate::all(vec![when_false.clone(), condition.clone()]),
-                        memo,
-                    );
-                }
-            }
-            if decision.coverage == Coverage::Exact {
-                return result;
-            }
-        }
-        // A shared transition is proved independently of the unknown branch outcome.
-        for (end, condition) in yes {
-            if let Some(other) = no.get(&end) {
-                let shared = if condition == *other {
-                    condition
-                } else {
-                    Predicate::all(vec![condition, other.clone()])
-                };
-                quoted::merge(&mut result, end, shared, memo);
-            }
-        }
-        result
-    }
-
     fn token(
         &mut self,
         owned: &YamlOwnership,
@@ -4414,7 +4562,7 @@ impl<'a> LexicalTransfers<'a> {
             TextPart::Select { decision, yes, no } => {
                 let branches =
                     [yes, no].map(|branch| self.transfer_buffer(branch, state, transforms, memo));
-                Self::choice(decision, branches, memo)
+                select_facts(decision, branches, |guard| memo.normalize(guard))
             }
             TextPart::Unknown(_) | TextPart::Repeat(_) => States::new(),
         };
@@ -4453,7 +4601,7 @@ impl<'a> LexicalTransfers<'a> {
                 let branch = FrozenValue::at(Rc::clone(&value.heap), branch.clone());
                 self.leading_invalid(&branch, state, transforms, memo)
             });
-            Self::choice(decision, branches, memo)
+            select_facts(decision, branches, |guard| memo.normalize(guard))
         } else {
             let prefix =
                 super::text_actions::leading_prefix(value, transforms, &mut self.remaining);
@@ -4526,7 +4674,7 @@ impl<'a> LexicalTransfers<'a> {
             TextPart::Select { decision, yes, no } => {
                 let branches =
                     [yes, no].map(|branch| self.transfer_buffer(branch, state, transforms, memo));
-                Self::choice(decision, branches, memo)
+                select_facts(decision, branches, |guard| memo.normalize(guard))
             }
         }
     }
@@ -4879,7 +5027,7 @@ fn process_quoted_scalar(
     lexical: &mut LexicalTransfers,
     context: (&[SelectedSpan], &BTreeSet<ValuesPath>, &PredicateMemo, bool),
     progress: (&mut usize, &mut QuotedState<'_>),
-) {
+) -> Predicate {
     let (selections, doc_bound_ranges, memo, collect_scalar_failures) = context;
     let collect_scalar_failures =
         collect_scalar_failures && !in_decoded_text(selections, node.span);
@@ -4923,6 +5071,19 @@ fn process_quoted_scalar(
             states.remove(&end);
         }
     }
+    let closed_quote = if node.key {
+        Predicate::False
+    } else {
+        Predicate::all(vec![
+            active.clone(),
+            Predicate::Or(
+                [LexicalState::SingleEnd, LexicalState::Closed]
+                    .iter()
+                    .filter_map(|end| states.get(end).cloned())
+                    .collect(),
+            ),
+        ])
+    };
     // What every member of a loop passes has to be seen before the loop forgets which one it read.
     let preserved = memo.normalize(token_preservation(&mut states, style, closed));
     record_unpreserved_scalar(owned, node.span, terms, &active, &preserved, memo);
@@ -4934,24 +5095,46 @@ fn process_quoted_scalar(
         consumed,
         state,
     );
+    closed_quote
 }
 
 fn process_quoted_transfer(
-    owned: &YamlOwnership,
     context: SerializationSiteContext<'_>,
     transfer: &SerializationTransfer,
+    placement: Option<&NestedSlot>,
     consumed: &mut usize,
     state: &mut QuotedState<'_>,
 ) {
     let SerializationSiteContext {
-        selections,
+        document,
         doc_bound_ranges,
         memo,
+        closed,
     } = context;
+    let owned = &document.ownership;
+    let selections = &document.selections;
     sync_repeat_scope(state, owned, selections, transfer.span, false);
     let active = selection_guard(selections, transfer.span);
     if !in_decoded_text(selections, transfer.span) {
         let prefix = active_prefix(state).clone();
+        if placement.is_some() {
+            for (guard, path) in &transfer.lines {
+                let starts = States::from([
+                    (LexicalState::LineStart, Predicate::True),
+                    (LexicalState::AfterQuote, closed.clone()),
+                ]);
+                let mut ends = quoted::input(starts, path, memo);
+                if let Some(word) = ends.remove(&LexicalState::LineWord) {
+                    push_quoted_failure(
+                        &mut state.invalid,
+                        &prefix,
+                        &active,
+                        Predicate::all(vec![guard.clone(), word]),
+                        memo,
+                    );
+                }
+            }
+        }
         push_quoted_failure(
             &mut state.invalid,
             &prefix,
@@ -4960,11 +5143,20 @@ fn process_quoted_transfer(
             memo,
         );
     }
+    let preserved = placement.map_or_else(
+        || transfer.preserved.clone(),
+        |slot| {
+            memo.normalize(Predicate::all(vec![
+                slot.condition.clone(),
+                transfer.preserved.clone(),
+            ]))
+        },
+    );
     close_quoted_boundary(
         (owned, selections, doc_bound_ranges, memo),
         transfer.span,
         &active,
-        &transfer.preserved,
+        &preserved,
         consumed,
         state,
     );
@@ -4972,26 +5164,35 @@ fn process_quoted_transfer(
 
 #[derive(Clone, Copy)]
 struct SerializationSiteContext<'a> {
-    selections: &'a [SelectedSpan],
+    closed: &'a Predicate,
+    document: &'a DocumentLayout,
     doc_bound_ranges: &'a BTreeSet<ValuesPath>,
     memo: &'a PredicateMemo,
 }
 
 fn process_serialization_site(
-    owned: &YamlOwnership,
     node: &helm_schema_syntax::YamlNode,
     site: &SerializationSite,
     context: SerializationSiteContext<'_>,
     progress: (&mut usize, &mut QuotedState<'_>),
 ) -> bool {
     let SerializationSiteContext {
-        selections,
+        document,
         doc_bound_ranges,
         memo,
+        closed: _,
     } = context;
+    let owned = &document.ownership;
+    let selections = &document.selections;
     let (consumed, state) = progress;
     if let Some(transfer) = &site.transfer {
-        process_quoted_transfer(owned, context, transfer, consumed, state);
+        process_quoted_transfer(
+            context,
+            transfer,
+            document.slots.get(&site.piece),
+            consumed,
+            state,
+        );
         return true;
     }
     if token_style(node.kind).is_none() {
@@ -5041,14 +5242,17 @@ fn token_query<R>(
 
 #[tracing::instrument(skip_all)]
 fn quoted_tokens(
-    owned: &YamlOwnership,
-    serializations: &[SerializationSite],
+    document: &DocumentLayout,
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
-    context: (&[SelectedSpan], &BTreeSet<ValuesPath>, &PredicateMemo, bool),
+    doc_bound_ranges: &BTreeSet<ValuesPath>,
+    memo: &PredicateMemo,
     chain: Option<&super::Arena>,
 ) -> QuotedPrefix {
-    let (selections, doc_bound_ranges, memo, collect_scalar_failures) = context;
+    let owned = &document.ownership;
+    let selections = &document.selections;
+    let serializations = &document.serializations;
+    let collect_scalar_failures = lexical.output == FileOutput::Manifest;
     let mut consumed = 0_usize;
     let mut state = QuotedState {
         prefix: Predicate::True,
@@ -5057,6 +5261,7 @@ fn quoted_tokens(
         boundaries: Vec::new(),
         invalid: Vec::new(),
     };
+    let mut closed = Predicate::False;
     for (index, node) in owned.nodes.iter().enumerate() {
         if node.span.end <= consumed {
             continue;
@@ -5068,16 +5273,17 @@ fn quoted_tokens(
         if has_placeholder_start(&owned.skeleton, Span::new(consumed, token_start)) {
             break;
         }
+        let previous = std::mem::replace(&mut closed, Predicate::False);
         if let Some(site) = serializations
             .binary_search_by_key(&index, |site| site.node)
             .ok()
             .and_then(|index| serializations.get(index))
             && process_serialization_site(
-                owned,
                 node,
                 site,
                 SerializationSiteContext {
-                    selections,
+                    closed: &previous,
+                    document,
                     doc_bound_ranges,
                     memo,
                 },
@@ -5111,7 +5317,7 @@ fn quoted_tokens(
         if !symbolic_token(owned, node, style) {
             continue;
         }
-        process_quoted_scalar(
+        closed = process_quoted_scalar(
             owned,
             node,
             style,
@@ -5622,10 +5828,7 @@ fn site_span(slot: Span, node: Span) -> Span {
     Span::new(slot.start.min(node.start), slot.end.max(node.end))
 }
 
-/// Strictly-inner local selections covering `span`, excluding selections that span the entire
-/// document (every non-whitespace byte) and monotonic document-suffix survival guards that cover
-/// every position through EOF. Both are already conjoined into every node at or after `span`, so
-/// `D ∧ (¬(D ∧ L) ∨ P) ≡ D ∧ (¬L ∨ P)`.
+/// Only an execution choice can omit a token. The whole document is already assumed here.
 fn inner_selection_guard(selections: &[SelectedSpan], span: Span, text: &str) -> Predicate {
     let doc_start = text.bytes().take_while(u8::is_ascii_whitespace).count();
     let doc_end = text.len().saturating_sub(
@@ -5641,8 +5844,6 @@ fn inner_selection_guard(selections: &[SelectedSpan], span: Span, text: &str) ->
                 selection.local
                     && selection.range.start <= span.start
                     && span.end <= selection.range.end
-                    && !(selection.slot == Some(SlotGuard::Rest)
-                        && text.len() <= selection.range.end)
                     && !(selection.range.start <= doc_start && doc_end <= selection.range.end)
             })
             .map(|selection| selection.condition.clone())
@@ -6136,165 +6337,13 @@ fn decided(holds: bool) -> Predicate {
     }
 }
 
-/// The exact text of a resolved term, without resolving anything.
-fn resolved_literal(term: &super::text::TextTerm) -> Option<&str> {
-    match term {
-        super::text::TextTerm::Resolved {
-            term: _,
-            literal: helm_schema_core::GuardValue::String(exact),
-        }
-        | super::text::TextTerm::Json {
-            value: _,
-            pretty: _,
-            escape_html: _,
-            literal: Some(helm_schema_core::GuardValue::String(exact)),
-        } => Some(exact),
-        super::text::TextTerm::Resolved {
-            term: _,
-            literal: _,
-        }
-        | super::text::TextTerm::Json {
-            value: _,
-            pretty: _,
-            escape_html: _,
-            literal: _,
-        }
-        | super::text::TextTerm::Encoded {
-            value: _,
-            alphabet: _,
-        }
-        | super::text::TextTerm::Capture {
-            graph: _,
-            strip_marker: _,
-        }
-        | super::text::TextTerm::Quote { value: _ }
-        | super::text::TextTerm::Yaml {
-            value: _,
-            pretty: _,
-        }
-        | super::text::TextTerm::Tpl {
-            source: _,
-            result: _,
-        }
-        | super::text::TextTerm::Indent {
-            value: _,
-            width: _,
-            newline: _,
-        } => None,
-    }
-}
-
 /// Work for resolving the constant arms of one site's payload. An exhausted resolution judges
 /// no further constant arm of that site.
 const CONSTANT_ARM_WORK: usize = 256;
 
-/// The exact texts `value` renders, each under the guard that selects it. An arm whose text
-/// depends on an input's content stays with the payload relationships.
-fn exact_arms(
-    value: &FrozenValue,
-    budget: &mut super::work::WorkBudget,
-) -> Vec<(Predicate, String)> {
-    let mut arms = Vec::new();
-    collect_exact_arms(
-        &value.heap,
-        &value.value,
-        Predicate::True,
-        true,
-        budget,
-        &mut arms,
-    );
-    arms
-}
-
-fn collect_exact_arms(
-    heap: &Rc<super::HeapVersion>,
-    value: &super::Value,
-    guard: Predicate,
-    project: bool,
-    budget: &mut super::work::WorkBudget,
-    arms: &mut Vec<(Predicate, String)>,
-) {
-    if !budget.charge(1) {
-        return;
-    }
-    match value.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => {
-            let FrozenTest {
-                id: _,
-                when_true,
-                when_false,
-                coverage,
-                capability: _,
-                runtime: _,
-                string_check: _,
-            } = decision.as_ref();
-            if *coverage != Coverage::Exact
-                || when_true.contains_approximation()
-                || when_false.contains_approximation()
-            {
-                return;
-            }
-            for (branch, taken) in [(yes, when_true), (no, when_false)] {
-                collect_exact_arms(
-                    heap,
-                    branch,
-                    Predicate::all(vec![guard.clone(), taken.clone()]),
-                    project,
-                    budget,
-                    arms,
-                );
-            }
-        }
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(text),
-            origin: _,
-        }) => {
-            // Each decision the text's resolution needs becomes a choice of resolved arms.
-            let projected = if project {
-                text.projected_with_budget(value, &|_| None, budget)
-            } else {
-                None
-            };
-            match projected {
-                Some(projected) if !Rc::ptr_eq(&projected.node, &value.node) => {
-                    collect_exact_arms(heap, &projected, guard, false, budget, arms);
-                }
-                Some(_) | None => {
-                    if let Some(exact) = resolved_literal(text.term()) {
-                        arms.push((guard, exact.to_owned()));
-                    }
-                }
-            }
-        }
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Scalar {
-                    go_type: _,
-                    content: _,
-                }
-                | Datum::Map { view: _, target: _ }
-                | Datum::Sequence(_)
-                | Datum::Strings(_)
-                | Datum::Slot {
-                    backing: _,
-                    index: _,
-                }
-                | Datum::Unknown(_),
-            origin: _,
-        }) => {
-            let frozen = FrozenValue {
-                heap: Rc::clone(heap),
-                value: value.clone(),
-            };
-            if let Some(text) = frozen.exact_text() {
-                arms.push((guard, text));
-            }
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 struct SerializationTransfer {
+    lines: Vec<(Predicate, ValuesPath)>,
     span: Span,
     preserved: Predicate,
     invalid: Predicate,
@@ -6328,13 +6377,14 @@ struct SerializationSite {
 }
 
 fn serialization_sites(
-    owned: &YamlOwnership,
-    selections: &[SelectedSpan],
+    document: &DocumentLayout,
     terms: &[NodeRef],
     lexical: &mut LexicalTransfers,
     memo: &PredicateMemo,
     is_manifest: bool,
 ) -> Vec<SerializationSite> {
+    let owned = &document.ownership;
+    let selections = &document.selections;
     // Only sibling lookups share these answers. Warming the analysis memo here
     // changes how much work later bounded proofs consume.
     let siblings = PredicateMemo::new();
@@ -6345,17 +6395,12 @@ fn serialization_sites(
                 .get(segment.piece)
                 .is_some_and(|term| term.serializer.is_some())
     }) {
-        let start = owned
-            .nodes
-            .partition_point(|node| node.span.start < segment.range.start);
-        for (index, node) in owned
-            .nodes
-            .iter()
-            .enumerate()
-            .skip(start)
-            .take_while(|(_, node)| node.span.start < segment.range.end)
-        {
-            let Some(shape) = serialization_payload_shape(owned, segment.range, node) else {
+        let placed = document
+            .slots
+            .get(&segment.piece)
+            .map(|slot| (slot.node, slot.shape));
+        if let Some((index, shape)) = placed.or_else(|| serialization_node(owned, segment.range)) {
+            let Some(node) = owned.nodes.get(index) else {
                 continue;
             };
             let target = if node.kind == YamlNodeKind::Pair {
@@ -6424,36 +6469,39 @@ fn serialization_sites(
                 serialization_transfer(owned, &mut slot, term, first, memo, is_manifest, lexical)
             });
             result.push(slot);
-            break;
         }
     }
     result
 }
 
-fn serialization_payload_shape(
-    owned: &YamlOwnership,
-    segment_range: Span,
-    node: &helm_schema_syntax::YamlNode,
-) -> Option<PayloadShape> {
-    let shape = match node.kind {
-        YamlNodeKind::Mapping | YamlNodeKind::Pair | YamlNodeKind::FlowMapping => {
-            PayloadShape::Mapping
-        }
-        YamlNodeKind::Item => PayloadShape::Sequence,
-        YamlNodeKind::Scalar(ScalarStyle::Plain) if !node.key => PayloadShape::Scalar,
-        _ => return None,
-    };
-    if node.span.end > segment_range.end
-        || owned
-            .skeleton
-            .text
-            .get(segment_range.start..segment_range.end)
-            .zip(owned.skeleton.text.get(node.span.start..node.span.end))
-            .is_none_or(|(term, node)| term.trim() != node.trim())
-    {
-        return None;
-    }
-    Some(shape)
+/// Block collections can include the final newline. Compare the bytes occupied by the
+/// spelling so that ownership is the same at EOF and before another field.
+fn serialization_node(owned: &YamlOwnership, range: Span) -> Option<(usize, PayloadShape)> {
+    let text = &owned.skeleton.text;
+    let term = text.get(range.start..range.end)?;
+    let start = range.end - term.trim_start().len();
+    let end = range.start + term.trim_end().len();
+    let first = owned.nodes.partition_point(|node| node.span.start < start);
+    owned
+        .nodes
+        .iter()
+        .enumerate()
+        .skip(first)
+        .take_while(|(_, n)| n.span.start == start)
+        .find_map(|(index, node)| {
+            let shape = match node.kind {
+                YamlNodeKind::Mapping | YamlNodeKind::Pair | YamlNodeKind::FlowMapping => {
+                    PayloadShape::Mapping
+                }
+                YamlNodeKind::Item => PayloadShape::Sequence,
+                YamlNodeKind::Scalar(ScalarStyle::Plain) if !node.key => PayloadShape::Scalar,
+                _ => return None,
+            };
+            text.get(end..node.span.end)?
+                .trim_matches([' ', '\n', '\r'])
+                .is_empty()
+                .then_some((index, shape))
+        })
 }
 
 fn serializer_is_aligned(
@@ -6520,11 +6568,7 @@ impl<'a> PlacedDocument<'a> {
     pub(crate) fn serialization(&self, node: NodeIx) -> Option<PlacedSerialization<'a>> {
         let site = self.serialization_site(node)?;
         Some(PlacedSerialization {
-            term: PlacedTerm {
-                range: site.range,
-                placeholder: true,
-                node: self.layout.terms.get(site.piece)?,
-            },
+            term: self.serialized_term(site)?,
             shape: site.shape,
             whole_value: &site.whole_value,
             entries: &site.entries,
@@ -6533,6 +6577,14 @@ impl<'a> PlacedDocument<'a> {
                 && !site.position.inline
                 && site.position.flow.is_none(),
             sequence: site.position.sequence,
+        })
+    }
+
+    fn serialized_term(&self, site: &SerializationSite) -> Option<PlacedTerm<'a>> {
+        Some(PlacedTerm {
+            range: site.range,
+            placeholder: true,
+            node: self.layout.terms.get(site.piece)?,
         })
     }
 
@@ -6832,11 +6884,14 @@ fn select_non_whitespace(decision: &FrozenTest, yes: Predicate, no: Predicate) -
         drop_one_round_predicate(super::validity::under_approximate(&decision.when_true));
     let when_false =
         drop_one_round_predicate(super::validity::under_approximate(&decision.when_false));
-    Predicate::Or(vec![
-        Predicate::all(vec![yes.clone(), no.clone()]),
-        Predicate::all(vec![when_true, yes]),
-        Predicate::all(vec![when_false, no]),
-    ])
+    // Removing single-round conditions can leave gaps even for an exact decision.
+    super::merged::select_proof(
+        Coverage::CertifiedPartial,
+        Some([&when_true, &when_false]),
+        yes,
+        no,
+        std::convert::identity,
+    )
     .normalize_boolean()
 }
 
@@ -7580,10 +7635,32 @@ fn serialization_transfer(
             let Ok(payload) = arm.destination() else {
                 continue;
             };
+            let mut coverage = Predicate::all(vec![guard.clone(), payload.condition.clone()]);
+            if site.member_splice
+                && aligned
+                && site.block_node
+                && !flow_node
+                && payload.prints_text()
+                && payload.split_segment.is_none()
+                && payload
+                    .text_preimage
+                    .as_ref()
+                    .is_none_or(|relation| *relation == helm_schema_core::TextPreimage::default())
+            {
+                let peers = if site.position.sequence {
+                    &site.scalar_conflicts
+                } else {
+                    &site.peers
+                };
+                judged.lines.push((
+                    Predicate::all(vec![coverage, peers.clone()]),
+                    payload.source.as_ref().clone(),
+                ));
+                continue;
+            }
             if payload.kind != crate::ValueKind::YamlSerialized || payload.capture.is_some() {
                 continue;
             }
-            let mut coverage = Predicate::all(vec![guard.clone(), payload.condition.clone()]);
             if !aligned {
                 if payload.merged.is_some() || !payload.omitted_members.is_empty() {
                     continue;
@@ -7644,6 +7721,7 @@ fn finish_serialization_transfer(
     memo: &PredicateMemo,
 ) -> Option<SerializationTransfer> {
     let Judged {
+        lines,
         preserved,
         invalid,
         lists,
@@ -7669,10 +7747,11 @@ fn finish_serialization_transfer(
         ]),
         Predicate::normalize_boolean,
     );
-    if aligned && preserved.is_empty() {
+    if aligned && preserved.is_empty() && lines.is_empty() {
         return None;
     }
     Some(SerializationTransfer {
+        lines,
         span,
         preserved: memo.normalize(Predicate::Or(preserved)),
         invalid: memo.normalize(Predicate::Or(invalid)),
@@ -7687,7 +7766,7 @@ fn judge_constant_arms(
     judged: &mut Judged,
 ) -> Predicate {
     let mut resolved = Vec::new();
-    for (arm, text) in exact_arms(value, arms) {
+    for (arm, text) in super::text::exact_arms(value, arms) {
         if text.contains(REMOVED_MARKER)
             || text.contains('\r')
             || text
@@ -7765,7 +7844,7 @@ fn constant_arm_failure(
     let mut budget = super::work::WorkBudget::new(CONSTANT_ARM_WORK);
     let mut failures = Vec::new();
     for (guard, value) in alternatives {
-        for (arm, text) in exact_arms(value, &mut budget) {
+        for (arm, text) in super::text::exact_arms(value, &mut budget) {
             let mut completed = prefix.to_owned();
             completed.push_str(&indented_spelling(&text, node.indentation));
             completed.push_str(suffix);
@@ -7789,6 +7868,7 @@ fn constant_arm_failure(
 /// Where a site's payload arms keep the lexical state, and where they break the document.
 #[derive(Default)]
 struct Judged {
+    lines: Vec<(Predicate, ValuesPath)>,
     preserved: Vec<Predicate>,
     invalid: Vec<Predicate>,
     lists: Vec<Predicate>,
@@ -7819,13 +7899,13 @@ impl SerializationSite {
         judged: &mut Judged,
     ) {
         let mut sources = Vec::new();
-        let Some(nonempty) = query.built_list(value, |path, slice| {
-            sources.push((path.clone(), slice));
+        let Some(nonempty) = query.sequence_checks(value, |path, slice, guard| {
+            sources.push((path.clone(), slice, guard));
         }) else {
             return;
         };
         let list = BuiltList {
-            filled: Bounds::exact(nonempty),
+            filled: nonempty,
             contained: super::text_actions::serialized_contained(
                 value,
                 lexical.input_objects,
@@ -7834,9 +7914,9 @@ impl SerializationSite {
             ),
         };
         let printed = self.judge(&list, coverage, false, judged);
-        for (mut path, slice) in sources {
+        for (mut path, slice, guard) in sources {
             if let Some(unchanged) = query.original_unchanged_guard(&path, &value.heap) {
-                let mut conditions = vec![printed.clone(), unchanged];
+                let mut conditions = vec![printed.clone(), unchanged, guard];
                 if slice {
                     conditions.push(Predicate::from(Guard::TypeIs {
                         path: path.clone(),
@@ -8109,7 +8189,7 @@ impl<'a> PlacedDocument<'a> {
     }
 
     pub(super) fn has_local_uncertainty(&self) -> bool {
-        !self.document.selections.is_empty()
+        !self.document.selections.is_empty() || !self.document.slots.is_empty()
     }
 }
 

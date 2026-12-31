@@ -898,7 +898,11 @@ fn guarded_contract_on_the_root_keeps_the_closed_root() {
     "#};
     let schema = schema_with_policy(
         parse_ir(template),
-        "agent: true\nport: 80\nentries: []\n",
+        indoc::indoc! {"
+            agent: true
+            port: 80
+            entries: []
+        "},
         STRICT,
         SchemaProfile::Full,
     );

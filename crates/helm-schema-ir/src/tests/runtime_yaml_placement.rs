@@ -1312,7 +1312,13 @@ fn scalar_folding_remains_a_survivor_beside_a_sequence_spelling() -> eyre::Resul
     let mapping = json!({"payload":{"a":"b"}});
     sim_assert_eq!(have: rejection(source, &mapping)?, want: true);
 
-    let established = source.replace("  slot:\n", "  slot:\n    - first\n");
+    let established = source.replace(
+        "  slot:\n",
+        indoc::indoc! {"
+        \x20 slot:
+            - first
+    "},
+    );
     let word = json!({"payload":"word"});
     sim_assert_eq!(have: rejection(&established, &word)?, want: true);
     Ok(())

@@ -29,9 +29,26 @@ pub(crate) fn collect_resource_spans(
     let db = IrAnalysisDb::new(&helm_schema_ast::DefineIndex::new());
     for document in execution.placed_documents() {
         let projection = ResourceProjection::new(&document, execution, &db);
+        let kind_nodes = |index| {
+            execution
+                .with_relationship_query(PLACEMENT_ALLOWANCE, |mut query| {
+                    document.mapping(index, execution, projection.memo, &mut query)
+                })
+                .into_iter()
+                .flat_map(|mapping| mapping.entries)
+                .filter_map(|(pair, entry)| {
+                    let MappingEntry::Field(field) = entry else {
+                        return None;
+                    };
+                    if field.name.as_deref() == Some("kind") && field.survives != Predicate::False {
+                        document.pair_value(pair)
+                    } else {
+                        None
+                    }
+                })
+        };
         for index in projection.roots() {
-            let headers = projection.headers(index);
-            if let Some(kind) = headers.kind.last().copied()
+            if let Some(kind) = kind_nodes(index).next_back()
                 && projection.names(kind).is_none_or(|names| names.is_empty())
                 && let Some(span) = source_span(&document, index, execution, source_path)
             {
@@ -48,7 +65,7 @@ pub(crate) fn collect_resource_spans(
         {
             let kind_emissions = same_extent(&document, node)
                 .into_iter()
-                .flat_map(|index| projection.headers(index).kind)
+                .flat_map(kind_nodes)
                 .flat_map(|kind| terms(&document, kind))
                 .filter(|term| term.frozen_alternatives().is_some())
                 .flat_map(|term| term.occurrences().map(|id| id.span).collect::<Vec<_>>())

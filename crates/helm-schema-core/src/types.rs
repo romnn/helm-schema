@@ -21,8 +21,6 @@ pub enum PlainScalarPlacement {
     /// Arbitrary inputs may still change the document. This permits only explicitly justified
     /// context-sensitive preimages, rather than a general claim that layout survives substitution.
     BlockValue,
-    /// The whole value of a block key that prints a text raw and serializes everything else.
-    TextOrSerialized,
 }
 
 /// How a value contributes to rendered YAML.

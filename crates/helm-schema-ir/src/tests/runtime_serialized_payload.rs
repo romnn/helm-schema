@@ -642,7 +642,7 @@ fn member_splices_keep_template_supplied_required_keys() -> eyre::Result<()> {
         })
         .ok_or_eyre("serialized volume member claim missing")?;
     sim_assert_eq!(
-        have: payload.template_supplied_member_keys,
+        have: payload.template_supplied_member_keys.keys().cloned().collect::<BTreeSet<_>>(),
         want: BTreeSet::from(["name".to_owned()])
     );
     Ok(())

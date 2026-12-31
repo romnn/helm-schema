@@ -129,7 +129,9 @@ impl Executor<'_> {
                     HelperTarget::Program(program) => {
                         self.only_reads_from(&program, state, elsewhere.clone())
                     }
-                    HelperTarget::Abort(_) | HelperTarget::Unknown => false,
+                    HelperTarget::Verbatim | HelperTarget::Abort(_) | HelperTarget::Unknown => {
+                        false
+                    }
                 }
             });
         let mut known = self.default_reads.borrow_mut();

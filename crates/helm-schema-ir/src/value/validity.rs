@@ -2118,22 +2118,12 @@ impl RootValidityRefuter {
         if over_cond.node_work(512).is_none() {
             return false;
         }
+        if !memo.may_be_true(over_cond.clone()) {
+            return true;
+        }
         let cond_paths = over_cond.value_paths();
         let mut contradicting_reaches = Vec::new();
         for atom in &self.atoms {
-            let ok_contradicted = match &atom.over_ok {
-                None => true,
-                Some(ok) if *ok == Predicate::False => true,
-                Some(ok) => {
-                    let mut conjuncts = vec![over_cond.clone(), ok.clone()];
-                    collect_string_action_free_consequences(ok, &mut conjuncts);
-                    let conj = Predicate::And(conjuncts);
-                    conj.node_work(512).is_some() && !memo.may_be_true(conj)
-                }
-            };
-            if !ok_contradicted {
-                continue;
-            }
             let overlaps = atom.under_reach == Predicate::True
                 || atom.reach_paths.iter().any(|reach_path| {
                     cond_paths.iter().any(|cond_path| {
@@ -2143,6 +2133,20 @@ impl RootValidityRefuter {
                     })
                 });
             if !overlaps {
+                continue;
+            }
+            let ok_contradicted = match &atom.over_ok {
+                None => true,
+                Some(ok) if *ok == Predicate::False => true,
+                Some(ok) if memo.independent(&over_cond, ok) => false,
+                Some(ok) => {
+                    let mut conjuncts = vec![over_cond.clone(), ok.clone()];
+                    collect_string_action_free_consequences(ok, &mut conjuncts);
+                    let conj = Predicate::And(conjuncts);
+                    conj.node_work(512).is_some() && !memo.may_be_true(conj)
+                }
+            };
+            if !ok_contradicted {
                 continue;
             }
             if predicate_implies(&over_cond, &atom.under_reach, memo) {

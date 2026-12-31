@@ -335,9 +335,17 @@ fn composite_truthiness_is_faithful_only_when_its_exact_decoder_succeeds() {
     merge_control.push_str("{{ if $context.merged }}merge-nonempty{{ else }}merge-empty{{ end }}");
     let db = IrAnalysisDb::new(&context.defines);
     let execution = crate::value::tests::execute_document(&merge_control, None, &db);
+    // Over an empty `base` only the program's own output decides, so the text keeps both words. A
+    // program that runs can also empty `base` first. That it runs nothing is a proof of its own,
+    // which this view leaves out: `a_program_may_empty_the_map_before_the_merge` asks for it.
+    let base = helm_schema_core::Predicate::truthy_path("base");
     sim_assert_eq!(
-        have: execution.executed_outputs().into_iter().map(|output| output.text).collect::<BTreeSet<_>>(),
-        want: BTreeSet::from([Some("merge-empty".to_owned()), Some("merge-nonempty".to_owned())]),
+        have: execution
+            .executed_outputs()
+            .into_iter()
+            .map(|output| (output.condition, output.text))
+            .collect::<BTreeSet<_>>(),
+        want: BTreeSet::from([(base.negated(), None), (base, Some("merge-nonempty".to_owned()))]),
     );
     assert!(context.condition_lowering_is_usable_for_control(&selected));
 }

@@ -845,8 +845,18 @@ mod joined_query_cases {
             }
         }
         assert!(outputs > 0);
-        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string("new"))]));
-        sim_assert_eq!(have: identities, want: BTreeSet::from([(Predicate::truthy_path("choose").negated(), ValuesPath::parse("x"))]));
+        // The untouched document gives its own value where it has the key, and nil elsewhere.
+        let (absent, _) = untouched_absence();
+        let present = Predicate::all(vec![
+            Predicate::truthy_path("choose").negated(),
+            Predicate::from(Guard::HasKey {
+                path: ValuesPath::default(),
+                key: "x".to_owned(),
+            }),
+        ])
+        .normalize_boolean();
+        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string("new")), (absent, GuardValue::Null)]));
+        sim_assert_eq!(have: identities, want: BTreeSet::from([(present, ValuesPath::parse("x"))]));
     }
 
     fn present_condition(prefix: &str) -> Predicate {
@@ -893,12 +903,39 @@ mod joined_query_cases {
             .last()
             .ok_or_eyre("missing open remainder output")?;
         assert!(!site.value().inputs().is_empty());
-        assert!(
-            site.value()
-                .alternatives()
-                .iter()
-                .all(|arm| arm.value().identity().is_none())
+        // The written key may be `x` itself, so the document's own value is claimed only where
+        // it is not.
+        let memo = helm_schema_core::PredicateMemo::new();
+        let same_key = Predicate::from(Guard::Eq {
+            path: ValuesPath::parse("key"),
+            value: GuardValue::string("x"),
+        });
+        for arm in site.value().alternatives() {
+            if arm.value().identity().is_some() {
+                assert!(!memo.may_be_true(Predicate::all(vec![
+                    arm.condition().clone(),
+                    same_key.clone()
+                ])));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_key_merged_on_one_branch_and_written_on_the_other_names_both_sources() -> eyre::Result<()>
+    {
+        let execution = execute(
+            r#"{{ $map := fromYaml .Values.raw }}{{ $open := dict }}{{ $_ := set $open (toString .Values.key) .Values.extra }}{{ if .Values.choose }}{{ $_ := merge $map $open }}{{ else }}{{ $_ := set $map "k" "clean" }}{{ end }}{{ $map.k }}"#,
         );
+        let site = execution
+            .sites()
+            .filter(|site| site.rendered())
+            .last()
+            .ok_or_eyre("missing joined output")?;
+        let inputs = site.value().inputs();
+        for source in ["extra", "raw"] {
+            assert!(inputs.contains(&ValuesPath::parse(source)), "{source}");
+        }
         Ok(())
     }
 
@@ -973,7 +1010,17 @@ mod joined_query_cases {
                     })
             })
             .collect::<BTreeSet<_>>();
-        sim_assert_eq!(have: literals, want: BTreeSet::from([(Predicate::truthy_path("choose"), GuardValue::string("")), untouched_absence()]));
+        // A removed key and one the document never had give the same answer.
+        let absent = Predicate::Or(vec![
+            Predicate::truthy_path("choose"),
+            Predicate::from(Guard::HasKey {
+                path: ValuesPath::default(),
+                key: "x".to_owned(),
+            })
+            .negated(),
+        ])
+        .normalize_boolean();
+        sim_assert_eq!(have: literals, want: BTreeSet::from([(absent, GuardValue::string(""))]));
     }
 }
 

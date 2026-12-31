@@ -240,6 +240,17 @@ impl GuardDnf {
         &self.0.disjuncts
     }
 
+    /// Reassembles the condition with its original predicates, including unknowns.
+    #[must_use]
+    pub fn predicate(&self) -> Predicate {
+        Predicate::Or(
+            self.disjuncts()
+                .iter()
+                .map(|conjunction| Predicate::all(conjunction.iter().cloned().collect()))
+                .collect(),
+        )
+    }
+
     /// Projects each predicate conjunction into serializable contract guards.
     #[must_use]
     pub fn guard_conjunctions(&self) -> Vec<Vec<Guard>> {

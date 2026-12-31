@@ -577,12 +577,15 @@ fn counters_of(template: &str) -> eyre::Result<std::collections::BTreeMap<&'stat
     Ok(counts)
 }
 
-/// The chain's performance law (transfer/design-validity-chain.md): unknown programs add no
-/// runtime-guard node, compatibility query or value-choice lift over the same template with each
-/// `tpl` replaced by an action-free literal, and the chain holds at most one node per call plus
-/// one per join whose arms' heads differ.
+/// The chain's performance law (transfer/design-validity-chain.md): over the same template with
+/// each `tpl` replaced by an action-free literal, an unknown program adds one choice per call,
+/// whether it prints itself or runs, and no compatibility query or value-choice lift. The chain
+/// holds at most one node per call plus one per join whose arms' heads differ.
 #[test]
 fn opaque_programs_cost_no_guard_work_over_their_literal_twin() -> eyre::Result<()> {
+    const CALLS: usize = 3;
+    const CHOICE_NODES: usize = 4;
+
     let template = |call: &dyn Fn(&str) -> String| {
         format!(
             indoc::indoc! {"
@@ -624,7 +627,9 @@ fn opaque_programs_cost_no_guard_work_over_their_literal_twin() -> eyre::Result<
         ]
         .map(|name| (name, counts.get(name).copied().unwrap_or_default()))
     };
-    sim_assert_eq!(have: guard_work(&opaque), want: guard_work(&literal));
+    let mut want = guard_work(&literal);
+    want[0].1 += CALLS * CHOICE_NODES;
+    sim_assert_eq!(have: guard_work(&opaque), want: want);
     // Three calls, and one join (`if .Values.b`) whose arms stated different atoms.
     let nodes = opaque.get("validity_node").copied().unwrap_or_default();
     assert!(

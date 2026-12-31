@@ -77,7 +77,13 @@ fn serialized_items_can_continue_an_indentless_sequence() {
               - name: FIXED
                 value: "yes"
     "#};
-    let schema = schema_for_values_yaml(parse_ir(source), Some("extraArgs: [\"-v\"]\nwait: 1m\n"));
+    let schema = schema_for_values_yaml(
+        parse_ir(source),
+        Some(indoc! {"
+        extraArgs: [\"-v\"]
+        wait: 1m
+    "}),
+    );
     for (args, accepts) in [
         (serde_json::json!(["-v"]), true),
         (serde_json::json!([]), true),
@@ -207,7 +213,7 @@ fn provider_key_projection_preserves_ecma_whitespace() -> eyre::Result<()> {
         strip_marker: false,
         is_self_range_collection: false,
         source_reach: helm_schema_core::SourceReach::Any,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: true,
@@ -305,7 +311,7 @@ fn provider_resolution_distinguishes_stringified_scalar_uses() {
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
         strip_marker: false,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -397,10 +403,6 @@ fn formatted_collection_conditions(
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the complete schema equality fixture pins every projected and omitted helper member together"
-)]
 fn helper_range_keeps_omitted_members_out_of_provider_projection() -> eyre::Result<()> {
     #[derive(Debug)]
     struct ConfigMapDataProvider;
@@ -455,145 +457,55 @@ fn helper_range_keeps_omitted_members_out_of_provider_projection() -> eyre::Resu
             .with_values_documents(&prepared_values_documents(Some(values_yaml))),
     );
 
-    let expected = serde_json::json!({
-        "definitions": {
-            "t": {
-                "anyOf": [
-                    { "const": true },
-                    { "not": { "const": 0 }, "type": "number" },
-                    { "minLength": 1, "type": "string" },
-                    { "minItems": 1, "type": "array" },
-                    { "minProperties": 1, "type": "object" },
-                ],
-            },
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [
-            {
-                "if": {
-                    "properties": {
-                        "params": {
-                            "properties": {
-                                "create": { "$ref": "#/definitions/t" },
-                            },
-                            "required": ["create"],
-                            "type": "object",
-                        },
-                    },
-                    "required": ["params"],
-                    "type": "object",
-                },
-                "then": {
-                    "allOf": [
-                        {
-                            "additionalProperties": {},
-                            "properties": {
-                                "params": { "type": "object" },
-                            },
-                        },
-                        {
-                            "additionalProperties": {},
-                            "properties": {
-                                "params": { "type": ["array", "null", "object"] },
-                            },
-                        },
-                    ],
-                },
-            },
-            {
-                "if": {
-                    "allOf": [
-                        {
-                            "properties": {
-                                "params": {
-                                    "properties": {
-                                        "create": { "$ref": "#/definitions/t" },
-                                    },
-                                    "required": ["create"],
-                                    "type": "object",
-                                },
-                            },
-                            "required": ["params"],
-                            "type": "object",
-                        },
-                        {
-                            "anyOf": [
-                                {
-                                    "not": {
-                                        "properties": { "params": {} },
-                                        "required": ["params"],
-                                        "type": "object",
-                                    },
-                                },
-                                {
-                                    "properties": {
-                                        "params": { "enum": [null] },
-                                    },
-                                    "required": ["params"],
-                                    "type": "object",
-                                },
-                            ],
-                        },
-                    ],
-                },
-                "then": false,
-            },
-            {
-                "if": {
-                    "anyOf": [
-                        {
-                            "not": {
-                                "properties": { "params": {} },
-                                "required": ["params"],
-                                "type": "object",
-                            },
-                        },
-                        {
-                            "properties": {
-                                "params": { "enum": [null] },
-                            },
-                            "required": ["params"],
-                            "type": "object",
-                        },
-                    ],
-                },
-                "then": false,
-            },
-        ],
-        "properties": {
-            "global": {},
-            "params": {
-                "additionalProperties": {},
-                "allOf": [{
-                    "if": {
-                        "properties": {
-                            "create": { "$ref": "#/definitions/t" },
-                        },
-                        "required": ["create"],
-                        "type": "object",
-                    },
-                    "then": {
-                        "anyOf": [
-                            { "not": { "$ref": "#/definitions/t" } },
-                            { "type": "array" },
-                            { "type": "null" },
-                            { "type": "object" },
-                        ],
-                    },
-                }],
-                "properties": {
-                    "create": {},
-                },
-                "type": "object",
-            },
-        },
-        "type": "object",
-    });
-
-    // The emitted schema may drop constraints implied by `params: {type: object}`; it is compared
-    // by its language over a complete input quotient, not by main's redundant encoding.
-    super::schema_quotient::assert_equivalent(&schema, &expected)?;
+    // Helm 4.3.3: `omit` refuses everything but a map, and each other member prints as one string.
+    let validator = jsonschema::validator_for(&schema)?;
+    for (case, values, renders) in [
+        (
+            "defaults",
+            serde_json::json!({"params": {"create": true, "value": "example"}}),
+            true,
+        ),
+        (
+            "map member",
+            serde_json::json!({"params": {"create": true, "value": {"a": 1}}}),
+            true,
+        ),
+        (
+            "number member",
+            serde_json::json!({"params": {"create": true, "value": 1}}),
+            true,
+        ),
+        (
+            "list member",
+            serde_json::json!({"params": {"create": true, "value": [1]}}),
+            true,
+        ),
+        (
+            "omitted member alone",
+            serde_json::json!({"params": {"create": true}}),
+            true,
+        ),
+        (
+            "omitted member as text",
+            serde_json::json!({"params": {"create": "yes"}}),
+            true,
+        ),
+        (
+            "omitted member as map",
+            serde_json::json!({"params": {"create": {"a": 1}}}),
+            true,
+        ),
+        (
+            "off",
+            serde_json::json!({"params": {"create": false, "value": "example"}}),
+            true,
+        ),
+        ("no map", serde_json::json!({}), false),
+        ("text", serde_json::json!({"params": "x"}), false),
+        ("list", serde_json::json!({"params": []}), false),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&values), want: renders, "{case}: {schema:#}");
+    }
     Ok(())
 }
 
@@ -2946,7 +2858,7 @@ fn compound_sound_subset_scopes_provider_payloads() {
         stringified: false,
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -3070,7 +2982,7 @@ fn textual_rows_are_not_inherently_falsy_tolerant() -> eyre::Result<()> {
         stringified: false,
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -3108,7 +3020,7 @@ fn pathless_dependency_fragment_root_keeps_values_mapping_open_with_descendants(
         stringified: false,
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
-        template_supplied_member_keys: std::collections::BTreeSet::default(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -3158,7 +3070,7 @@ fn type_hint_only_descendant_preserves_object_input_branch() {
         stringified: false,
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
-        template_supplied_member_keys: std::collections::BTreeSet::default(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -3303,16 +3215,17 @@ fn unrelated_default_inside_set_does_not_mark_target_as_defaulted() {
         .filter(|use_| use_.path.0 == ["metadata".to_string(), "name".to_string()])
         .cloned()
         .collect::<Vec<_>>();
-    // The original target survives only where the helper's `with` did not execute.
+    // The original target survives only where the helper's `with` did not execute, and prints
+    // its own text only where it exists.
     // Its placed row must not acquire the unrelated default on `other`.
     let mut retained = ContractUse::new(
         helm_schema_core::ValuesPath::parse("serviceAccount.name"),
         YamlPath(vec!["metadata".to_owned(), "name".to_owned()]),
         ValueKind::Serialized,
         vec![
-            Guard::TypeIs {
+            Guard::HasKey {
                 path: helm_schema_core::ValuesPath::parse("serviceAccount"),
-                schema_type: "object".to_owned(),
+                key: "name".to_owned(),
             },
             Guard::Not {
                 path: helm_schema_core::ValuesPath::default(),
@@ -3422,7 +3335,7 @@ fn guarded_fragment_array_provider_schema_stays_precise() {
             stringified: false,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -3452,7 +3365,7 @@ fn guarded_fragment_array_provider_schema_stays_precise() {
             stringified: false,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -3528,7 +3441,7 @@ fn repeated_exact_provider_subtrees_emit_provider_definitions() {
             stringified: false,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -3549,7 +3462,7 @@ fn repeated_exact_provider_subtrees_emit_provider_definitions() {
             stringified: false,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -3607,7 +3520,7 @@ fn values_yaml_comments_override_provider_descriptions() {
         stringified: false,
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
-        template_supplied_member_keys: std::collections::BTreeSet::default(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -4407,7 +4320,10 @@ fn a_range_boundary_can_span_literals_and_empty_inner_ranges() {
         );
         let schema = schema_for_values_yaml(
             contract.into_schema_signals(),
-            Some("headers: []\nnoOutput: []\n"),
+            Some(indoc! {"
+                headers: []
+                noOutput: []
+            "}),
         );
         for (headers, allowed) in [
             (

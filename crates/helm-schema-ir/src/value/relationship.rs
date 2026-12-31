@@ -24,14 +24,7 @@ pub(super) enum DecodeFormat {
     Json,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) enum Decoder {
-    YamlMap,
-    YamlSequence,
-    JsonMap,
-    JsonSequence,
-    JsonValue,
-}
+pub(super) use crate::function_semantics::Decoder;
 
 impl Decoder {
     fn format(self) -> DecodeFormat {
@@ -373,12 +366,14 @@ impl ValueOperation {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SequencePartsPreservation {
-    #[default]
-    SubsetOrTransformed,
+    /// Items may be rewritten, dropped or moved.
+    Transformed,
+    /// Each item is one of the source's, unchanged. Some can be missing.
+    Subset,
     AllSlices,
-    SliceAndItem,
+    Reversed,
 }
 
 #[derive(Clone, Debug)]
@@ -399,21 +394,33 @@ impl IntProgression<'_> {
 }
 
 impl Derivation {
-    /// The text of which this value is one contiguous piece.
-    pub(super) fn substring_source(&self) -> Option<&FrozenValue> {
-        match &self.operation {
-            ValueOperation::Substring | ValueOperation::SplitSegment(_) => Some(&self.source),
+    /// The text of which this value is one contiguous piece, and the edit of that text which still
+    /// holds the piece: no piece contains the separator it was cut at.
+    pub(super) fn substring_source(&self) -> Option<(&FrozenValue, Option<TextTransform>)> {
+        let (text, separator) = match &self.operation {
+            ValueOperation::Substring => return Some((&self.source, None)),
+            ValueOperation::SplitSegment(segment) => (&self.source, &segment.separator),
             ValueOperation::Item(_) => {
-                let list = self.source.value.operation_preimage()?;
-                matches!(
-                    list.operation,
-                    ValueOperation::SplitMap { separator: _ }
-                        | ValueOperation::SplitLiteral { separator: _ }
-                )
-                .then_some(&list.source)
+                let mut list = self.source.value.operation_preimage()?;
+                while list.operation
+                    == ValueOperation::SequenceParts(SequencePartsPreservation::Subset)
+                {
+                    list = list.source.value.operation_preimage()?;
+                }
+                match &list.operation {
+                    // The last piece of `splitn` keeps the separators behind its limit.
+                    ValueOperation::SplitMap { separator: _ } => return Some((&list.source, None)),
+                    ValueOperation::SplitLiteral { separator } => (&list.source, separator),
+                    _ => return None,
+                }
             }
-            _ => None,
-        }
+            _ => return None,
+        };
+        let without_separator = (separator.chars().count() == 1).then(|| TextTransform::Replace {
+            from: separator.clone(),
+            to: String::new(),
+        });
+        Some((text, without_separator))
     }
 
     pub(super) fn int_progression(&self) -> Option<IntProgression<'_>> {
@@ -427,12 +434,19 @@ impl Derivation {
     }
 
     pub(super) fn descriptor(&self, kind_only: bool) -> Option<&'static str> {
-        self.int_progression()
-            .map(|_| if kind_only { "slice" } else { "[]int" })
+        let element = if self.int_progression().is_some() {
+            "[]int"
+        } else if self.list_parts().is_some() {
+            "[]interface {}"
+        } else {
+            return None;
+        };
+        Some(if kind_only { "slice" } else { element })
     }
 
     pub(super) fn nilness(&self) -> Option<bool> {
-        self.int_progression().map(|_| false)
+        let holds = self.int_progression().is_some() || self.holds_an_item();
+        holds.then_some(false)
     }
 
     pub(super) fn truth_decision(&self) -> Option<&Rc<super::FrozenTest>> {
@@ -895,7 +909,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         }
     }
 
-    /// The exact condition under which the input tree at `path` is still unmodified in `heap`.
+    /// Where this input and every child it can still share have their original slots.
     pub(super) fn original_unchanged_guard(
         &mut self,
         path: &ValuesPath,
@@ -923,21 +937,69 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 let ObjectData::Map { fields, remainder } = &object.data else {
                     return None;
                 };
-                if fields.contains_key(key) {
-                    return None;
+                if let Some(field) = fields.get(key) {
+                    push_unique_guard(&mut guards, self.original_slot(&prefix, key, field)?);
                 }
-                let guard = remainder_input_guard(remainder)?;
-                push_unique_guard(&mut guards, guard);
+                push_unique_guard(&mut guards, remainder_input_guard(remainder)?);
             }
-            prefix.push(key.to_owned());
+            prefix.push(key);
         }
-        let (omission_guard, omitted) = self.omissions_guarded(path, heap)?;
-        if !omitted.is_empty() {
+        let inputs = self.inputs;
+        for (candidate, backing) in inputs
+            .get_key_value(path)
+            .into_iter()
+            .chain(input_descendants(inputs, path))
+        {
+            if !self.charge(1) {
+                return None;
+            }
+            let Some(object) = heap.borrowed_object(&backing.object) else {
+                continue;
+            };
+            if object.multiplicity != super::Multiplicity::Singleton {
+                return None;
+            }
+            let ObjectData::Map { fields, remainder } = &object.data else {
+                return None;
+            };
+            push_unique_guard(&mut guards, remainder_input_guard(remainder)?);
+            for (key, field) in fields.iter() {
+                push_unique_guard(&mut guards, self.original_slot(candidate, key, field)?);
+            }
+        }
+        let combined = self.predicates.normalize(Predicate::all(guards));
+        combined.node_work(1024).is_some().then_some(combined)
+    }
+
+    fn original_slot(&mut self, path: &ValuesPath, key: &str, field: &Field) -> Option<Predicate> {
+        if key.is_empty() || !self.charge(1) {
             return None;
         }
-        push_unique_guard(&mut guards, omission_guard);
-        let combined = Predicate::all(guards);
-        combined.node_work(1024).is_some().then_some(combined)
+        let mut child = path.clone();
+        child.push(key);
+        let present = Predicate::from(Guard::HasKey {
+            path: path.clone(),
+            key: key.to_owned(),
+        });
+        let holds = field.project(
+            |value| {
+                if value.identity() == Some(&child) && value.operation_preimage().is_none() {
+                    present.clone()
+                } else {
+                    Predicate::False
+                }
+            },
+            || present.clone().negated(),
+            || Predicate::False,
+            |decision, yes, no| {
+                if !self.charge(1) {
+                    return Predicate::False;
+                }
+                self.predicates
+                    .normalize(super::merged::combine_select_guards(decision, yes, no))
+            },
+        );
+        (holds != Predicate::False).then_some(holds)
     }
 
     /// Pulls a consumer's domain back across the slots selected at their recorded reads.
@@ -1061,12 +1123,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         result
     }
 
-    pub(super) fn built_list(
+    pub(super) fn sequence_checks(
         &mut self,
         value: &FrozenValue,
-        visit: impl FnMut(&ValuesPath, bool),
-    ) -> Option<Predicate> {
-        value.value.built_list(&mut self.remaining, visit)
+        visit: impl FnMut(&ValuesPath, bool, Predicate),
+    ) -> Option<super::merged::Bounds> {
+        value.sequence_checks(&mut self.remaining, visit)
     }
 
     pub(super) fn work(&self) -> usize {
@@ -1982,27 +2044,11 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 };
                 ancestor.push(key);
             }
-            if let Some(backing) = self.inputs.get(prefix) {
-                if !self.charge(1) {
-                    return Some(lost!(PlacementBudget, PlacementWork));
-                }
-                if matches!(
-                    heap.borrowed_object(&backing.object)
-                        .map(|object| &object.data),
-                    Some(ObjectData::Widened {
-                        inputs: _,
-                        reachable: _,
-                    })
-                ) {
-                    return Some(lost!(WidenedObject));
-                }
-            }
-            let mut first_child = prefix.clone();
-            first_child.push("\0");
-            for (_, backing) in self
-                .inputs
-                .range(first_child..)
-                .take_while(|(candidate, _)| candidate.is_descendant_of(prefix))
+            let inputs = self.inputs;
+            for (_, backing) in inputs
+                .get_key_value(prefix)
+                .into_iter()
+                .chain(input_descendants(inputs, prefix))
             {
                 if !self.charge(1) {
                     return Some(lost!(PlacementBudget, PlacementWork));
@@ -2648,28 +2694,17 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
             TextTerm::Yaml {
                 value,
                 pretty: false,
-            } if members.is_empty()
-                && (value.value.joined_parts().is_some()
-                    || matches!(
-                        value.value.node.as_ref(),
-                        ValueNode::Leaf(Leaf {
-                            datum: Datum::Sequence(_),
-                            origin: _
-                        })
-                    )) =>
-            {
-                Relationships {
-                    known: vec![Relationship {
-                        condition: Predicate::True,
-                        source: Source::Sequence(value),
-                        output_path: Vec::new(),
-                        omitted_members: BTreeSet::new(),
-                        preimage: Vec::new(),
-                        capture: None,
-                    }],
-                    ..Relationships::none()
-                }
-            }
+            } if members.is_empty() && value.value.is_assembled_sequence() => Relationships {
+                known: vec![Relationship {
+                    condition: Predicate::True,
+                    source: Source::Sequence(value),
+                    output_path: Vec::new(),
+                    omitted_members: BTreeSet::new(),
+                    preimage: Vec::new(),
+                    capture: None,
+                }],
+                ..Relationships::none()
+            },
             TextTerm::Indent {
                 value,
                 width: _,
@@ -3019,13 +3054,7 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
                 }
             }
         }
-        let mut first_child = path.clone();
-        first_child.push("\0");
-        for (candidate, backing) in self
-            .inputs
-            .range(first_child..)
-            .take_while(|(candidate, _)| candidate.is_descendant_of(path))
-        {
+        for (candidate, backing) in input_descendants(self.inputs, path) {
             self.remaining = self.remaining.checked_sub(1)?;
             let Some(object) = heap.borrowed_object(&backing.object) else {
                 continue;
@@ -3122,13 +3151,11 @@ impl super::json_query::Fact for Serializable<'_, '_, '_> {
     fn covered_input(
         &mut self,
         _path: &ValuesPath,
-        decoded: bool,
-        _heap: &HeapVersion,
-        _target: Option<&super::ObjectId>,
-        _excluded: &BTreeSet<String>,
-        _own_fields: &BTreeSet<String>,
+        reader: Option<&super::layers::MapContentsContext<'_>>,
+        _depth: usize,
+        _active: &mut BTreeSet<super::ObjectId>,
     ) -> bool {
-        !decoded
+        reader.is_some()
     }
     fn remembered(&self, _heap: &HeapVersion, _object: &super::ObjectId) -> Option<bool> {
         None
@@ -3281,6 +3308,18 @@ fn has_no_known_relationship(value: &Value, budget: &mut usize) -> bool {
     }
 }
 
+/// Encoded sibling names can sort between a path and its first child.
+fn input_descendants<'a>(
+    inputs: &'a BTreeMap<ValuesPath, InputBacking>,
+    path: &'a ValuesPath,
+) -> impl Iterator<Item = (&'a ValuesPath, &'a InputBacking)> {
+    let mut first = path.clone();
+    first.push("\0");
+    inputs
+        .range(first..)
+        .take_while(move |(candidate, _)| candidate.is_descendant_of(path))
+}
+
 fn remainder_input_guard(remainder: &Remainder) -> Option<Predicate> {
     match remainder {
         Remainder::Input => Some(Predicate::True),
@@ -3338,19 +3377,12 @@ impl HeapVersion {
         if arena.aggregate_summary.get().is_some() {
             return false;
         }
-        let mut first = parent.clone();
-        first.push("\0");
-        arena
-            .input_objects
-            .borrow()
-            .range(first..)
-            .take_while(|(path, _)| path.is_descendant_of(parent))
-            .all(|(_, backing)| {
-                charge()
-                    && self.borrowed_object(&backing.object).is_none_or(|object| {
-                        pristine_input_backing_guard(object) == Some(Predicate::True)
-                    })
-            })
+        input_descendants(&arena.input_objects.borrow(), parent).all(|(_, backing)| {
+            charge()
+                && self.borrowed_object(&backing.object).is_none_or(|object| {
+                    pristine_input_backing_guard(object) == Some(Predicate::True)
+                })
+        })
     }
 }
 
@@ -3683,7 +3715,11 @@ impl<'a> RelationshipQuery<'a, '_> {
                 return MemberPresence::unknown();
             }
             if let Some(field) = fields.get(key) {
-                return self.presence_field(field, heap, rest, marker, depth + 1);
+                let object = (*remainder == Remainder::Input)
+                    .then(|| self.input_path(datum, origin))
+                    .flatten();
+                let own = object.as_deref().map(|path| (path, members));
+                return self.presence_field(field, own, heap, rest, marker, depth + 1);
             }
             if *remainder == Remainder::Closed {
                 return MemberPresence::constant(false);
@@ -3693,37 +3729,7 @@ impl<'a> RelationshipQuery<'a, '_> {
             return operation_member_presence(&derivation.operation);
         }
         if let Some(path) = self.input_path(datum, origin) {
-            let mut path = path.into_owned();
-            let root = path.clone();
-            let mut guards = Vec::new();
-            for key in members {
-                if !self.charge(1 + Self::path_work(&path)) {
-                    return MemberPresence::unknown();
-                }
-                guards.push(Predicate::from(helm_schema_core::Guard::HasKey {
-                    path: path.clone(),
-                    key: key.clone(),
-                }));
-                path.push(key.clone());
-            }
-            let present = self.predicates.normalize(Predicate::all(guards));
-            let absence = present.negated();
-            let guard = if marker {
-                Predicate::from(helm_schema_core::Guard::MatchesValue {
-                    path: root,
-                    pattern: helm_schema_core::ValuePattern::Contained.into(),
-                })
-            } else {
-                Predicate::True
-            };
-            return self.presence_under(
-                MemberPresence {
-                    present,
-                    absent: absence,
-                    unknown: Predicate::False,
-                },
-                &guard,
-            );
+            return self.presence_input(path.into_owned(), members, marker);
         }
         match datum {
             Datum::Scalar {
@@ -3749,9 +3755,50 @@ impl<'a> RelationshipQuery<'a, '_> {
         }
     }
 
+    /// Whether the original input at `root` holds `members`.
+    fn presence_input(
+        &mut self,
+        root: ValuesPath,
+        members: &[String],
+        marker: bool,
+    ) -> MemberPresence {
+        let mut path = root.clone();
+        let mut guards = Vec::new();
+        for key in members {
+            if !self.charge(1 + Self::path_work(&path)) {
+                return MemberPresence::unknown();
+            }
+            guards.push(Predicate::from(helm_schema_core::Guard::HasKey {
+                path: path.clone(),
+                key: key.clone(),
+            }));
+            path.push(key.clone());
+        }
+        let present = self.predicates.normalize(Predicate::all(guards));
+        let absent = present.negated();
+        let guard = if marker {
+            Predicate::from(helm_schema_core::Guard::MatchesValue {
+                path: root,
+                pattern: helm_schema_core::ValuePattern::Contained.into(),
+            })
+        } else {
+            Predicate::True
+        };
+        self.presence_under(
+            MemberPresence {
+                present,
+                absent,
+                unknown: Predicate::False,
+            },
+            &guard,
+        )
+    }
+
+    /// `own` is the input whose unwritten members the field leaves in place, with the path read.
     fn presence_field(
         &mut self,
         field: &'a Field,
+        own: Option<(&ValuesPath, &[String])>,
         heap: &'a HeapVersion,
         members: &[String],
         marker: bool,
@@ -3762,14 +3809,16 @@ impl<'a> RelationshipQuery<'a, '_> {
         }
         match field {
             Field::Absent => MemberPresence::constant(false),
-            Field::Unknown => MemberPresence::unknown(),
+            Field::Unknown => own.map_or_else(MemberPresence::unknown, |(path, members)| {
+                self.presence_input(path.clone(), members, marker)
+            }),
             Field::Present(value) => {
                 self.presence_node(value, heap, members, marker, false, depth + 1)
             }
             Field::Select { decision, yes, no } => self.presence_choice(
                 decision,
-                |query| query.presence_field(yes, heap, members, marker, depth + 1),
-                |query| query.presence_field(no, heap, members, marker, depth + 1),
+                |query| query.presence_field(yes, own, heap, members, marker, depth + 1),
+                |query| query.presence_field(no, own, heap, members, marker, depth + 1),
             ),
         }
     }
@@ -4246,13 +4295,25 @@ impl<'a> RelationshipQuery<'a, '_> {
                 super::lexical::printed_preimage(&query.unmatched),
             ),
             ValueOperation::SequenceParts(preservation) => {
-                return self.lexical_sequence_parts(
-                    derivation,
-                    *preservation,
-                    query,
-                    ambient,
-                    depth,
-                );
+                let source = &derivation.source;
+                if query.complementary
+                    && matches!(
+                        preservation,
+                        SequencePartsPreservation::AllSlices | SequencePartsPreservation::Reversed
+                    )
+                    && let helm_schema_core::ValuePattern::Array {
+                        prefix,
+                        items: Some(_),
+                    } = &query.matched
+                    && prefix.is_empty()
+                    && let Some(parts) = source
+                        .heap
+                        .collection(&source.value)
+                        .and_then(|view| view.items())
+                {
+                    return self.lexical_sequence_items(parts, query, ambient, depth);
+                }
+                return LexicalPreimage::undecided();
             }
             ValueOperation::Capability { decision: _ }
             | ValueOperation::Length(_)
@@ -4313,7 +4374,11 @@ impl<'a> RelationshipQuery<'a, '_> {
         let mut matched = Vec::with_capacity(items.len());
         let mut unmatched = Vec::with_capacity(items.len());
         let mut exact = true;
+        let mut seen = AHashSet::new();
         for item in items {
+            if !seen.insert(Rc::as_ptr(&item.node)) {
+                continue;
+            }
             let part = self.lexical_value(item, item_query, ambient, depth + 1);
             matched.push(part.matched);
             unmatched.push(part.unmatched);
@@ -4323,89 +4388,6 @@ impl<'a> RelationshipQuery<'a, '_> {
             matched: self.predicates.normalize(Predicate::all(matched)),
             unmatched: self.predicates.normalize(Predicate::Or(unmatched)),
             exact,
-        }
-    }
-
-    /// Lifts a uniform array-item pattern across item-preserving sequence edits (`concat`,
-    /// `reverse`, `append`, `prepend`, `push`). Operations that drop or stringify elements stay
-    /// undecided.
-    fn lexical_sequence_parts(
-        &mut self,
-        derivation: &'a Derivation,
-        preservation: SequencePartsPreservation,
-        query: &LexicalQuery,
-        ambient: &RuntimeGuard,
-        depth: usize,
-    ) -> LexicalPreimage {
-        if !query.complementary {
-            return LexicalPreimage::undecided();
-        }
-        let helm_schema_core::ValuePattern::Array {
-            prefix,
-            items: Some(item_pattern),
-        } = &query.matched
-        else {
-            return LexicalPreimage::undecided();
-        };
-        if !prefix.is_empty() {
-            return LexicalPreimage::undecided();
-        }
-        let ValueNode::Leaf(Leaf {
-            datum: Datum::Sequence(sequence),
-            origin: _,
-        }) = derivation.source.value.node.as_ref()
-        else {
-            return LexicalPreimage::undecided();
-        };
-        let Some(parts) = sequence.items() else {
-            return LexicalPreimage::undecided();
-        };
-        match preservation {
-            SequencePartsPreservation::SubsetOrTransformed => LexicalPreimage::undecided(),
-            SequencePartsPreservation::AllSlices => {
-                let mut matched = Vec::with_capacity(parts.len());
-                let mut unmatched = Vec::with_capacity(parts.len());
-                let mut exact = true;
-                for part in parts {
-                    let result = self.lexical_value(part, query, ambient, depth + 1);
-                    matched.push(result.matched);
-                    unmatched.push(result.unmatched);
-                    exact &= result.exact;
-                }
-                LexicalPreimage {
-                    matched: self.predicates.normalize(Predicate::all(matched)),
-                    unmatched: self.predicates.normalize(Predicate::Or(unmatched)),
-                    exact,
-                }
-            }
-            SequencePartsPreservation::SliceAndItem => {
-                let Some((slice_part, item_parts)) = parts.split_first() else {
-                    return LexicalPreimage::undecided();
-                };
-                let slice_result = self.lexical_value(slice_part, query, ambient, depth + 1);
-                let item_query = LexicalQuery {
-                    matched: item_pattern.as_ref().clone(),
-                    unmatched: helm_schema_core::ValuePattern::Not(Box::new(
-                        item_pattern.as_ref().clone(),
-                    )),
-                    scalars: Vec::new(),
-                    disjoint: super::lexical::PrintedDisjoint::default(),
-                    complementary: true,
-                };
-                let items_result =
-                    self.lexical_sequence_items(item_parts, &item_query, ambient, depth);
-                LexicalPreimage {
-                    matched: self.predicates.normalize(Predicate::all(vec![
-                        slice_result.matched,
-                        items_result.matched,
-                    ])),
-                    unmatched: self.predicates.normalize(Predicate::Or(vec![
-                        slice_result.unmatched,
-                        items_result.unmatched,
-                    ])),
-                    exact: slice_result.exact && items_result.exact,
-                }
-            }
         }
     }
 
@@ -4431,23 +4413,17 @@ impl<'a> RelationshipQuery<'a, '_> {
         let on_false = arm(self, false);
         self.decisions.remove(&decision.id);
 
-        let both =
-            |left: &Predicate, right: &Predicate| Predicate::all(vec![left.clone(), right.clone()]);
-        let mut matched = vec![both(&on_true.matched, &on_false.matched)];
-        let mut unmatched = vec![both(&on_true.unmatched, &on_false.unmatched)];
-        let exact = if let Some([when_true, when_false]) = decision.certified_guards() {
-            matched.push(both(when_true, &on_true.matched));
-            matched.push(both(when_false, &on_false.matched));
-            unmatched.push(both(when_true, &on_true.unmatched));
-            unmatched.push(both(when_false, &on_false.unmatched));
-            decision.coverage == Coverage::Exact && on_true.exact && on_false.exact
-        } else {
-            false
+        let select = |yes, no| {
+            self.predicates
+                .normalize(super::merged::combine_select_guards(decision, yes, no))
         };
         LexicalPreimage {
-            matched: self.predicates.normalize(Predicate::Or(matched)),
-            unmatched: self.predicates.normalize(Predicate::Or(unmatched)),
-            exact,
+            matched: select(on_true.matched, on_false.matched),
+            unmatched: select(on_true.unmatched, on_false.unmatched),
+            exact: decision.coverage == Coverage::Exact
+                && decision.certified_guards().is_some()
+                && on_true.exact
+                && on_false.exact,
         }
     }
 

@@ -407,7 +407,10 @@ fn an_unknown_child_writer_does_not_reach_the_parent_values() -> eyre::Result<()
 #[test]
 fn a_parent_program_keeps_its_own_demand_across_an_interleaved_child() -> eyre::Result<()> {
     let schema = graph_schema(
-        "v: ok\nprogram: \"\"\n",
+        indoc! {"
+            v: ok
+            program: \"\"
+        "},
         "x: \"\"\n",
         &[
             (
@@ -452,7 +455,12 @@ fn a_parent_program_keeps_its_own_demand_across_an_interleaved_child() -> eyre::
 fn an_unknown_child_text_program_does_not_reach_the_parent_values() -> eyre::Result<()> {
     let writer = r#"{{ $_ := set .Release "Service" "w" }}{{ $_ := set $.Values "v" "s" }}"#;
     let schema = graph_schema(
-        "v: ok\na:\n  b:\n    enabled: false\n",
+        indoc! {"
+            v: ok
+            a:
+              b:
+                enabled: false
+        "},
         "labels: \"\"\n",
         &[
             (
@@ -1109,7 +1117,14 @@ fn helper_lookup_uses_the_first_boolean_condition_then_the_tags() -> eyre::Resul
                 tags: [one, two]
         "},
         ),
-        ("values.yaml", "first: false\nsecond: false\ntags: {}\n"),
+        (
+            "values.yaml",
+            indoc! {"
+            first: false
+            second: false
+            tags: {}
+        "},
+        ),
         (
             "templates/result.yaml",
             indoc! {r#"
@@ -1122,7 +1137,11 @@ fn helper_lookup_uses_the_first_boolean_condition_then_the_tags() -> eyre::Resul
         ),
         (
             "charts/child/Chart.yaml",
-            "apiVersion: v2\nname: child\nversion: 0.1.0\n",
+            indoc! {"
+                apiVersion: v2
+                name: child
+                version: 0.1.0
+            "},
         ),
         (
             "charts/child/templates/_value.tpl",

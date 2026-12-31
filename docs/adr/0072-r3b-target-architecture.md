@@ -145,7 +145,7 @@ behind that executor to the following. Each invariant names the cluster it makes
    - No contract paths are rewritten after analysis.
    - `lookup` and unresolved Capabilities are environment evidence: an authoritative answer or explicit uncertainty.
      (G)
-   - The text `lookup` returns is assumed to hold no template action (amended 2026-12-28). Offline, Helm finds no
+   - The text `lookup` returns is assumed to hold no template action and no `<no value>` (amended 2026-12-28). Offline, Helm finds no
      object, and online the text is a stored password far more often than a program. Without the assumption, one `tpl`
      of a stored password removes every later check of the chart.
      - It leaves out one case: a Secret whose data is an action that writes `.Values`, for example the password of an

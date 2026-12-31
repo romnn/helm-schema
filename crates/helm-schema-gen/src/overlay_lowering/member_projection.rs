@@ -1,3 +1,5 @@
+use helm_schema_core::MemberReach;
+
 use super::{
     BTreeSet, ConditionalBaseEffect, ConditionalFlavor, ConditionalGuard, ConditionalPathOverlay,
     ContractSchemaSignals, EmissionOrigin, LoweredConjunct, ProviderSchemaFragment,
@@ -159,75 +161,81 @@ pub(super) fn structural_collection_member_projection(schema: &Value) -> Option<
     }
 }
 
-/// Per-key arms for members a guard-scoped `omit` may remove before the
-/// sink reads the map: the whole-payload projection subtracts them, and
-/// each key whose RETAIN guards lowered comes back as
-/// `if retain-guards then map.key matches the provider's member schema`
-/// (external-secrets' `adaptSecurityContext` — `runAsUser` stays
-/// integer-typed exactly where the `OpenShift` adaptation certainly does
-/// not run). Keys without retain guards stay subtracted: their survival
-/// is undecidable, so their typing abstains.
+/// Restore each required key and member type where the reader proved the input supplies it.
 pub(super) fn append_omitted_member_arms(
     conditionals: &mut Vec<LoweredConjunct>,
     contract_schema_signals: &ContractSchemaSignals,
     provider_resolutions: &ProviderSchemaResolutions,
 ) {
     for (value_path, evidence) in contract_schema_signals.schema_evidence_by_value_path() {
-        let mut arms: BTreeSet<(String, Vec<ConditionalGuard>, String)> = BTreeSet::new();
-        // A provider use recorded on a conditional overlay branch fires
-        // only under the branch guards, so its re-add arms must carry them
-        // too (external-secrets renders the adapted context only under
-        // `.enabled` and a member-count gate).
+        let mut arms = std::collections::BTreeMap::new();
         let uses_with_guards = evidence
             .provider_schema_uses
             .iter()
-            .map(|provider_use| (provider_use, Vec::new()))
+            .map(|provider_use| (provider_use, &[][..]))
             .chain(evidence.conditional_overlays.iter().flat_map(|overlay| {
                 overlay
                     .evidence
                     .provider_schema_uses
                     .iter()
-                    .map(|provider_use| (provider_use, overlay.guards.clone()))
+                    .map(|provider_use| (provider_use, overlay.guards.as_slice()))
             }));
         for (provider_use, branch_guards) in uses_with_guards {
-            if provider_use.omitted_members.is_empty() {
+            if provider_use.merge_layers.is_some()
+                || provider_use.range_key
+                || provider_use.omitted_members.is_empty()
+                    && provider_use.template_supplied_member_keys.is_empty()
+            {
                 continue;
             }
             let Some(fragment) = provider_resolutions.fragment_for_use(provider_use) else {
                 continue;
             };
             let payload = fragment.schema();
-            let Some(properties) = payload.get("properties").and_then(Value::as_object) else {
-                continue;
-            };
-            for (member, retain_guards) in &provider_use.omitted_members {
-                if retain_guards.is_empty() {
-                    continue;
+            let mut add = |guard: &ConditionalGuard, schema: Value| {
+                let mut guards = branch_guards.to_vec();
+                if provider_use.source_reach == helm_schema_core::SourceReach::Truthy {
+                    guards.push(ConditionalGuard::Truthy {
+                        path: value_path.clone(),
+                    });
                 }
-                let Some(member_schema) = properties
-                    .get(member)
-                    .and_then(|schema| dereferenced_payload_subschema(schema, payload, 8))
-                else {
-                    continue;
-                };
-                let mut guards = branch_guards.clone();
-                guards.extend(retain_guards.iter().cloned());
+                guards.push(guard.clone());
                 ConditionalGuard::canonicalize_conjunction(&mut guards);
-                arms.insert((
-                    member.clone(),
-                    guards,
-                    helm_schema_json_schema_walk::canonical_json_string(&member_schema),
-                ));
+                let key = helm_schema_json_schema_walk::canonical_json_string(&schema);
+                arms.insert((guards, key), schema);
+            };
+            if let Some(required) = payload.get("required").and_then(Value::as_array) {
+                for key in required.iter().filter_map(Value::as_str) {
+                    let Some(Some(guard)) = provider_use.template_supplied_member_keys.get(key)
+                    else {
+                        continue;
+                    };
+                    // No input member can stand in for one that an edit took away.
+                    let demand =
+                        if provider_use.omitted_members.get(key) == Some(&MemberReach::Never) {
+                            Value::Bool(false)
+                        } else {
+                            serde_json::json!({"required": [key]})
+                        };
+                    add(guard, demand);
+                }
+            }
+            for (key, reach) in &provider_use.omitted_members {
+                if let MemberReach::When(guard) = reach
+                    && let Some(member) = payload
+                        .get("properties")
+                        .and_then(|props| props.get(key))
+                        .and_then(|schema| dereferenced_payload_subschema(schema, payload, 8))
+                {
+                    add(guard, serde_json::json!({"properties": { (key): member }}));
+                }
             }
         }
         let target_segments = value_path
             .segments()
             .map(helm_schema_core::Segment::encode_component)
             .collect::<Vec<_>>();
-        for (member, guards, member_schema) in arms {
-            let Ok(member_schema) = serde_json::from_str::<Value>(&member_schema) else {
-                continue;
-            };
+        for ((guards, _), member_schema) in arms {
             conditionals.push(LoweredConjunct::schema(
                 EmissionOrigin::OmittedMember,
                 ConditionalFlavor::Ordinary,
@@ -236,9 +244,7 @@ pub(super) fn append_omitted_member_arms(
                 target_segments.clone(),
                 guards,
                 Vec::new(),
-                SchemaNode::from_value(serde_json::json!({
-                    "properties": { member: member_schema }
-                })),
+                SchemaNode::from_value(member_schema),
                 None,
                 ConditionalBaseEffect::None,
                 false,

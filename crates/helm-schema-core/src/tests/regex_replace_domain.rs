@@ -36,7 +36,12 @@ fn bitnami_release_name_regex_replace_preserves_alphanumeric_boundaries() -> eyr
         ("abc-", false),
         ("a.b", false),
         ("a: b", false),
-        ("a\nb", false),
+        (
+            indoc::indoc! {"
+            a
+            b"},
+            false,
+        ),
         ("{{x}}", false),
     ] {
         sim_assert_eq!(
@@ -58,14 +63,27 @@ fn sanitizing_patterns_over_arbitrary_utf8_yield_ascii_character_class_domain() 
             "-",
             true,
             &["", "foo-bar", "a.b_c-1", "---"][..],
-            &["a: b", "a\nb", "café", "{{x}}"][..],
+            &[
+                "a: b",
+                indoc::indoc! {"
+                a
+                b"},
+                "café",
+                "{{x}}",
+            ][..],
         ),
         (
             r"[^-A-Za-z0-9_.]",
             "-",
             false,
             &["", "v1.2.3-rc_1"][..],
-            &["v1:2", "v1\n2", "🚀"][..],
+            &[
+                "v1:2",
+                indoc::indoc! {"
+                v1
+                2"},
+                "🚀",
+            ][..],
         ),
         (
             r"[^0-9]",
@@ -85,7 +103,12 @@ fn sanitizing_patterns_over_arbitrary_utf8_yield_ascii_character_class_domain() 
             r"[^\s]",
             " ",
             false,
-            &["", " \t\n\x0c\r"][..],
+            &[
+                "",
+                indoc::indoc! {"
+                 \t
+                \x0c\r"},
+            ][..],
             &["\x0b", "\u{00a0}", "a"][..],
         ),
     ] {

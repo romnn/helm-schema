@@ -2858,7 +2858,11 @@ fn skipped_writer_preserves_the_printed_map() -> eyre::Result<()> {
         ("Chart.yaml", CHART),
         (
             "values.yaml",
-            "change: false\naction: fix\ngroup: {data: {color: false}}\n",
+            indoc! {"
+                change: false
+                action: fix
+                group: {data: {color: false}}
+            "},
         ),
         (
             "templates/_helpers.tpl",
@@ -3568,7 +3572,13 @@ fn image_schema(prefix: &str, before: &str, after: &str) -> eyre::Result<Value> 
     let image = r"  image: {{ with (coalesce .Values.global.imageRegistry .Values.image.registry) }}{{ . }}/{{ end }}{{ .Values.image.repository }}:{{ .Values.image.tag }}";
     let template = [
         prefix,
-        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\ndata:\n",
+        indoc! {"
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: x
+            data:
+        "},
         before,
         image,
         "\n",
@@ -4139,7 +4149,13 @@ fn a_chart_write_to_the_release_name_reaches_its_read() -> eyre::Result<()> {
 fn release_fullname_schema() -> eyre::Result<Value> {
     law_schema(&[
         ("Chart.yaml", CHART),
-        ("values.yaml", "commonLabels: {}\nnameOverride: \"\"\n"),
+        (
+            "values.yaml",
+            indoc! {"
+            commonLabels: {}
+            nameOverride: \"\"
+        "},
+        ),
         (
             "templates/_helpers.tpl",
             indoc! {r#"
@@ -4225,7 +4241,10 @@ fn a_whole_text_trim_does_not_apply_to_one_part() -> eyre::Result<()> {
 #[test]
 fn a_same_chart_program_keeps_the_image_only_when_action_free() -> eyre::Result<()> {
     let schema = image_schema(
-        "{{- $_ := set .Release \"Name\" \"law\" }}\n{{- $_ := tpl (toYaml .Values.x) $ }}\n",
+        indoc! {"
+            {{- $_ := set .Release \"Name\" \"law\" }}
+            {{- $_ := tpl (toYaml .Values.x) $ }}
+        "},
         "  {{- if kindIs \"string\" .Release.Name }}\n",
         "  {{- end }}\n",
     )?;
@@ -4302,7 +4321,10 @@ fn release_alias_schema() -> eyre::Result<Value> {
     release_graph_schema(
         r#"{{ $_ := set .Values.child.r "Service" "changed" }}{{ if eq .Release.Service "Helm" }}{{ fail "release not shared" }}{{ end }}"#,
         r#"{{ if .Values.export }}{{ $_ := set .Values "r" .Release }}{{ end }}"#,
-        "r: {}\nexport: true\n",
+        indoc! {"
+            r: {}
+            export: true
+        "},
     )
 }
 
@@ -4342,7 +4364,13 @@ fn a_coalesced_list_behind_a_helper_text_operand_is_rejected() -> eyre::Result<(
         ("Chart.yaml", CHART),
         (
             "values.yaml",
-            "global:\n  imageRegistry: \"\"\nprivate: \"\"\nimage:\n  registry: \"\"\n",
+            indoc! {"
+                global:
+                  imageRegistry: \"\"
+                private: \"\"
+                image:
+                  registry: \"\"
+            "},
         ),
         (
             "templates/_helpers.tpl",
@@ -4462,7 +4490,12 @@ fn library_shadow_schema(packaged: bool) -> eyre::Result<Value> {
     let library: &[(&str, &str)] = &[
         (
             "Chart.yaml",
-            "apiVersion: v2\nname: lib\nversion: 0.1.0\ntype: library\n",
+            indoc! {"
+                apiVersion: v2
+                name: lib
+                version: 0.1.0
+                type: library
+            "},
         ),
         (
             "templates/_helpers.tpl",
@@ -4526,12 +4559,22 @@ fn disabled_writer_schema() -> eyre::Result<Value> {
     let child: &[(&str, &str)] = &[
         (
             "child/Chart.yaml",
-            "apiVersion: v2\nname: child\nversion: 0.1.0\n",
+            indoc! {"
+                apiVersion: v2
+                name: child
+                version: 0.1.0
+            "},
         ),
         ("child/values.yaml", "{}\n"),
         (
             "child/templates/c.yaml",
-            "{{- $_ := set .Release \"Service\" \"changed\" -}}\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: child\n",
+            indoc! {"
+                {{- $_ := set .Release \"Service\" \"changed\" -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata:
+                  name: child
+            "},
         ),
     ];
     law_schema_with_archives(
@@ -4548,7 +4591,13 @@ fn disabled_writer_schema() -> eyre::Result<Value> {
                         condition: child.enabled
                 "},
             ),
-            ("values.yaml", "child:\n  enabled: false\n"),
+            (
+                "values.yaml",
+                indoc! {"
+                child:
+                  enabled: false
+            "},
+            ),
             (
                 "templates/a.yaml",
                 &[INITIAL_SERVICE_FAILS, CONFIG_MAP].concat(),
@@ -4678,7 +4727,12 @@ fn a_library_partial_with_a_byte_name_keeps_release_shared() -> eyre::Result<()>
     let library: ArchiveEntries<'_> = vec![
         (
             b"lib/Chart.yaml",
-            "apiVersion: v2\nname: lib\nversion: 0.1.0\ntype: library\n",
+            indoc! {"
+                apiVersion: v2
+                name: lib
+                version: 0.1.0
+                type: library
+            "},
         ),
         (
             b"lib/templates/deep/nested/_touch.tpl",
@@ -4723,9 +4777,15 @@ fn a_library_partial_with_a_byte_name_keeps_release_shared() -> eyre::Result<()>
 #[test]
 fn release_name_peers_keep_the_splice_acceptances() -> eyre::Result<()> {
     for entries in [
-        "helm.sh/chart: law\ninstance: {{ .Release.Name | quote }}",
-        "helm.sh/chart: law\nname: {{ .Release.Name | trunc 63 | trimSuffix \"-\" }}",
-        "helm.sh/chart: law\nname: \"{{ printf \"%s-%s\" .Release.Name .Chart.Name | trunc 63 | trimSuffix \"-\" }}\"",
+        indoc! {"
+            helm.sh/chart: law
+            instance: {{ .Release.Name | quote }}"},
+        indoc! {"
+            helm.sh/chart: law
+            name: {{ .Release.Name | trunc 63 | trimSuffix \"-\" }}"},
+        indoc! {"
+            helm.sh/chart: law
+            name: \"{{ printf \"%s-%s\" .Release.Name .Chart.Name | trunc 63 | trimSuffix \"-\" }}\""},
     ] {
         let schema = spliced_labels_schema("commonLabels: {}\n", entries)?;
         assert_labels_splice_acceptances(&schema, &json!({}))?;
@@ -4741,7 +4801,13 @@ fn release_name_peers_keep_the_splice_acceptances() -> eyre::Result<()> {
 fn a_split_rune_keeps_an_opener_only_through_to_yaml() -> eyre::Result<()> {
     let schema = law_schema(&[
         ("Chart.yaml", CHART),
-        ("values.yaml", "code: abc\nencoder: pretty\n"),
+        (
+            "values.yaml",
+            indoc! {"
+            code: abc
+            encoder: pretty
+        "},
+        ),
         (
             "templates/c.yaml",
             indoc! {r#"
@@ -4877,7 +4943,11 @@ const REPAIRING_PROGRAM: &str = r#"{{ $_ := set .Values "replicas" (dict "count"
 
 fn yaml_program_schema() -> eyre::Result<Value> {
     template_law_schema(
-        "labels: {}\nreplicas:\n  count: 1\n",
+        indoc! {"
+            labels: {}
+            replicas:
+              count: 1
+        "},
         &[
             "{{- $_ := tpl (toYaml .Values.labels) $ }}\n",
             CONFIG_MAP,
@@ -4928,7 +4998,12 @@ fn a_serialized_yaml_program_keeps_later_demands_under_its_assumption() -> eyre:
 #[test]
 fn sequential_guarded_yaml_programs_keep_later_demands() -> eyre::Result<()> {
     let schema = template_law_schema(
-        "common: {}\npod: {}\nreplicas:\n  count: 1\n",
+        indoc! {"
+            common: {}
+            pod: {}
+            replicas:
+              count: 1
+        "},
         &[
             indoc! {r#"
                 {{- if contains "{{" (toJson .Values.common) }}{{ $_ := tpl (toYaml .Values.common) $ }}{{ end }}
@@ -4977,7 +5052,12 @@ fn merged_rendered_range_members_keep_later_demands() -> eyre::Result<()> {
         ("Chart.yaml", CHART),
         (
             "values.yaml",
-            "common: {}\npod: {}\nreplicas:\n  count: 1\n",
+            indoc! {"
+                common: {}
+                pod: {}
+                replicas:
+                  count: 1
+            "},
         ),
         (
             "templates/_helpers.tpl",
@@ -5070,7 +5150,12 @@ fn merge_law_verdicts(template: &str) -> eyre::Result<()> {
         ("Chart.yaml", CHART),
         (
             "values.yaml",
-            "common: {}\npod: {}\nreplicas:\n  count: 1\n",
+            indoc! {"
+                common: {}
+                pod: {}
+                replicas:
+                  count: 1
+            "},
         ),
         ("templates/_helpers.tpl", RENDER_HELPERS),
         ("templates/cm.yaml", template),
@@ -6081,7 +6166,10 @@ fn pick_and_omit_over_fromyaml_preserve_selected_fields_and_discard_unselected()
 #[test]
 fn enabling_a_guarded_print_cannot_restore_a_forbidden_default() -> eyre::Result<()> {
     let schema = provider_template_law_schema(
-        "enabled: false\ncpu: 100m\n",
+        indoc! {"
+            enabled: false
+            cpu: 100m
+        "},
         &[indoc! {r#"
             {{- if and .Values.enabled .Values.cpu }}
             apiVersion: apps/v1
@@ -6125,7 +6213,10 @@ fn enabling_a_guarded_print_cannot_restore_a_forbidden_default() -> eyre::Result
 #[test]
 fn printed_service_name_keeps_the_shipped_input_to_the_digest() -> eyre::Result<()> {
     let schema = provider_template_law_schema(
-        "enabled: true\nx: Hello\n",
+        indoc! {"
+            enabled: true
+            x: Hello
+        "},
         &[indoc! {r"
             {{- if .Values.enabled }}
             apiVersion: v1
@@ -6151,42 +6242,51 @@ fn printed_service_name_keeps_the_shipped_input_to_the_digest() -> eyre::Result<
 fn text_changed_before_to_yaml_leaves_its_input_free() -> eyre::Result<()> {
     for (metadata, valid, refused) in [
         (
-            "\n  name: {{ .Values.x | sha1sum | toYaml }}",
+            concat!('\n', "  name: {{ .Values.x | sha1sum | toYaml }}"),
             vec![json!("Hello"), json!("a".repeat(70))],
             vec![json!(5), json!({"a": 1})],
         ),
         (
-            "\n  name: {{ .Values.x | lower | toYaml }}",
+            concat!('\n', "  name: {{ .Values.x | lower | toYaml }}"),
             vec![json!("Hello"), json!("true")],
             vec![json!(5), json!(["a"])],
         ),
         (
-            "\n  name: {{ .Values.x | lower | toYaml | quote }}",
+            concat!('\n', "  name: {{ .Values.x | lower | toYaml | quote }}"),
             vec![json!("Hello")],
             vec![json!(5)],
         ),
         (
-            "\n  name: {{ .Values.x | trunc 4 | toYaml }}",
+            concat!('\n', "  name: {{ .Values.x | trunc 4 | toYaml }}"),
             vec![json!("good_name"), json!("a".repeat(70))],
             vec![json!(5)],
         ),
         (
-            "\n  {{- dict \"name\" (.Values.x | sha1sum) | toYaml | nindent 2 }}",
+            concat!(
+                '\n',
+                "  {{- dict \"name\" (.Values.x | sha1sum) | toYaml | nindent 2 }}"
+            ),
             vec![json!("Hello"), json!("a".repeat(70))],
             vec![json!(5)],
         ),
         (
-            "\n  {{- dict \"name\" (.Values.x | lower) | toYaml | nindent 2 }}",
+            concat!(
+                '\n',
+                "  {{- dict \"name\" (.Values.x | lower) | toYaml | nindent 2 }}"
+            ),
             vec![json!("Hello"), json!("true")],
             vec![json!(5)],
         ),
         (
-            "\n  name: {{ .Values.x | toYaml }}",
+            concat!('\n', "  name: {{ .Values.x | toYaml }}"),
             vec![json!("hello"), json!("true")],
             vec![json!("Hello"), json!("a".repeat(70)), json!(5)],
         ),
         (
-            "\n  {{- dict \"name\" .Values.x | toYaml | nindent 2 }}",
+            concat!(
+                '\n',
+                "  {{- dict \"name\" .Values.x | toYaml | nindent 2 }}"
+            ),
             vec![json!("hello")],
             vec![json!("Hello"), json!(5)],
         ),
@@ -6194,9 +6294,16 @@ fn text_changed_before_to_yaml_leaves_its_input_free() -> eyre::Result<()> {
         let schema = provider_template_law_schema(
             "x: hello\n",
             &[
-                "apiVersion: v1\nkind: Service\nmetadata:",
+                indoc! {"
+                    apiVersion: v1
+                    kind: Service
+                    metadata:"},
                 metadata,
-                "\nspec:\n  ports: [{port: 80}]\n",
+                indoc! {"
+
+                    spec:
+                      ports: [{port: 80}]
+                "},
             ],
             "",
         )?;
@@ -6277,7 +6384,10 @@ fn printed_free_member_accepts_truthy_maps_and_lists() -> eyre::Result<()> {
 #[test]
 fn printed_map_with_a_null_default_still_checks_its_other_fields() -> eyre::Result<()> {
     let schema = printed_spec_schema(
-        "enabled: true\nx: {mode: null}\n",
+        indoc! {"
+            enabled: true
+            x: {mode: null}
+        "},
         indoc! {r"
             {{- if .Values.enabled }}
             apiVersion: example.org/v1

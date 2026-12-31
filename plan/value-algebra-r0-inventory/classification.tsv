@@ -5,6 +5,7 @@ alias:fragment_eval/control.rs:IterationEntries	F	range iteration entries	guarde
 alias:fragment_eval/domain.rs:PathCondition	G	output condition	frozen guard	keep		rework3	
 alias:losses.rs:Regions	X	typed loss report (diagnostic only; equality and decisions ignore it)	loss report sidecar	keep		typed-loss lane 2026-11-30	
 alias:observed_facts.rs:TypeHints	X	contract hints	-	keep		rework3	
+alias:value/collection.rs:UnlistedSequencePart	R	name for an unlisted sequence part and its presence test; owns no instance	guarded parts at the consuming heap version	keep		h3 inventory review, 2026-12-30	
 alias:value/control.rs:Joined	R	representation of Joined	private canonical value/runtime representation	keep		R3b construction root audit, 2026-10-26	
 alias:value/control.rs:Key	K	normal exit continuation identity	explicit continuation keys; no reconstructed path or declined-pair cache	keep		R3b slice2 structural join audit, 2026-10-28	
 alias:value/guard.rs:Error	R	guard approximation-reason alias; owns no instance	canonical BoundReason	keep		R3b 4a2 store source and differential-assertion audit, 2026-11-17	""
@@ -276,7 +277,6 @@ field:fragment_eval/eval.rs:Interpreter.text_captures	O	captures	ObservedFacts	k
 field:fragment_eval/eval.rs:Interpreter.yaml_serialized_paths	O	path observation	ObservedFacts	keep		rework2	
 field:fragment_eval/eval.rs:KeyArm.condition	D	guarded executed mapping-key alternative	key projection preserves frozen branch predicates	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:fragment_eval/eval.rs:KeyArm.key	D	executed mapping-key projection	existing fragment domain consumes shared YAML ownership	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:fragment_eval/eval.rs:LiteralSibling.written	G	where the template writes a key beside a splice	frozen guards	keep		R3b derived collections s1, exclusive members, 2026-12-23	
 field:fragment_eval/eval.rs:LoopControl.breaks	S	break states	Flow	R3b		rework3	
 field:fragment_eval/eval.rs:LoopControl.continues	S	continue states	Flow	R3b		rework3	
 field:fragment_eval/eval.rs:ParentShellArm.condition	O	output structure	O buffer	keep		rework3	
@@ -390,6 +390,9 @@ field:observed_facts/mod.rs:ObservedResource.condition	O	executed placement guar
 field:range_modes.rs:RangeModes.modes	G	range modes	frozen guard context	keep		rework2	
 field:resource_identity.rs:HeaderParts.branches	D	executed helper branch views used for resource header placement	resource identity consumer; retained C06 placement precision obligations	keep		C04a source-owner reconciliation, 2026-10-26	
 field:resource_identity.rs:HelperOutputEvaluator.seen	E	apiVersion helper-output evaluator	consume evaluator output	R3b		rework2	
+field:resource_identity.rs:Headers.items	D	List items and the guards under which they survive	resource identification within a List	keep		guarded YAML names, 2026-12-29	""
+field:resource_identity.rs:Headers.kinds	D	surviving header spellings	resource identification	keep		guarded YAML names, 2026-12-29	""
+field:resource_identity.rs:Headers.versions	D	surviving header spellings	resource identification	keep		guarded YAML names, 2026-12-29	""
 field:resource_identity.rs:IdentitySource.db	X	db handle	-	keep		rework3	
 field:resource_identity.rs:IdentitySource.execution	D	borrowed phase projection IdentitySource.execution	pure projection of DocumentExecution	keep		R3b construction root audit, 2026-10-26	
 field:resource_identity.rs:IdentitySource.root	D	borrowed phase projection IdentitySource.root	pure projection of DocumentExecution	keep		R3b construction root audit, 2026-10-26	
@@ -456,6 +459,11 @@ field:value/consumption.rs:OrderInventory.seen	K	guard nodes already inventoried
 field:value/consumption.rs:OrderInventory.unique	K	structural guard nodes interned in one item	bounded structural inventory memo	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
 field:value/consumption.rs:RequirementGuardInterner.entries	G	one canonical immutable condition and ordering descriptor per shared node	bounded requirement-cone interner; compact roots retain shared prefixes	keep		R3b 6a1 memory/provenance review, 2026-11-18	""
 field:value/consumption.rs:RequirementGuardInterner.unique	K	structural guard node identity lookup	canonical guard interner; no inference evidence	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
+field:value/collection.rs:MapKeys.inputs	K	paths of the input maps supplying candidate names	bounded frozen collection query	keep		collection ownership review, 2026-12-29	""
+field:value/collection.rs:MapKeys.names	K	unique slot names including deleted keys	bounded frozen collection query	keep		collection ownership review, 2026-12-29	""
+field:value/collection.rs:Rank.extra	R	tests for each additional surviving position	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+field:value/collection.rs:SequenceItem.present	R	presence at this occurrence	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+field:value/collection.rs:SequenceItem.value	R	item read from the frozen slice	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
 field:value/control.rs:GroupDependencies.inputs	O	transitive input regions observed in the continuation group	dependency regions of the grouped continuation	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/control.rs:GroupDependencies.reads	O	shared read observation set summarized across alternatives	observed reads of the grouped continuation	keep		step 5b m7u+m7w landing, 2026-11-25	
 field:value/control.rs:GroupDependencies.referenced	V	runtime value references and their possible aliases	grouped continuation values and their reachable references	keep		step 5b m7u+m7w landing, 2026-11-25	
@@ -544,6 +552,7 @@ field:value/heap_regions.rs:ObservedObject.storage	K	projection-local memo of a 
 field:value/heap_regions.rs:Projection.epoch_inputs	K	canonical pure input set for the cached epoch contribution	derived region projection; one descriptor maintained by store install and invalidation	keep		R3b nats projection source and differential-law audit, 2026-11-18	""
 field:value/heap_regions.rs:Projection.known	K	shared per-object known input contributions outside the epoch	derived region projection; one descriptor maintained by store install and invalidation	keep		R3b nats projection source and differential-law audit, 2026-11-18	""
 field:value/heap_select.rs:MemberJoin.arena	D	Borrows the arena that owns guard decisions.	Existing interpreter Arena	keep		Slice 3 R3 carrier audit	
+field:value/heap_select.rs:MemberJoin.reader	K	One interpreter workspace rebound to the selected branch for each inherited slot read.	Bounded member query workspace	keep		G2b	
 field:value/heap_select.rs:MemberJoin.scratch	K	Reuses allocated scratch maps for each query.	Bounded member query workspace	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberPartition.arms	V	The member values or absences that the partition can preserve.	Value heap member partition	keep		Slice 3 R3 carrier audit	
 field:value/heap_select.rs:MemberPartition.guards	D	Bounded guard construction for one member query.	Existing DecisionStore through the scoped guard query	keep		Slice 3 R3 carrier audit	
@@ -593,8 +602,10 @@ field:value/kinds.rs:InputTypeDomain.certain	D	derived runtime query/transfer/jo
 field:value/kinds.rs:InputTypeDomain.possible	D	derived runtime query/transfer/join plan InputTypeDomain.possible	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/kinds.rs:ParameterPlan.success	D	derived runtime query/transfer/join plan ParameterPlan.success	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/kinds.rs:ParameterPlan.value	D	derived runtime query/transfer/join plan ParameterPlan.value	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
+field:value/layers.rs:Copied.storage	K	storage of an unnamed copied map before its parent is asked for merges	arena-scoped canonical identity/cache, no independent semantic evaluation	keep		G2b copied members, 2026-12-29	
 field:value/layers.rs:Layers.alias_reach	K	resolved aliases of a layer's immutable base and merges	derived reach memo owned by the shared layers	keep		oncall CPU lane source audit	
 field:value/layers.rs:Layers.base	R	layered remainder base: closed, the object's input path, or a frozen copy source (ADR 0072 §1)	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
+field:value/layers.rs:Layers.members	K	share of these merges in each unnamed copied member	derived memo owned by the shared layers	keep		G2b copied members, 2026-12-29	
 field:value/layers.rs:Layers.merges	R	merge layers applied over a layered remainder, oldest first (mergo v1.0.1 per key)	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 field:value/layers.rs:MapContentsContext.excluded	K	borrowed excluded keys during layered remainder fold	ephemeral query context over canonical heap map representation	keep		reclose-965-v2	
 field:value/layers.rs:MapContentsContext.heap	K	borrowed heap version during layered remainder fold	ephemeral query context over canonical heap map representation	keep		reclose-965-v2	
@@ -605,6 +616,7 @@ field:value/layers.rs:MemberRead.answers	K	Memo of selected fields for the curre
 field:value/layers.rs:MergeLayer.explicit	R	keys a merge resolved eagerly; its lazy layer does not apply to them	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 field:value/layers.rs:MergeLayer.guard	R	branch outcomes under which a joined merge layer applies	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 field:value/layers.rs:MergeLayer.source	R	merge source map frozen at the merge (call-time scalars, live nested aliases)	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
+needle:value/layers.rs:    pub(super) through: Option<ObjectId>,	R	Receiver identity for a recursive write through a shared child in the merge snapshot.	private canonical heap map representation	keep		G2b	
 field:value/loops.rs:Carried.state	V	Rest post-fixpoint start state widened only at carried locations	private canonical Value/Flow/frame/invocation data	keep		R3b step 6a1 loop transfer audit, 2026-11-17	""
 field:value/loops.rs:CarriedScope.rebound	V	names a range iteration declares afresh, so their outer values are not carried	private canonical Value/Flow/frame/invocation data	keep		R3b step 6a1 rework (binder rebind coverage), 2026-11-18	""
 field:value/mod.rs:Arena.coverage_queries	K	bounded shared coverage-query cache	derived persistent cursors and provenance; eviction recomputes from HeapVersion	keep		orchestrator-approved heap-history design; builder ownership audit, 2026-10-29	""
@@ -760,7 +772,6 @@ field:value/operations.rs:DecodeSnapshot.yaml_inputs	D	Input regions that need a
 field:value/operations.rs:MapFields.fields	D	derived runtime query/transfer/join plan MapFields.fields	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/operations.rs:MapFields.remainder	D	derived map remainder at the current heap snapshot	per-call map query derived from canonical heap	keep		member access ownership audit, 2026-10-29	
 field:value/operations.rs:MergeCall.all_arguments	D	Borrowed argument slice for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
-field:value/operations.rs:MergeCall.influences	D	Borrowed input influences for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:MergeCall.sources	D	Borrowed source slice for recursive merge destination dispatch.	Operation-local parameter carrier for merge_destination.	keep		neon merge/toYaml breakthrough, 2026-12-01	
 field:value/operations.rs:ReachContext.guard	D	borrowed path guard threaded through reachability traversal	derived from the canonical active path	keep		set/unset lane inventory, 2026-12-01	
 field:value/operations.rs:ReachContext.state	D	borrowed interpreter state threaded through reachability traversal	derived from the executing interpreter state	keep		set/unset lane inventory, 2026-12-01	
@@ -1034,6 +1045,15 @@ field:value/yaml.rs:OutputPlacement.unknown	D	unclassified output coverage	unkno
 field:value/yaml.rs:PlacedDocument.condition	D	borrowed executed document guard	combined file and ownership selection context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:PlacedDocument.document	D	borrowed document ownership and prefix coverage	shared sealed placement supplies structural and lexical context	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
 field:value/yaml.rs:PlacedDocument.layout	D	borrowed graph-to-ownership mapping	document queries resolve original frozen terms and provenance	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
+field:value/yaml.rs:SpliceMembers.exclusive	G	where no other unknown writer can change the splice	whole map uses and captured members	keep		guarded YAML names, 2026-12-29	""
+field:value/yaml.rs:MappingSplice.active	G	guard for a serialized write in a mapping	later writes during reverse traversal	keep		YAML mapping placement, 2026-12-29	""
+field:value/yaml.rs:MappingSplice.alternatives	D	borrowed frozen values of one splice	earlier member presence queries	keep		YAML mapping placement, 2026-12-29	""
+field:value/yaml.rs:PlacedField.named	G	where a computed key spells one name	sibling writes stated without the choices both share	keep		YAML mapping placement, 2026-12-29	""
+field:value/yaml.rs:PlacedField.written	G	where a key is written beside a splice	required and overwritten member coverage	keep		YAML mapping placement, 2026-12-29	""
+field:value/yaml.rs:PlacedField.survives	G	where later writes leave a field intact	field and resource header placement	keep		YAML mapping placement, 2026-12-29	""
+field:value/yaml.rs:PlacedMapping.entries	D	ordered writes in one YAML mapping	resource and field placement	keep		YAML mapping placement, 2026-12-29	""
+variant:value/yaml.rs:MappingEntry::Field	D	guarded field at a mapping pair	field placement and splice members	keep		YAML mapping placement, 2026-12-29	""
+variant:value/yaml.rs:MappingEntry::Splice	G	where a splice writes mapping members	sibling survival and whole input coverage	keep		YAML mapping placement, 2026-12-29	""
 field:value/yaml.rs:PlacedSerialization.shape	D	borrowed serialization class	single placed occurrence	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:PlacedSerialization.term	D	frozen serialized occurrence	borrowed occurrence transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:PlacedTerm.node	D	borrowed graph node contributing to a placed range	occurrence identities resolve through the sealed file index	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
@@ -1048,7 +1068,13 @@ field:value/yaml.rs:QuotedPrefix.boundaries	D	derived token-boundary coverage se
 field:value/yaml.rs:QuotedPrefix.invalid	D	proven lexical failure domain	quoted-token transition composition over executed pieces	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:QuotedPrefix.preserved	D	certified prefix context domain	positive continuation proof; missing coverage remains unknown	keep		C06a frozen-output review, 2026-10-27	
 field:value/yaml.rs:SelectedSpan.condition	D	guard on one executed branch extent	exact predicates or explicit unknown output selections	keep		C06a sealed placement and frozen-text ownership audit, 2026-10-27	
-field:value/yaml.rs:SelectedSpan.slot	G	what has to hold for the text at one slot of a layout	exact predicates or explicit unknown output selections	keep		stack32, 2026-12-28	
+field:value/yaml.rs:DocumentLayout.slots	D	authority for each mixed block placement	serialized and raw alternatives share the same parsed node	keep		guarded YAML placements, 2026-12-29	""
+field:value/yaml.rs:NestedSlot.condition	G	condition for the serialized projection of this scope	physical placement assumption separate from execution	keep		guarded YAML placements, 2026-12-29	""
+field:value/yaml.rs:NestedSlot.shape	D	occupied block value or collection member	read from the skeleton at the payload	keep		guarded YAML placements, 2026-12-29	""
+field:value/yaml.rs:SerializationSiteContext.document	K	reader's current document	borrowed during the scan	keep		guarded YAML placements, 2026-12-29	""
+field:value/yaml.rs:Judged.lines	D	raw member spellings under their print guards	moved into the token transfer	keep		guarded YAML placements, 2026-12-29	""
+field:value/yaml.rs:SerializationTransfer.lines	D	raw member spellings under their print guards	read where the previous token ends	keep		guarded YAML placements, 2026-12-29	""
+field:value/yaml.rs:SerializationSiteContext.closed	D	renderings where the preceding token closed a quote	immediate token transition	keep		guarded YAML placements, 2026-12-29	""
 field:value/yaml.rs:SerializationSite.peers	D	coexecuting structural contribution guard	sealed occurrence transfer	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:SerializationSite.shape	D	sealed serialization class	single placed occurrence	keep		C06b placement construction audit, 2026-10-30	
 field:value/yaml.rs:SerializationTransfer.invalid	D	proved serialization rejection	placement lexical transfer	keep		C06b placement construction audit, 2026-10-30	
@@ -1274,6 +1300,16 @@ variant:scalar_value.rs:ScalarValue::Rendered	R	content leaf	V leaf	keep		rework
 variant:scalar_value.rs:ScalarValue::SplitLength	R	content leaf	V leaf	keep		rework3	
 variant:scalar_value.rs:TruthCondition::Exact	R	truth query result	query result type	keep		rework3	
 variant:scalar_value.rs:TruthCondition::Partial	R	truth query result	query result type	keep		rework3	
+variant:value/collection.rs:Collection::Map	R	ordered slots and their remainder	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+variant:value/collection.rs:Collection::Runs	R	ordered slice runs with conditional membership	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+variant:value/collection.rs:Collection::Sequence	R	slice window over immutable elements	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+variant:value/collection.rs:Collection::Strings	R	string slice with its captured backing	borrowed collection at the consuming heap version	keep		collection ownership review, 2026-12-29	""
+variant:value/collection.rs:Run::Choice	R	decision between two earlier query results	local frozen sequence traversal	keep		collection ownership review, 2026-12-29	""
+variant:value/collection.rs:Run::Slice	R	leaf at its original heap snapshot	local frozen sequence traversal	keep		collection ownership review, 2026-12-29	""
+field:value/collection.rs:MapTruth.active	G	active path at a map nonemptiness read	frozen branch evidence for this collection query	keep		G7-1 map nonemptiness fold, 2026-12-29	""
+field:value/collection.rs:MapTruth.memo	D	operation-local memo of recursive map nonemptiness bounds by snapshot and node	transient dedupe inside one FrozenValue::nonempty query	keep		G7-1 map nonemptiness fold, 2026-12-29	""
+field:value/collection.rs:MapTruthKey.node	D	value-node pointer key in MapTruth.memo	transient dedupe inside one FrozenValue::nonempty query	keep		G7-1 map nonemptiness fold, 2026-12-29	""
+variant:value/collection.rs:PlainMap::Input	D	operation-local view of a merge source or copied map that reads one input map unchanged	transient return of plain_input inside MapTruth	keep		G7-1 map nonemptiness fold, 2026-12-29	""
 variant:value/consumption.rs:FrozenRequirementGuard::Predicate	G	exact atomic predicate in a frozen guard snapshot	same runtime guard graph without Rc ownership or necessary/sufficient projection	keep		decl1 builder ownership audit; binding design review v2 item 2	
 variant:value/consumption.rs:RequirementOrder::Predicate	G	shared immutable predicate in a structural guard key	canonical guard ordering; no independent constraint producer	keep		R3b step 6a1 rework2 ownership audit, 2026-11-18	""
 variant:value/control.rs:RangeInput::Exact	V	executed range-entry snapshot in the canonical loop runner	single runtime range classification; no replay or source-derived value	keep		C05 first-step owner audit, 2026-10-27	
@@ -1431,6 +1467,7 @@ field:value/guard.rs:ProofAlternative.node	D	decision for the unexplored proof a
 variant:value/guard.rs:WitnessFrame::Test	D	runtime test awaiting its value under a concrete assignment	query-local guard evaluation	keep		VALAAF CPU lane	""
 variant:observed_facts/captures.rs:CaptureKind::MemberAccess	O	read-time member receiver and accepted kinds	ObservedFacts	keep		gap3	""
 alias:fragment_eval/eval.rs:GuardedRowCache	K	bucketed cache of conjoined row and placement conditions	row stamping and mapping	keep		gap3-cpu	""
+alias:value/layers.rs:LayerPart	K	one merge layer applied once to each shared part of a member	per-call memo of the layer reader	keep		G2b shared parts, 2026-12-29	
 field:value/decode_yaml.rs:DecodeCtx.document	D	borrowed placed YAML document during one fromYaml decode	operation-local decode view over sealed OutputPlacement	keep		textcap-3	""
 field:value/decode_yaml.rs:DecodeCtx.extra_guards	D	accumulated splice guards during one fromYaml layout decode	operation-local guard accumulation for decoded layout	keep		textcap-3	""
 field:value/decode_yaml.rs:DecodeCtx.influences	D	borrowed input influences of the captured text buffer	operation-local parameter carrier for fromYaml decode	keep		textcap-3	""
@@ -1456,16 +1493,15 @@ alias:value/text_actions.rs:UnchangedPathMemo	K	per-heap unchanged input path me
 alias:value/text_actions.rs:YamlBufferMemo	K	per-buffer YAML-escape memo	bounded text query	keep		rec5-1	""
 alias:value/text_actions.rs:YamlEscapeMemo	K	per-node YAML-escape memo	bounded text query	keep		rec5-1	""
 alias:value/text_actions.rs:YamlRepeatMemo	K	per-repeat YAML-escape memo	bounded text query	keep		rec5-1	""
-alias:value/yaml/superpose.rs:SlotGuards	G	slots whose payload is judged only under a condition; alias of the list the certified layout holds	physical serialization layout	keep		stack32 lint audit, 2026-12-29	""
 field:value/decode_yaml.rs:DecodeCtx.origin	D	borrowed decoder kind and frozen source text during fromYaml decode	operation-local decode context over frozen source text	keep		rec5-1	""
 field:value/decode_yaml.rs:DecodedOrigin.source	D	borrowed frozen source text during fromYaml decode	operation-local decode context over frozen source text	keep		rec5-1	""
 field:value/decode_yaml.rs:LayoutDecoder.source	D	borrowed frozen source text during layout decode	operation-local decode context over frozen source text	keep		rec5-1	""
 field:value/heap.rs:JoinedMemberAcc.aliases	D	transient alias accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
-field:value/heap.rs:JoinedMemberAcc.decoded_values	D	transient decoded-member accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
+field:value/heap.rs:JoinedMemberAcc.remainder_values	D	transient decoded- or input-member accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
 field:value/heap.rs:JoinedMemberAcc.inputs	D	transient input-path accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
 field:value/heap.rs:JoinedMemberAcc.joined_layers	D	transient branch-layer accumulator during widened member join	operation-local accumulator inside widened_join_member	keep		rec5-1	""
-field:value/heap_select.rs:MemberJoin.no_heap	D	borrowed false-branch heap version during fork member join	ephemeral member join context	keep		rec5-1	""
-field:value/heap_select.rs:MemberJoin.yes_heap	D	borrowed true-branch heap version during fork member join	ephemeral member join context	keep		rec5-1	""
+field:value/heap_select.rs:MemberJoin.no_heap	D	false branch snapshot with children materialized by slot reads	ephemeral member join context	keep		rec5-1	""
+field:value/heap_select.rs:MemberJoin.yes_heap	D	true branch snapshot with children materialized by slot reads	ephemeral member join context	keep		rec5-1	""
 field:value/text_actions.rs:ContentsFact.live_heap	K	borrowed live heap version during unified content fold	ephemeral query context over canonical heap version	keep		rec5-1	""
 field:value/text_actions.rs:ContentsFact.query	K	borrowed bounded text query during unified content fold	ephemeral query context over canonical heap version	keep		rec5-1	""
 field:value/text_actions.rs:Query.buffers	K	per-buffer text shape memo	bounded text query	keep		rec5-1	""
@@ -1501,13 +1537,9 @@ field:value/yaml.rs:MergedPayload.arm	D	one layer arm of a merged payload	suppli
 field:value/yaml.rs:MergedPayload.merged	D	merged map judged as a whole	payload facts answered as bounds over its members	keep		merge-facts lane (Fable design), 2026-12-18	
 field:value/yaml.rs:Judged.merged	D	merged maps a site already judged, with their coverage	transient dedupe inside serialization_transfer	keep		merge-facts lane (Fable design), 2026-12-18	
 field:value/yaml.rs:LayoutBuilder.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	
-variant:value/layers.rs:PlainMap::Input	D	operation-local view of a merge source or copied map that reads one input map unchanged	transient return of plain_input inside map_truth and null_free	keep		merge-facts r2, 2026-12-18	
-field:value/layers.rs:LayeredTruthWalk.memo	D	operation-local memo of recursive layered map truth bounds by snapshot and object id	transient dedupe inside one State::layered_truth query	keep		merge-facts r3, 2026-12-18	
 field:value/yaml.rs:UntemplatedQuery.inputs	K	borrowed canonical input-object index	untemplated serializer containment query borrows the arena index	keep		layout-s3	""
-field:value/yaml.rs:SerializationSiteContext.selections	K	borrowed active layout selections during serialization transfer	ephemeral call-site context over owned layout selections	keep		layout-s3	""
 field:value/yaml.rs:SerializationSiteContext.doc_bound_ranges	K	borrowed document-level bound range paths during serialization transfer	ephemeral call-site context scoping unbound EachMember under-approximation	keep		layout-s1	""
 variant:value/yaml.rs:EmittedPiece::Frozen	V	borrowed frozen value piece in an exact emitted text alternative	transient view over placed output terms for header-name recovery	keep		layout-s1	""
-field:resource_identity.rs:MultiHole.value	V	borrowed frozen value paired with its literal suffix during multi-hole header assembly	transient helper inside named_values_for_multi_holes	keep		layout-s1	""
 field:value/yaml.rs:ParsedDocuments.chunks	K	cached parsed manifest chunks and go-yaml parse error lines	syntax-only chunk parse cache; guards stay outside	keep		layout-s1	""
 field:value/yaml.rs:PlacementSource.chain	K	borrowed analysis arena whose validity chain states a manifest prefix	no fact of its own; decoded captures carry none	keep		layout-s1 CPU, 2026-12-23	
 field:value/yaml.rs:QuotedState.boundaries	D	token boundaries closed so far in one quoted-token scan	local scan state moved into QuotedPrefix	keep		layout-s1 CPU, 2026-12-23	
@@ -1523,7 +1555,6 @@ field:value/yaml/superpose.rs:CaptureUnwrap.graph	D	unwrapped captured text buff
 field:value/yaml/superpose.rs:CertifiedLayout.context	D	certified superposed skeleton, terms, and selections ready for sealing	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
 field:value/yaml/superpose.rs:CertifiedLayout.documents	R	parsed manifest chunks of a certified superposed skeleton	boxed return payload of StructuralOutcome::Certified	keep		layout-s1	""
 field:value/yaml/superpose.rs:CertifiedLayout.partial_unknown	G	union of whole-document non-serializer-arm guards across partial serializers	boxed return payload partitioned into layout condition before sealing	keep		layout-s1	""
-field:value/yaml/superpose.rs:CertifiedLayout.slot_guards	G	slot guards of the text that is printed raw or as an optional map	boxed return payload partitioned into layout condition before sealing	keep		stack32, 2026-12-28	
 field:value/yaml/superpose.rs:EnclosingArm.decision	D	decision of the arm being laid out	ephemeral call-frame bundle for SuperposeWalker	keep		stack32, 2026-12-28	
 field:value/yaml/superpose.rs:CertifiedLayout.all_unknown	G	union of all non-serializer-arm guards across partial serializers	boxed return payload partitioned into OutputPlacement.unknown before sealing	keep		layout-s1	""
 field:value/yaml/superpose.rs:ExpandedSelect.decision	D	frozen decision of a structural value select expanded in superpose	transient expansion of ValueNode::Select into layout arms	keep		layout-s1	""
@@ -1574,6 +1605,10 @@ field:value/default_reads.rs:DefaultCall.argument	K	context one default program 
 field:value/default_reads.rs:DefaultCall.heap	K	heap one default program runs against	ephemeral run parameter over canonical heap versions	keep		tpl-lineage-s1	
 field:value/default_reads.rs:DefaultCall.state	K	state of the call that may hold the default program	ephemeral run parameter over the canonical state	keep		tpl-lineage-s1	
 field:value/eval.rs:Executor.default_reads	K	inputs the chart default programs read	per-analysis memo of executed default programs	keep		tpl-lineage-s1	
+field:value/heap.rs:MemberUnion.aliases	D	objects any part may reference	JoinedParts derivation of the value it builds	keep		G2b one union of alternatives, 2026-12-30	
+field:value/heap.rs:MemberUnion.inputs	D	inputs any part depends on	JoinedParts derivation of the value it builds	keep		G2b one union of alternatives, 2026-12-30	
+field:value/heap.rs:MemberUnion.origin	D	heap and derivation of a union of parts	JoinedParts derivation of the value it builds	keep		G2b one union of alternatives, 2026-12-30	
+field:value/heap.rs:MemberUnion.parts	D	values one of which a key reads	JoinedParts derivation of the value it builds	keep		G2b one union of alternatives, 2026-12-30	
 field:value/mod.rs:Arena.default_programs	K	chart default strings that hold a template action	per-session index of the chart defaults document	keep		tpl-lineage-s1	
 field:value/mod.rs:Arena.first_heap	V	heap that holds every chart root before any template writes	session heap version	keep		tpl-lineage-s1	
 field:value/mod.rs:Frame.assumed	V	what calls of the running helper are assumed to print while that is checked	private canonical Value/Flow/frame/invocation data	keep		tpl-lineage-s1	
@@ -1603,13 +1638,19 @@ variant:value/relationship.rs:ValueOperation::Item	V	one member of the collectio
 field:value/text_actions.rs:Query.walks	K	content walks in progress	bounded text query	keep		tpl-lineage-s1	
 field:value/text_actions.rs:Walks.heaps	K	heaps the content walks in progress read maps from	bounded text query	keep		tpl-lineage-s1	
 field:value/json_query.rs:Slot.own	K	input member behind an undecided field	borrowed view for one walk; the heap field and its remainder stay the owner	keep		map edited in one branch, 2026-12-28	
+field:value/layers.rs:LayerApplication.applied	K	one merge layer applied once to each shared part of a member	per-call memo of the layer reader	keep		G2b shared parts, 2026-12-29	
+field:value/layers.rs:LayerApplication.state	K	one merge layer applied once to each shared part of a member	per-call memo of the layer reader	keep		G2b shared parts, 2026-12-29	
 field:value/operations.rs:MapJoin.choice	K	serializer operand while its undecided maps are joined	borrowed for one toYaml call	keep		map edited in one branch, 2026-12-28	
 field:value/operations.rs:MapJoin.decision	K	undecided choice between two maps	borrowed for one toYaml call	keep		map edited in one branch, 2026-12-28	
 field:value/operations.rs:MapJoin.map	K	the one map both sides print	the heap owns the joined map; this holds its value for one toYaml call	keep		map edited in one branch, 2026-12-28	
 field:value/string_contents.rs:AssumedCall.result	V	property assumed for every returning recursive call	recursive call hypothesis	keep		collection and text ownership review, 2026-12-29	""
 variant:value/string_contents.rs:CallResult::Serialized	V	encoder and strings preserved at return	recursive string contents proof	keep		collection and text ownership review, 2026-12-29	""
-field:value/layers.rs:LayeredTruthWalk.active	G	active path at a layered map read	frozen branch evidence for this truth query	keep		collection and text ownership review, 2026-12-29	""
 field:value/relationship.rs:LengthTests.multiple	D	whether the split can have more than one field	comparison over the original string and separator	keep		collection and text ownership review, 2026-12-29	""
 field:value/relationship.rs:LengthTests.nonempty	D	whether the split yields any fields	comparison over the original string and separator	keep		collection and text ownership review, 2026-12-29	""
+field:value/text.rs:PrintedArm.edges	D	choices that select one arm of a printed text	per-call reading of a frozen text graph	keep		G4 one reader of spellings, 2026-12-29	
+field:value/text.rs:PrintedArm.parts	D	texts and input values one arm prints	per-call reading of a frozen text graph	keep		G4 one reader of spellings, 2026-12-29	
 variant:value/control.rs:DefaultRange::Map	R	default map keys available at range entry	runtime range over a guarded default	keep		collection and text ownership review, 2026-12-29	""
 variant:value/control.rs:DefaultRange::List	R	default list entries available at range entry	runtime range over a guarded default	keep		collection and text ownership review, 2026-12-29	""
+variant:value/layers.rs:FieldNode::Present	K	one merge layer applied once to each shared part of a member	per-call memo of the layer reader	keep		G2b shared parts, 2026-12-29	
+variant:value/layers.rs:FieldNode::Select	K	one merge layer applied once to each shared part of a member	per-call memo of the layer reader	keep		G2b shared parts, 2026-12-29	
+variant:value/text.rs:Printed::Value	D	input value within a printed text	per-call reading of a frozen text graph	keep		G4 one reader of spellings, 2026-12-29	

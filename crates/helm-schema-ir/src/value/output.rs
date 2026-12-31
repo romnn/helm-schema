@@ -1,6 +1,7 @@
+use super::collection::Collection;
 use super::scalar_value::ScalarContent;
 use super::text_dag::TextParts;
-use super::{Consumption, Datum, Exit, Flow, FrozenValue, Leaf, ObjectData, Value, ValueNode};
+use super::{Consumption, Datum, Exit, Flow, FrozenValue, Leaf, Value, ValueNode};
 use super::{
     DocumentExecution, ExecutedSite, ExecutedText, ObservationId, OutputNode, TextBuffer, TextPart,
 };
@@ -78,58 +79,42 @@ impl TextBuffer {
                 return;
             }
         }
-        let overflow = if counts.definitely_at_least(OUTPUT_EVENT_LIMIT + 1) {
-            Ok(counts.domain.clone())
-        } else if let Some(arena) = arena {
-            counts.overflow(arena)
-        } else {
-            Err(super::BoundReason::BudgetNodes)
-        };
-        let reason = match &overflow {
-            Ok(guard) if guard.is_impossible() => return,
-            Ok(_) => super::BoundReason::OutputTerms,
-            Err(reason) => *reason,
-        };
-        tracing::debug_span!(target: "helm_schema_ir::counters", "output_bound", ?reason)
-            .in_scope(|| {});
+        let overflow = arena
+            .as_ref()
+            .map_or_else(|| counts.domain.clone(), |arena| counts.overflow(arena));
+        if overflow.is_impossible() {
+            return;
+        }
+        tracing::debug_span!(target: "helm_schema_ir::counters", "output_bound").in_scope(|| {});
 
-        // Keep the linear prefix of an exact overflow without extending the lives of
-        // heap snapshots. The tail includes any previous widening.
+        // Keep the linear prefix without extending the lives of heap snapshots.
+        // The tail includes any previous widening.
         let mut parts = self.parts.iter().cloned().peekable();
         let mut prefix = TextParts::default();
-        if overflow.is_ok() {
-            for _ in 0..OUTPUT_EVENT_LIMIT.min(self.parts.len() - 1) {
-                let Some(part) = parts.next_if(|part| match part.content() {
-                    TextPart::Bytes(_) => true,
-                    TextPart::Frozen(FrozenValue { heap: _, value }) => matches!(
-                        value.node.as_ref(),
-                        ValueNode::Leaf(Leaf {
-                            datum: Datum::Scalar {
-                                go_type: _,
-                                content: _
-                            },
-                            origin: _,
-                        })
-                    ),
-                    TextPart::Unknown(_) | TextPart::Select { .. } | TextPart::Repeat(_) => false,
-                }) else {
-                    break;
-                };
-                prefix.push(part);
-            }
+        for _ in 0..OUTPUT_EVENT_LIMIT.min(self.parts.len() - 1) {
+            let Some(part) = parts.next_if(|part| match part.content() {
+                TextPart::Bytes(_) => true,
+                TextPart::Frozen(FrozenValue { heap: _, value }) => matches!(
+                    value.node.as_ref(),
+                    ValueNode::Leaf(Leaf {
+                        datum: Datum::Scalar {
+                            go_type: _,
+                            content: _
+                        },
+                        origin: _,
+                    })
+                ),
+                TextPart::Unknown(_) | TextPart::Select { .. } | TextPart::Repeat(_) => false,
+            }) else {
+                break;
+            };
+            prefix.push(part);
         }
         let tail = Self::immutable_text(parts.collect::<Vec<_>>());
         let inputs = tail.inputs();
-        crate::losses::record(
-            if overflow.is_ok() {
-                lost!(OutputBound, OutputTerms)
-            } else {
-                lost!(OutputBound, BudgetNodes)
-            },
-            &inputs,
-        );
+        crate::losses::record(lost!(OutputBound, OutputTerms), &inputs);
         let unknown: OutputNode = TextPart::Unknown(inputs).into();
-        if let (Some(arena), Ok(overflow)) = (arena, overflow)
+        if let Some(arena) = arena
             && overflow != counts.domain
         {
             let allowed = arena.complement_runtime_guard(&overflow);
@@ -352,7 +337,15 @@ impl TextBuffer {
     }
 
     pub(super) fn repeat(&mut self, output: std::rc::Rc<super::RepeatedOutput>) {
-        self.push(TextPart::Repeat(output).into());
+        // A loop may build a value without emitting any part of the captured text.
+        if output
+            .bodies
+            .iter()
+            .chain(&output.breaks)
+            .any(|body| !body.parts.is_empty())
+        {
+            self.push(TextPart::Repeat(output).into());
+        }
     }
 
     pub(crate) fn exact_text(&self) -> Option<String> {
@@ -696,7 +689,7 @@ impl OutputNode {
         }
     }
 
-    fn same_part(&self, other: &Self) -> bool {
+    pub(super) fn same_part(&self, other: &Self) -> bool {
         let Self { occurrences, part } = self;
         let Self {
             occurrences: other_occurrences,
@@ -839,10 +832,31 @@ impl ExecutedSite {
     pub(crate) fn value(&self) -> &FrozenValue {
         &self.value
     }
-    pub(crate) fn projected_scalar(&self) -> Option<super::ScalarValueDispatch> {
-        if !self.coverage_exact() {
+    /// The possible reach of a partial branch can be `true` even when only some inputs
+    /// force the branch. A scalar claim needs the side the frozen tests actually prove,
+    /// for the branches around the site and for the joined choices before it alike.
+    pub(crate) fn scalar_guard(&self) -> Option<Predicate> {
+        let path = &self.condition.ambient;
+        let entered = if self.coverage_exact {
+            Predicate::True
+        } else if path.exported_coverage_exact() {
             return None;
-        }
+        } else {
+            path.sufficient_exported_predicate()?
+        };
+        let Some(joined) = self
+            .condition
+            .restricted_test()
+            .filter(|joined| joined.coverage != super::Coverage::Exact)
+        else {
+            return Some(entered);
+        };
+        let [admitted, _] = joined.certified_guards()?;
+        (*admitted != Predicate::False).then(|| Predicate::all(vec![entered, admitted.clone()]))
+    }
+
+    pub(crate) fn projected_scalar(&self) -> Option<super::ScalarValueDispatch> {
+        self.scalar_guard()?;
         let mut arms = Vec::new();
         let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
         collect_scalar_projection(
@@ -883,7 +897,7 @@ impl ExecutedSite {
 
     /// Original values the site prints unchanged, each under its own selection guard.
     pub(crate) fn formatted_inputs(&self) -> Vec<super::RawFormatInput> {
-        if !self.rendered || !self.coverage_exact() {
+        if !self.rendered {
             return Vec::new();
         }
         let inputs = self.condition.arena.input_objects.borrow();
@@ -1053,6 +1067,11 @@ impl CountExpression {
         })
     }
 
+    /// The largest count of any branch, which bounds the count of each.
+    fn largest(&self) -> std::rc::Rc<Self> {
+        Self::constant(self.maximum)
+    }
+
     fn add(source: &std::rc::Rc<Self>, delta: usize) -> std::rc::Rc<Self> {
         if delta == 0 {
             return std::rc::Rc::clone(source);
@@ -1156,52 +1175,45 @@ impl CountThreshold {
     }
 
     fn finish(&mut self, state: CountState, domain: super::guard::RuntimeGuard) -> BranchCounts {
-        if domain.is_impossible() && !matches!(state, CountState::Exhausted) {
+        if domain.is_impossible() {
             return BranchCounts {
                 state: std::cell::RefCell::new(CountState::Empty),
                 domain,
             };
         }
-        let retained = match &state {
-            CountState::Empty => Ok(()),
-            CountState::Exact(expression) => self.retain(expression),
-            CountState::Exhausted => Err(super::BoundReason::BudgetNodes),
+        let state = match state {
+            CountState::Exact(expression) if self.retain(&expression).is_err() => {
+                *self = Self::default();
+                CountState::Exact(expression.largest())
+            }
+            CountState::Empty | CountState::Exact(_) => state,
         };
-        if retained.is_ok() {
-            if self.guards.include([&domain]).is_ok() {
+        if self.guards.include([&domain]).is_ok() {
+            return BranchCounts {
+                state: std::cell::RefCell::new(state),
+                domain,
+            };
+        }
+        if let CountState::Exact(expression) = &state
+            && expression
+                .retained_work
+                .get()
+                .is_some_and(|work| !work.exact)
+        {
+            let mut exact_query = Self::default();
+            if exact_query.retain_exact(expression).is_ok()
+                && exact_query.guards.include([&domain]).is_ok()
+            {
                 return BranchCounts {
                     state: std::cell::RefCell::new(state),
                     domain,
                 };
             }
-            if let CountState::Exact(expression) = &state
-                && expression
-                    .retained_work
-                    .get()
-                    .is_some_and(|work| !work.exact)
-            {
-                let mut exact_query = Self::default();
-                if exact_query.retain_exact(expression).is_ok()
-                    && exact_query.guards.include([&domain]).is_ok()
-                {
-                    return BranchCounts {
-                        state: std::cell::RefCell::new(state),
-                        domain,
-                    };
-                }
-            }
-            // The count graph fits in budget; only the ambient domain exceeded guard nodes.
-            // Keep the exact count over the sound superset domain `True`.
-            return BranchCounts {
-                state: std::cell::RefCell::new(state),
-                domain: super::guard::RuntimeGuard::True,
-            };
         }
-        if !matches!(state, CountState::Exhausted) {
-            tracing::debug!(reason = ?super::BoundReason::BudgetNodes, "widen stored count graph");
-        }
+        // The count graph fits in budget; only the ambient domain exceeded guard nodes.
+        // Keep the count over the sound superset domain `True`.
         BranchCounts {
-            state: std::cell::RefCell::new(CountState::Exhausted),
+            state: std::cell::RefCell::new(state),
             domain: super::guard::RuntimeGuard::True,
         }
     }
@@ -1444,7 +1456,6 @@ impl CountThreshold {
 enum CountState {
     Empty,
     Exact(std::rc::Rc<CountExpression>),
-    Exhausted,
 }
 
 // Only mutable execution roots own counts. Bounds are conservative on their live domain.
@@ -1462,18 +1473,16 @@ impl Default for BranchCounts {
 
 fn same_count_state(left: &CountState, right: &CountState) -> bool {
     match (left, right) {
-        (CountState::Empty, CountState::Empty) | (CountState::Exhausted, CountState::Exhausted) => {
-            true
-        }
+        (CountState::Empty, CountState::Empty) => true,
         (CountState::Exact(left), CountState::Exact(right)) => {
             std::rc::Rc::ptr_eq(left, right)
                 || (left.minimum == left.maximum
                     && right.minimum == right.maximum
                     && left.minimum == right.minimum)
         }
-        (CountState::Empty, CountState::Exact(_) | CountState::Exhausted)
-        | (CountState::Exact(_), CountState::Empty | CountState::Exhausted)
-        | (CountState::Exhausted, CountState::Empty | CountState::Exact(_)) => false,
+        (CountState::Empty, CountState::Exact(_)) | (CountState::Exact(_), CountState::Empty) => {
+            false
+        }
     }
 }
 
@@ -1490,30 +1499,31 @@ impl BranchCounts {
         }
         Self::with_state(CountState::Exact(CountExpression::constant(count)), domain)
     }
-    fn exhaust(&self) {
-        if !self.is_exhausted() {
-            tracing::debug!(reason = ?super::BoundReason::BudgetNodes, "exhaust budget computation");
+    /// Forgets which branch counted what, once telling them apart costs too much.
+    fn forget_branches(&self) {
+        let mut state = self.state.borrow_mut();
+        if let CountState::Exact(expression) = &mut *state {
+            *expression = expression.largest();
         }
-        *self.state.borrow_mut() = CountState::Exhausted;
     }
     fn is_empty(&self) -> bool {
-        !self.is_exhausted()
-            && (self.domain.is_impossible() || matches!(*self.state.borrow(), CountState::Empty))
+        self.domain.is_impossible() || matches!(*self.state.borrow(), CountState::Empty)
     }
-    fn is_exhausted(&self) -> bool {
-        matches!(*self.state.borrow(), CountState::Exhausted)
+    /// Whether every branch has passed the limit.
+    fn is_full(&self) -> bool {
+        self.domain == super::guard::RuntimeGuard::True
+            && self.definitely_at_least(OUTPUT_EVENT_LIMIT + 1)
     }
     fn definitely_below(&self, threshold: usize) -> bool {
         match &*self.state.borrow() {
             CountState::Empty => true,
             CountState::Exact(value) => value.maximum < threshold,
-            CountState::Exhausted => false,
         }
     }
     fn definitely_at_least(&self, threshold: usize) -> bool {
         match &*self.state.borrow() {
             CountState::Exact(value) => value.minimum >= threshold,
-            CountState::Empty | CountState::Exhausted => false,
+            CountState::Empty => false,
         }
     }
 
@@ -1537,13 +1547,6 @@ impl BranchCounts {
             return yes.clone();
         }
         let state = match (&*yes.state.borrow(), &*no.state.borrow()) {
-            (
-                CountState::Exhausted,
-                CountState::Empty | CountState::Exact(_) | CountState::Exhausted,
-            )
-            | (CountState::Empty | CountState::Exact(_), CountState::Exhausted) => {
-                CountState::Exhausted
-            }
             (CountState::Exact(yes), CountState::Exact(no)) => {
                 CountState::Exact(CountExpression::selected(condition.clone(), yes, no))
             }
@@ -1553,12 +1556,6 @@ impl BranchCounts {
             }
             (CountState::Empty, CountState::Empty) => CountState::Empty,
         };
-        if matches!(state, CountState::Exhausted) {
-            return BranchCounts {
-                state: std::cell::RefCell::new(CountState::Exhausted),
-                domain: super::guard::RuntimeGuard::True,
-            };
-        }
         let domain = if yes.domain == no.domain {
             yes.domain.clone()
         } else {
@@ -1573,11 +1570,9 @@ impl BranchCounts {
         let CountState::Exact(source) = self.state.get_mut() else {
             return;
         };
-        let next = CountExpression::increment(source);
-        if CountThreshold::default().retain(&next).is_ok() {
-            *self.state.get_mut() = CountState::Exact(next);
-        } else {
-            self.exhaust();
+        *source = CountExpression::increment(source);
+        if CountThreshold::default().retain(source).is_err() {
+            self.forget_branches();
         }
     }
 
@@ -1586,18 +1581,12 @@ impl BranchCounts {
         level = "debug",
         target = "helm_schema_ir::value::budget_work"
     )]
-    fn overflow(
-        &self,
-        arena: &super::Arena,
-    ) -> Result<super::guard::RuntimeGuard, super::BoundReason> {
-        if self.is_exhausted() {
-            return Err(super::BoundReason::BudgetNodes);
-        }
+    fn overflow(&self, arena: &super::Arena) -> super::guard::RuntimeGuard {
         if self.is_empty() || self.definitely_below(OUTPUT_EVENT_LIMIT + 1) {
-            return Ok(super::guard::RuntimeGuard::False);
+            return super::guard::RuntimeGuard::False;
         }
         if self.definitely_at_least(OUTPUT_EVENT_LIMIT + 1) {
-            return Ok(self.domain.clone());
+            return self.domain.clone();
         }
         let mut query = CountThreshold::default();
         // D ∧ ¬(D ∧ L) = D ∧ ¬L: mask the raw threshold once, after complementing it.
@@ -1613,12 +1602,11 @@ impl BranchCounts {
                     )
                 }),
             CountState::Empty => Ok(super::guard::RuntimeGuard::False),
-            CountState::Exhausted => Err(super::BoundReason::BudgetNodes),
         };
-        if result.is_err() {
-            self.exhaust();
-        }
-        result
+        result.unwrap_or_else(|_| {
+            self.forget_branches();
+            self.domain.clone()
+        })
     }
 
     fn reset_overflow(&mut self, overflow: super::guard::RuntimeGuard) {
@@ -1656,27 +1644,24 @@ impl BranchCounts {
         if active.is_impossible() {
             return false;
         }
-        let result = self.overflow(arena).and_then(|overflow| {
-            if overflow.is_impossible() {
-                return Ok(super::guard::RuntimeGuard::False);
-            }
-            CountThreshold::default().select(
-                active,
-                &overflow,
-                &super::guard::RuntimeGuard::False,
-                arena,
-            )
-        });
-        if let Ok(overflow) = result {
-            !overflow.is_impossible()
-        } else {
-            self.exhaust();
-            true
+        let overflow = self.overflow(arena);
+        if overflow.is_impossible() {
+            return false;
         }
+        let nowhere = super::guard::RuntimeGuard::False;
+        CountThreshold::default()
+            .select(active, &overflow, &nowhere, arena)
+            .map_or_else(
+                |_| {
+                    self.forget_branches();
+                    true
+                },
+                |overflow| !overflow.is_impossible(),
+            )
     }
 
     fn restrict(&self, active: &super::guard::RuntimeGuard, arena: &super::Arena) -> Self {
-        if self.is_exhausted() || matches!(*self.state.borrow(), CountState::Empty) {
+        if matches!(*self.state.borrow(), CountState::Empty) {
             return self.clone();
         }
         if active.is_impossible() || self.domain.is_impossible() {
@@ -1701,25 +1686,14 @@ impl BranchCounts {
                 }
             }
             Ok(domain) if domain.is_impossible() => Self::empty(),
-            Ok(domain) => {
-                let restricted = query.finish(self.state.borrow().clone(), domain);
-                if restricted.is_exhausted() {
-                    // Tightening a live count's domain must not widen the file when an inherited
-                    // ambient guard exceeds the budget-node limit; keep the sound superset domain.
-                    self.clone()
-                } else {
-                    restricted
-                }
-            }
+            // The stored graph already fits a budget of its own, so its branches stay known.
+            Ok(domain) => CountThreshold::default().finish(self.state.borrow().clone(), domain),
             Err(_) => self.clone(),
         }
     }
 
     fn restrict_in_place(&mut self, active: &super::guard::RuntimeGuard, arena: &super::Arena) {
-        if self.is_exhausted()
-            || self.domain == *active
-            || *active == super::guard::RuntimeGuard::True
-        {
+        if self.domain == *active || *active == super::guard::RuntimeGuard::True {
             return;
         }
         *self = self.restrict(active, arena);
@@ -1896,11 +1870,7 @@ impl super::State {
         level = "debug",
         target = "helm_schema_ir::value::output_work"
     )]
-    fn reserve_count(
-        &self,
-        count: &BranchCounts,
-        ordinal: usize,
-    ) -> Result<(Vec<BudgetSlot>, bool), super::BoundReason> {
+    fn reserve_count(&self, count: &BranchCounts, ordinal: usize) -> (Vec<BudgetSlot>, bool) {
         self.reserve_count_under(count, &super::guard::RuntimeGuard::True, ordinal)
     }
 
@@ -1909,9 +1879,9 @@ impl super::State {
         count: &BranchCounts,
         active: &super::guard::RuntimeGuard,
         ordinal: usize,
-    ) -> Result<(Vec<BudgetSlot>, bool), super::BoundReason> {
+    ) -> (Vec<BudgetSlot>, bool) {
         if count.is_empty() || active.is_impossible() || count.domain.is_impossible() {
-            return Ok((Vec::new(), false));
+            return (Vec::new(), false);
         }
         let ambient_slot = || {
             vec![BudgetSlot {
@@ -1928,7 +1898,7 @@ impl super::State {
         };
         // Storage ordinals preserve event order; only admission consumes the branch-local budget.
         if count.definitely_below(OUTPUT_EVENT_LIMIT) {
-            return Ok((ambient_slot(), false));
+            return (ambient_slot(), false);
         }
         let effective_domain = if count.domain == super::guard::RuntimeGuard::True {
             active.clone()
@@ -1944,24 +1914,28 @@ impl super::State {
                 )
                 .unwrap_or_else(|_| count.domain.clone());
             if domain.is_impossible() {
-                return Ok((Vec::new(), false));
+                return (Vec::new(), false);
             }
             domain
         };
         let mut query = CountThreshold::default();
         let expression = match &*count.state.borrow() {
             CountState::Exact(expression) => std::rc::Rc::clone(expression),
-            CountState::Empty => return Ok((Vec::new(), false)),
-            CountState::Exhausted => return Err(super::BoundReason::BudgetNodes),
+            CountState::Empty => return (Vec::new(), false),
         };
-        let admission = query
-            .below(&expression, OUTPUT_EVENT_LIMIT, &self.heap.arena)
-            .inspect_err(|_| count.exhaust())?;
+        // Some branch may be full, and telling which one costs too much: none has room.
+        let full = || {
+            count.forget_branches();
+            (Vec::new(), true)
+        };
+        let Ok(admission) = query.below(&expression, OUTPUT_EVENT_LIMIT, &self.heap.arena) else {
+            return full();
+        };
         if admission == super::guard::RuntimeGuard::True {
-            return Ok((ambient_slot(), false));
+            return (ambient_slot(), false);
         }
         if admission.is_impossible() {
-            return Ok((Vec::new(), true));
+            return (Vec::new(), true);
         }
         let (admitted, rejected) = match query.select(
             &admission,
@@ -1974,33 +1948,29 @@ impl super::State {
                 (admitted, rejected)
             }
             Err(_) if effective_domain != count.domain => {
-                // Tightening against a huge ambient guard must not exhaust a live count; fall back
+                // Tightening against a huge ambient guard must not fill a live count; fall back
                 // to the count's sound superset domain just as `restrict_in_place` did.
-                let mut fallback = CountThreshold::default();
-                let admitted = fallback
-                    .select(
-                        &admission,
-                        &count.domain,
-                        &super::guard::RuntimeGuard::False,
-                        &self.heap.arena,
-                    )
-                    .inspect_err(|_| count.exhaust())?;
+                let Ok(admitted) = CountThreshold::default().select(
+                    &admission,
+                    &count.domain,
+                    &super::guard::RuntimeGuard::False,
+                    &self.heap.arena,
+                ) else {
+                    return full();
+                };
                 let rejected = admitted != count.domain;
                 (admitted, rejected)
             }
-            Err(reason) => {
-                count.exhaust();
-                return Err(reason);
-            }
+            Err(_) => return full(),
         };
         if admitted.is_impossible() {
-            return Ok((Vec::new(), rejected));
+            return (Vec::new(), rejected);
         }
         // The active domain already carries this guard when every live branch has room.
         if !rejected {
-            return Ok((ambient_slot(), false));
+            return (ambient_slot(), false);
         }
-        Ok((
+        (
             vec![BudgetSlot {
                 condition: RuntimeCondition {
                     arena: std::rc::Rc::clone(&self.heap.arena),
@@ -2012,10 +1982,10 @@ impl super::State {
                 ordinal,
             }],
             rejected,
-        ))
+        )
     }
     fn reserve_observation(&mut self) -> Vec<BudgetSlot> {
-        if self.observation_count.is_exhausted() {
+        if self.observation_count.is_full() {
             self.output_widened = true;
             return Vec::new();
         }
@@ -2037,37 +2007,24 @@ impl super::State {
             self.observation_count.increment();
             return vec![slot];
         }
-        if self.observation_count.domain == super::guard::RuntimeGuard::True
-            && self
-                .observation_count
-                .definitely_at_least(OUTPUT_EVENT_LIMIT + 1)
-        {
-            self.output_widened = true;
-            return Vec::new();
-        }
-        let Ok((slots, rejected)) = self.reserve_count_under(
+        let (slots, rejected) = self.reserve_count_under(
             &self.observation_count,
             &active,
             self.sites.len() + self.text_sites.len(),
-        ) else {
-            self.observation_count.exhaust();
-            self.output_widened = true;
-            return Vec::new();
-        };
+        );
         self.output_widened |= rejected;
         self.observation_count.increment();
         slots
     }
     pub(super) fn invocations_complete(&self) -> bool {
         self.invocation_records_complete
-            && !self.invocation_count.is_exhausted()
             && !self
                 .invocation_count
                 .overflow_under(&self.heap.arena.path_guard(&self.active), &self.heap.arena)
     }
 
     pub(super) fn reserve_invocation(&mut self) -> Vec<BudgetSlot> {
-        if self.invocation_count.is_exhausted() {
+        if self.invocation_count.is_full() {
             self.invocation_records_complete = false;
             return Vec::new();
         }
@@ -2089,20 +2046,10 @@ impl super::State {
             self.invocation_count.increment();
             return vec![slot];
         }
-        if self.invocation_count.domain == super::guard::RuntimeGuard::True
-            && self
-                .invocation_count
-                .definitely_at_least(OUTPUT_EVENT_LIMIT + 1)
-        {
-            return Vec::new();
-        }
-        let Ok((slots, _)) =
-            self.reserve_count_under(&self.invocation_count, &active, self.invocations.len())
-        else {
-            self.invocation_count.exhaust();
-            self.invocation_records_complete = false;
-            return Vec::new();
-        };
+        let (slots, rejected) =
+            self.reserve_count_under(&self.invocation_count, &active, self.invocations.len());
+        // Without room on any branch, the record is missing on every path.
+        self.invocation_records_complete &= !(rejected && slots.is_empty());
         self.invocation_count.increment();
         slots
     }
@@ -2553,6 +2500,16 @@ fn always_installed_root_fallbacks(exits: &[Exit]) -> BTreeSet<helm_schema_core:
 }
 
 impl DocumentExecution {
+    /// The names that `names` reads in `text`, each with where the document prints it.
+    pub(crate) fn printed_names<Name: Clone + PartialEq>(
+        &self,
+        text: &TextBuffer,
+        names: impl FnMut(&[super::Printed]) -> Vec<(Name, Predicate)>,
+    ) -> Option<Vec<(Name, Predicate, Vec<helm_schema_core::CapabilityGuard>)>> {
+        let arena = &self.exits.first()?.state.heap.arena;
+        Some(arena.selected_names(text.printed_arms()?, names))
+    }
+
     #[tracing::instrument(
         skip_all,
         level = "debug",
@@ -3052,55 +3009,15 @@ impl JsonQuery<'_> {
     }
 }
 
-fn json_string_slice(
-    slice: &super::StringSlice,
-    heap: &super::HeapVersion,
-    seen: &BTreeSet<super::ObjectId>,
-    depth: usize,
-    query: &mut JsonQuery<'_>,
-) -> Option<serde_json::Value> {
-    let storage = heap.object(&slice.backing)?;
-    let super::ObjectVersion {
-        data: ObjectData::Strings(slots),
-        revision: _,
-        multiplicity: _,
-        strings: _,
-    } = storage.as_ref()
-    else {
-        return None;
-    };
-    let slots = slots.get(slice.start..slice.start.checked_add(slice.length)?)?;
-    Some(serde_json::Value::Array(
-        slots
-            .iter()
-            .map(|value| json(value, heap, &mut seen.clone(), depth + 1, query))
-            .collect::<Option<Vec<_>>>()?,
-    ))
-}
-
 fn json_map(
-    id: &super::ObjectId,
+    fields: &super::ObjectFields,
     heap: &super::HeapVersion,
     seen: &BTreeSet<super::ObjectId>,
     depth: usize,
     query: &mut JsonQuery<'_>,
 ) -> Option<serde_json::Value> {
-    let storage = heap.object(id)?;
-    let super::ObjectVersion {
-        data:
-            ObjectData::Map {
-                fields,
-                remainder: super::Remainder::Closed,
-            },
-        revision: _,
-        multiplicity: _,
-        strings: _,
-    } = storage.as_ref()
-    else {
-        return None;
-    };
     let mut result = serde_json::Map::new();
-    for (key, field) in fields.iter() {
+    for (key, field) in fields {
         if let Some(remaining) = query.remaining.as_mut()
             && key.len() > 64 * 1024
         {
@@ -3139,40 +3056,42 @@ fn json_map(
 }
 
 fn json_sequence(
-    sequence: &super::InterfaceSequence,
+    collection: &Collection<'_>,
     heap: &super::HeapVersion,
     seen: &BTreeSet<super::ObjectId>,
     depth: usize,
     query: &mut JsonQuery<'_>,
 ) -> Option<serde_json::Value> {
-    if sequence
-        .storage
-        .as_ref()
-        .is_none_or(|storage| storage.is_nil())
-    {
-        return Some(if query.preserve_nil_collections {
-            serde_json::Value::Array(Vec::new())
-        } else {
-            serde_json::Value::Null
-        });
-    }
-    if sequence
-        .storage
-        .as_ref()
-        .is_some_and(|storage| storage.is_bytes())
-        && !query.preserve_nil_collections
-    {
-        use base64::Engine as _;
-        let bytes = super::hosts::sequence_bytes(sequence)?;
-        if let Some(remaining) = query.remaining.as_mut() {
-            **remaining = remaining.checked_sub(bytes.len())?;
+    if let Collection::Sequence(sequence) = collection {
+        if sequence
+            .storage
+            .as_ref()
+            .is_none_or(|storage| storage.is_nil())
+        {
+            return Some(if query.preserve_nil_collections {
+                serde_json::Value::Array(Vec::new())
+            } else {
+                serde_json::Value::Null
+            });
         }
-        return Some(serde_json::Value::String(
-            base64::engine::general_purpose::STANDARD.encode(bytes),
-        ));
+        if sequence
+            .storage
+            .as_ref()
+            .is_some_and(|storage| storage.is_bytes())
+            && !query.preserve_nil_collections
+        {
+            use base64::Engine as _;
+            let bytes = super::hosts::sequence_bytes(sequence)?;
+            if let Some(remaining) = query.remaining.as_mut() {
+                **remaining = remaining.checked_sub(bytes.len())?;
+            }
+            return Some(serde_json::Value::String(
+                base64::engine::general_purpose::STANDARD.encode(bytes),
+            ));
+        }
     }
     Some(serde_json::Value::Array(
-        sequence
+        collection
             .items()?
             .iter()
             .map(|value| json(value, heap, &mut seen.clone(), depth + 1, query))
@@ -3229,57 +3148,42 @@ pub(super) fn json(
             Err(super::text::Unresolved::Unknown) => {}
         }
     }
-    match value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Strings(slice),
-            origin: _,
-        }) => json_string_slice(slice, heap, seen, depth, query),
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Map {
-                    target: Some(id),
-                    view: _,
-                },
-            origin: _,
-        }) if seen.insert(id.clone()) => json_map(id, heap, seen, depth, query),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Sequence(sequence),
-            origin: _,
-        }) => json_sequence(sequence, heap, seen, depth, query),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Map {
-                target: None,
-                view: _,
-            },
-            origin: _,
-        }) => Some(if query.preserve_nil_collections {
+    match heap.collection(value)? {
+        Collection::Runs(value) => {
+            let mut output = Vec::new();
+            let mut work = super::MAX_SCALAR_DISPATCH_STATES;
+            heap.walk_runs(value, &mut work, |part, edges, reversed| {
+                for edge in edges {
+                    if query.taken(&edge.test)? != edge.taken {
+                        return Some(());
+                    }
+                }
+                let start = output.len();
+                for item in heap.collection(part)?.items()? {
+                    output.push(json(item, heap, &mut seen.clone(), depth + 1, query)?);
+                }
+                if reversed {
+                    output.get_mut(start..)?.reverse();
+                }
+                Some(())
+            })?;
+            Some(serde_json::Value::Array(output))
+        }
+        slice @ (Collection::Strings { .. } | Collection::Sequence(_)) => {
+            json_sequence(&slice, heap, seen, depth, query)
+        }
+        Collection::Map {
+            id,
+            view: _,
+            fields,
+            remainder: super::Remainder::Closed,
+        } if seen.insert(id.clone()) => json_map(fields, heap, seen, depth, query),
+        Collection::Map { .. } => None,
+        Collection::NilMap => Some(if query.preserve_nil_collections {
             serde_json::Value::Object(serde_json::Map::new())
         } else {
             serde_json::Value::Null
         }),
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Text(_)
-                | Datum::Scalar {
-                    go_type: _,
-                    content: _,
-                }
-                | Datum::Map {
-                    target: Some(_),
-                    view: _,
-                }
-                | Datum::Slot {
-                    backing: _,
-                    index: _,
-                }
-                | Datum::Unknown(_),
-            origin: _,
-        })
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => None,
     }
 }
 

@@ -15,7 +15,8 @@ use helm_schema_core::ValuesPath;
 use super::string_contents::StringContents;
 use super::work::WorkBudget;
 use super::{
-    Field, FrozenValue, ObjectData, ObjectId, ObjectVersion, Reach, State, Value, ValueNode,
+    Field, FrozenValue, ObjectData, ObjectId, ObjectVersion, Reach, State, TypeCoverage, Value,
+    ValueNode,
 };
 use crate::losses::lost;
 
@@ -98,7 +99,7 @@ impl Carried {
                             None,
                             widening,
                         );
-                        let mut summary = summary_value(inputs, aliases);
+                        let mut summary = summary_value(inputs, aliases, TypeCoverage::Unresolved);
                         if let Some(strings) = strings {
                             summary = strings.describe(summary, &state.heap);
                         }
@@ -513,22 +514,39 @@ fn summary(
             &super::heap::values_reach(after),
         ))
     };
-    let value = summary_value(inputs, aliases.clone());
-    if let Reach::Bounded(reach) = &aliases
-        && reach.objects.len() <= 8
-        && start.heap.version.unbounded_writes == end.heap.version.unbounded_writes
-        && let Some(strings) = summarized_strings(
-            start,
-            before,
-            end,
-            after,
-            before.and_then(summarized_contents),
-            widening,
-        )
+    let summary = |types| {
+        let value = summary_value(inputs.clone(), aliases.clone(), types);
+        if let Reach::Bounded(reach) = &aliases
+            && reach.objects.len() <= 8
+            && start.heap.version.unbounded_writes == end.heap.version.unbounded_writes
+            && let Some(strings) = summarized_strings(
+                start,
+                before,
+                end,
+                after,
+                before.and_then(|before| summarized_contents(earlier_summary(before, after))),
+                widening,
+            )
+        {
+            return strings.describe(value, &start.heap);
+        }
+        value
+    };
+    if !top
+        && let (Some(before), Some(after)) = (before, after)
+        && let Some(sequence) =
+            before.widen_sequence(after, &start.heap, || summary(TypeCoverage::Sequence))
     {
-        return strings.describe(value, &start.heap);
+        return sequence;
     }
-    value
+    summary(TypeCoverage::Unresolved)
+}
+
+/// The summary a carried value is. In a list it stands between the ends that stay.
+fn earlier_summary<'a>(before: &'a Value, after: Option<&Value>) -> &'a Value {
+    after
+        .and_then(|after| before.covering_gap(after))
+        .unwrap_or(before)
 }
 
 /// What holds of the strings of every value a carried location holds before and after a pass.
@@ -569,10 +587,10 @@ fn summarized_contents(value: &Value) -> Option<&StringContents> {
     }
 }
 
-fn summary_value(inputs: BTreeSet<ValuesPath>, aliases: Reach) -> Value {
+fn summary_value(inputs: BTreeSet<ValuesPath>, aliases: Reach, types: TypeCoverage) -> Value {
     Value::with_influences(
         Value::leaf(super::Datum::Unknown(super::UnknownValue {
-            types: super::TypeCoverage::Unresolved,
+            types,
             aliases,
         })),
         inputs,
@@ -610,50 +628,53 @@ fn value_covers(start: &State, before: Option<&Value>, end: &State, after: Optio
     match (before, after) {
         (None, None) => true,
         (Some(before), Some(after)) if before == after => true,
-        (Some(before), Some(after)) => summary_inputs(before).is_some_and(|(have, aliases)| {
-            let referenced = reach_covers(
-                aliases,
-                &carried_reach(start, end, &super::heap::values_reach([after])),
-            );
-            let strings_covered =
-                summarized_contents(before).is_none_or(|strings| strings.cover(after, end));
-            referenced
-                && strings_covered
-                && (have.contains(&ValuesPath::default())
-                    || end.heap.freeze(after).inputs().is_subset(have))
-        }),
+        (Some(before), Some(after)) => {
+            summary_inputs(before, after).is_some_and(|(have, aliases)| {
+                let referenced = reach_covers(
+                    aliases,
+                    &carried_reach(start, end, &super::heap::values_reach([after])),
+                );
+                let strings_covered = summarized_contents(earlier_summary(before, Some(after)))
+                    .is_none_or(|strings| strings.cover(after, end));
+                referenced
+                    && strings_covered
+                    && (have.contains(&ValuesPath::default())
+                        || end.heap.freeze(after).inputs().is_subset(have))
+            })
+        }
         (None, Some(_)) | (Some(_), None) => false,
     }
 }
 
 /// The influences and references of a summary: a value with no identity.
-fn summary_inputs(value: &Value) -> Option<(&BTreeSet<ValuesPath>, &Reach)> {
-    match value.node.as_ref() {
-        ValueNode::Leaf(super::Leaf {
-            datum:
-                super::Datum::Unknown(super::UnknownValue {
-                    types: super::TypeCoverage::Unresolved,
-                    aliases,
-                }),
-            origin:
-                super::Origin {
-                    derivation,
-                    identity: None,
-                    influences,
-                    lost: _,
-                    read: _,
-                },
-        }) => match derivation.as_deref().map(|d| &d.operation) {
-            None | Some(super::relationship::ValueOperation::Summarized(_)) => {
-                Some((influences, aliases))
-            }
-            Some(_) => None,
-        },
-        ValueNode::Leaf(_)
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => None,
+fn summary_inputs<'a>(
+    value: &'a Value,
+    after: &Value,
+) -> Option<(&'a BTreeSet<ValuesPath>, &'a Reach)> {
+    let (summary, expected) = match value.covering_gap(after) {
+        Some(gap) => (gap, TypeCoverage::Sequence),
+        None => (value, TypeCoverage::Unresolved),
+    };
+    let ValueNode::Leaf(super::Leaf {
+        datum: super::Datum::Unknown(super::UnknownValue { types, aliases }),
+        origin:
+            super::Origin {
+                identity: None,
+                influences,
+                derivation,
+                ..
+            },
+    }) = summary.node.as_ref()
+    else {
+        return None;
+    };
+    if *types != expected {
+        return None;
+    }
+    match derivation.as_deref().map(|d| &d.operation) {
+        None | Some(super::relationship::ValueOperation::Summarized(_)) => {
+            Some((influences, aliases))
+        }
+        Some(_) => None,
     }
 }

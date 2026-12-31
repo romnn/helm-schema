@@ -1,4 +1,5 @@
 mod algebra;
+mod collection;
 mod consumption;
 mod control;
 mod decode_yaml;
@@ -49,6 +50,7 @@ mod stage0_diagnostics;
 mod state;
 mod string_contents;
 mod text;
+pub(crate) use text::Printed;
 mod text_actions;
 mod text_dag;
 mod text_prefix;
@@ -66,7 +68,7 @@ pub(crate) use session::{project_chart_documents, project_documents};
 pub(crate) use site_index::Observation;
 #[cfg(test)]
 pub(crate) use tests::execute_documents;
-pub(crate) use validity::{over_approximate, under_approximate};
+pub(crate) use validity::over_approximate;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
@@ -533,8 +535,8 @@ struct Arena {
     widened_input: Cell<bool>,
     /// The object a `deepCopy` allocates for each copied map member, by (copy, key, alternative).
     copy_children: RefCell<BTreeMap<(ObjectId, String, u32), ObjectId>>,
-    /// The storage each derived object starts from: the baseline of a join that lacks it.
-    derived: RefCell<BTreeMap<ObjectId, Rc<ObjectVersion>>>,
+    /// What each copied map holds where nothing has named it yet.
+    derived: RefCell<BTreeMap<ObjectId, layers::Copied>>,
     /// The render-context objects each chart instance owns (its root, Chart, Files and
     /// Subcharts maps), by the values path the instance's `.Values` is bound to.
     instance_objects: RefCell<BTreeMap<ObjectId, ValuesPath>>,

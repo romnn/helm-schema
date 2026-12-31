@@ -270,7 +270,8 @@ fn archive_file_survivals(states: &mut [State]) {
 }
 
 /// Starts a chart instance's run of files: its allocation bound counts only its own
-/// allocations, and its requirements fold apart from every other instance's.
+/// allocations, less those that ended with their file, and its requirements fold apart from
+/// every other instance's.
 fn begin_instance(state: &State, enabled: &helm_schema_core::Predicate) {
     let arena = &state.heap.arena;
     arena
@@ -544,6 +545,8 @@ fn execute_file_inner(
         };
     };
     let occurrence = FileOccurrence::new(first);
+    let arena = Rc::clone(&first.heap.arena);
+    let (first_object, started) = (arena.next_object.get(), arena.snapshot());
     let mut exits = super::ExitBuffer::default();
     for mut state in std::mem::take(states) {
         if let Some(target) = state.map_target(root) {
@@ -574,6 +577,12 @@ fn execute_file_inner(
             Flow::Abort(_) | Flow::Break(_) | Flow::Continue(_) => None,
         })
         .collect();
+    let released = states
+        .iter()
+        .map(|state| state.heap.version.unreferenced_since(first_object, started))
+        .min();
+    let base = &arena.instance_object_base;
+    base.set(base.get() + released.unwrap_or_default());
     // Later files need no condition that every surviving continuation took.
     if settle {
         let mut paths = states

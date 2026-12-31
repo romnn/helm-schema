@@ -1730,7 +1730,9 @@ fn nested_validity_atom_without_ok_fails_where_reached() -> eyre::Result<()> {
         ]
         .into(),
     );
-    let defaults = serde_yaml::from_str("a: false\nb: false")?;
+    let defaults = serde_yaml::from_str(indoc::indoc! {"
+        a: false
+        b: false"})?;
     let absent = serde_yaml::Value::Null;
     let dependency_roots = BTreeSet::new();
     let absence = AbsenceDefaults {

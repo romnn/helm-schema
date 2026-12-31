@@ -8,14 +8,13 @@
 //! when it is first used as an object, so an alias taken before the merge sees the merge.
 
 use std::any::Any;
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::{Rc, Weak};
 
 use ahash::AHashMap;
 use helm_schema_core::{Guard, Predicate, ValuesPath};
 
-use super::merged::Bounds;
 use super::operations::MapFields;
 use super::string_contents::StringContents;
 use super::work::WorkBudget;
@@ -101,17 +100,45 @@ fn within_layer_bound(merges: &[MergeLayer]) -> bool {
 pub(super) struct Layers {
     pub(super) base: Base,
     /// Merges applied over the base, oldest first.
-    merges: Vec<MergeLayer>,
+    pub(super) merges: Vec<MergeLayer>,
     alias_reach: OnceCell<super::Reach>,
+    /// The share of these merges in each copied member, as [`State::copied_at`] reads it.
+    members: RefCell<AHashMap<ObjectId, Rc<ObjectVersion>>>,
+}
+
+/// A map copied member by member comes into being at its first use.
+#[derive(Clone, Debug)]
+pub(super) struct Copied {
+    storage: Rc<ObjectVersion>,
+    /// The copy this map is a member of, and its key.
+    parent: Option<(ObjectId, String)>,
 }
 
 /// Read-only context for walking a map's layered remainder.
 pub(super) struct MapContentsContext<'a> {
     pub(super) target: Option<&'a ObjectId>,
     pub(super) path: Option<&'a ValuesPath>,
-    pub(super) heap: &'a super::HeapVersion,
+    pub(super) heap: &'a super::json_query::HeapRef<'a>,
     pub(super) excluded: &'a BTreeSet<String>,
     pub(super) own_fields: &'a BTreeSet<String>,
+}
+
+impl super::Arena {
+    pub(super) fn input_slot(&self, path: &ValuesPath, key: &str) -> Field {
+        let has_key = Predicate::from(Guard::HasKey {
+            path: path.clone(),
+            key: key.to_owned(),
+        });
+        let present = self.decision(has_key.clone(), has_key.negated(), Coverage::Exact);
+        let member = if key.is_empty() {
+            Value::influenced(BTreeSet::from([path.clone()]), lost!(flat MergeLayer))
+        } else {
+            let mut child = path.clone();
+            child.push(key);
+            Value::input(child)
+        };
+        Field::select(present, Field::Present(member), Field::Absent)
+    }
 }
 
 impl Layers {
@@ -120,6 +147,7 @@ impl Layers {
             base,
             merges,
             alias_reach: OnceCell::new(),
+            members: RefCell::default(),
         }
     }
 
@@ -186,6 +214,7 @@ impl PartialEq for Layers {
             base,
             merges,
             alias_reach: _,
+            members: _,
         } = self;
         *base == other.base && *merges == other.merges
     }
@@ -199,6 +228,7 @@ impl std::fmt::Debug for Layers {
             base,
             merges,
             alias_reach: _,
+            members: _,
         } = self;
         formatter
             .debug_struct("Layers")
@@ -313,6 +343,9 @@ enum InputSlot {
 pub(super) struct MergeLayer {
     /// The source map, frozen at the merge: its scalars are read as they were then.
     pub(super) source: FrozenValue,
+    /// A merge through another map can change a shared child but never our own keys.
+    /// The receiver's slot in the source snapshot decides which child it shared.
+    pub(super) through: Option<ObjectId>,
     pub(super) overwrite: bool,
     /// Keys the merge resolved eagerly; the layer does not apply to them.
     pub(super) explicit: Rc<BTreeSet<String>>,
@@ -467,10 +500,10 @@ impl State {
         let heap = Rc::clone(&self.heap.version);
         let field = self.resolve_layers_at(object, &heap, path.as_ref(), layers, &mut query, 0);
         let arena = &self.heap.arena;
-        Some(match field {
+        // A read joins nothing. What is too large to simplify keeps the choices the merges left.
+        let simpler = match &field {
             Field::Select { decision, yes, no } => {
-                super::heap_select::bounded_field(arena, &decision, &yes, &no)
-                    .unwrap_or(Field::Unknown)
+                super::heap_select::bounded_field(arena, decision, yes, no)
             }
             Field::Present(value) => match value.node.as_ref() {
                 ValueNode::Select { decision, yes, no } => super::heap_select::bounded_field(
@@ -478,15 +511,15 @@ impl State {
                     decision,
                     &Field::Present(yes.clone()),
                     &Field::Present(no.clone()),
-                )
-                .unwrap_or(Field::Unknown),
+                ),
                 ValueNode::Leaf(Leaf {
                     datum: _,
                     origin: _,
-                }) => Field::Present(value),
+                }) => None,
             },
-            Field::Absent | Field::Unknown => field,
-        })
+            Field::Absent | Field::Unknown => None,
+        };
+        Some(simpler.unwrap_or_else(|| bounded_member(field, &heap, arena)))
     }
 
     /// Reads an unwritten key symbolically, with a member wildcard bound to that key.
@@ -569,24 +602,6 @@ impl State {
         }
     }
 
-    fn resolve_layers(
-        &mut self,
-        object: &ObjectId,
-        path: Option<&ValuesPath>,
-        layers: &Rc<Layers>,
-        key: &str,
-    ) -> Field {
-        let heap = Rc::clone(&self.heap.version);
-        self.resolve_layers_at(
-            object,
-            &heap,
-            path,
-            layers,
-            &mut MemberRead::new(Some(key)),
-            0,
-        )
-    }
-
     fn resolve_layers_at(
         &mut self,
         object: &ObjectId,
@@ -606,18 +621,15 @@ impl State {
         };
         query.visit(visit, layers, |query| {
             let key = query.key;
-            let Layers {
-                base,
-                merges,
-                alias_reach: _,
-            } = layers.as_ref();
-            let mut field = self.resolve_layers_base(object, heap, path, base, query, depth);
+            let mut field =
+                self.resolve_layers_base(object, heap, path, &layers.base, query, depth);
             for MergeLayer {
                 source,
+                through: _,
                 overwrite,
                 explicit,
                 guard,
-            } in merges
+            } in layers.key_layers()
             {
                 if key.is_none()
                     && (!explicit.is_empty()
@@ -660,19 +672,43 @@ impl State {
                 if matches!(member, Field::Absent) {
                     continue;
                 }
-                let mut layer_budget = MAX_MERGE_WORK;
-                let applied = self.apply_merge_layer(
-                    field,
-                    &active_guard,
-                    &member,
-                    *overwrite,
-                    key.is_none(),
-                    &mut layer_budget,
-                );
-                field = bounded_member(applied);
+                let mut application = LayerApplication {
+                    state: self,
+                    overwrite: *overwrite,
+                    payload: key.is_none(),
+                    remaining: MAX_MERGE_WORK,
+                    applied: AHashMap::new(),
+                };
+                let applied = application.apply(field, &active_guard, &member);
+                field = bounded_member(applied, heap, &self.heap.arena);
             }
             field
         })
+    }
+
+    /// Reads membership and value together. A nested map retains its identity in
+    /// the live heap even when the slot that selected it belongs to a frozen map.
+    pub(super) fn effective_slot(
+        &mut self,
+        map: &FrozenValue,
+        key: &str,
+        budget: &mut WorkBudget,
+    ) -> Field {
+        let mut query = MemberRead::new(Some(key));
+        query.slot = InputSlot::PreservePresence;
+        let start = query.work.remaining.min(budget.remaining);
+        query.work.remaining = start;
+        let field = if query.work.charge(1) {
+            self.member_of(&map.heap, &map.value, &mut query, 0)
+        } else {
+            budget.exhaust();
+            Field::Unknown
+        };
+        budget.charge(start - query.work.remaining);
+        if matches!(field, Field::Unknown) {
+            crate::losses::record(lost!(flat MergeLayer), &map.inputs());
+        }
+        field
     }
 
     /// A member of a frozen map, read at the heap version it was frozen at.
@@ -735,10 +771,12 @@ impl State {
                 Field::Unknown
             };
         };
-        let mut child = path.clone();
-        child.push(key);
         match query.slot {
-            InputSlot::SymbolicValue => Field::Present(Value::input(child)),
+            InputSlot::SymbolicValue => {
+                let mut child = path.clone();
+                child.push(key);
+                Field::Present(Value::input(child))
+            }
             InputSlot::PreservePresence => {
                 let active = query
                     .active
@@ -746,16 +784,7 @@ impl State {
                 if self.input_is_missing(path, active) {
                     return Field::Absent;
                 }
-                let present = self.input_decision(Guard::HasKey {
-                    path: path.clone(),
-                    key: key.to_owned(),
-                });
-                let member = if key.is_empty() {
-                    Value::influenced(BTreeSet::from([path.clone()]), lost!(flat MergeLayer))
-                } else {
-                    Value::input(child)
-                };
-                Field::select(present, Field::Present(member), Field::Absent)
+                self.heap.arena.input_slot(path, key)
             }
         }
     }
@@ -889,9 +918,8 @@ impl State {
         query: &mut MemberRead<'_>,
         depth: usize,
     ) -> Field {
-        // A copy child allocated after `heap` was frozen was pristine at that version: its
-        // initial storage is what the frozen read sees. An unallocated input object inherits
-        // whatever remainder its ancestors hold in `heap` itself, never another branch's state.
+        // An unallocated map inherits whatever its ancestors hold in `heap` itself, never
+        // another branch's state.
         let storage = heap.object(id).or_else(|| {
             if let Some(path) = heap.input_paths.get(id).cloned() {
                 let remainder = self
@@ -906,14 +934,10 @@ impl State {
                     },
                     strings: None,
                 }))
+            } else if heap.has_allocated_object(id) {
+                None
             } else {
-                self.heap
-                    .arena
-                    .derived
-                    .borrow()
-                    .get(id)
-                    .filter(|_| !heap.has_allocated_object(id))
-                    .cloned()
+                Self::copied_at(heap, id)
             }
         });
         let Some(storage) = storage else {
@@ -1302,97 +1326,6 @@ impl State {
         )
     }
 
-    fn apply_merge_layer(
-        &self,
-        field: Field,
-        guard: &[(Rc<FrozenTest>, bool)],
-        member: &Field,
-        overwrite: bool,
-        payload: bool,
-        budget: &mut usize,
-    ) -> Field {
-        let Some(remaining) = budget.checked_sub(1) else {
-            return Field::Unknown;
-        };
-        *budget = remaining;
-        if guard.is_empty() {
-            return self.merge_field(&field, member, overwrite, payload);
-        }
-        let split_root = match &field {
-            Field::Select { decision, yes, no } => Some((
-                Rc::clone(decision),
-                yes.as_ref().clone(),
-                no.as_ref().clone(),
-            )),
-            Field::Present(value) => match value.node.as_ref() {
-                ValueNode::Select { decision, yes, no } => Some((
-                    Rc::clone(decision),
-                    Field::Present(yes.clone()),
-                    Field::Present(no.clone()),
-                )),
-                ValueNode::Leaf(_) => None,
-            },
-            Field::Absent | Field::Unknown => None,
-        };
-        if let Some((decision, yes, no)) = split_root
-            && guard.iter().any(|(edge, _)| {
-                decision.implies_outcome(true, edge).is_some()
-                    || decision.implies_outcome(false, edge).is_some()
-            })
-        {
-            let apply_arm = |arm: Field, branch: bool, budget: &mut usize| -> Field {
-                let mut rest = Vec::with_capacity(guard.len());
-                for (edge, edge_taken) in guard {
-                    match decision.implies_outcome(branch, edge) {
-                        Some(outcome) if outcome != *edge_taken => return arm,
-                        Some(_) => {}
-                        None => rest.push((Rc::clone(edge), *edge_taken)),
-                    }
-                }
-                let mut restrict_budget = MAX_MERGE_WORK;
-                let arm_member = field_under(member, &decision, branch, &mut restrict_budget);
-                self.apply_merge_layer(arm, &rest, &arm_member, overwrite, payload, budget)
-            };
-            let new_yes = apply_arm(yes, true, budget);
-            let new_no = apply_arm(no, false, budget);
-            return Field::select(decision, new_yes, new_no);
-        }
-        let Some(((decision, taken), tail)) = guard.split_first() else {
-            return self.merge_field(&field, member, overwrite, payload);
-        };
-        if let Some(constant) = decision.constant_outcome() {
-            if constant != *taken {
-                return field;
-            }
-            return self.apply_merge_layer(field, tail, member, overwrite, payload, budget);
-        }
-        let mut rest = Vec::with_capacity(tail.len());
-        for (edge, edge_taken) in tail {
-            match decision.implies_outcome(*taken, edge) {
-                Some(outcome) if outcome != *edge_taken => return field,
-                Some(_) => {}
-                None => rest.push((Rc::clone(edge), *edge_taken)),
-            }
-        }
-        let mut restrict_budget = MAX_MERGE_WORK;
-        let active_field = field_under(&field, decision, *taken, &mut restrict_budget);
-        let active_member = field_under(member, decision, *taken, &mut restrict_budget);
-        let merged = self.apply_merge_layer(
-            active_field,
-            &rest,
-            &active_member,
-            overwrite,
-            payload,
-            budget,
-        );
-        let untouched = field_under(&field, decision, !*taken, &mut restrict_budget);
-        if *taken {
-            Field::select(Rc::clone(decision), merged, untouched)
-        } else {
-            Field::select(Rc::clone(decision), untouched, merged)
-        }
-    }
-
     /// A destination field with its unresolved input leaf split by whether it is a map.
     fn split_field(&self, field: Field) -> Field {
         match field {
@@ -1693,7 +1626,7 @@ impl State {
                 }
             }
         }
-        self.merge_map_into(target, source, overwrite, depth, guard)
+        self.merge_map_into(target, source, overwrite, depth, guard, active)
     }
 
     /// Merges `source` into the map object `target` as mergo does, in place. Returns false when
@@ -1710,20 +1643,17 @@ impl State {
             return false;
         }
         let source = self.consumed(source);
-        if matches!(source.node.as_ref(), ValueNode::Select { .. }) {
-            let mut active = self.heap.arena.path_guard(&self.active);
-            for (edge_decision, taken) in guard.iter() {
-                active = self.heap.arena.conjoin_edge(
-                    &active,
-                    &super::DecisionEdge {
-                        test: Rc::clone(edge_decision),
-                        taken: *taken,
-                    },
-                );
-            }
-            return self.merge_select_into(target, &source, &active, overwrite, depth, guard);
+        let mut active = self.heap.arena.path_guard(&self.active);
+        for (edge_decision, taken) in guard.iter() {
+            active = self.heap.arena.conjoin_edge(
+                &active,
+                &super::DecisionEdge {
+                    test: Rc::clone(edge_decision),
+                    taken: *taken,
+                },
+            );
         }
-        self.merge_map_into(target, &source, overwrite, depth, guard)
+        self.merge_select_into(target, &source, &active, overwrite, depth, guard)
     }
 
     #[inline(never)]
@@ -1734,10 +1664,15 @@ impl State {
         overwrite: bool,
         depth: usize,
         guard: &Outcomes,
+        active: &super::guard::RuntimeGuard,
     ) -> bool {
         let Some(source) = map_operand(source) else {
             return false;
         };
+        // A map merged into itself keeps what it holds.
+        if super::query::map_object_id(&source) == Some(target) {
+            return true;
+        }
         let Some(storage) = self.heap.version.object(target) else {
             return false;
         };
@@ -1787,19 +1722,16 @@ impl State {
         // Mergo walks source keys in Go's random map order; when two of them recurse into one
         // shared nested map, the result depends on that order, so it is not represented.
         let mut nested = BTreeSet::new();
+        let mut budget = WorkBudget::new(super::work::OBJECT_WORK);
         for key in &explicit {
-            let destination =
-                self.merge_destination_field(target, path.as_ref(), fields, remainder, key);
             let member = self.merge_source_member(&frozen, key, overwrite);
             if matches!(member, Field::Absent) {
                 continue;
             }
             undescribed |= matches!(member, Field::Unknown);
-            let effective_destination = if guard.is_empty() {
-                destination.clone()
-            } else {
-                restrict_field_by_guard(&destination, guard, 0)
-            };
+            let receiver = FrozenValue::map_at(&self.heap.version, target);
+            let destination = self.effective_slot(&receiver, key, &mut budget);
+            let effective_destination = super::query::specialize_field(&destination, active);
             let Some(merged) = self.merge_explicit_key(
                 target,
                 path.as_ref(),
@@ -1823,11 +1755,12 @@ impl State {
         if layered {
             let layer = MergeLayer {
                 source: frozen,
+                through: None,
                 overwrite,
                 explicit: Rc::new(explicit),
                 guard: Rc::clone(guard),
             };
-            if !self.push_layer(target, &layer, depth) {
+            if !self.merge_open_keys(target, remainder, layer, depth) {
                 return false;
             }
         }
@@ -1855,35 +1788,6 @@ impl State {
         let mut reach = super::ReachSet::default();
         reach.objects.insert(target.clone());
         super::operations::widen_key_aliases(&reach, source, self, lost!(flat Merge))
-    }
-
-    fn merge_destination_field(
-        &mut self,
-        target: &ObjectId,
-        path: Option<&ValuesPath>,
-        fields: &super::ObjectFields,
-        remainder: &Remainder,
-        key: &str,
-    ) -> Field {
-        if let Some(field) = fields.get(key) {
-            return field.clone();
-        }
-        match remainder {
-            Remainder::Closed => Field::Absent,
-            Remainder::Input => path.map_or(Field::Unknown, |path| {
-                let mut child = path.clone();
-                child.push(key);
-                Field::Present(Value::input(child))
-            }),
-            Remainder::Layered(layers) => {
-                let layers = Rc::clone(layers);
-                self.resolve_layers(target, path, &layers, key)
-            }
-            Remainder::Decoded { decoder, source } => {
-                super::heap::decoded_missing_field(target, *decoder, source, &self.heap.arena)
-            }
-            Remainder::Open | Remainder::Unknown { inputs: _ } => Field::Unknown,
-        }
     }
 
     #[expect(
@@ -2171,6 +2075,21 @@ impl State {
             return Err(());
         };
         work.remaining = remaining;
+        if self.map_test(destination).constant_outcome() == Some(false)
+            || matches!(
+                destination.node.as_ref(),
+                ValueNode::Leaf(Leaf {
+                    datum: Datum::Map {
+                        target: None,
+                        view: _,
+                    },
+                    origin: _,
+                })
+            )
+        {
+            work.noop_values.insert(value_key);
+            return Ok(false);
+        }
         if let ValueNode::Select { decision, yes, no } = destination.node.as_ref() {
             if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision)) {
                 let arm = if *taken { yes } else { no };
@@ -2205,21 +2124,6 @@ impl State {
                 work.noop_values.insert(value_key);
             }
             return Ok(mutated);
-        }
-        if self.map_test(destination).constant_outcome() == Some(false)
-            || matches!(
-                destination.node.as_ref(),
-                ValueNode::Leaf(Leaf {
-                    datum: Datum::Map {
-                        target: None,
-                        view: _,
-                    },
-                    origin: _,
-                })
-            )
-        {
-            work.noop_values.insert(value_key);
-            return Ok(false);
         }
         let Some(target) = self.nested_target(destination) else {
             return self.widen_anonymous_nested_value(
@@ -2328,6 +2232,7 @@ impl State {
                 // mutation, or multiplying layers across destination choice branches.
                 let nested_layer = MergeLayer {
                     source: self.heap.freeze(&Value::sequence(vec![source.clone()])),
+                    through: None,
                     overwrite,
                     explicit: Rc::default(),
                     guard: Rc::clone(source_guard),
@@ -2623,85 +2528,117 @@ impl State {
     }
 
     fn nested_target(&mut self, value: &Value) -> Option<ObjectId> {
-        match value.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum: Datum::Map { view: _, target },
-                origin: _,
-            }) => target.clone(),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Unknown(UnknownValue {
-                        types: TypeCoverage::Unresolved | TypeCoverage::Map(_),
-                        aliases: _,
-                    }),
-                origin,
-            }) if origin.derivation.is_none() => {
-                let path = origin.identity.clone()?;
-                Some(self.input_object(&path))
+        if let Some(id) = super::query::map_object_id(value) {
+            return Some(id.clone());
+        }
+        let origin = input_map_origin(value)?;
+        if origin.derivation.is_some() {
+            return None;
+        }
+        Some(self.input_object(origin.identity.as_ref()?))
+    }
+
+    /// The keys already stored on this map. Inherited keys stay in its remainder.
+    fn known_member_keys(frozen: &FrozenValue) -> Option<(BTreeSet<String>, bool)> {
+        use super::collection::Collection;
+        match frozen.heap.collection(&frozen.value) {
+            Some(Collection::NilMap) => Some((BTreeSet::new(), false)),
+            Some(Collection::Map {
+                fields, remainder, ..
+            }) => Some((
+                fields.keys().cloned().collect(),
+                !matches!(remainder, Remainder::Closed),
+            )),
+            None if input_map_origin(&frozen.value).is_some() => Some((BTreeSet::new(), true)),
+            None => {
+                let id = super::query::map_object_id(&frozen.value)?;
+                matches!(
+                    frozen.heap.borrowed_object(id)?.data,
+                    ObjectData::Widened { .. }
+                )
+                .then(|| (BTreeSet::new(), true))
             }
-            ValueNode::Leaf(Leaf {
-                datum: _,
-                origin: _,
-            })
-            | ValueNode::Select {
-                decision: _,
-                yes: _,
-                no: _,
-            } => None,
+            Some(Collection::Sequence(_) | Collection::Runs(_) | Collection::Strings { .. }) => {
+                None
+            }
         }
     }
 
-    /// The keys a frozen map lists, and whether its key set is open beyond them.
-    fn known_member_keys(frozen: &FrozenValue) -> Option<(BTreeSet<String>, bool)> {
-        match frozen.value.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        view: _,
-                        target: None,
-                    },
-                origin: _,
-            }) => Some((BTreeSet::new(), false)),
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        view: _,
-                        target: Some(id),
-                    },
-                origin: _,
-            }) => {
-                let storage = frozen.heap.object(id)?;
-                match &storage.data {
-                    ObjectData::Map { fields, remainder } => Some((
-                        fields.keys().cloned().collect(),
-                        !matches!(remainder, Remainder::Closed),
-                    )),
-                    ObjectData::Widened {
-                        inputs: _,
-                        reachable: _,
-                    } => Some((BTreeSet::new(), true)),
-                    ObjectData::Strings(_) | ObjectData::Opaque { reachable: _ } => None,
-                }
-            }
-            // An input map, or a map of unknown content: any key may follow.
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Unknown(UnknownValue {
-                        types: TypeCoverage::Unresolved | TypeCoverage::Map(_),
-                        aliases: _,
-                    }),
-                origin: _,
-            }) => Some((BTreeSet::new(), true)),
-            ValueNode::Leaf(Leaf {
-                datum: _,
-                origin: _,
-            })
-            | ValueNode::Select {
-                decision: _,
-                yes: _,
-                no: _,
-            } => None,
+    /// A merge into an open key changes the map `target` holds there. A map it shares with
+    /// one merged into it earlier belongs to that one, which keeps the write for the members
+    /// `target` held. Where that one is merged again, it meets its own members.
+    fn merge_open_keys(
+        &mut self,
+        target: &ObjectId,
+        previous: &Remainder,
+        layer: MergeLayer,
+        depth: usize,
+    ) -> bool {
+        if !self.push_layer(target, &layer, depth) {
+            return false;
         }
+        let Remainder::Layered(previous) = previous else {
+            return true;
+        };
+        let shared = MergeLayer {
+            through: Some(target.clone()),
+            ..layer
+        };
+        previous.shared_owners().into_iter().all(|owner| {
+            let copies = |storage: &ObjectVersion| has_lazy_copy_children(&storage.data);
+            owner == *target
+                || super::query::map_object_id(&shared.source.value) == Some(&owner)
+                || !self
+                    .heap
+                    .version
+                    .borrowed_object(&owner)
+                    .is_some_and(copies)
+                || self.push_layer(&owner, &shared, depth)
+        })
+    }
+
+    /// The share of `layer` in the parent's member `child` at `key`. A write through another
+    /// receiver reaches it only where that receiver held it at the merge.
+    fn child_layer(
+        &mut self,
+        layer: &MergeLayer,
+        key: &str,
+        child: Option<&ObjectId>,
+    ) -> Option<MergeLayer> {
+        if layer.explicit.contains(key) {
+            return None;
+        }
+        let mut guard = Rc::clone(&layer.guard);
+        if let Some(receiver) = &layer.through {
+            let child = child?;
+            let receiver = FrozenValue::map_at(&layer.source.heap, receiver);
+            let mut work = WorkBudget::new(super::work::OBJECT_WORK);
+            let slot = self.effective_slot(&receiver, key, &mut work);
+            let held = field_as_value(slot)?.map_choices(|value| {
+                let other = match super::query::map_object_id(value) {
+                    Some(target) => target != child,
+                    // An input is no copy.
+                    None if value.identity().is_some() => true,
+                    None if self.map_test(value).constant_outcome() == Some(false) => true,
+                    None => return Value::unknown(),
+                };
+                Value::literal(helm_schema_core::GuardValue::Bool(!other))
+            });
+            let shared = self.test(&held);
+            match shared.constant_outcome() {
+                Some(false) => return None,
+                Some(true) => {}
+                None => guard = extended(&guard, &shared, true),
+            }
+        }
+        let member = self.layer_member_value(&layer.source, key)?;
+        (self.map_test(&member).constant_outcome() != Some(false)).then(|| MergeLayer {
+            source: FrozenValue::at(Rc::clone(&layer.source.heap), member),
+            through: None,
+            overwrite: layer.overwrite,
+            explicit: Rc::default(),
+            guard,
+        })
     }
 
     /// Adds a merge layer to `target`, and to each nested map already allocated beneath it, so
@@ -2763,16 +2700,16 @@ impl State {
         self.heap.install(target.clone(), storage);
         let children = self.allocated_children(target);
         for (key, child) in children {
-            if layer.explicit.contains(&key) {
-                continue;
-            }
-            let Some(member) = self.layer_member_value(&layer.source, &key) else {
+            let Some(nested) = self.child_layer(layer, &key, Some(&child)) else {
                 continue;
             };
-            if self.map_test(&member).constant_outcome() == Some(false) {
-                continue;
-            }
-            if !self.merge_into(&child, &member, layer.overwrite, depth + 1, &layer.guard) {
+            if !self.merge_into(
+                &child,
+                &nested.source.value,
+                nested.overwrite,
+                depth + 1,
+                &nested.guard,
+            ) {
                 return false;
             }
         }
@@ -2964,6 +2901,7 @@ impl State {
             base,
             merges,
             alias_reach: _,
+            members: _,
         } = layers;
         let mut prefix_merges = Vec::new();
         let base = match base {
@@ -3010,16 +2948,7 @@ impl State {
         prefix_merges.extend(
             merges
                 .iter()
-                .filter(|layer| !layer.explicit.contains(key))
-                .filter_map(|layer| {
-                    let member = self.layer_member_value(&layer.source, key)?;
-                    (self.map_test(&member).constant_outcome() != Some(false)).then(|| MergeLayer {
-                        source: FrozenValue::at(Rc::clone(&layer.source.heap), member),
-                        overwrite: layer.overwrite,
-                        explicit: Rc::default(),
-                        guard: Rc::clone(&layer.guard),
-                    })
-                }),
+                .filter_map(|layer| self.child_layer(layer, key, None)),
         );
         if matches!(base, Base::Input) && prefix_merges.is_empty() {
             return None;
@@ -3099,19 +3028,73 @@ impl State {
         field_as_value_with_unknown(field, &unknown)
     }
 
-    /// Remembers the storage a derived object starts from, for joins that never allocated it.
-    pub(super) fn remember_derived(&self, id: &ObjectId, storage: &ObjectVersion) {
-        if let ObjectData::Map {
-            fields: _,
-            remainder: Remainder::Layered(_),
-        } = &storage.data
-        {
-            self.heap
-                .arena
-                .derived
-                .borrow_mut()
-                .insert(id.clone(), Rc::new(storage.clone()));
+    /// The copied map `id` at `heap` where nothing there has named it: what it was copied
+    /// from with its share of every merge its parent had received by then.
+    pub(super) fn copied_at(
+        heap: &Rc<super::HeapVersion>,
+        id: &ObjectId,
+    ) -> Option<Rc<ObjectVersion>> {
+        let arena = heap.arena.upgrade()?;
+        let Copied { storage, parent } = arena.derived.borrow().get(id)?.clone();
+        let Some((parent, key)) = parent else {
+            return Some(storage);
+        };
+        let Some(owner) = heap
+            .object(&parent)
+            .or_else(|| Self::copied_at(heap, &parent))
+        else {
+            return Some(storage);
+        };
+        let (
+            ObjectData::Map {
+                fields: _,
+                remainder: Remainder::Layered(owner),
+            },
+            ObjectData::Map {
+                fields,
+                remainder: Remainder::Layered(copy),
+            },
+        ) = (&owner.data, &storage.data)
+        else {
+            return Some(storage);
+        };
+        if owner.merges.is_empty() {
+            return Some(storage);
         }
+        if let Some(known) = owner.members.borrow().get(id) {
+            return Some(Rc::clone(known));
+        }
+        // Each merge is read in the heap it froze, whichever path asks first.
+        let share = |layer: &MergeLayer| {
+            let version = Rc::clone(&layer.source.heap);
+            let arena = Rc::clone(&arena);
+            Self::with_heap(Value::invalid(), super::Heap { version, arena }).child_layer(
+                layer,
+                &key,
+                Some(id),
+            )
+        };
+        let merges = owner.merges.iter().filter_map(share).collect();
+        let layers = Layers::new(copy.base.clone(), merges);
+        let layers = if within_layer_bound(&layers.merges) {
+            layers
+        } else {
+            layers.widened_with_input_reach(None)
+        };
+        let shared = Rc::new(ObjectVersion {
+            revision: storage.revision,
+            multiplicity: storage.multiplicity,
+            data: ObjectData::Map {
+                fields: Rc::clone(fields),
+                remainder: Remainder::Layered(Rc::new(layers)),
+            },
+            strings: None,
+        });
+        owner
+            .members
+            .borrow_mut()
+            .insert(id.clone(), Rc::clone(&shared));
+        Some(shared)
     }
 
     /// `deepCopy` of a map whose key set is open: a new object that reads a frozen copy of the
@@ -3122,13 +3105,10 @@ impl State {
         if !open {
             return None;
         }
-        let id = self.allocate_copy(
-            None,
-            Base::Copy {
-                source: frozen,
-                depth: CopyDepth::Deep,
-            },
-        );
+        let id = self.allocate_copy(Base::Copy {
+            source: frozen,
+            depth: CopyDepth::Deep,
+        });
         let map = Value::leaf(Datum::Map {
             view: MapType::Interface,
             target: Some(id),
@@ -3163,39 +3143,43 @@ impl State {
             .version
             .unchanged_deep_copy_source(copy, || budget.charge(1))?
             .clone();
-        let id = self.allocate_copy(
-            None,
-            Base::Copy {
-                source,
-                depth: CopyDepth::Deep,
-            },
-        );
+        let id = self.allocate_copy(Base::Copy {
+            source,
+            depth: CopyDepth::Deep,
+        });
         Some(Value::leaf(Datum::Map {
             view,
             target: Some(id),
         }))
     }
 
-    fn allocate_copy(&mut self, slot: Option<&ObjectId>, base: Base) -> ObjectId {
-        let storage = ObjectVersion {
-            revision: self.heap.arena.snapshot(),
-            multiplicity: Multiplicity::Singleton,
-            data: ObjectData::Map {
-                fields: Rc::default(),
-                remainder: Remainder::Layered(Rc::new(Layers::new(base, Vec::new()))),
-            },
-            strings: None,
-        };
+    fn copied(&self, base: Base, parent: Option<(ObjectId, String)>) -> Copied {
         self.heap.arena.layered.set(true);
-        let id = self
-            .heap
-            .allocate_at(slot, storage.data.clone(), Multiplicity::Singleton);
-        self.remember_derived(&id, &storage);
+        Copied {
+            storage: Rc::new(ObjectVersion {
+                revision: self.heap.arena.snapshot(),
+                multiplicity: Multiplicity::Singleton,
+                data: ObjectData::Map {
+                    fields: Rc::default(),
+                    remainder: Remainder::Layered(Rc::new(Layers::new(base, Vec::new()))),
+                },
+                strings: None,
+            }),
+            parent,
+        }
+    }
+
+    fn allocate_copy(&mut self, base: Base) -> ObjectId {
+        let copied = self.copied(base, None);
+        let data = copied.storage.data.clone();
+        let id = self.heap.allocate(data, Multiplicity::Singleton);
+        let derived = &self.heap.arena.derived;
+        derived.borrow_mut().insert(id.clone(), copied);
         id
     }
 
     pub(super) fn decoded_input_map(&mut self, path: &ValuesPath) -> Value {
-        let id = self.allocate_copy(None, Base::DecodedInput(path.clone()));
+        let id = self.allocate_copy(Base::DecodedInput(path.clone()));
         Self::decoded_input_map_value(id, path)
     }
 
@@ -3442,25 +3426,36 @@ impl State {
     }
     fn copy_child(&mut self, copy: &ObjectId, key: &str, arm: u32, base: Base) -> ObjectId {
         let slot_key = (copy.clone(), key.to_owned(), arm);
-        let slot = self
-            .heap
-            .arena
-            .copy_children
-            .borrow()
-            .get(&slot_key)
-            .cloned();
-        match slot {
-            Some(child) if self.heap.version.has_allocated_object(&child) => child,
-            slot => {
-                let child = self.allocate_copy(slot.as_ref(), base);
-                self.heap
-                    .arena
-                    .copy_children
-                    .borrow_mut()
-                    .insert(slot_key, child.clone());
-                child
-            }
+        let arena = Rc::clone(&self.heap.arena);
+        let known = arena.copy_children.borrow().get(&slot_key).cloned();
+        let child = known.unwrap_or_else(|| {
+            let child = arena.object();
+            let copied = self.copied(base, Some((copy.clone(), key.to_owned())));
+            arena.derived.borrow_mut().insert(child.clone(), copied);
+            arena
+                .copy_children
+                .borrow_mut()
+                .insert(slot_key.clone(), child.clone());
+            child
+        });
+        if self.heap.version.has_allocated_object(&child) {
+            return child;
         }
+        let Some(storage) = Self::copied_at(&self.heap.version, &child) else {
+            return child;
+        };
+        let data = storage.data.clone();
+        let named = self
+            .heap
+            .allocate_at(Some(&child), data, Multiplicity::Singleton);
+        // Past the allocation bound the slot names the shared summary object.
+        if named != child {
+            arena
+                .copy_children
+                .borrow_mut()
+                .insert(slot_key, named.clone());
+        }
+        named
     }
 }
 
@@ -3744,6 +3739,74 @@ impl Layers {
         self.decoded_input().is_some()
     }
 
+    /// Only direct writes can change the enclosing map's keys or replace its slots.
+    pub(super) fn key_layers(&self) -> impl DoubleEndedIterator<Item = &MergeLayer> {
+        self.merges.iter().filter(|layer| layer.through.is_none())
+    }
+
+    pub(super) fn merge_sources(&self) -> impl Iterator<Item = &FrozenValue> {
+        self.key_layers().map(|layer| &layer.source)
+    }
+
+    /// The maps whose members these layers can hold by reference, through every earlier merge.
+    fn shared_owners(&self) -> BTreeSet<ObjectId> {
+        let mut owners = BTreeSet::new();
+        let mut pending: Vec<FrozenValue> = Vec::new();
+        self.push_shared_sources(&mut pending);
+        while let Some(source) = pending.pop() {
+            let FrozenValue { heap, value } = &source;
+            if let ValueNode::Select {
+                decision: _,
+                yes,
+                no,
+            } = value.node.as_ref()
+            {
+                pending.extend([yes, no].map(|arm| FrozenValue::at(Rc::clone(heap), arm.clone())));
+            } else if let Some(owner) = super::query::map_object_id(value)
+                && owners.insert(owner.clone())
+                && let Some(storage) = heap.borrowed_object(owner)
+                && let ObjectData::Map {
+                    fields: _,
+                    remainder: Remainder::Layered(layers),
+                } = &storage.data
+            {
+                layers.push_shared_sources(&mut pending);
+            }
+        }
+        owners
+    }
+
+    fn push_shared_sources(&self, pending: &mut Vec<FrozenValue>) {
+        pending.extend(self.merge_sources().cloned());
+        match &self.base {
+            Base::Copy {
+                source,
+                depth: CopyDepth::Shallow,
+            } => pending.push(source.clone()),
+            Base::Select {
+                decision: _,
+                yes,
+                no,
+                unknown_inputs: _,
+            } => {
+                yes.push_shared_sources(pending);
+                no.push_shared_sources(pending);
+            }
+            Base::Closed
+            | Base::Input
+            | Base::Copy {
+                source: _,
+                depth: CopyDepth::Deep,
+            }
+            | Base::DecodedInput(_)
+            | Base::DecodedText {
+                decoder: _,
+                source: _,
+            }
+            | Base::Unknown(_, _) => {}
+        }
+    }
+
     pub(super) fn has_merges(&self) -> bool {
         !self.merges.is_empty()
     }
@@ -3759,41 +3822,6 @@ impl Layers {
         } else {
             None
         }
-    }
-
-    /// On the unwritten arm of a join the copy still has the input slot.
-    /// Keep the copy's own aliases for maps and the original identity for scalars.
-    pub(super) fn copied_input_slot(
-        &self,
-        arena: &super::Arena,
-        key: &str,
-        map: &Value,
-    ) -> Option<Field> {
-        let source = self.deep_source()?;
-        let PlainMap::Input(mut path) = plain_input(source)? else {
-            return None;
-        };
-        let inputs = arena.input_objects.borrow();
-        let mut query =
-            super::relationship::RelationshipQuery::new(&inputs, &arena.predicate_memo, 1024);
-        if key.is_empty()
-            || source.heap.unindexed_input_members_may_be_written(&path)
-            || query.original_unchanged_guard(&path, &source.heap)? != Predicate::True
-        {
-            return None;
-        }
-        let has_key = Predicate::from(Guard::HasKey {
-            path: path.clone(),
-            key: key.to_owned(),
-        });
-        let decision = arena.decision(has_key.clone(), has_key.negated(), Coverage::Exact);
-        path.push(key);
-        let value = State::map_or_input(arena, Some(&path), map.clone());
-        Some(Field::select(
-            decision,
-            Field::Present(value),
-            Field::Absent,
-        ))
     }
 
     pub(super) fn deep_source(&self) -> Option<&FrozenValue> {
@@ -4053,9 +4081,9 @@ impl Layers {
             return fact.unknown();
         }
         let MapContentsContext {
-            target,
+            target: _,
             path,
-            heap,
+            heap: _,
             excluded,
             own_fields,
         } = *context;
@@ -4064,12 +4092,10 @@ impl Layers {
         let base = match &self.base {
             Base::Closed => fact.join(Vec::new()),
             Base::Input => match path {
-                Some(path) => fact.covered_input(path, false, heap, target, excluded, own_fields),
+                Some(path) => fact.covered_input(path, Some(context), depth, active),
                 None => fact.unknown(),
             },
-            Base::DecodedInput(path) => {
-                fact.covered_input(path, true, heap, None, excluded, own_fields)
-            }
+            Base::DecodedInput(path) => fact.covered_input(path, None, depth, active),
             Base::DecodedText { decoder, source } => fact.decoded_text(*decoder, source, depth),
             Base::Copy {
                 source,
@@ -4376,6 +4402,7 @@ impl Layers {
             base,
             merges,
             alias_reach: _,
+            members: _,
         }) = pending.pop()
         {
             match base {
@@ -4454,19 +4481,6 @@ fn nearest_allocated_ancestor(
     (None, Vec::new())
 }
 
-/// `field` with `own` on the paths that do not write it.
-fn or_own_member(field: &Field, own: &Field) -> Field {
-    match field {
-        Field::Unknown => own.clone(),
-        Field::Absent | Field::Present(_) => field.clone(),
-        Field::Select { decision, yes, no } => Field::select(
-            Rc::clone(decision),
-            or_own_member(yes, own),
-            or_own_member(no, own),
-        ),
-    }
-}
-
 impl State {
     /// A map as the one source its unwritten keys read and the members written over it.
     ///
@@ -4510,86 +4524,51 @@ impl State {
             | Remainder::Unknown { inputs: _ } => false,
         };
         if !reads_one_source {
-            self.name_own_members(value, &mut view);
             view.remainder = shallow_map_remainder(self.heap.freeze(value));
         }
         Some(view)
     }
 
-    /// Names the input member that a field written on some paths only still holds on the others.
-    /// The copy no longer tells which input its fields belong to.
-    fn name_own_members(&mut self, map: &Value, view: &mut MapFields) {
-        let MapFields { fields, remainder } = view;
-        // Asking for the target of an input nobody wrote would create its object, on this branch
-        // only.
-        if !fields.values().any(super::query::field_needs_unknown) {
-            return;
-        }
-        let heap = Rc::clone(&self.heap.version);
-        let Some(path) = self
-            .map_target(map)
-            .and_then(|id| heap.input_paths.get(&id).cloned())
-        else {
-            return;
-        };
-        for (key, field) in fields {
-            if remainder.own_member(Some(&path), key).is_none()
-                || !super::query::field_needs_unknown(field)
-            {
-                continue;
-            }
-            let mut query = MemberRead::new(Some(key.as_str()));
-            query.slot = InputSlot::PreservePresence;
-            let own = self.input_slot(&heap, &path, &mut query);
-            *field = bounded_member(or_own_member(field, &own));
-        }
-    }
-
-    /// A lookup at a key known only as a value: over the keys the map can hold, the choice of the
-    /// one equal to it, each answered by `read`; any other key reads as a missing one. The loss
-    /// tells a map that may hold a key it does not name from a lookup that ran out of work.
+    /// A closed map names every possible match. An open map still reads as
+    /// missing on the paths where its frozen slots prove the map empty.
     pub(super) fn at_symbolic_key(
         &mut self,
         map: &Value,
         key: &Value,
-        read: impl Fn(&mut Self, &str) -> Value,
-    ) -> Result<Value, &'static crate::losses::Lost> {
+        read: fn(&mut Self, &Value, &str) -> Value,
+        missing: Value,
+        unknown: impl FnOnce(&Self, &'static crate::losses::Lost) -> Value,
+    ) -> Value {
         let mut budget = WorkBudget::new(MAX_KEY_CHOICES);
-        self.member_at_symbolic_key(map, key, read, &mut budget)
-            .ok_or_else(|| {
-                if budget.is_exhausted() {
-                    lost!(ComputedKey, Alternatives)
-                } else {
-                    lost!(ComputedKey)
+        if let Some(MapFields { fields, remainder }) = self.map_view(map, &mut budget) {
+            if remainder == Remainder::Closed {
+                if budget.charge(fields.len()) {
+                    let members = fields
+                        .into_keys()
+                        .rev()
+                        .map(|name| {
+                            let member = read(self, map, &name);
+                            (name, member)
+                        })
+                        .collect::<Vec<_>>();
+                    if let Some(value) = self.member_equal_to(key, &members, &missing, &mut budget)
+                    {
+                        return value;
+                    }
                 }
-            })
-    }
-
-    fn member_at_symbolic_key(
-        &mut self,
-        map: &Value,
-        key: &Value,
-        read: impl Fn(&mut Self, &str) -> Value,
-        budget: &mut WorkBudget,
-    ) -> Option<Value> {
-        let MapFields { fields, remainder } = self.map_view(map, budget)?;
-        if remainder != Remainder::Closed {
-            return None;
-        }
-        let mut missing = String::from("\0");
-        while fields.contains_key(&missing) {
-            missing.push('\0');
-        }
-        let missing = read(self, &missing);
-        let mut members = Vec::with_capacity(fields.len());
-        for name in fields.into_keys().rev() {
-            if !budget.charge(1) {
-                return None;
+            } else if let Some(nonempty) =
+                self.heap.freeze(map).nonempty(self, &mut budget.remaining)
+                && nonempty.when_false != Predicate::False
+            {
+                return Value::select(nonempty, unknown(self, lost!(ComputedKey)), missing);
             }
-            let member = read(self, &name);
-            members.push((name, member));
         }
-        self.member_equal_to(key, &members, &missing, budget)
+        let lost = if budget.is_exhausted() {
+            lost!(ComputedKey, Alternatives)
+        } else {
+            lost!(ComputedKey)
+        };
+        unknown(self, lost)
     }
 
     fn member_equal_to(
@@ -4632,7 +4611,11 @@ impl State {
             let [yes, no] = [yes, no].map(|view| self.view_member(view, &key));
             fields.insert(
                 key,
-                bounded_member(Field::select(Rc::clone(decision), yes, no)),
+                bounded_member(
+                    Field::select(Rc::clone(decision), yes, no),
+                    &self.heap.version,
+                    &self.heap.arena,
+                ),
             );
         }
         Some(MapFields { fields, remainder })
@@ -5052,6 +5035,133 @@ fn frozen_value_lacks_key(frozen: &FrozenValue, key: &str, depth: usize) -> Opti
     }
 }
 
+/// One merge layer on its way into one member. Parts that the arms of the member share meet the
+/// layer once.
+struct LayerApplication<'a> {
+    state: &'a State,
+    overwrite: bool,
+    payload: bool,
+    remaining: usize,
+    /// Each result with the member and the source it belongs to, whose nodes its key names.
+    applied: AHashMap<LayerPart, [Field; 3]>,
+}
+
+/// A member, the outcomes left to choose and the source, by the nodes they share.
+type LayerPart = (FieldNode, Vec<(u64, bool)>, FieldNode);
+
+#[derive(PartialEq, Eq, Hash)]
+enum FieldNode {
+    Absent,
+    Unknown,
+    Present(*const ValueNode),
+    Select(u64, *const Field, *const Field),
+}
+
+impl FieldNode {
+    fn of(field: &Field) -> Self {
+        match field {
+            Field::Absent => Self::Absent,
+            Field::Unknown => Self::Unknown,
+            Field::Present(value) => Self::Present(Rc::as_ptr(&value.node)),
+            Field::Select { decision, yes, no } => {
+                Self::Select(decision.id, Rc::as_ptr(yes), Rc::as_ptr(no))
+            }
+        }
+    }
+}
+
+impl LayerApplication<'_> {
+    fn apply(&mut self, field: Field, guard: &[(Rc<FrozenTest>, bool)], member: &Field) -> Field {
+        let edges = guard
+            .iter()
+            .map(|(test, taken)| (test.id, *taken))
+            .collect();
+        let part = (FieldNode::of(&field), edges, FieldNode::of(member));
+        if let Some([_, _, applied]) = self.applied.get(&part) {
+            return applied.clone();
+        }
+        let Some(remaining) = self.remaining.checked_sub(1) else {
+            return Field::Unknown;
+        };
+        self.remaining = remaining;
+        let applied = self.split(field.clone(), guard, member);
+        self.applied
+            .insert(part, [field, member.clone(), applied.clone()]);
+        applied
+    }
+
+    fn split(&mut self, field: Field, guard: &[(Rc<FrozenTest>, bool)], member: &Field) -> Field {
+        let Some(((decision, taken), tail)) = guard.split_first() else {
+            return self
+                .state
+                .merge_field(&field, member, self.overwrite, self.payload);
+        };
+        let split_root = match &field {
+            Field::Select { decision, yes, no } => Some((
+                Rc::clone(decision),
+                yes.as_ref().clone(),
+                no.as_ref().clone(),
+            )),
+            Field::Present(value) => match value.node.as_ref() {
+                ValueNode::Select { decision, yes, no } => Some((
+                    Rc::clone(decision),
+                    Field::Present(yes.clone()),
+                    Field::Present(no.clone()),
+                )),
+                ValueNode::Leaf(_) => None,
+            },
+            Field::Absent | Field::Unknown => None,
+        };
+        if let Some((decision, yes, no)) = split_root
+            && guard.iter().any(|(edge, _)| {
+                decision.implies_outcome(true, edge).is_some()
+                    || decision.implies_outcome(false, edge).is_some()
+            })
+        {
+            let mut apply_arm = |arm: Field, branch: bool| -> Field {
+                let mut rest = Vec::with_capacity(guard.len());
+                for (edge, edge_taken) in guard {
+                    match decision.implies_outcome(branch, edge) {
+                        Some(outcome) if outcome != *edge_taken => return arm,
+                        Some(_) => {}
+                        None => rest.push((Rc::clone(edge), *edge_taken)),
+                    }
+                }
+                let mut restrict_budget = MAX_MERGE_WORK;
+                let arm_member = field_under(member, &decision, branch, &mut restrict_budget);
+                self.apply(arm, &rest, &arm_member)
+            };
+            let new_yes = apply_arm(yes, true);
+            let new_no = apply_arm(no, false);
+            return Field::select(decision, new_yes, new_no);
+        }
+        if let Some(constant) = decision.constant_outcome() {
+            if constant != *taken {
+                return field;
+            }
+            return self.apply(field, tail, member);
+        }
+        let mut rest = Vec::with_capacity(tail.len());
+        for (edge, edge_taken) in tail {
+            match decision.implies_outcome(*taken, edge) {
+                Some(outcome) if outcome != *edge_taken => return field,
+                Some(_) => {}
+                None => rest.push((Rc::clone(edge), *edge_taken)),
+            }
+        }
+        let mut restrict_budget = MAX_MERGE_WORK;
+        let active_field = field_under(&field, decision, *taken, &mut restrict_budget);
+        let active_member = field_under(member, decision, *taken, &mut restrict_budget);
+        let merged = self.apply(active_field, &rest, &active_member);
+        let untouched = field_under(&field, decision, !*taken, &mut restrict_budget);
+        if *taken {
+            Field::select(Rc::clone(decision), merged, untouched)
+        } else {
+            Field::select(Rc::clone(decision), untouched, merged)
+        }
+    }
+}
+
 /// `field` specialized under `selected == taken`.
 fn field_under(field: &Field, selected: &FrozenTest, taken: bool, budget: &mut usize) -> Field {
     let Some(remaining) = budget.checked_sub(1) else {
@@ -5065,32 +5175,17 @@ fn field_under(field: &Field, selected: &FrozenTest, taken: bool, budget: &mut u
             if let Some(outcome) = selected.implies_outcome(taken, decision) {
                 return field_under(if outcome { yes } else { no }, selected, taken, budget);
             }
-            Field::select(
-                Rc::clone(decision),
-                field_under(yes, selected, taken, budget),
-                field_under(no, selected, taken, budget),
-            )
+            let arms = [yes, no].map(|arm| field_under(arm, selected, taken, budget));
+            if [yes, no]
+                .into_iter()
+                .zip(&arms)
+                .all(|(old, new)| FieldNode::of(old) == FieldNode::of(new))
+            {
+                return field.clone();
+            }
+            let [yes, no] = arms;
+            Field::select(Rc::clone(decision), yes, no)
         }
-    }
-}
-
-/// Projects `field` onto the branch where every `(decision, taken)` in `guard` holds.
-fn restrict_field_by_guard(field: &Field, guard: &[(Rc<FrozenTest>, bool)], depth: usize) -> Field {
-    if depth >= 16 {
-        return field.clone();
-    }
-    let Field::Select { decision, yes, no } = field else {
-        return field.clone();
-    };
-    if let Some((_, taken)) = guard.iter().find(|(test, _)| Rc::ptr_eq(test, decision)) {
-        return restrict_field_by_guard(if *taken { yes } else { no }, guard, depth + 1);
-    }
-    let next_yes = restrict_field_by_guard(yes, guard, depth + 1);
-    let next_no = restrict_field_by_guard(no, guard, depth + 1);
-    Field::Select {
-        decision: Rc::clone(decision),
-        yes: Rc::new(next_yes),
-        no: Rc::new(next_no),
     }
 }
 
@@ -5222,6 +5317,7 @@ fn select_layers(
                 },
             merges,
             alias_reach: _,
+            members: _,
         } = arm.as_ref()
             && merges.is_empty()
             && Rc::ptr_eq(decision, previous)
@@ -5272,6 +5368,7 @@ fn bounded_selection(
             base,
             merges,
             alias_reach: _,
+            members: _,
         },
     ) = pending.pop()
     {
@@ -5355,40 +5452,20 @@ pub(super) fn known_non_map(value: &Value) -> bool {
 impl State {
     /// The member `key` of a consumed map value whose unwritten keys read through layers.
     pub(super) fn layered_member(&mut self, value: &Value, key: &str) -> Option<Field> {
-        match value.node.as_ref() {
-            ValueNode::Leaf(Leaf {
-                datum:
-                    Datum::Map {
-                        view: _,
-                        target: Some(id),
-                    },
-                origin: _,
-            }) => self.layered_field(&id.clone(), key, &[]),
-            ValueNode::Leaf(Leaf { datum: _, origin }) => {
-                let path = origin.identity.clone()?;
-                let id = self.layered_input(&path)?;
-                self.layered_field(&id, key, &[])
-            }
-            ValueNode::Select {
-                decision: _,
-                yes: _,
-                no: _,
-            } => None,
-        }
+        let id = match super::query::map_object_id(value) {
+            Some(id) => id.clone(),
+            None => self.layered_input(value.identity()?)?,
+        };
+        self.layered_field(&id, key, &[])
     }
 
-    /// Whether a layered member is present: an input member is present where its key is.
     pub(super) fn layered_presence(&self, field: &Field) -> Value {
-        match field {
-            Field::Absent => Value::literal(helm_schema_core::GuardValue::Bool(false)),
-            Field::Unknown => Value::unknown(),
-            Field::Select { decision, yes, no } => Value::select(
-                Rc::clone(decision),
-                self.layered_presence(yes),
-                self.layered_presence(no),
-            ),
-            Field::Present(value) => self.value_presence(value),
-        }
+        field.project(
+            |value| self.value_presence(value),
+            || Value::literal(helm_schema_core::GuardValue::Bool(false)),
+            Value::unknown,
+            |decision, yes, no| Value::select(Rc::clone(decision), yes, no),
+        )
     }
 
     fn value_presence(&self, value: &Value) -> Value {
@@ -5437,379 +5514,32 @@ impl State {
     }
 }
 
-impl State {
-    /// The truthiness of a map whose unwritten keys read through layers: it is non-empty when
-    /// its base or an applied layer is. A merge never removes a key, so a non-empty destination
-    /// stays non-empty. A source contributes a key unless empty or, for ordinary merge, all nil.
-    /// Where the layers bound it without deciding it, the decision covers the proved subsets.
-    pub(super) fn layered_truth(&self, object: &ObjectId) -> Option<Rc<FrozenTest>> {
-        let storage = self.heap.version.object(object)?;
-        let ObjectData::Map {
-            fields,
-            remainder: Remainder::Layered(layers),
-        } = &storage.data
-        else {
-            return None;
-        };
-        if fields
-            .values()
-            .any(|field| matches!(field, Field::Present(_)))
-        {
-            return Some(self.constant_test(true));
-        }
-        // Every other field is a tombstone (`unset`) or undecided. A tombstone masks a key the
-        // layers may hold, possibly the last one, so the layers no longer decide emptiness.
-        if !fields.is_empty() {
-            return None;
-        }
-        let memo = &self.heap.arena.predicate_memo;
-        let mut walk = LayeredTruthWalk {
-            active: self.heap.arena.path_guard(&self.active),
-            predicates: memo,
-            budget: MAX_MERGE_WORK,
-            exhausted: false,
-            memo: AHashMap::new(),
-        };
-        let Bounds { must, may } = layers_truth(
-            layers,
-            self.heap.version.input_paths.get(object),
-            true,
-            0,
-            &mut walk,
-        )?;
-        if walk.exhausted {
-            return None;
-        }
-        let when_true = memo.normalize(must);
-        let when_false = memo.normalize(memo.normalize(may).negated());
-        if when_true.contains_approximation() || when_false.contains_approximation() {
-            return None;
-        }
-        let coverage = if memo.normalize(Predicate::Or(vec![when_true.clone(), when_false.clone()]))
-            == Predicate::True
-        {
-            Coverage::Exact
-        } else if when_true == Predicate::False || when_false == Predicate::False {
-            // One proved subset is no better than the generic truth of the map.
-            return None;
-        } else {
-            Coverage::CertifiedPartial
-        };
-        Some(self.heap.arena.decision(when_true, when_false, coverage))
-    }
-}
-
-/// Shared work budget and node memo for one [`State::layered_truth`] query.
-struct LayeredTruthWalk<'a> {
-    active: super::guard::RuntimeGuard,
-    predicates: &'a helm_schema_core::PredicateMemo,
-    budget: usize,
-    exhausted: bool,
-    memo: AHashMap<(u64, u64, bool), Option<Bounds>>,
-}
-
-impl LayeredTruthWalk<'_> {
-    fn charge(&mut self) -> bool {
-        if self.exhausted {
-            return false;
-        }
-        let Some(remaining) = self.budget.checked_sub(1) else {
-            self.exhausted = true;
-            return false;
-        };
-        self.budget = remaining;
-        true
-    }
-}
-
-/// Bounds on whether a layered map holds a member, or with `include_nil` unset a non-nil one.
-/// A merge keeps a non-nil member non-nil unless an overwrite layer writes nil at its key.
-fn layers_truth(
-    layers: &Layers,
-    input_path: Option<&ValuesPath>,
-    include_nil: bool,
-    depth: usize,
-    walk: &mut LayeredTruthWalk<'_>,
-) -> Option<Bounds> {
-    if depth > MAX_MERGE_DEPTH || !walk.charge() {
-        return None;
-    }
-    let Layers {
-        base,
-        merges,
-        alias_reach: _,
-    } = layers;
-    let base = match base {
-        Base::Closed => Bounds::decided(false),
-        Base::Unknown(_, _)
-        | Base::DecodedText {
-            decoder: _,
-            source: _,
-        } => return None,
-        Base::Select {
-            decision, yes, no, ..
-        } => {
-            let selected = walk.active.implies_test(decision);
-            let mut truth =
-                |arm: &Layers| layers_truth(arm, input_path, include_nil, depth + 1, walk);
-            match selected {
-                Some(true) => truth(yes)?,
-                Some(false) => truth(no)?,
-                None => Bounds::select(
-                    decision,
-                    truth(yes).unwrap_or_else(Bounds::unknown),
-                    truth(no).unwrap_or_else(Bounds::unknown),
-                ),
-            }
-        }
-        Base::Input => Bounds::exact(input_map_truth(input_path?.clone(), include_nil)),
-        Base::Copy { source, depth: _ } => map_truth(source, include_nil, depth + 1, walk)?,
-        Base::DecodedInput(path) => Bounds::exact(input_map_truth(path.clone(), include_nil)),
-    };
-    // Where no later overwrite layer writes nil, an earlier non-nil member stays non-nil.
-    let null_free = merges
-        .iter()
-        .map(|layer| {
-            if layer.overwrite {
-                null_free(&layer.source)
-            } else {
-                Some(Predicate::True)
-            }
-        })
-        .collect::<Vec<_>>();
-    let survives_from = |from: usize| {
-        if include_nil {
-            return Some(Predicate::True);
-        }
-        null_free
-            .get(from..)?
-            .iter()
-            .cloned()
-            .collect::<Option<Vec<_>>>()
-            .map(Predicate::all)
-    };
-    let mut must = Vec::new();
-    let mut may = vec![base.may];
-    if let Some(survives) = survives_from(0) {
-        must.push(Predicate::all(vec![base.must, survives]));
-    }
-    for (
-        index,
-        MergeLayer {
-            source,
-            overwrite,
-            explicit,
-            guard,
-        },
-    ) in merges.iter().enumerate()
-    {
-        if walk.exhausted {
-            return None;
-        }
-        let (mut must_applies, mut may_applies, exact_guard) =
-            layer_guard_bounds(guard, explicit.is_empty());
-        if let Some(contributes) = map_truth(source, *overwrite && include_nil, depth + 1, walk) {
-            may_applies.push(contributes.may);
-            if exact_guard && let Some(survives) = survives_from(index + 1) {
-                must_applies.extend([contributes.must, survives]);
-                must.push(Predicate::all(must_applies));
-            }
-        }
-        if walk.exhausted {
-            return None;
-        }
-        may.push(Predicate::all(may_applies));
-    }
-    Some(Bounds {
-        must: walk.predicates.normalize(Predicate::Or(must)),
-        may: walk.predicates.normalize(Predicate::Or(may)),
-    })
-}
-
-/// Lower/upper guard conjuncts for one merge layer and whether the layer has no uncertified guard
-/// or explicit-key overrides.
-fn layer_guard_bounds(
-    guard: &Outcomes,
-    no_explicit: bool,
-) -> (Vec<Predicate>, Vec<Predicate>, bool) {
-    let mut must_applies = Vec::new();
-    let mut may_applies = Vec::new();
-    let mut exact_guard = no_explicit;
-    for (decision, taken) in guard.iter() {
-        if let Some([when_true, when_false]) = decision.certified_guards() {
-            let (holds, absent) = if *taken {
-                (when_true, when_false)
-            } else {
-                (when_false, when_true)
-            };
-            if *holds == Predicate::False {
-                exact_guard = false;
-            } else {
-                must_applies.push(holds.clone());
-            }
-            if *absent != Predicate::False {
-                may_applies.push(absent.negated());
-            }
-        } else {
-            exact_guard = false;
-        }
-    }
-    (must_applies, may_applies, exact_guard)
-}
-
-/// Bounds on whether a merge source or copied map holds a member (with `include_nil` unset, a
-/// non-nil one), when it is a plain input, a nil map or itself a layered map.
-fn map_truth(
-    source: &FrozenValue,
-    include_nil: bool,
-    depth: usize,
-    walk: &mut LayeredTruthWalk<'_>,
-) -> Option<Bounds> {
-    if !walk.charge() {
-        return None;
-    }
-    if let Some(plain) = plain_input(source) {
-        return Some(match plain {
-            PlainMap::Empty => Bounds::decided(false),
-            PlainMap::Input(path) => Bounds::exact(input_map_truth(path, include_nil)),
-        });
-    }
-    let id = source_object(source)?;
-    let key = (source.heap.id.ordinal, id.ordinal, include_nil);
-    if let Some(cached) = walk.memo.get(&key) {
-        return cached.clone();
-    }
-    let storage = source.heap.borrowed_object(&id)?;
-    let ObjectData::Map {
-        fields,
-        remainder: Remainder::Layered(layers),
-    } = &storage.data
-    else {
-        return None;
-    };
-    if !fields.is_empty() {
-        return None;
-    }
-    let bounds = layers_truth(
-        layers,
-        source.heap.input_paths.get(&id),
-        include_nil,
-        depth,
-        walk,
-    );
-    if !walk.exhausted {
-        walk.memo.insert(key, bounds.clone());
-    }
-    bounds
-}
-
-/// Where the merge source `source` holds no nil member, when it is a plain input or a nil map.
-fn null_free(source: &FrozenValue) -> Option<Predicate> {
-    let PlainMap::Input(path) = plain_input(source)? else {
-        return Some(Predicate::True);
-    };
-    Some(Predicate::Or(vec![
-        Predicate::from(Guard::TypeIs {
-            path: path.clone(),
-            schema_type: "object".to_owned(),
-        })
-        .negated(),
-        Predicate::from(Guard::MatchesValue {
-            path,
-            pattern: helm_schema_core::ValuePattern::Object {
-                keys: Box::new(helm_schema_core::ValuePattern::Any),
-                values: Box::new(helm_schema_core::ValuePattern::Not(Box::new(
-                    helm_schema_core::ValuePattern::Null,
-                ))),
-            }
-            .into(),
-        }),
-    ]))
-}
-
-/// The object a merge source or copied map reads, when it is allocated at the source's heap.
-fn source_object(source: &FrozenValue) -> Option<ObjectId> {
-    let ValueNode::Leaf(Leaf { datum, origin }) = source.value.node.as_ref() else {
-        return None;
-    };
-    match datum {
-        Datum::Map {
-            target: Some(id),
-            view: _,
-        } => Some(id.clone()),
-        Datum::Unknown(UnknownValue {
-            types: TypeCoverage::Unresolved | TypeCoverage::Map(_),
-            aliases: _,
-        }) => {
-            let path = origin.identity.as_ref()?;
-            let arena = source.heap.arena.upgrade()?;
-            let backing = arena.input_objects.borrow().get(path)?.object.clone();
-            source
-                .heap
-                .has_allocated_object(&backing)
-                .then_some(backing)
-        }
-        _ => None,
-    }
-}
-
-/// A merge source or copied map that holds nothing or reads one input map unchanged.
-enum PlainMap {
-    Empty,
-    Input(ValuesPath),
-}
-
-/// What a merge source or copied map reads, when it is no layered or written map.
-fn plain_input(source: &FrozenValue) -> Option<PlainMap> {
-    if let Some(id) = source_object(source) {
-        let storage = source.heap.borrowed_object(&id)?;
-        let ObjectData::Map { fields, remainder } = &storage.data else {
-            return None;
-        };
-        if !fields.is_empty() {
-            return None;
-        }
-        return match remainder {
-            Remainder::Closed => Some(PlainMap::Empty),
-            Remainder::Input => Some(PlainMap::Input(source.heap.input_paths.get(&id)?.clone())),
-            _ => None,
-        };
-    }
-    match source.value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Map {
-                target: None,
-                view: _,
-            },
-            origin: _,
-        }) => Some(PlainMap::Empty),
+pub(super) fn input_map_origin(value: &Value) -> Option<&super::Origin> {
+    match value.node.as_ref() {
         ValueNode::Leaf(Leaf {
             datum:
                 Datum::Unknown(UnknownValue {
                     types: TypeCoverage::Unresolved | TypeCoverage::Map(_),
-                    aliases: _,
+                    ..
                 }),
             origin,
-        }) => Some(PlainMap::Input(origin.identity.clone()?)),
+        }) => Some(origin),
         _ => None,
     }
 }
 
-/// Whether the input map at `path` holds a member, or with `include_nil` unset a non-nil one.
-fn input_map_truth(path: ValuesPath, include_nil: bool) -> Predicate {
-    let nonempty = Predicate::from(Guard::Truthy { path: path.clone() });
-    if include_nil {
-        return nonempty;
+/// A backing allocated after the snapshot did not supply the copied keys.
+pub(super) fn source_object(source: &FrozenValue) -> Option<ObjectId> {
+    if let Some(id) = super::query::map_object_id(&source.value) {
+        return Some(id.clone());
     }
-    let all_nil = Predicate::from(Guard::MatchesValue {
-        path,
-        pattern: helm_schema_core::ValuePattern::Object {
-            keys: Box::new(helm_schema_core::ValuePattern::Any),
-            values: Box::new(helm_schema_core::ValuePattern::Null),
-        }
-        .into(),
-    });
-    Predicate::all(vec![nonempty, all_nil.negated()])
+    let path = input_map_origin(&source.value)?.identity.as_ref()?;
+    let arena = source.heap.arena.upgrade()?;
+    let backing = arena.input_objects.borrow().get(path)?.object.clone();
+    source
+        .heap
+        .has_allocated_object(&backing)
+        .then_some(backing)
 }
 
 /// A member as a value: absent is no member, an unknown member reads unknown at every key, and
@@ -5823,12 +5553,10 @@ fn field_as_value_with_unknown(field: Field, unknown: &Value) -> Option<Value> {
         Field::Absent => None,
         Field::Present(value) => Some(value),
         Field::Unknown => Some(unknown.clone()),
-        Field::Select { decision, yes, no } => Some(Value::select(
-            decision,
-            field_as_value_with_unknown(yes.as_ref().clone(), unknown)
-                .unwrap_or_else(Value::invalid),
-            field_as_value_with_unknown(no.as_ref().clone(), unknown)
-                .unwrap_or_else(Value::invalid),
+        Field::Select { .. } => Some(super::query::field_value(
+            &field,
+            unknown,
+            &Value::invalid(),
         )),
     }
 }
@@ -5842,53 +5570,19 @@ fn merged_map_member() -> Value {
     }))
 }
 
-/// Alternatives one merged member keeps; past it the member reads unknown (ADR 0072 §10).
+/// Alternatives one merged member keeps. Past it the member is one of them, whichever the
+/// inputs choose (ADR 0072 §10).
 const MAX_MEMBER_ALTERNATIVES: usize = 64;
 
-/// A merged member within its alternative bound, or unknown with the widening counted.
-fn bounded_member(field: Field) -> Field {
-    let mut remaining = MAX_MEMBER_ALTERNATIVES;
-    if field_fits(&field, &mut remaining) {
+/// A merged member within its alternative bound, or the union of its alternatives in `heap`
+/// with the widening counted.
+fn bounded_member(field: Field, heap: &Rc<super::HeapVersion>, arena: &super::Arena) -> Field {
+    if super::heap_select::alternatives_fit(&field, MAX_MEMBER_ALTERNATIVES) {
         return field;
     }
     let _bound =
         tracing::debug_span!(target: "helm_schema_ir::counters", "merge_member_bound").entered();
-    Field::Unknown
-}
-
-fn field_fits(field: &Field, remaining: &mut usize) -> bool {
-    match field {
-        Field::Absent | Field::Unknown => take_one(remaining),
-        Field::Present(value) => value_fits(value, remaining),
-        Field::Select {
-            decision: _,
-            yes,
-            no,
-        } => field_fits(yes, remaining) && field_fits(no, remaining),
-    }
-}
-
-fn value_fits(value: &Value, remaining: &mut usize) -> bool {
-    match value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        }) => take_one(remaining),
-        ValueNode::Select {
-            decision: _,
-            yes,
-            no,
-        } => value_fits(yes, remaining) && value_fits(no, remaining),
-    }
-}
-
-fn take_one(remaining: &mut usize) -> bool {
-    if let Some(left) = remaining.checked_sub(1) {
-        *remaining = left;
-        true
-    } else {
-        false
-    }
+    super::heap::member_union(&field, heap, arena)
 }
 
 impl Layers {
@@ -5951,6 +5645,7 @@ impl Layers {
             base,
             merges,
             alias_reach: _,
+            members: _,
         } = self;
         Self::collect_base_aliases(base, &mut objects, &mut prefixes)?;
         let mut pending: Vec<&Value> = merges.iter().map(|layer| &layer.source.value).collect();
@@ -6065,11 +5760,13 @@ pub(super) fn equal_remainders(
                 base,
                 merges,
                 alias_reach: _,
+                members: _,
             } = yes.as_ref();
             let Layers {
                 base: other_base,
                 merges: other_merges,
                 alias_reach: _,
+                members: _,
             } = no.as_ref();
             if merges.len() != other_merges.len() || !equal_bases(base, other_base, budget)? {
                 return Some(false);
@@ -6157,12 +5854,14 @@ fn equal_merges(
 ) -> Option<bool> {
     let MergeLayer {
         source,
+        through,
         overwrite,
         explicit,
         guard,
     } = yes;
     let MergeLayer {
         source: other_source,
+        through: other_through,
         overwrite: other_overwrite,
         explicit: other_explicit,
         guard: other_guard,
@@ -6172,6 +5871,7 @@ fn equal_merges(
     }
     Some(
         overwrite == other_overwrite
+            && through == other_through
             && explicit == other_explicit
             && guard == other_guard
             && super::heap_equality::frozen(source, other_source, budget)?,
@@ -6883,7 +6583,8 @@ fn nested_sequence_layer_covered(existing: &MergeLayer, incoming: &MergeLayer) -
             _ => None,
         }
     }
-    if existing.overwrite != incoming.overwrite
+    if existing.through != incoming.through
+        || existing.overwrite != incoming.overwrite
         || !existing.explicit.is_empty()
         || !incoming.explicit.is_empty()
     {

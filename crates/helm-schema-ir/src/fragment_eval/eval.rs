@@ -13,9 +13,10 @@ use helm_schema_syntax::{ScalarStyle, YamlNodeKind};
 use crate::analysis_db::IrAnalysisDb;
 use crate::contract::ContractIr;
 use crate::resource_identity::PlacedResource;
-use crate::value::yaml::{PLACEMENT_ALLOWANCE, PayloadShape};
-
-use crate::value::yaml::{EmittedPiece, NodeIx, PlacedDocument, PlacedSerialization, PlacedTerm};
+use crate::value::yaml::{
+    EmittedPiece, MappingEntry, NodeIx, PLACEMENT_ALLOWANCE, PayloadShape, PlacedDocument,
+    PlacedSerialization, PlacedTerm,
+};
 use crate::value::{DocumentExecution, Observation, ObservationId};
 use crate::{ContractProvenance, ContractUse, ValueKind, YamlPath};
 
@@ -44,21 +45,20 @@ struct ScalarTarget<'a, 'doc> {
     whole_occ: bool,
     prints: Option<&'a OnceCell<Vec<AffixedPrint<'doc>>>>,
     mapping_key: bool,
+    /// Whether a part of the text has rows of its own. This one then adds only what the text
+    /// says as a whole.
+    in_parts: bool,
 }
 
 impl ScalarTarget<'_, '_> {
-    fn accepts(
-        self,
-        policy: &crate::value::use_policy::RelationshipUse<'_>,
-        rendered_scalar: impl FnOnce() -> bool,
-    ) -> bool {
+    fn accepts(self, policy: &crate::value::use_policy::RelationshipUse<'_>) -> bool {
         let known_key_text = !policy.digest
             && (!policy.stringified || policy.nil_omitting || policy.text_preimage.is_some());
         policy.capture.is_none()
             && policy.output_path.is_empty()
+            && (!self.in_parts || policy.text_preimage.is_some())
             && (!self.mapping_key || known_key_text)
             && (policy.split_segment.is_none() || self.whole_occ && !self.mapping_key)
-            && (policy.stringified || policy.digest || rendered_scalar())
     }
 }
 
@@ -281,11 +281,9 @@ impl<'a> Projection<'a, '_> {
         let text = self.document.slot_text_guard(index).map(|text| {
             Predicate::all(vec![ambient.clone(), self.document.condition.clone(), text])
         });
-        let rows = self.serialized(index, path, &guard, text.as_ref(), contract);
+        let rows = self.serialized(index, path, &guard, text.as_ref());
         if !rows.is_empty() {
-            for row in rows {
-                contract.push(row);
-            }
+            contract.extend(rows);
             return;
         }
         match kind {
@@ -316,10 +314,6 @@ impl<'a> Projection<'a, '_> {
         }
     }
 
-    fn literal_key(&self, index: NodeIx) -> Option<String> {
-        self.document.literal_key(index).map(str::to_owned)
-    }
-
     #[tracing::instrument(
         skip_all,
         level = "debug",
@@ -332,78 +326,71 @@ impl<'a> Projection<'a, '_> {
         ambient: &Predicate,
         contract: &mut Vec<ContractUse>,
     ) {
-        let pairs = self.document.children(index);
+        let memo = self.db.predicate_memo();
+        let mapping =
+            self.document
+                .mapping(index, self.execution, memo, &mut self.query.borrow_mut());
         let sequences = self.document.indentless_sequences(index);
-        let mut payloads = pairs
-            .iter()
-            .filter_map(|pair| {
-                let rows = self.serialized(*pair, path, ambient, None, contract);
-                (!rows.is_empty()).then_some((*pair, rows))
-            })
-            .collect::<BTreeMap<_, _>>();
-        let siblings = pairs
-            .iter()
-            .filter(|pair| !payloads.contains_key(pair))
-            .filter_map(|pair| {
-                let key = self.document.mapping_key(*pair)?;
-                Some(LiteralSibling {
-                    pair: *pair,
-                    name: self.literal_key(key)?,
-                    written: self
-                        .db
-                        .predicate_memo()
-                        .normalize(self.document.selection_guard(key)),
-                })
-            })
-            .collect::<Vec<_>>();
-        // A payload that is never a map has no row here, and it still names no unknown key.
-        let active = pairs
-            .iter()
-            .filter_map(|pair| {
-                let guard =
-                    self.document
-                        .splice_guard(*pair, self.execution, self.db.predicate_memo())?;
-                Some((*pair, guard))
-            })
-            .collect::<BTreeMap<_, _>>();
-        let survivors = self.document.mapping_survivors(
-            pairs,
-            &active,
-            self.db.predicate_memo(),
-            |pair, name| {
-                self.document.splice_member_absent(
-                    pair,
-                    name,
-                    &mut self.query.borrow_mut(),
-                    self.db.predicate_memo(),
-                )
-            },
-        );
-        for pair in pairs {
-            if self.document.in_repeat(*pair) {
+        for (pair, entry) in &mapping.entries {
+            let pair = *pair;
+            if self.document.in_repeat(pair) {
                 continue;
             }
-            if let Some(rows) = payloads.remove(pair) {
-                self.emit_serialized_payload_rows(*pair, pairs, rows, &active, &siblings, contract);
-                continue;
-            }
-            let Some(key) = self.document.mapping_key(*pair) else {
-                continue;
+            let field = match entry {
+                MappingEntry::Splice { active, site } => {
+                    let rows = self.serialized(pair, path, ambient, None);
+                    if rows.is_empty() {
+                        continue;
+                    }
+                    let members =
+                        self.document
+                            .splice_members(&mapping, pair, (active, *site), memo);
+                    for mut row in rows {
+                        row.condition = self.guard(&row.condition, &members.exclusive);
+                        if let Some(first) = row.path.0.get(path.0.len()) {
+                            let name = first.strip_suffix("[*]").unwrap_or(first);
+                            if let Some(guard) = members.retained.get(name) {
+                                row.condition = row.condition.conjoined(guard);
+                            }
+                        } else {
+                            for (proofs, target) in [
+                                (&members.required, &mut row.template_supplied_member_keys),
+                                (&members.retained, &mut row.omitted_members),
+                            ] {
+                                for (&name, proof) in proofs {
+                                    target
+                                        .entry(name.to_owned())
+                                        .and_modify(|inner| *inner = inner.conjoined(proof))
+                                        .or_insert_with(|| proof.clone());
+                                }
+                            }
+                        }
+                        if !row.condition.is_never() {
+                            contract.push(row);
+                        }
+                    }
+                    continue;
+                }
+                MappingEntry::Field(field) => field,
             };
-            let splices = sequences.get(pair);
-            let value = self.document.pair_value(*pair);
+            let splices = sequences.get(&pair);
+            let value = self.document.pair_value(pair);
             let has_hole_child = value.is_some_and(|child| self.document.has_hole(child));
             if splices.is_none() && !has_hole_child {
-                if self.document.literal_key(key).is_none() {
-                    let _ = self.mapping_child_path(key, path, ambient, contract);
+                if field.name.is_none() {
+                    self.dynamic_child_path(field, path, ambient, contract);
                 }
                 continue;
             }
-            let child_path = self.mapping_child_path(key, path, ambient, contract);
-            let survives = self.db.predicate_memo().normalize(Predicate::all(vec![
+            let child_path = if let Some(name) = field.name.as_deref() {
+                YamlPath(path.0.iter().cloned().chain([name.to_owned()]).collect())
+            } else {
+                self.dynamic_child_path(field, path, ambient, contract)
+            };
+            let survives = memo.normalize(Predicate::all(vec![
                 ambient.clone(),
-                self.document.placement_guard(key),
-                survivors.get(pair).cloned().unwrap_or(Predicate::False),
+                self.document.placement_guard(field.key),
+                field.survives.clone(),
             ]));
             if let Some(splices) = splices {
                 contract.extend(self.indentless_items(splices, &child_path, &survives));
@@ -414,93 +401,21 @@ impl<'a> Projection<'a, '_> {
         }
     }
 
-    fn emit_serialized_payload_rows(
+    fn dynamic_child_path(
         &self,
-        pair: NodeIx,
-        pairs: &[NodeIx],
-        rows: Vec<ContractUse>,
-        active: &BTreeMap<NodeIx, Predicate>,
-        siblings: &[LiteralSibling],
-        contract: &mut Vec<ContractUse>,
-    ) {
-        let mut inactive_others = Vec::new();
-        for other in pairs {
-            if *other == pair {
-                continue;
-            }
-            if let Some(guard) = active.get(other) {
-                inactive_others.push(guard.negated());
-                continue;
-            }
-            if self.document.serialization(*other).is_some() {
-                inactive_others.push(self.document.selection_guard(*other).negated());
-                continue;
-            }
-            if let Some(key) = self.document.mapping_key(*other)
-                && self.literal_key(key).is_none()
-            {
-                // A non-literal sibling key can overwrite or supply unknown members when live.
-                inactive_others.push(self.document.selection_guard(key).negated());
-            }
-        }
-        // A whole-input claim requires every other unknown member contribution to be inactive.
-        let unique = self
-            .db
-            .predicate_memo()
-            .normalize(Predicate::all(inactive_others));
-        let unique = self
-            .db
-            .predicate_memo()
-            .normalize(crate::value::under_approximate(&unique));
-        if unique == Predicate::False {
-            return;
-        }
-        for mut row in rows {
-            row.condition = self.guard(&row.condition, &unique);
-            if row.condition.is_never() {
-                continue;
-            }
-            let printed = condition_predicate(&row.condition);
-            for LiteralSibling {
-                pair: sibling,
-                name,
-                written,
-            } in siblings
-            {
-                // A key of the opposite branch is never beside this splice.
-                if *written != Predicate::True
-                    && !self
-                        .db
-                        .predicate_memo()
-                        .may_be_true(Predicate::all(vec![printed.clone(), written.clone()]))
-                {
-                    continue;
-                }
-                if *sibling > pair && self.document.serialization(*sibling).is_none() {
-                    row.omitted_members.insert(name.clone(), Vec::new());
-                }
-                row.template_supplied_member_keys.insert(name.clone());
-            }
-            contract.push(row);
-        }
-    }
-
-    fn mapping_child_path(
-        &self,
-        key: NodeIx,
+        field: &crate::value::yaml::PlacedField<'_>,
         path: &YamlPath,
         ambient: &Predicate,
         contract: &mut Vec<ContractUse>,
     ) -> YamlPath {
-        if let Some(key) = self.literal_key(key) {
-            return YamlPath(path.0.iter().cloned().chain([key]).collect());
-        }
+        let key = field.key;
         if self.document.kind(key) == Some(YamlNodeKind::Scalar(ScalarStyle::Plain))
             && !self.document.flow_context(key)
         {
             let mut key_path = path.clone();
             key_path.0.push(DYNAMIC_MAPPING_KEY_SEGMENT.to_string());
-            self.scalar(key, ScalarStyle::Plain, false, &key_path, ambient, contract);
+            let active = Predicate::all(vec![ambient.clone(), field.written.clone()]);
+            self.scalar(key, ScalarStyle::Plain, false, &key_path, &active, contract);
         }
         dynamic_mapping_value_path(path)
     }
@@ -556,9 +471,7 @@ impl<'a> Projection<'a, '_> {
 
     /// The rows of a value serialized at `node`.
     ///
-    /// Where `text` holds, the slot prints a raw text instead. The rows of an input that comes in both
-    /// forms differ only in their conditions. The rows of other texts go to `contract`: they do not
-    /// say that anything is known of a serialized value.
+    /// The reader places a raw arm only where it fills the whole block value.
     #[allow(
         clippy::too_many_lines,
         reason = "keeping this semantic lowering operation together makes its state transitions easier to audit"
@@ -569,7 +482,6 @@ impl<'a> Projection<'a, '_> {
         path: &YamlPath,
         ambient: &Predicate,
         text: Option<&Predicate>,
-        contract: &mut Vec<ContractUse>,
     ) -> Vec<ContractUse> {
         let Some(placement) = self.document.serialization(node) else {
             return Vec::new();
@@ -603,11 +515,22 @@ impl<'a> Projection<'a, '_> {
         let mut captures = BTreeMap::new();
         for (guard, value) in alternatives {
             let mut containment_cache = None;
-            let (mut texts, arms): (Vec<_>, Vec<_>) = self
-                .payload(value)
-                .into_iter()
-                .partition(|arm| text.is_some() && arm.prints_text());
-            for arm in arms {
+            for arm in self.payload(value) {
+                let edited = self.edited_members(&arm, value);
+                let mut conditions = vec![guard.clone(), occurrence.clone(), arm.condition.clone()];
+                if arm.prints_text() {
+                    if let Some(text) = text {
+                        conditions.push(text.clone());
+                        let condition = self.db.guard_condition(Predicate::all(conditions));
+                        let mut row = serialized_row(&arm, path, condition, &edited, None);
+                        describe_text(&mut row, arm);
+                        row.plain_scalar_placement =
+                            helm_schema_core::PlainScalarPlacement::BlockValue;
+                        rows.extend(self.stamp(row, term, node, None));
+                    }
+                    continue;
+                }
+                conditions.extend([ambient.clone(), destination.clone()]);
                 if let Some((graph, _capture)) = arm.capture {
                     let target = path
                         .0
@@ -622,14 +545,11 @@ impl<'a> Projection<'a, '_> {
                             graphs.push(graph);
                             graphs.len() - 1
                         });
-                    let key = (ordinal, target, arm.omitted_members);
-                    let condition = self.db.predicate_memo().normalize(Predicate::all(vec![
-                        ambient.clone(),
-                        guard.clone(),
-                        occurrence.clone(),
-                        arm.condition,
-                        destination.clone(),
-                    ]));
+                    let key = (ordinal, target, edited);
+                    let condition = self
+                        .db
+                        .predicate_memo()
+                        .normalize(Predicate::all(conditions));
                     captures
                         .entry(key)
                         .and_modify(|(_, known): &mut (_, Predicate)| {
@@ -647,108 +567,46 @@ impl<'a> Projection<'a, '_> {
                 {
                     continue;
                 }
-                let mut conditions = vec![
-                    ambient.clone(),
-                    guard.clone(),
-                    occurrence.clone(),
-                    arm.condition.clone(),
-                    destination.clone(),
-                ];
                 if let Some(contained) =
                     self.serialized_containment_guard(&arm, value, &mut containment_cache)
                 {
                     conditions.push(contained);
                 }
-                if let Some(merged) = &arm.merged {
-                    rows.extend(self.merged_rows(&arm, merged, conditions, path, &placement, node));
-                    continue;
-                }
-                // Both forms share one demand where the input's type alone decides between them:
-                // no text is serialized, and no non-text is printed raw.
-                if let Some(text) = text
-                    && placement.whole
-                    && placement.shape == PayloadShape::Mapping
-                    && let Some(index) = texts.iter().position(|other| {
-                        arm.is_serialized(other)
-                            && !self.db.predicate_memo().may_be_true(Predicate::all(vec![
-                                guard.clone(),
-                                other.condition.clone(),
-                                arm.text_condition().negated(),
-                            ]))
-                    })
-                    && !self.db.predicate_memo().may_be_true(Predicate::all(vec![
-                        guard.clone(),
-                        arm.condition.clone(),
-                        arm.text_condition(),
-                    ]))
-                {
-                    let printed = Predicate::all(vec![
-                        text.clone(),
-                        guard.clone(),
-                        occurrence.clone(),
-                        texts.swap_remove(index).condition,
-                    ]);
-                    // Each form has a row of its own. What decides between two layouts can be
-                    // unknown, and then only the rows of both prove a demand, form by form.
-                    for condition in [Predicate::all(conditions), printed] {
-                        let condition = self.db.guard_condition(condition);
-                        let mut row = serialized_row(&arm, path, condition, None);
-                        row.plain_scalar_placement =
-                            helm_schema_core::PlainScalarPlacement::TextOrSerialized;
-                        rows.extend(self.stamped_serialized(row, &placement, node));
-                    }
-                    continue;
-                }
-                rows.extend(self.serialized_arm_rows(&arm, conditions, path, &placement, node));
-            }
-            if let Some(text) = text {
-                for arm in texts {
-                    let condition = Predicate::all(vec![
-                        text.clone(),
-                        guard.clone(),
-                        occurrence.clone(),
-                        arm.condition.clone(),
-                    ]);
-                    contract.extend(self.slot_text(arm, path, condition, &placement, node));
-                }
+                rows.extend(self.arm_rows(&arm, conditions, &edited, path, &placement, node));
             }
         }
-        for ((_, target, omitted), (graph, condition)) in captures {
-            rows.extend(self.captured(graph, term, node, &YamlPath(target), &omitted, &condition));
+        for ((_, target, edited), (graph, condition)) in captures {
+            rows.extend(self.captured(graph, term, node, &YamlPath(target), &edited, &condition));
         }
         rows.retain(|row| !row.condition.is_never());
         rows
     }
 
-    /// The rows of a raw text that a slot for a serialized value prints as the whole value at `path`.
-    fn slot_text(
+    /// The members an edit took from the input of `arm`, and when printing `value` lacks them.
+    fn edited_members(
         &self,
-        arm: crate::value::use_policy::RelationshipUse<'_>,
-        path: &YamlPath,
-        condition: Predicate,
-        placement: &PlacedSerialization<'_>,
-        node: NodeIx,
-    ) -> Vec<ContractUse> {
-        let mut row = ContractUse::with_condition_and_provenances(
-            arm.source.as_ref().clone(),
-            path.clone(),
-            ValueKind::Scalar,
-            self.db.guard_condition(condition),
-            None,
-            std::iter::empty(),
-        );
-        describe_text(&mut row, arm);
-        row.plain_scalar_placement = helm_schema_core::PlainScalarPlacement::BlockValue;
-        if row.condition.is_never() {
-            return Vec::new();
-        }
-        self.stamp(row, &placement.term, node, None)
+        arm: &crate::value::use_policy::RelationshipUse<'a>,
+        value: &'a crate::value::FrozenValue,
+    ) -> EditedMembers {
+        let mut query = self.query.borrow_mut();
+        arm.omitted_members
+            .iter()
+            .map(|key| {
+                let member = [arm.output_path.as_slice(), std::slice::from_ref(key)].concat();
+                let lacking = query.with_allowance(PLACEMENT_ALLOWANCE, |query| {
+                    query.member_presence(value, &member).absent
+                });
+                let lacking = crate::value::validity::under_approximate(&lacking);
+                (key.clone(), GuardDnf::from_conjunction([lacking]))
+            })
+            .collect()
     }
 
     fn serialized_arm_rows(
         &self,
         arm: &crate::value::use_policy::RelationshipUse<'_>,
         mut conditions: Vec<Predicate>,
+        edited: &EditedMembers,
         path: &YamlPath,
         placement: &PlacedSerialization<'_>,
         node: NodeIx,
@@ -770,6 +628,7 @@ impl<'a> Projection<'a, '_> {
             arm,
             path,
             self.db.guard_condition(Predicate::all(conditions)),
+            edited,
             None,
         );
         self.stamped_serialized(row, placement, node)
@@ -799,18 +658,21 @@ impl<'a> Projection<'a, '_> {
         (!redundant).then(|| contained.clone())
     }
 
-    /// The rows of one layer of a merged map: the whole layer types the sink exactly where the
+    /// The rows of one arm. A whole layer of a merged map types the sink exactly where the
     /// merged map is that layer, and declared members are typed per key where this layer
     /// supplies them.
-    fn merged_rows(
+    fn arm_rows(
         &self,
         arm: &crate::value::use_policy::RelationshipUse<'_>,
-        merged: &crate::value::merged::MergedMember,
         conditions: Vec<Predicate>,
+        edited: &EditedMembers,
         path: &YamlPath,
         placement: &PlacedSerialization<'_>,
         node: NodeIx,
     ) -> Vec<ContractUse> {
+        let Some(merged) = &arm.merged else {
+            return self.serialized_arm_rows(arm, conditions, edited, path, placement, node);
+        };
         let whole = Predicate::all(
             conditions
                 .iter()
@@ -818,7 +680,7 @@ impl<'a> Projection<'a, '_> {
                 .chain([merged.is_layer(arm.source.as_ref()).must])
                 .collect(),
         );
-        let row = serialized_row(arm, path, self.db.guard_condition(whole), None);
+        let row = serialized_row(arm, path, self.db.guard_condition(whole), edited, None);
         let mut rows = self.stamped_serialized(row, placement, node);
         let Some(member) = merged
             .selection(arm.source.as_ref())
@@ -830,6 +692,7 @@ impl<'a> Projection<'a, '_> {
             arm,
             path,
             self.db.guard_condition(Predicate::all(conditions)),
+            edited,
             Some(helm_schema_core::MergeProjection::Selected { member }),
         );
         rows.extend(self.stamped_serialized(row, placement, node));
@@ -866,7 +729,7 @@ impl<'a> Projection<'a, '_> {
         outer: &PlacedTerm<'_>,
         node: NodeIx,
         path: &YamlPath,
-        omitted: &BTreeSet<String>,
+        edited: &EditedMembers,
         ambient: &Predicate,
     ) -> Vec<ContractUse> {
         if self.depth >= 32 {
@@ -881,8 +744,8 @@ impl<'a> Projection<'a, '_> {
         let mut result = Vec::new();
         for document in placement.placed_documents() {
             let resources = if path.0.is_empty()
-                && !omitted.contains("apiVersion")
-                && !omitted.contains("kind")
+                && !edited.contains_key("apiVersion")
+                && !edited.contains_key("kind")
             {
                 crate::resource_identity::placed_resources_in(&document, self.execution, self.db)
             } else {
@@ -908,7 +771,7 @@ impl<'a> Projection<'a, '_> {
                         projection.node(index, &YamlPath(Vec::new()), &complete, &mut contract);
                     }
                     for mut row in contract {
-                        if !apply_capture_omissions(&mut row, omitted) {
+                        if !apply_capture_edits(&mut row, edited) {
                             continue;
                         }
                         row.path.0.splice(0..0, path.0.iter().cloned());
@@ -975,8 +838,52 @@ impl<'a> Projection<'a, '_> {
                     && self.document.block_value(node))
                 .then_some(&prints),
                 mapping_key,
+                in_parts: false,
             };
             self.scalar_rows(node, term, target, ambient, contract);
+        }
+        if style == ScalarStyle::Plain
+            && !suppressed
+            && !mapping_key
+            && self.document.block_value(node)
+            && let Some((id, hole)) = self.document.printed_text(node)
+        {
+            let context = hole.context().collect::<BTreeSet<_>>();
+            let in_parts = terms
+                .iter()
+                .any(|term| term.occurrences().any(|id| !context.contains(&id)));
+            if self.visible(&hole, &context) {
+                self.printed_text_rows(node, &hole, (id, in_parts), path, ambient, contract);
+            }
+        }
+    }
+
+    fn printed_text_rows(
+        &self,
+        node: NodeIx,
+        hole: &PlacedTerm<'_>,
+        (id, in_parts): (ObservationId, bool),
+        path: &YamlPath,
+        ambient: &Predicate,
+        contract: &mut Vec<ContractUse>,
+    ) {
+        let target = ScalarTarget {
+            path,
+            kind: ValueKind::Scalar,
+            whole_occ: true,
+            prints: None,
+            mapping_key: false,
+            in_parts,
+        };
+        for observation in self.execution.observations(id) {
+            let Observation::Value(site) = observation else {
+                continue;
+            };
+            if !site.rendered() {
+                continue;
+            }
+            let condition = Predicate::all(vec![ambient.clone(), site.condition()]);
+            self.scalar_site_rows(node, hole, id, site, target, &condition, contract);
         }
     }
 
@@ -1049,6 +956,7 @@ impl<'a> Projection<'a, '_> {
             whole_occ,
             prints,
             mapping_key,
+            in_parts: _,
         } = target;
         let stamp = |row| {
             self.stamp_scalar(
@@ -1074,11 +982,10 @@ impl<'a> Projection<'a, '_> {
                 std::iter::empty(),
             )
         };
+        let scalar_guard = site.scalar_guard();
         let scalar = OnceCell::new();
         for policy in self.payload(site.value()) {
-            if !target.accepts(&policy, || {
-                *scalar.get_or_init(|| site.rendered_scalar().is_some())
-            }) {
+            if !target.accepts(&policy) {
                 continue;
             }
             let occ_kind = if whole_occ {
@@ -1086,11 +993,21 @@ impl<'a> Projection<'a, '_> {
             } else {
                 ValueKind::PartialScalar
             };
-            let row_kind = policy.row_kind(occ_kind);
+            let selected = if policy.stringified || policy.digest {
+                policy.condition.clone()
+            } else {
+                let Some(proven) = scalar_guard
+                    .as_ref()
+                    .filter(|_| *scalar.get_or_init(|| site.rendered_scalar().is_some()))
+                else {
+                    continue;
+                };
+                Predicate::all(vec![policy.condition.clone(), proven.clone()])
+            };
             let mut row = row_for(
                 policy.source.as_ref().clone(),
-                row_kind,
-                policy.condition.clone(),
+                policy.row_kind(occ_kind),
+                selected,
                 if occ_kind == ValueKind::PartialScalar {
                     Predicate::True
                 } else {
@@ -1103,28 +1020,54 @@ impl<'a> Projection<'a, '_> {
             }
             contract.extend(stamp(row));
         }
-        let Some(prints) = prints else { return };
-        for input in site.formatted_inputs() {
-            let mut emit = |kind, selection, text: Option<helm_schema_core::TextPreimage>| {
+        let (Some(prints), Some(proven)) = (prints, scalar_guard) else {
+            return;
+        };
+        self.formatted_scalar_rows(
+            node,
+            site,
+            prints,
+            whole_occ,
+            |kind, source, input_condition, selection, text| {
                 let mut row = row_for(
-                    input.path.clone(),
+                    source.clone(),
                     kind,
-                    Predicate::all(vec![input.condition.clone(), selection]),
+                    Predicate::all(vec![input_condition.clone(), selection, proven.clone()]),
                     self.document.placement_guard(node),
                 );
                 row.stringified = text.is_some();
                 row.text_preimage = text;
                 contract.extend(stamp(row));
-            };
+            },
+        );
+    }
+
+    fn formatted_scalar_rows(
+        &self,
+        node: NodeIx,
+        site: &crate::value::ExecutedSite,
+        prints: &OnceCell<Vec<AffixedPrint<'a>>>,
+        whole_occ: bool,
+        mut emit: impl FnMut(
+            ValueKind,
+            &ValuesPath,
+            &Predicate,
+            Predicate,
+            Option<helm_schema_core::TextPreimage>,
+        ),
+    ) {
+        for input in site.formatted_inputs() {
             if whole_occ {
                 for kind in [ValueKind::GoFormattedMap, ValueKind::GoFormattedSequence] {
-                    emit(kind, Predicate::True, None);
+                    emit(kind, &input.path, &input.condition, Predicate::True, None);
                 }
             } else {
                 for print in prints.get_or_init(|| self.literal_neighbours(node)) {
                     if print.input == site.value() {
                         emit(
                             ValueKind::PartialScalar,
+                            &input.path,
+                            &input.condition,
                             print.selected.clone(),
                             Some(print.text.clone()),
                         );
@@ -1226,12 +1169,11 @@ impl<'a> Projection<'a, '_> {
         {
             return cached.clone();
         }
-        let computed = self
-            .db
-            .guard_condition(self.db.predicate_memo().normalize(Predicate::all(vec![
-                condition_predicate(condition),
-                guard.clone(),
-            ])));
+        let computed = self.db.guard_condition(
+            self.db
+                .predicate_memo()
+                .normalize(Predicate::all(vec![condition.predicate(), guard.clone()])),
+        );
         self.guarded_rows
             .borrow_mut()
             .entry(key_hash)
@@ -1335,6 +1277,7 @@ fn serialized_row(
     arm: &crate::value::use_policy::RelationshipUse<'_>,
     path: &YamlPath,
     condition: GuardDnf,
+    edited: &EditedMembers,
     merge_layers: Option<helm_schema_core::MergeProjection>,
 ) -> ContractUse {
     let mut row = ContractUse::with_condition_and_provenances(
@@ -1350,11 +1293,7 @@ fn serialized_row(
     row.stringified = arm.stringified;
     row.nil_omitting = arm.nil_omitting;
     row.digest = arm.digest;
-    row.omitted_members = arm
-        .omitted_members
-        .iter()
-        .map(|key| (key.clone(), Vec::new()))
-        .collect();
+    apply_edits(&mut row, edited);
     row
 }
 
@@ -1387,26 +1326,20 @@ fn source_selection_guards(condition: &GuardDnf, source: &ValuesPath) -> GuardDn
     condition.clone()
 }
 
-/// A key the template itself writes into the mapping of a splice.
-struct LiteralSibling {
-    pair: NodeIx,
-    name: String,
-    /// Where the template writes it.
-    written: Predicate,
+/// When the finished map lacks each member that an edit took from the input.
+type EditedMembers = BTreeMap<String, GuardDnf>;
+
+/// An edit hides the input's member, so only what the finished map lacks is still demanded.
+fn apply_edits(row: &mut ContractUse, edited: &EditedMembers) {
+    for (key, lacking) in edited {
+        row.omitted_members.insert(key.clone(), GuardDnf::never());
+        row.template_supplied_member_keys
+            .insert(key.clone(), lacking.clone());
+    }
 }
 
-fn condition_predicate(condition: &GuardDnf) -> Predicate {
-    Predicate::Or(
-        condition
-            .disjuncts()
-            .iter()
-            .map(|conjunction| Predicate::all(conjunction.iter().cloned().collect()))
-            .collect(),
-    )
-}
-
-fn apply_capture_omissions(row: &mut ContractUse, omitted: &BTreeSet<String>) -> bool {
-    if omitted.is_empty() {
+fn apply_capture_edits(row: &mut ContractUse, edited: &EditedMembers) -> bool {
+    if edited.is_empty() {
         return true;
     }
     if let Some(first) = row.path.0.first() {
@@ -1414,11 +1347,10 @@ fn apply_capture_omissions(row: &mut ContractUse, omitted: &BTreeSet<String>) ->
         return !root_key.is_empty()
             && root_key != DYNAMIC_MAPPING_KEY_SEGMENT
             && root_key != DYNAMIC_MAPPING_VALUE_SEGMENT
-            && !omitted.contains(root_key);
+            && !edited.contains_key(root_key);
     }
     if row.kind == ValueKind::YamlSerialized {
-        row.omitted_members
-            .extend(omitted.iter().cloned().map(|key| (key, Vec::new())));
+        apply_edits(row, edited);
         true
     } else {
         false

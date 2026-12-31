@@ -2419,7 +2419,7 @@ impl ContractSchemaSignals {
                 let mut omitted_members = first_use
                     .omitted_members
                     .iter()
-                    .filter(|(_, retain_guards)| retain_guards.is_empty())
+                    .filter(|(_, reach)| !matches!(reach, crate::MemberReach::When(_)))
                     .map(|(member, _)| member.clone())
                     .collect::<BTreeSet<_>>();
                 for provider_use in provider_uses {
@@ -2427,7 +2427,7 @@ impl ContractSchemaSignals {
                         provider_use
                             .omitted_members
                             .get(member)
-                            .is_some_and(Vec::is_empty)
+                            .is_some_and(|reach| !matches!(reach, crate::MemberReach::When(_)))
                     });
                 }
                 omitted_members

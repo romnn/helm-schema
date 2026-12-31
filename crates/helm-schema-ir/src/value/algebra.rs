@@ -146,9 +146,13 @@ impl Value {
             let result = match value.node.as_ref() {
                 ValueNode::Leaf(_) => map(value),
                 ValueNode::Select { decision, yes, no } => {
-                    let yes = visit(yes, map, mapped);
-                    let no = visit(no, map, mapped);
-                    Value::choice(Rc::clone(decision), yes, no)
+                    let left = visit(yes, map, mapped);
+                    let right = visit(no, map, mapped);
+                    if Rc::ptr_eq(&left.node, &yes.node) && Rc::ptr_eq(&right.node, &no.node) {
+                        value.clone()
+                    } else {
+                        Value::choice(Rc::clone(decision), left, right)
+                    }
                 }
             };
             mapped.insert(key, result.clone());

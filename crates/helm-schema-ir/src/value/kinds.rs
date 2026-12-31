@@ -205,10 +205,7 @@ pub(super) fn validate_type_predicate(
 fn finish_parameter_plan(state: super::State, plan: ParameterPlan) -> Vec<super::Exit> {
     let ParameterPlan { value, success } = plan;
     let known = state.heap.arena.path_guard(&state.active);
-    let outcome = success
-        .constant_outcome()
-        .or_else(|| known.implies_test(&success));
-    match outcome {
+    match known.implies_test(&success) {
         Some(true) => super::eval::normal(state, value),
         Some(false) => vec![super::Exit {
             state,

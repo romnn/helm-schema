@@ -100,20 +100,6 @@ pub(super) fn transformed_scalar_preimage(
     }
 }
 
-/// The demand of a place whose value the template serializes, or prints raw where it is a text.
-///
-/// `serialized` accepts of the texts only those that would not stay in their place either way.
-pub(super) fn text_or_serialized_preimage(schema: Value, serialized: Value) -> Value {
-    let text = stringified_plain_scalar_provider_preimage(schema);
-    if super::is_empty_schema(&text) {
-        return union_schema_list(vec![serialized, type_schema("string")]);
-    }
-    union_schema_list(vec![
-        serialized,
-        serde_json::json!({ "type": "string", "allOf": [text] }),
-    ])
-}
-
 /// What a raw text may be at a place that takes a map or a list, or `None` where the place takes
 /// neither.
 ///

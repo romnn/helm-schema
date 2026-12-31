@@ -683,7 +683,17 @@ fn ownership_error_reports_go_yaml_line_number() {
 /// needs one.
 #[test]
 fn ownership_error_says_where_a_forbidden_character_stands() {
-    for text in ["a: 1\n\u{c}\nb: 2\n", "\u{e4}: 1\nb: \u{7}\n"] {
+    for text in [
+        indoc! {"
+        a: 1
+        \u{c}
+        b: 2
+    "},
+        indoc! {"
+        \u{e4}: 1
+        b: \u{7}
+    "},
+    ] {
         let err = first_document_ownership_with_error_line(Skeleton {
             text: text.to_owned(),
             segments: Vec::new(),
@@ -1244,49 +1254,92 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
     // Spaces that end a line
     (
         "spaces-open-the-region",
-        "kind: A\nitems:\n  - a[[  \n  - b]]\n  - c\n",
+        indoc! {"
+            kind: A
+            items:
+              - a[[ \x20
+              - b]]
+              - c
+        "},
         true,
         true,
     ),
     (
         "spaces-behind-the-region",
-        "kind: A\nitems:\n  - a[[\n  - b]]  \n  - c\n",
+        indoc! {"
+            kind: A
+            items:
+              - a[[
+              - b]] \x20
+              - c
+        "},
         true,
         true,
     ),
     (
         "only-spaces-behind-a-key",
-        "kind: A\nitems:[[  ]] \n  - a\n",
+        indoc! {"
+            kind: A
+            items:[[  ]]\x20
+              - a
+        "},
         true,
         true,
     ),
     (
         "spaces-behind-spaces",
-        "kind: A\nitems:\n  - a [[ \n  - b]] \n  - c\n",
+        indoc! {"
+            kind: A
+            items:
+              - a [[\x20
+              - b]]\x20
+              - c
+        "},
         true,
         true,
     ),
     (
         "spaces-behind-spaces-of-their-own-line",
-        "kind: A\nitems:\n  - a\n  [[ \n  - b]]\n  - c\n",
+        indoc! {"
+            kind: A
+            items:
+              - a
+              [[\x20
+              - b]]
+              - c
+        "},
         false,
         false,
     ),
     (
         "spaces-behind-a-comment",
-        "kind: A\n# a[[ \nitems: 1]] \nk: 2\n",
+        indoc! {"
+            kind: A
+            # a[[\x20
+            items: 1]]\x20
+            k: 2
+        "},
         true,
         true,
     ),
     (
         "spaces-on-a-line-of-their-own",
-        "a: 1\n[[  \nb: 2]]\nc: 3\n",
+        indoc! {"
+            a: 1
+            [[ \x20
+            b: 2]]
+            c: 3
+        "},
         false,
         false,
     ),
     (
         "spaces-inside-a-quoted-scalar",
-        "a: \"x[[  \n  y]]\"\nb: 1\n",
+        indoc! {"
+            a: \"x[[ \x20
+              y]]\"
+            b: 1
+        "},
         false,
         false,
     ),
@@ -1467,13 +1520,25 @@ const ADVERSARIAL_MANIFEST_CASES: &[(&str, &str, bool, bool)] = &[
     // Beside another region like it, both together can take every separator away.
     (
         "separator-of-its-own",
-        "a: 1\n[[---\n]]---\nb: 2\n",
+        indoc! {"
+            a: 1
+            [[---
+            ]]---
+            b: 2
+        "},
         false,
         false,
     ),
     (
         "separators-at-both-ends",
-        "a: 1\n[[---\nx: 1\n---\n]]---\nb: 2\n",
+        indoc! {"
+            a: 1
+            [[---
+            x: 1
+            ---
+            ]]---
+            b: 2
+        "},
         false,
         false,
     ),
@@ -1976,9 +2041,29 @@ fn law_r_fuzzed_regions_with_trailing_spaces_against_go_oracle() -> eyre::Result
     let mut accepted = 0_usize;
     let mut variants = 0_usize;
     let mut texts = [
-        "items:\n  - |\n    b[[  \n  - c]]\n  - d\n",
-        "items:\n  - a[[\n  - |\n    b]]  \n  - d\n",
-        "items:\n  - a[[ \n  - |-\n    b]][[  \n  - >\n    c]] \n  - d\n",
+        indoc! {"
+            items:
+              - |
+                b[[ \x20
+              - c]]
+              - d
+        "},
+        indoc! {"
+            items:
+              - a[[
+              - |
+                b]] \x20
+              - d
+        "},
+        indoc! {"
+            items:
+              - a[[\x20
+              - |-
+                b]][[ \x20
+              - >
+                c]]\x20
+              - d
+        "},
     ]
     .into_iter()
     .map(extract_marked_groups)
@@ -2124,7 +2209,12 @@ fn law_r_fuzzed_block_yaml_against_go_oracle() -> eyre::Result<()> {
 const UNION_CASES: &[(&str, &str, &[bool])] = &[
     (
         "keys-between-a-line-and-optional-spaces",
-        "k: a[[\nb: 1\n]][[ \n]]after: 2\n",
+        indoc! {"
+            k: a[[
+            b: 1
+            ]][[\x20
+            ]]after: 2
+        "},
         &[false, true],
     ),
     (
@@ -2142,82 +2232,176 @@ const UNION_CASES: &[(&str, &str, &[bool])] = &[
     ),
     (
         "piece-behind-a-blank-line",
-        "a: |\n  x\n[[\n  y]]z: 1\nb: 1\n",
+        indoc! {"
+            a: |
+              x
+            [[
+              y]]z: 1
+            b: 1
+        "},
         &[false],
     ),
     (
         "piece-behind-an-optional-line-after-a-blank-one",
-        "a: |\n  x\n[[\n  y]][[\n  z]]w: 1\nb: 1\n",
+        indoc! {"
+            a: |
+              x
+            [[
+              y]][[
+              z]]w: 1
+            b: 1
+        "},
         &[true, false],
     ),
     (
         "piece-behind-the-header",
-        "a: |[[\n  y]]z: 1\nb: 1\n",
+        indoc! {"
+            a: |[[
+              y]]z: 1
+            b: 1
+        "},
         &[false],
     ),
     (
         "piece-that-holds-an-indentation",
-        "a: |\n  x\n[[  ]]y\nb: 1\n",
+        indoc! {"
+            a: |
+              x
+            [[  ]]y
+            b: 1
+        "},
         &[false],
     ),
     (
         "choice-of-the-first-line",
-        "a: |[[\n  one\n    two]][[\n  three]]\n  four\nb: 1\n",
+        indoc! {"
+            a: |[[
+              one
+                two]][[
+              three]]
+              four
+            b: 1
+        "},
         &[true, true],
     ),
     (
         "piece-that-ends-behind-a-line-break",
-        "a: |\n  x[[y\n]]  z\nb: 1\n",
+        indoc! {"
+            a: |
+              x[[y
+            ]]  z
+            b: 1
+        "},
         &[false],
     ),
     (
         "piece-with-the-line-break-behind-the-scalar",
-        "a: |\n  x[[\n  y\n]]b: 1\n",
+        indoc! {"
+            a: |
+              x[[
+              y
+            ]]b: 1
+        "},
         &[false],
     ),
     (
         "last-line-behind-an-optional-line-break",
-        "a: |\n  x[[ # c\n]][[  y\n]]b: 1\n",
+        indoc! {"
+            a: |
+              x[[ # c
+            ]][[  y
+            ]]b: 1
+        "},
         &[false, true],
     ),
     (
         "optional-last-lines",
-        "a: |\n  x\n[[  y\n]][[  z\n]]b: 1\n",
+        indoc! {"
+            a: |
+              x
+            [[  y
+            ]][[  z
+            ]]b: 1
+        "},
         &[true, true],
     ),
     (
         "optional-last-line-inside-optional-lines",
-        "a: |\n  x\n[[  y\n[[  z\n]]]]b: 1\n",
+        indoc! {"
+            a: |
+              x
+            [[  y
+            [[  z
+            ]]]]b: 1
+        "},
         &[true, true],
     ),
     (
         "optional-line-inside-a-piece-that-ends-the-scalar",
-        "a: |\n  x[[ # c\n[[  z\n]]]]b: 1\n",
+        indoc! {"
+            a: |
+              x[[ # c
+            [[  z
+            ]]]]b: 1
+        "},
         &[false, true],
     ),
     (
         "piece-that-ends-behind-a-line-break-before-a-key",
-        "a:\n  k: |\n    x[[ # c\n]][[\n  l: 1\n]]b: 1\n",
+        indoc! {"
+            a:
+              k: |
+                x[[ # c
+            ]][[
+              l: 1
+            ]]b: 1
+        "},
         &[false, true],
     ),
     (
         "lines-between-two-line-breaks-before-a-key",
-        "a:\n  k: |\n    x[[\n    y\n]][[\n  l: 1\n]]b: 1\n",
+        indoc! {"
+            a:
+              k: |
+                x[[
+                y
+            ]][[
+              l: 1
+            ]]b: 1
+        "},
         &[false, true],
     ),
     (
         "keys-between-two-line-breaks-behind-a-comment",
-        "a:\n  k: v # c[[\n  l: 1\n]][[\n  m: 1\n]]b: 1\n",
+        indoc! {"
+            a:
+              k: v # c[[
+              l: 1
+            ]][[
+              m: 1
+            ]]b: 1
+        "},
         &[false, true],
     ),
     (
         "keys-behind-a-line-that-stays",
-        "a:\n  k: v # c[[\n  l: 1]][[\n  m: 1]]\nb: 1\n",
+        indoc! {"
+            a:
+              k: v # c[[
+              l: 1]][[
+              m: 1]]
+            b: 1
+        "},
         &[true, true],
     ),
     (
         "line-that-ends-with-another-line-break",
-        "a: |\n  x\r[[\n  y\n]]b: 1\n",
+        indoc! {"
+            a: |
+              x\r[[
+              y
+            ]]b: 1
+        "},
         &[false],
     ),
 ];
@@ -2329,7 +2513,10 @@ fn spans_of_either_certificate_can_be_missing_in_any_combination() -> eyre::Resu
 /// certificates allow to be missing, the separator behind their document still begins a line.
 #[test]
 fn a_separator_survives_every_combination_of_missing_spans() -> eyre::Result<()> {
-    const BEHIND: &str = "---\nlast: 1\n";
+    const BEHIND: &str = indoc! {"
+        ---
+        last: 1
+    "};
     let mut oracle = Oracle::start()?;
     let mut rng = FuzzRng(0x5eed_5e9a_7a70_0001);
     let (mut variants, mut at_the_separator) = (0_usize, 0_usize);
@@ -2488,7 +2675,10 @@ fn random_documents_with_optional_regions(rng: &mut FuzzRng) -> String {
             0 => " ".to_owned(),
             1 => "\n".to_owned(),
             2 => "[[ ]] ".to_owned(),
-            3 => "[[ \n]]".to_owned(),
+            3 => indoc! {"
+                [[\x20
+                ]]"}
+            .to_owned(),
             _ => String::new(),
         };
         for index in 0..4 + rng.pick(6) {
@@ -2533,16 +2723,39 @@ fn combinations(allowed: &[bool]) -> Vec<Vec<usize>> {
 fn random_text_with_a_block_scalar(rng: &mut FuzzRng) -> (String, Vec<usize>) {
     /// What stands before the block scalar, its column, a neighbour of it, and the end.
     const PLACES: &[(&str, usize, &str, &str)] = &[
-        ("before: 1 # c\nkey: ", 0, "key: 1", "after: 2\n"),
-        ("before: 1\nkey:\n  - ", 2, "  - x", "after: 2\n"),
         (
-            "before: 1\nkey:\n  m: x # c\n  n: ",
+            indoc! {"
+            before: 1 # c
+            key:\x20"},
+            0,
+            "key: 1",
+            "after: 2\n",
+        ),
+        (
+            indoc! {"
+            before: 1
+            key:
+              -\x20"},
+            2,
+            "  - x",
+            "after: 2\n",
+        ),
+        (
+            indoc! {"
+                before: 1
+                key:
+                  m: x # c
+                  n:\x20"},
             2,
             "  key: 1",
             "after: 2\n",
         ),
         (
-            "before: 1\nkey:\n  m:\n    n: ",
+            indoc! {"
+                before: 1
+                key:
+                  m:
+                    n:\x20"},
             4,
             "    key: x",
             "after: 2\n",

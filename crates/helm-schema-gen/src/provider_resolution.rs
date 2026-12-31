@@ -216,16 +216,7 @@ fn insert_candidate(
     if use_.merge_layers.is_some() || use_.range_key {
         return;
     }
-    let policy = ProviderValueUsePolicy::new(
-        use_.kind,
-        use_.stringified,
-        use_.is_self_range_collection,
-        use_.template_supplied_member_keys.clone(),
-        use_.split_segment.clone(),
-        use_.omitted_members.clone(),
-    )
-    .with_plain_scalar_placement(use_.plain_scalar_placement)
-    .with_text_preimage(use_.text_preimage.clone());
+    let policy = ProviderValueUsePolicy::for_use(use_);
     let key = CandidateKey {
         resource: use_.resource.clone(),
         path: use_.path.clone(),

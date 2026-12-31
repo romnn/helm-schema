@@ -182,10 +182,58 @@ pub(super) fn captured_text(graph: &TextBuffer, strip_marker: bool) -> Option<St
     })
 }
 
+/// The two texts of a captured text that is nothing but one choice.
+pub(super) fn chosen_texts(value: &Value) -> Option<(&Rc<FrozenTest>, [Value; 2])> {
+    let ValueNode::Leaf(Leaf {
+        datum: Datum::Text(text),
+        origin: _,
+    }) = value.node.as_ref()
+    else {
+        return None;
+    };
+    let TextTerm::Capture {
+        graph,
+        strip_marker: false,
+    } = text.term()
+    else {
+        return None;
+    };
+    let super::TextPart::Select { decision, yes, no } = graph.parts.single()?.content() else {
+        return None;
+    };
+    Some((decision, [yes, no].map(|arm| capture(arm, false))))
+}
+
 pub(super) fn capture(graph: &TextBuffer, strip_marker: bool) -> Value {
+    if !strip_marker
+        && let Some(super::TextPart::Frozen(value)) =
+            graph.parts.single().map(super::OutputNode::content)
+        && let Some(string) = value.immutable_string()
+    {
+        return string.clone();
+    }
+    captured(graph, strip_marker)
+}
+
+/// The text that a helper prints. A plain string is that string. A choice stays inside the text: a
+/// helper whose result is written back to the values it reads would add its choices to them with
+/// every call.
+pub(super) fn printed_by_helper(graph: &TextBuffer) -> Value {
+    let text = capture(graph, false);
+    match text.node.as_ref() {
+        ValueNode::Leaf(_) => text,
+        ValueNode::Select {
+            decision: _,
+            yes: _,
+            no: _,
+        } => captured(graph, false),
+    }
+}
+
+fn captured(graph: &TextBuffer, strip_marker: bool) -> Value {
     let inputs = graph.inputs();
     if let Some(text) = captured_text(graph, strip_marker) {
-        if inputs.is_empty() || !serialized_buffer(graph, &|_| None, &mut 1024) {
+        if inputs.is_empty() {
             return Value::string(&text);
         }
         return Value::frozen_text(
@@ -253,22 +301,37 @@ pub(super) fn rendered_capture(graph: &Rc<TextBuffer>) -> Option<Rc<TextBuffer>>
             continue;
         }
         let span = TextBuffer::immutable_text(run.iter().copied().cloned().collect::<Vec<_>>());
-        let value = capture(&span, true);
-        let known = super::heap_select::restricted(&value, &|_| None, &mut budget)?;
-        let GuardValue::String(text) = known.constant()? else {
-            return None;
-        };
-        // A dynamic neighbor could supply the rest of the marker.
-        if (start > 0 && starts_with_marker_suffix(text))
-            || (end < nodes.len() && ends_with_marker_prefix(text))
-        {
-            return None;
-        }
+        let occurrences: Vec<_> = occurrences.into_iter().collect();
+        let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
+        let stripped = alternatives(
+            &Resolution::plain(&|_| None),
+            &mut budget,
+            &mut branches,
+            || None,
+            &|query, remaining| {
+                let text = strip_marker_text(&resolve_buffer(&span, query, remaining)?);
+                // A dynamic neighbor could supply the rest of the marker.
+                let open = (start > 0 && starts_with_marker_suffix(&text))
+                    || (end < nodes.len() && ends_with_marker_prefix(&text));
+                Ok((!open).then(|| OutputNode {
+                    part: TextPart::Bytes(text),
+                    occurrences: occurrences.clone(),
+                }))
+            },
+            &|decision, yes, no| {
+                let (yes, no) = (yes?, no?);
+                if yes.same_part(&no) {
+                    return Some(yes);
+                }
+                let [yes, no] = [yes, no].map(|arm| Rc::new(TextBuffer::immutable_text(vec![arm])));
+                Some(OutputNode {
+                    part: TextPart::Select { decision, yes, no },
+                    occurrences: occurrences.clone(),
+                })
+            },
+        )??;
         output.extend(nodes.get(copied..start)?.iter().copied().cloned());
-        output.push(OutputNode {
-            part: TextPart::Bytes(text.clone()),
-            occurrences: occurrences.into_iter().collect(),
-        });
+        output.push(stripped);
         copied = end;
     }
     if copied == 0 {
@@ -406,104 +469,48 @@ impl FrozenText {
         ) {
             return Some(original.clone());
         }
-        // Exhaustion publishes no partial frontier that later queries could refine again.
-        let projected = self.project(
-            original,
-            outcome,
-            &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
-            budget,
-        );
-        if budget.is_exhausted() {
-            None
-        } else {
-            Some(projected.unwrap_or_else(|| original.clone()))
-        }
-    }
-
-    fn project(
-        &self,
-        original: &Value,
-        outcome: &Outcome<'_>,
-        remaining: &mut usize,
-        budget: &mut super::work::WorkBudget,
-    ) -> Option<Value> {
-        let Self(term, extra) = self;
-        let before = *remaining;
-        let resolved = resolve(term, &Resolution::plain(outcome), remaining);
-        if !budget.charge(before - *remaining + 1) {
+        // Only a reader that needs distinct spellings should split a decision.
+        let mut remaining = 4 * super::output::OUTPUT_EVENT_LIMIT;
+        let before = remaining;
+        let resolved = resolve(term, &Resolution::plain(outcome), &mut remaining);
+        if !budget.charge(before - remaining + 1) {
             return None;
         }
-        match resolved {
-            Ok(text) => {
-                let mut serialized_work = 1024;
-                let serialized = serialized_term(term, outcome, &mut serialized_work);
-                if !budget.charge(1024 - serialized_work + text.len()) {
-                    return None;
-                }
-                if !serialized {
-                    return Some(Value::string(&text));
-                }
-                let origin_work = match original.node.as_ref() {
-                    ValueNode::Leaf(Leaf { datum: _, origin }) => origin.influences.len() + 1,
-                    ValueNode::Select {
-                        decision: _,
-                        yes: _,
-                        no: _,
-                    } => return None,
-                };
-                if !budget.charge(origin_work) {
-                    return None;
-                }
-                let mut resolved = Value::frozen_text(
-                    TextTerm::Resolved {
-                        term: Rc::clone(term),
-                        literal: helm_schema_core::GuardValue::String(text),
-                    },
-                    original.inputs(),
-                );
-                if *extra
-                    && let ValueNode::Leaf(Leaf {
-                        datum: Datum::Text(frozen),
-                        origin: _,
-                    }) = Rc::make_mut(&mut resolved.node)
-                {
-                    frozen.mark_extra_influences();
-                }
-                Some(resolved)
+        let text = match resolved {
+            Ok(text) => text,
+            Err(Unresolved::Unknown | Unresolved::Choice(_)) => return Some(original.clone()),
+            Err(Unresolved::Exhausted) => {
+                budget.exhaust();
+                return None;
             }
-            Err(Unresolved::Unknown) => Some(original.clone()),
-            Err(Unresolved::Exhausted) => None,
-            Err(Unresolved::Choice(decision)) => {
-                let mut branch = |taken| {
-                    self.project(
-                        original,
-                        &|test| {
-                            if test.id == decision.id {
-                                Some(taken)
-                            } else {
-                                outcome(test)
-                            }
-                        },
-                        remaining,
-                        budget,
-                    )
-                };
-                let value =
-                    super::heap_select::choice(&decision, branch(true)?, branch(false)?, budget)?;
-                // Count equal branches once. If the remaining strings are too many
-                // to join after a call, keep the original lines and their conditions.
-                if let ValueNode::Select {
-                    decision: _,
-                    yes,
-                    no,
-                } = value.node.as_ref()
-                    && !super::heap_select::value_join_fits_with_budget(yes, no, budget)
-                {
-                    return None;
-                }
-                Some(value)
-            }
-        }
+        };
+        self.resolved(original, text, &mut budget.remaining)
+            .map_err(|_| budget.exhaust())
+            .ok()
+    }
+
+    fn resolved(
+        &self,
+        original: &Value,
+        text: String,
+        remaining: &mut usize,
+    ) -> Result<Value, Unresolved> {
+        let ValueNode::Leaf(Leaf { datum: _, origin }) = original.node.as_ref() else {
+            return Err(Unresolved::Unknown);
+        };
+        *remaining = remaining
+            .checked_sub(origin.influences.len() + 1 + text.len())
+            .ok_or(Unresolved::Exhausted)?;
+        let resolved = TextTerm::Resolved {
+            term: Rc::clone(&self.0),
+            literal: GuardValue::String(text),
+        };
+        Ok(Value {
+            node: Rc::new(ValueNode::Leaf(Leaf {
+                datum: Datum::Text(Self(Rc::new(resolved), self.has_extra_influences())),
+                origin: origin.clone(),
+            })),
+        })
     }
 }
 
@@ -741,96 +748,6 @@ impl<'a> Serializations<'a> {
     }
 }
 
-fn serialized_value(value: &Value, outcome: &Outcome<'_>, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return true;
-    };
-    *remaining = next;
-    match value.node.as_ref() {
-        ValueNode::Select { decision, yes, no } => match outcome(decision) {
-            Some(true) => serialized_value(yes, outcome, remaining),
-            Some(false) => serialized_value(no, outcome, remaining),
-            None => {
-                serialized_value(yes, outcome, remaining)
-                    || serialized_value(no, outcome, remaining)
-            }
-        },
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Text(text),
-            origin: _,
-        }) => serialized_term(&text.0, outcome, remaining),
-        ValueNode::Leaf(Leaf {
-            datum: _,
-            origin: _,
-        }) => false,
-    }
-}
-
-fn serialized_buffer(buffer: &TextBuffer, outcome: &Outcome<'_>, remaining: &mut usize) -> bool {
-    for part in &buffer.parts {
-        let Some(next) = remaining.checked_sub(1) else {
-            return true;
-        };
-        *remaining = next;
-        let serialized = match part.content() {
-            super::TextPart::Frozen(value) => serialized_value(&value.value, outcome, remaining),
-            super::TextPart::Select { decision, yes, no } => match outcome(decision) {
-                Some(true) => serialized_buffer(yes, outcome, remaining),
-                Some(false) => serialized_buffer(no, outcome, remaining),
-                None => {
-                    serialized_buffer(yes, outcome, remaining)
-                        || serialized_buffer(no, outcome, remaining)
-                }
-            },
-            super::TextPart::Bytes(_)
-            | super::TextPart::Unknown(_)
-            | super::TextPart::Repeat(_) => false,
-        };
-        if serialized {
-            return true;
-        }
-    }
-    false
-}
-
-fn serialized_term(term: &TextTerm, outcome: &Outcome<'_>, remaining: &mut usize) -> bool {
-    let Some(next) = remaining.checked_sub(1) else {
-        return true;
-    };
-    *remaining = next;
-    match term {
-        TextTerm::Yaml {
-            value: _,
-            pretty: _,
-        }
-        | TextTerm::Json {
-            value: _,
-            pretty: _,
-            escape_html: _,
-            literal: _,
-        } => true,
-        TextTerm::Resolved { term, literal: _ } => serialized_term(term, outcome, remaining),
-        TextTerm::Capture {
-            graph,
-            strip_marker: _,
-        } => serialized_buffer(graph, outcome, remaining),
-        TextTerm::Indent {
-            value,
-            width: _,
-            newline: _,
-        } => serialized_value(&value.value, outcome, remaining),
-        TextTerm::Tpl { source, result } => {
-            serialized_value(&source.value, outcome, remaining)
-                || serialized_value(&result.value, outcome, remaining)
-        }
-        TextTerm::Quote { value: _ }
-        | TextTerm::Encoded {
-            value: _,
-            alphabet: _,
-        } => false,
-    }
-}
-
 struct Resolution<'a> {
     outcome: &'a Outcome<'a>,
     input: Option<&'a DefaultInputs<'a>>,
@@ -875,6 +792,19 @@ impl<'a> Resolution<'a> {
         }) = value.node.as_ref()
         {
             return resolve(text.term(), self, remaining).map(Json::String);
+        }
+        if let ValueNode::Leaf(Leaf {
+            datum:
+                Datum::Scalar {
+                    go_type: super::ScalarType::String,
+                    content: _,
+                },
+            origin,
+        }) = value.node.as_ref()
+            && let Some(derivation) = origin.derivation.as_deref()
+        {
+            return derivation_text(derivation, self, remaining, TextSpelling::String)
+                .map(Json::String);
         }
         self.default(value, heap, remaining, accepts_integer)
     }
@@ -1054,52 +984,151 @@ pub(super) fn value_literal(
     })
 }
 
+impl State {
+    /// Resolve only the scalar being observed. A symbolic arm keeps its frozen
+    /// derivation, and reading a collection never forces its members.
+    pub(super) fn read_scalar(&self, value: &Value) -> Value {
+        spelled(value, &self.known_outcome())
+    }
+
+    /// The outcomes that the taken path fixes.
+    fn known_outcome(&self) -> impl Fn(&FrozenTest) -> Option<bool> {
+        let runtime = self.heap.arena.path_guard(&self.active);
+        move |test| {
+            self.active
+                .selected(test)
+                .or_else(|| runtime.implies_test(test))
+        }
+    }
+}
+
+/// `value` with an arm for each spelling of its texts that the `known` outcomes leave open.
+pub(super) fn spelled(value: &Value, known: &Outcome<'_>) -> Value {
+    value.map_choices(|leaf| {
+        let ValueNode::Leaf(Leaf { datum, .. }) = leaf.node.as_ref() else {
+            return leaf.clone();
+        };
+        match datum {
+            Datum::Text(text) if leaf.constant().is_none() => {
+                read_value(known, None, &|| leaf.clone(), &|query, remaining| {
+                    let bytes = resolve(text.term(), query, remaining)?;
+                    text.resolved(leaf, bytes, remaining)
+                })
+            }
+            Datum::Text(_)
+            | Datum::Scalar { .. }
+            | Datum::Map { .. }
+            | Datum::Sequence(_)
+            | Datum::Strings(_)
+            | Datum::Slot { .. }
+            | Datum::Unknown(_) => leaf.clone(),
+        }
+    })
+}
+
+pub(super) fn names(name: &FrozenValue, state: &State) -> Value {
+    if matches!(name.literal(), Some(GuardValue::String(_))) {
+        return name.value.clone();
+    }
+    let known = state.known_outcome();
+    read_value(&known, None, &Value::unknown, &|query, remaining| {
+        value_string(name, query, remaining).map(|name| Value::string(&name))
+    })
+}
+
+/// The programs `program` spells. A text without an action prints itself, whether or not it is
+/// known, so all of these share the operand as their one target.
 pub(super) fn programs(
     program: &FrozenValue,
     state: &State,
     db: &crate::analysis_db::IrAnalysisDb,
 ) -> Value {
-    if matches!(program.literal(), Some(GuardValue::String(_))) {
-        return program.value.clone();
-    }
-    let runtime = state.heap.arena.path_guard(&state.active);
-    let known = |test: &FrozenTest| {
-        test.constant_outcome()
-            .or_else(|| runtime.implies_test(test))
-    };
     let input = DefaultInputs {
         arena: &state.heap.arena,
         db,
     };
-    let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
-    resolve_program(
-        program,
-        &Resolution {
-            outcome: &known,
-            input: Some(&input),
+    let known = state.known_outcome();
+    read_value(
+        &known,
+        Some(&input),
+        &Value::unknown,
+        &|query, remaining| {
+            match value_string(program, query, remaining) {
+                Ok(text) if text.contains("{{") || text.contains(REMOVED_MARKER) => {
+                    return Ok(Value::string(&text));
+                }
+                Err(Unresolved::Unknown) => {
+                    let mut parts = Vec::new();
+                    printed_value(program, query, remaining, &mut parts)?;
+                    if !super::text_actions::renders_verbatim(&assembled(parts), state) {
+                        return Err(Unresolved::Unknown);
+                    }
+                }
+                text => {
+                    text?;
+                }
+            }
+            Ok(program.value.clone())
         },
-        &mut (4 * super::output::OUTPUT_EVENT_LIMIT),
-        &mut branches,
     )
 }
 
-fn resolve_program(
-    program: &FrozenValue,
-    query: &Resolution<'_>,
-    remaining: &mut usize,
-    branches: &mut usize,
+/// The one value that prints `parts`.
+fn assembled(parts: Vec<Printed>) -> Value {
+    if let [Printed::Value(value)] = parts.as_slice() {
+        return value.value.clone();
+    }
+    let nodes = parts.into_iter().map(|part| {
+        super::OutputNode::from(match part {
+            Printed::Text(text) => super::TextPart::Bytes(text),
+            Printed::Value(value) => super::TextPart::Frozen(value),
+        })
+    });
+    capture(
+        &TextBuffer::immutable_text(nodes.collect::<Vec<_>>()),
+        false,
+    )
+}
+
+fn read_value(
+    known: &Outcome<'_>,
+    input: Option<&DefaultInputs<'_>>,
+    unknown: &dyn Fn() -> Value,
+    read: &dyn Fn(&Resolution<'_>, &mut usize) -> Result<Value, Unresolved>,
 ) -> Value {
-    match value_string(program, query, remaining) {
-        Ok(source) if source.contains("{{") || source.contains("<no value>") => {
-            Value::string(&source)
-        }
-        // An identity render needs no execution split. Its source stays in the text term.
-        Ok(_) => Value::unknown(),
+    let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
+    let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
+    alternatives(
+        &Resolution {
+            outcome: known,
+            input,
+        },
+        &mut budget,
+        &mut branches,
+        unknown,
+        read,
+        &Value::select,
+    )
+    .unwrap_or_else(unknown)
+}
+
+/// Read the frozen graph at a demand for concrete spellings.
+/// Only the result of the read is joined, so the source never acquires new branches.
+fn alternatives<T>(
+    query: &Resolution<'_>,
+    budget: &mut super::work::WorkBudget,
+    branches: &mut usize,
+    unknown: impl Fn() -> T + Copy,
+    read: &dyn Fn(&Resolution<'_>, &mut usize) -> Result<T, Unresolved>,
+    join: &dyn Fn(Rc<FrozenTest>, T, T) -> T,
+) -> Option<T> {
+    match read(query, &mut budget.remaining) {
+        Ok(value) => Some(value),
+        Err(Unresolved::Unknown) => Some(unknown()),
         Err(Unresolved::Choice(decision)) if *branches > 0 => {
             *branches -= 1;
-            let mut branch = |taken| {
-                resolve_program(
-                    program,
+            let mut arm = |taken| {
+                alternatives(
                     &Resolution {
                         outcome: &|test| {
                             if test.id == decision.id {
@@ -1110,18 +1139,64 @@ fn resolve_program(
                         },
                         input: query.input,
                     },
-                    remaining,
+                    budget,
                     branches,
+                    unknown,
+                    read,
+                    join,
                 )
             };
-            let yes = branch(true);
-            let no = branch(false);
-            Value::select(decision, yes, no)
+            let yes = arm(true)?;
+            let no = arm(false)?;
+            Some(join(decision, yes, no))
         }
-        Err(Unresolved::Unknown | Unresolved::Exhausted | Unresolved::Choice(_)) => {
-            Value::unknown()
+        Err(Unresolved::Exhausted | Unresolved::Choice(_)) => {
+            budget.exhaust();
+            None
         }
     }
+}
+
+/// Read each proved spelling once, with the guard under which it is printed.
+pub(super) fn exact_arms(
+    value: &FrozenValue,
+    budget: &mut super::work::WorkBudget,
+) -> impl Iterator<Item = (Predicate, String)> {
+    exact_spellings(budget, |query, remaining| {
+        value_text(value, query, remaining)
+    })
+}
+
+pub(super) fn buffer_arms(
+    buffer: &TextBuffer,
+    budget: &mut super::work::WorkBudget,
+) -> impl Iterator<Item = (Predicate, String)> {
+    exact_spellings(budget, |query, remaining| {
+        resolve_buffer(buffer, query, remaining)
+    })
+}
+
+fn exact_spellings(
+    budget: &mut super::work::WorkBudget,
+    read: impl Fn(&Resolution<'_>, &mut usize) -> Result<String, Unresolved>,
+) -> impl Iterator<Item = (Predicate, String)> {
+    let mut branches = budget.remaining;
+    alternatives(
+        &Resolution::plain(&|_| None),
+        budget,
+        &mut branches,
+        BTreeMap::new,
+        &|query, remaining| {
+            let text = read(query, remaining)?;
+            Ok(BTreeMap::from([(text, Predicate::True)]))
+        },
+        &|decision, yes, no| {
+            super::merged::select_facts(&decision, [yes, no], Predicate::normalize_boolean)
+        },
+    )
+    .unwrap_or_default()
+    .into_iter()
+    .map(|(text, guard)| (guard, text))
 }
 
 fn resolve(
@@ -1163,13 +1238,17 @@ fn resolve(
         }
         TextTerm::Yaml { value, pretty } => yaml_text(value, *pretty, query, remaining),
         TextTerm::Json {
-            value: _,
-            pretty: _,
-            escape_html: _,
+            value,
+            pretty,
+            escape_html,
             literal,
         } => match literal {
             Some(helm_schema_core::GuardValue::String(text)) => Ok(text.clone()),
-            _ => Err(Unresolved::Unknown),
+            Some(_) => Err(Unresolved::Unknown),
+            None => {
+                let json = query.yaml_value(value, false, remaining)?;
+                json_text(&json, *pretty, *escape_html).ok_or(Unresolved::Unknown)
+            }
         },
         TextTerm::Tpl { source, result } => match value_text(result, query, remaining) {
             Err(Unresolved::Unknown) if query.input.is_some() => {
@@ -1182,16 +1261,35 @@ fn resolve(
             }
             resolved => resolved,
         },
-        TextTerm::Quote { value } if query.input.is_some() => {
+        TextTerm::Quote { value } => {
             let source = value_string(value, query, remaining)?;
             go_quote(&source).ok_or(Unresolved::Unknown)
         }
-        TextTerm::Quote { value: _ }
-        | TextTerm::Encoded {
+        TextTerm::Encoded {
             value: _,
             alphabet: _,
         } => Err(Unresolved::Unknown),
     }
+}
+
+/// The bytes that Go's encoder prints for `json`.
+pub(super) fn json_text(json: &Json, pretty: bool, escape_html: bool) -> Option<String> {
+    let text = if pretty {
+        serde_json::to_string_pretty(json)
+    } else {
+        serde_json::to_string(json)
+    };
+    let text = text
+        .ok()?
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029");
+    Some(if escape_html {
+        text.replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+            .replace('&', "\\u0026")
+    } else {
+        text
+    })
 }
 
 fn yaml_text(
@@ -1403,6 +1501,126 @@ fn selected<'a, T>(
         .ok_or_else(|| Unresolved::Choice(Rc::clone(decision)))
 }
 
+/// The text a choice prints. Where nothing decides it, both arms may still print the same.
+fn printed<T>(
+    decision: &Rc<super::FrozenTest>,
+    yes: &T,
+    no: &T,
+    query: &Resolution<'_>,
+    mut read: impl FnMut(&T) -> Result<String, Unresolved>,
+) -> Result<String, Unresolved> {
+    if let Some(taken) = (query.outcome)(decision) {
+        return read(if taken { yes } else { no });
+    }
+    match read(yes) {
+        Ok(text) if read(no).is_ok_and(|other| other == text) => Ok(text),
+        Ok(_) | Err(_) => Err(Unresolved::Choice(Rc::clone(decision))),
+    }
+}
+
+/// A part of what a text prints in one outcome of its choices.
+pub(crate) enum Printed {
+    Text(String),
+    /// A value of the user, or one with the chart's default behind it.
+    Value(FrozenValue),
+}
+
+/// One outcome of every choice a text depends on, and what it prints there.
+pub(super) struct PrintedArm {
+    pub(super) edges: Vec<super::DecisionEdge>,
+    pub(super) parts: Vec<Printed>,
+}
+
+impl TextBuffer {
+    /// What this text prints in each outcome of its choices, without the arms nothing is known of.
+    pub(super) fn printed_arms(&self) -> Option<Vec<PrintedArm>> {
+        let mut budget = super::work::WorkBudget::new(4 * super::output::OUTPUT_EVENT_LIMIT);
+        let mut branches = super::MAX_SCALAR_DISPATCH_STATES;
+        alternatives(
+            &Resolution::plain(&FrozenTest::constant_outcome),
+            &mut budget,
+            &mut branches,
+            Vec::new,
+            &|query, remaining| {
+                let mut parts = Vec::new();
+                printed_parts(self, query, remaining, &mut parts)?;
+                Ok(vec![PrintedArm {
+                    edges: Vec::new(),
+                    parts,
+                }])
+            },
+            &|test, yes, no| {
+                [(true, yes), (false, no)]
+                    .into_iter()
+                    .flat_map(|(taken, arms)| arms.into_iter().map(move |arm| (taken, arm)))
+                    .map(|(taken, mut arm)| {
+                        let test = Rc::clone(&test);
+                        arm.edges.push(super::DecisionEdge { test, taken });
+                        arm
+                    })
+                    .collect()
+            },
+        )
+    }
+}
+
+fn printed_parts(
+    graph: &TextBuffer,
+    query: &Resolution<'_>,
+    remaining: &mut usize,
+    parts: &mut Vec<Printed>,
+) -> Result<(), Unresolved> {
+    for node in &graph.parts {
+        *remaining = remaining.checked_sub(1).ok_or(Unresolved::Exhausted)?;
+        match node.content() {
+            super::TextPart::Bytes(text) => parts.push(Printed::Text(text.clone())),
+            super::TextPart::Frozen(value) => printed_value(value, query, remaining, parts)?,
+            super::TextPart::Select { decision, yes, no } => {
+                printed_parts(selected(decision, yes, no, query)?, query, remaining, parts)?;
+            }
+            super::TextPart::Unknown(_) | super::TextPart::Repeat(_) => {
+                return Err(Unresolved::Unknown);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn printed_value(
+    value: &FrozenValue,
+    query: &Resolution<'_>,
+    remaining: &mut usize,
+    parts: &mut Vec<Printed>,
+) -> Result<(), Unresolved> {
+    match value_text(value, query, remaining) {
+        Ok(text) => {
+            parts.push(Printed::Text(text));
+            return Ok(());
+        }
+        Err(Unresolved::Unknown) => {}
+        Err(unresolved) => return Err(unresolved),
+    }
+    if let ValueNode::Select { decision, yes, no } = value.value.node.as_ref()
+        && let Ok(arm) = selected(decision, yes, no, query)
+    {
+        let arm = FrozenValue::at(Rc::clone(&value.heap), arm.clone());
+        return printed_value(&arm, query, remaining, parts);
+    }
+    if let ValueNode::Leaf(Leaf {
+        datum: Datum::Text(text),
+        origin: _,
+    }) = value.value.node.as_ref()
+        && let TextTerm::Capture {
+            graph,
+            strip_marker: false,
+        } = text.term()
+    {
+        return printed_parts(graph, query, remaining, parts);
+    }
+    parts.push(Printed::Value(value.clone()));
+    Ok(())
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum TextSpelling {
     Emission,
@@ -1441,15 +1659,10 @@ fn value_text_with_format(
             {
                 return Err(Unresolved::Unknown);
             }
-            value_text_with_format(
-                &FrozenValue {
-                    heap: Rc::clone(&value.heap),
-                    value: selected(decision, yes, no, query)?.clone(),
-                },
-                query,
-                remaining,
-                spelling,
-            )
+            printed(decision, yes, no, query, |arm| {
+                let arm = FrozenValue::at(Rc::clone(&value.heap), arm.clone());
+                value_text_with_format(&arm, query, remaining, spelling)
+            })
         }
         ValueNode::Leaf(Leaf {
             datum: Datum::Text(text),
@@ -1523,8 +1736,9 @@ fn derivation_text(
             value_text_with_format(&derivation.source, query, remaining, spelling)
         }
         ValueOperation::Join { separator } => {
-            // Text formatting of the other kinds is not executed here.
-            let Json::Array(items) = query.yaml_value(&derivation.source, false, remaining)? else {
+            // Text formatting of the other kinds is not executed here. Bytes print raw, so they
+            // must not arrive as the base64 text that json writes for them.
+            let Json::Array(items) = query.yaml_value(&derivation.source, true, remaining)? else {
                 return Err(Unresolved::Unknown);
             };
             let items: Option<Vec<_>> = items.iter().map(Json::as_str).collect();
@@ -1596,7 +1810,9 @@ fn resolve_buffer(
                 return Err(Unresolved::Unknown);
             }
             super::TextPart::Select { decision, yes, no } => {
-                resolve_buffer(selected(decision, yes, no, query)?, query, remaining)?
+                printed(decision, yes, no, query, |arm| {
+                    resolve_buffer(arm, query, remaining)
+                })?
             }
         };
         text.push_str(&part);

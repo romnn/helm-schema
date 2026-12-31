@@ -45,7 +45,7 @@ fn canonicalization_merges_provenance_for_semantically_identical_uses() {
             stringified: false,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -70,7 +70,7 @@ fn canonicalization_merges_provenance_for_semantically_identical_uses() {
             stringified: false,
             plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
             text_preimage: None,
-            template_supplied_member_keys: std::collections::BTreeSet::default(),
+            template_supplied_member_keys: std::collections::BTreeMap::new(),
             split_segment: None,
             merge_layers: None,
             range_key: false,
@@ -124,7 +124,8 @@ fn canonicalization_keeps_rows_that_omit_different_members() {
             vec![guard],
             None,
         );
-        row.omitted_members.insert(member.to_owned(), Vec::new());
+        row.omitted_members
+            .insert(member.to_owned(), helm_schema_core::GuardDnf::never());
         row
     };
     let without_user = row(
@@ -152,7 +153,10 @@ fn canonicalization_keeps_rows_with_different_template_members() {
             vec![guard],
             None,
         );
-        row.template_supplied_member_keys = supplied.iter().map(|key| (*key).to_owned()).collect();
+        row.template_supplied_member_keys = supplied
+            .iter()
+            .map(|key| ((*key).to_owned(), helm_schema_core::GuardDnf::never()))
+            .collect();
         row
     };
     let named = helm_schema_core::ValuesPath::parse("named");

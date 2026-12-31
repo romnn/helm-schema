@@ -52,7 +52,8 @@ pub use output_path::{
 pub use path_mapping::PathMapping;
 pub use pattern_dialect::{
     compiled_regex, escape_regex_literal, normalize_schema_pattern_dialects,
-    normalize_schema_pattern_dialects_changed, re2_to_ecma_pattern, unicode_mode_escaped_pattern,
+    normalize_schema_pattern_dialects_changed, re2_literal, re2_to_ecma_pattern,
+    unicode_mode_escaped_pattern,
 };
 pub use predicate::{ApproximationRole, Conjunction, Predicate, PredicateKind};
 pub use predicate_bdd::{
@@ -63,7 +64,7 @@ pub use provider_origin::ProviderOrigin;
 pub use provider_schema_fragment::{
     ProviderSchemaFragment, ProviderSchemaSource, ProviderSourceFragment,
 };
-pub use provider_schema_use::{ProviderSchemaUse, SourceReach};
+pub use provider_schema_use::{MemberReach, ProviderSchemaUse, SourceReach};
 pub use regex_replace_domain::{
     AsciiStringTransform, RegexReplaceDomain, regex_replace_constant, regex_replace_output_domain,
     transform_string_domain,

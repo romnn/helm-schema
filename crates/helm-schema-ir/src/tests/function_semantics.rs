@@ -172,10 +172,10 @@ fn argument_evaluation_mode_preserves_grouping() {
 #[test]
 fn overlapping_function_facets_are_intentional() {
     let quote = function_semantics("quote");
-    sim_assert_eq!(have: quote.behavior, want: OutputBehavior::Stringify);
+    sim_assert_eq!(have: quote.behavior, want: OutputBehavior::Frame);
 
     let indent = function_semantics("indent");
-    sim_assert_eq!(have: indent.behavior, want: OutputBehavior::Transform);
+    sim_assert_eq!(have: indent.behavior, want: OutputBehavior::Frame);
     sim_assert_eq!(have: indent.provenance, want: ProvenanceBehavior::Preserve);
 
     let integer = function_semantics("int");
@@ -400,5 +400,22 @@ fn helm_433_must_to_duration_grammar_matches_as_duration() {
         json!("Infinity"),
     ] {
         sim_assert_eq!(have: pattern.matches(&rejected), want: Some(false), "reject {rejected}");
+    }
+}
+
+#[test]
+fn a_frame_keeps_its_operand_as_a_term() {
+    for (function, index, want) in [
+        ("nindent", 1, false),
+        ("quote", 0, false),
+        ("toYaml", 0, false),
+        ("sha256sum", 0, false),
+        ("trim", 0, true),
+        ("eq", 0, true),
+        ("fromYaml", 0, true),
+        ("default", 0, false),
+    ] {
+        let semantics = function_semantics(function);
+        sim_assert_eq!(have: semantics.reads_spelling(index), want: want, "{function}");
     }
 }

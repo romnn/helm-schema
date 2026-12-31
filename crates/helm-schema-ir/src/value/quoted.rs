@@ -32,6 +32,8 @@ pub(super) enum LexicalState {
     Closed,
     Separated,
     Comment,
+    /// A closed scalar cannot take another word, even on a more indented line.
+    AfterQuote,
     LineStart,
     LineWord,
     LineInvalid,
@@ -311,7 +313,9 @@ impl LexicalState {
                 _ => Invalid,
             },
             Comment => Comment,
-            // A word at column zero may still become a simple key.
+            Self::AfterQuote if matches!(character, ' ' | '\t') => self,
+            Self::AfterQuote => return LineStart.step(character),
+            // A word at the collection margin may still become a simple key.
             LineStart if character.is_ascii_alphanumeric() || character == '_' => LineWord,
             LineStart if character == '#' => Comment,
             LineWord if character != ':' => LineWord,
@@ -871,6 +875,7 @@ impl LexicalState {
             | Self::SingleEnd
             | Self::Separated
             | Self::Comment
+            | Self::AfterQuote
             | Self::LineStart
             | Self::LineWord
             | Self::LineInvalid
@@ -982,6 +987,7 @@ static STATES: std::sync::LazyLock<Vec<LexicalState>> = std::sync::LazyLock::new
         LexicalState::FlowPlainStart,
         LexicalState::Double,
         LexicalState::Single,
+        LexicalState::AfterQuote,
         // Formatted empty arrays enter at their closing boundary.
         LexicalState::FlowEnd,
     ];
@@ -1227,37 +1233,26 @@ pub(super) fn merged_range_key(
         .collect()
 }
 
+/// An input as the template prints it, with `transforms` applied to the printed characters.
 #[tracing::instrument(skip_all)]
-pub(super) fn formatted_input(
-    states: States,
-    path: &ValuesPath,
-    kind: GoType,
-    memo: &PredicateMemo,
-) -> States {
-    compose(
-        states,
-        |state| {
-            if state.is_absorbing() {
-                return States::from([(state, Predicate::True)]);
-            }
-            build_formatted(path, state, kind, memo)
-        },
-        memo,
-    )
-}
-
-#[tracing::instrument(skip_all)]
-fn build_formatted(
-    path: &ValuesPath,
+pub(super) fn printed_input(
     state: LexicalState,
+    path: &ValuesPath,
     kind: GoType,
+    transforms: &[TextTransform],
     memo: &PredicateMemo,
 ) -> States {
-    if let Some(collection) = direct_collection_member(path) {
-        return each_member_formatted(&collection, state, memo);
+    if state.is_absorbing() || kind == GoType::String {
+        return transformed_input(state, path, transforms, memo);
     }
-    let mut result = input(BTreeMap::from([(state, Predicate::True)]), path, memo);
-    if let Some(end) = state.behind_a_word() {
+    if !transforms.iter().all(TextTransform::maps_characters) {
+        return States::new();
+    }
+    if let Some(collection) = direct_collection_member(path) {
+        return each_member_printed(&collection, state, transforms, memo);
+    }
+    let mut result = transformed_input(state, path, transforms, memo);
+    if let Some(end) = behind_nil(state, transforms) {
         merge(
             &mut result,
             end,
@@ -1276,11 +1271,14 @@ fn build_formatted(
             path: path.clone(),
             value: helm_schema_core::GuardValue::Bool(boolean),
         });
-        for (end, guard) in literal(BTreeMap::from([(state, guard)]), &boolean.to_string(), memo) {
+        let Some(text) = mapped_text(&boolean.to_string(), transforms) else {
+            continue;
+        };
+        for (end, guard) in literal(BTreeMap::from([(state, guard)]), &text, memo) {
             merge(&mut result, end, guard, memo);
         }
     }
-    if let Some(end) = scalar_boundary(state) {
+    if let Some(end) = behind_number(state, transforms) {
         merge(
             &mut result,
             end,
@@ -1291,7 +1289,7 @@ fn build_formatted(
             memo,
         );
     }
-    if state.is_closed_sublanguage() {
+    if state.is_closed_sublanguage() || !transforms.is_empty() {
         // Closed sublanguages certify edited scalar tokens; formatted Go collection literals
         // (`[]`, `map[...]`) are left unknown instead of injecting non-exact `MatchesValue` guards.
         return result;
@@ -1344,7 +1342,7 @@ pub(super) fn joined_input(
     if state.is_absorbing() {
         return States::from([(state, Predicate::True)]);
     }
-    let mut result = build_formatted(path, state, GoType::Map, memo);
+    let mut result = printed_input(state, path, GoType::Map, &[], memo);
     let suffixes = ["", separator];
     let items = patterns(state, Domain::Member, 0, &suffixes);
     let lists = if after(state, &suffixes) == Some(state) {
@@ -1381,6 +1379,23 @@ pub(super) fn joined_input(
         merge(&mut result, end, guard, memo);
     }
     result
+}
+
+/// The state behind the `<no value>` of a null. Helm takes out this spelling only.
+fn behind_nil(state: LexicalState, transforms: &[TextTransform]) -> Option<LexicalState> {
+    let nil = "<no value>";
+    state
+        .behind_a_word()
+        .filter(|_| mapped_text(nil, transforms).as_deref() == Some(nil))
+}
+
+/// The state behind a printed number that is still spelled as one after the edits.
+fn behind_number(state: LexicalState, transforms: &[TextTransform]) -> Option<LexicalState> {
+    let characters = "+-.0123456789e";
+    scalar_boundary(state).filter(|_| {
+        mapped_text(characters, transforms)
+            .is_some_and(|mapped| mapped.eq_ignore_ascii_case(characters))
+    })
 }
 
 // Scalar words preserve these boundaries; escape tails remain unknown.
@@ -1423,6 +1438,7 @@ fn scalar_boundary(state: LexicalState) -> Option<LexicalState> {
         // A negative number after two dashes may spell Helm's document separator.
         LexicalState::PlainDashes
         | LexicalState::FlowPlainDashes
+        | LexicalState::AfterQuote
         | LexicalState::LineStart
         | LexicalState::LineWord
         | LexicalState::FlowMappingStart
@@ -2092,13 +2108,14 @@ fn all_members_guard(collection: &ValuesPath, member: ValuePattern) -> Predicate
 /// Lifts a non-absorbing per-member lexical transfer of `collection.*` to a collection-level
 /// universal `ValuePattern` guard on `collection`. Absorbing failure states require existential
 /// quantification and are intentionally omitted here.
-fn each_member_formatted(
+fn each_member_printed(
     collection: &ValuesPath,
     state: LexicalState,
+    transforms: &[TextTransform],
     memo: &PredicateMemo,
 ) -> States {
     let mut arms = BTreeMap::<LexicalState, Vec<ValuePattern>>::new();
-    for (end, pattern) in languages(state, &[""]).iter() {
+    for (end, pattern) in mapped_languages(state, &[""], transforms).iter() {
         if !end.is_absorbing() {
             arms.entry(*end).or_default().push(ValuePattern::String {
                 pattern: pattern.clone(),
@@ -2108,20 +2125,21 @@ fn each_member_formatted(
     let bool_end = |boolean: bool| {
         let mut states = literal(
             BTreeMap::from([(state, Predicate::True)]),
-            &boolean.to_string(),
+            &mapped_text(&boolean.to_string(), transforms)?,
             memo,
         );
         (states.len() == 1)
             .then(|| states.pop_first().map(|(end, _)| end))
             .flatten()
     };
-    let scalar_end = scalar_boundary(state).filter(|end| {
+    let scalar_end = behind_number(state, transforms).filter(|end| {
         !end.is_absorbing() && bool_end(false) == Some(*end) && bool_end(true) == Some(*end)
     });
-    if scalar_end == Some(state) {
+    let nil_end = behind_nil(state, transforms);
+    if scalar_end == Some(state) && nil_end.is_some() {
         arms.entry(state).or_default().push(ValuePattern::Scalar);
     } else {
-        if let Some(end) = state.behind_a_word() {
+        if let Some(end) = nil_end {
             arms.entry(end).or_default().push(ValuePattern::Null);
         }
         if let Some(end) = scalar_end {

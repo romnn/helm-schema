@@ -19,7 +19,9 @@ pub(crate) enum OutputBehavior {
     Opaque,
     NonEmpty,
     Transform,
-    Stringify,
+    /// The result keeps its operand as a term of a new text. Whoever reads that text
+    /// reads the operand.
+    Frame,
     Encoded(OutputAlphabet),
     NumericCast,
     Arithmetic,
@@ -67,9 +69,20 @@ enum CollectionItemSemantics {
     CertificateIpList,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Decoder {
+    YamlMap,
+    YamlSequence,
+    JsonMap,
+    JsonSequence,
+    JsonValue,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum InputRead {
     Value,
+    Scalar,
+    Decode(Decoder),
     Contents,
     Keyed,
 }
@@ -125,7 +138,7 @@ const KNOWN: FunctionSemantics = FunctionSemantics {
 use CollectionShape::{Merge, StringSplit};
 use GoType::{Bool, Float64, Int, Int64, Map, Slice, String as Text, Unknown};
 use NilBehavior::{AlwaysAborts, DirectAccessAborts};
-use OutputBehavior::{Arithmetic, Encoded, NonEmpty, NumericCast, Stringify, Transform};
+use OutputBehavior::{Arithmetic, Encoded, Frame, NonEmpty, NumericCast, Transform};
 use PredicateSemantics::{String as StringPredicate, TypeDescriptor};
 use ProvenanceBehavior::Preserve;
 
@@ -141,6 +154,18 @@ const fn encoded(alphabet: OutputAlphabet) -> FunctionSemantics {
     }
     .fixed(&[Text], Text)
 }
+
+const fn decoded(decoder: Decoder) -> FunctionSemantics {
+    match decoder {
+        Decoder::YamlMap => PRESERVING.fixed(&[Text], Map),
+        Decoder::JsonMap => UNKNOWN.fixed(&[Text], Map),
+        Decoder::YamlSequence | Decoder::JsonSequence => UNKNOWN.fixed(&[Text], Slice),
+        Decoder::JsonValue => UNKNOWN.selected(&[Text], None),
+    }
+    .reading(InputRead::Decode(decoder))
+}
+
+const COMPARISON: FunctionSemantics = UNKNOWN.reading(InputRead::Scalar);
 
 const STRICT: FunctionSemantics = FunctionSemantics {
     nil_behavior: AlwaysAborts,
@@ -184,7 +209,7 @@ const MAP_LOOKUP: FunctionSemantics = FunctionSemantics {
 };
 
 const INDENT: FunctionSemantics = FunctionSemantics {
-    behavior: Transform,
+    behavior: Frame,
     provenance: Preserve,
     ..KNOWN
 };
@@ -229,9 +254,16 @@ const FORMATTER: FunctionSemantics = FunctionSemantics {
 
 const STRINGIFIER: FunctionSemantics = FunctionSemantics {
     input_read: InputRead::Contents,
-    behavior: Stringify,
+    behavior: Frame,
     ..KNOWN
 };
+
+const SERIALIZER: FunctionSemantics = FunctionSemantics {
+    input_read: InputRead::Contents,
+    behavior: Frame,
+    ..UNKNOWN
+}
+.fixed(&[Unknown], Text);
 
 const REGEX_SPLIT: FunctionSemantics = FunctionSemantics {
     collection: StringSplit,
@@ -350,6 +382,17 @@ impl FunctionSemantics {
     pub(crate) fn parameter(self, index: usize) -> Option<GoType> {
         self.parameters.get(index).copied().or(self.variadic)
     }
+
+    /// Whether the call itself needs the bytes of a text at `index`.
+    pub(crate) fn reads_spelling(self, index: usize) -> bool {
+        if matches!(self.behavior, Encoded(_) | Frame) {
+            return false;
+        }
+        match self.input_read {
+            InputRead::Scalar | InputRead::Contents | InputRead::Decode(_) => true,
+            InputRead::Value | InputRead::Keyed => self.parameter(index) == Some(Text),
+        }
+    }
 }
 
 const STRING_MATCH: FunctionSemantics = STRING_PREDICATE.fixed(&[Text, Text], Bool);
@@ -384,17 +427,15 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         }
         "durationRoundTo" | "durationTruncateTo" => KNOWN.selected(&[Unknown, Unknown], None),
         "empty" | "not" => UNKNOWN.fixed(&[Unknown], Bool),
-        "eq" => UNKNOWN.variadic(&[Unknown], Unknown, Bool),
+        "eq" => COMPARISON.variadic(&[Unknown], Unknown, Bool),
         "fail" | "title" => UNKNOWN.fixed(&[Text], Text),
-        "has" | "mustHas" => KNOWN
-            .fixed(&[Unknown, Unknown], Bool)
-            .reading(InputRead::Contents),
-        "first" | "last" | "mustFirst" | "mustLast" => STRICT.selected(&[Unknown], None),
         "float64" => NUMERIC_CAST.fixed(&[Unknown], Float64),
-        "fromJson" | "fromToml" => UNKNOWN.fixed(&[Text], Map),
-        "fromJsonArray" | "fromYamlArray" => UNKNOWN.fixed(&[Text], Slice),
-        "fromYaml" => PRESERVING.fixed(&[Text], Map),
-        "ge" | "gt" | "le" | "lt" | "ne" => UNKNOWN.fixed(&[Unknown, Unknown], Bool),
+        "fromToml" => UNKNOWN.fixed(&[Text], Map),
+        "fromJson" => decoded(Decoder::JsonMap),
+        "fromJsonArray" => decoded(Decoder::JsonSequence),
+        "fromYaml" => decoded(Decoder::YamlMap),
+        "fromYamlArray" => decoded(Decoder::YamlSequence),
+        "ge" | "gt" | "le" | "lt" | "ne" => COMPARISON.fixed(&[Unknown, Unknown], Bool),
         "trimAll" | "trimPrefix" | "trimSuffix" => TRANSFORM.fixed(&[Text, Text], Text),
         "include" | "template" => UNKNOWN
             .fixed(&[Text, Unknown], Text)
@@ -408,7 +449,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "biggest" | "max" | "min" | "mul" => ARITHMETIC.variadic(&[Unknown], Unknown, Int64),
         "maxf" | "minf" | "mulf" | "subf" => ARITHMETIC.variadic(&[Unknown], Unknown, Float64),
         "mustDateModify" => DURATION_PARSER.selected(&[Text, Unknown], None),
-        "mustFromJson" => UNKNOWN.selected(&[Text], None),
+        "mustFromJson" => decoded(Decoder::JsonValue),
         "mustToDuration" => DURATION_VALUE_PARSER.selected(&[Unknown], None),
         "semver" => SEMVER_VALUE.selected(&[Text], None),
         "mustRegexFindAll" | "mustRegexSplit" | "regexFindAll" => {
@@ -420,7 +461,7 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         | "regexReplaceAllLiteral"
         | "replace" => TRANSFORM.fixed(&[Text, Text, Text], Text),
         "mustToJson" | "mustToRawJson" | "mustToPrettyJson" | "toJson" | "toRawJson"
-        | "toPrettyJson" => UNKNOWN.fixed(&[Unknown], Text).reading(InputRead::Contents),
+        | "toPrettyJson" => SERIALIZER,
         "mustUniq" | "uniq" => PRESERVING_STRICT.fixed(&[Unknown], Slice),
         "now" => UNKNOWN.fixed(&[], Unknown).nondeterministic(),
         "plural" => UNKNOWN.fixed(&[Text, Text, Int], Text),
@@ -446,9 +487,11 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
         "substr" => TRANSFORM.fixed(&[Int, Int, Text], Text),
         "ternary" => STRICT.selected(&[Unknown, Unknown, Bool], None),
         "toString" => STRINGIFIER.fixed(&[Unknown], Text),
-        "toYaml" | "toYamlPretty" => PRESERVING
-            .fixed(&[Unknown], Text)
-            .reading(InputRead::Contents),
+        "toYaml" | "toYamlPretty" => FunctionSemantics {
+            known: true,
+            provenance: Preserve,
+            ..SERIALIZER
+        },
         "tpl" => PRESERVING
             .fixed(&[Text, Unknown], Text)
             .writing(HeapEffect::Unknown),
@@ -463,6 +506,10 @@ pub(crate) fn function_semantics(function: &str) -> FunctionSemantics {
 
 fn collection_semantics(function: &str) -> FunctionSemantics {
     match function {
+        "has" | "mustHas" => KNOWN
+            .fixed(&[Unknown, Unknown], Bool)
+            .reading(InputRead::Contents),
+        "first" | "last" | "mustFirst" | "mustLast" => STRICT.selected(&[Unknown], None),
         "dig" => UNKNOWN
             .selected(&[], Some(Unknown))
             .reading(InputRead::Contents),

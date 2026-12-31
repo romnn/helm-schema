@@ -271,33 +271,75 @@ pub(super) fn combine_select_guards(
     yes: Predicate,
     no: Predicate,
 ) -> Predicate {
+    select_proof(
+        decision.coverage,
+        decision.certified_guards(),
+        yes,
+        no,
+        std::convert::identity,
+    )
+}
+
+/// Only a union needs normalization. A single proof keeps its existing form.
+pub(super) fn select_proof(
+    coverage: super::Coverage,
+    guards: Option<[&Predicate; 2]>,
+    yes: Predicate,
+    no: Predicate,
+    normalize_union: impl FnOnce(Predicate) -> Predicate,
+) -> Predicate {
     if yes == no {
         return yes;
     }
-    let FrozenTest {
-        id: _,
-        when_true,
-        when_false,
-        coverage,
-        capability: _,
-        runtime: _,
-        string_check: _,
-    } = decision;
-    if *coverage == super::Coverage::Exact
-        && !when_true.contains_approximation()
-        && !when_false.contains_approximation()
-    {
-        return Predicate::Or(vec![
-            Predicate::all(vec![when_true.clone(), yes]),
-            Predicate::all(vec![when_false.clone(), no]),
-        ]);
+    let Some([on, off]) = guards else {
+        return if yes == Predicate::False || no == Predicate::False {
+            Predicate::False
+        } else {
+            Predicate::all(vec![yes, no])
+        };
+    };
+    if yes == Predicate::False {
+        return Predicate::all(vec![off.clone(), no]);
     }
-    let mut guards = vec![Predicate::all(vec![yes.clone(), no.clone()])];
-    if let Some([when_true, when_false]) = decision.certified_guards() {
-        guards.push(Predicate::all(vec![when_true.clone(), yes]));
-        guards.push(Predicate::all(vec![when_false.clone(), no]));
+    if no == Predicate::False {
+        return Predicate::all(vec![on.clone(), yes]);
     }
-    Predicate::Or(guards)
+    let mut guards = Vec::new();
+    // A shared fact survives even where neither outcome is certified.
+    if coverage != super::Coverage::Exact {
+        guards.push(Predicate::all(vec![yes.clone(), no.clone()]));
+    }
+    guards.push(Predicate::all(vec![on.clone(), yes]));
+    guards.push(Predicate::all(vec![off.clone(), no]));
+    normalize_union(Predicate::Or(guards))
+}
+
+/// A missing key supplies no proof.
+/// A key proved on both sides survives an unknown test.
+pub(super) fn select_facts<K: Ord>(
+    decision: &FrozenTest,
+    [yes, mut no]: [BTreeMap<K, Predicate>; 2],
+    normalize: impl Fn(Predicate) -> Predicate,
+) -> BTreeMap<K, Predicate> {
+    if yes == no {
+        return yes;
+    }
+    let guards = decision.certified_guards();
+    let mut result = BTreeMap::new();
+    let mut select = |key, on, off| {
+        let proof = select_proof(decision.coverage, guards, on, off, &normalize);
+        if proof != Predicate::False {
+            result.insert(key, proof);
+        }
+    };
+    for (key, on) in yes {
+        let off = no.remove(&key).unwrap_or(Predicate::False);
+        select(key, on, off);
+    }
+    for (key, off) in no {
+        select(key, Predicate::False, off);
+    }
+    result
 }
 
 impl Bounds {

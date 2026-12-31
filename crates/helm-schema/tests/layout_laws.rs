@@ -1689,8 +1689,8 @@ const REVIEW3_QUOTE_UNBALANCE_CASES: &[(&str, &str, &str, &str)] = &[
 #[test]
 fn s3_review3_decoded_scalar_quote_unbalancing_transforms_are_not_contained() -> eyre::Result<()> {
     let crd = WIDGET_QUOTE_NIL_CRD.replace(
-        "\n                        k:\n",
-        "\n                        num:\n",
+        concat!('\n', "                        k:", '\n'),
+        concat!('\n', "                        num:", '\n'),
     );
     sim_assert_eq!(have: crd.contains("\n                        num:\n"), want: true);
     for &(label, header, x_val, key) in REVIEW3_QUOTE_UNBALANCE_CASES {
@@ -2033,6 +2033,151 @@ fn s1_soundness_quoted_mapping_key_and_multiline_closing_quote() -> eyre::Result
         ],
     )?;
     sim_assert_eq!(have: have, want: want, "multiline-closing-quote");
+    Ok(())
+}
+
+#[test]
+fn a_quoted_key_keeps_its_prefix_across_nested_choices() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: demo, image: demo}]
+          {{- if .Values.extra }}
+          {{- toYaml .Values.extra | nindent 2 }}
+          {{- end }}
+          "host{{ if .Values.network }}Network{{ else if .Values.pid }}PID{{ else }}IPC{{ end }}": true
+    "#};
+    let mut cases = Vec::new();
+    for selected in ["IPC", "PID", "Network"] {
+        for supplied in ["IPC", "PID", "Network"] {
+            let values = json!({
+                "network": selected == "Network",
+                "pid": selected == "PID",
+                "extra": { (format!("host{supplied}")): "bad" }
+            });
+            cases.push((
+                format!("{selected} over {supplied}"),
+                values,
+                selected == supplied,
+            ));
+        }
+    }
+    check_chart(
+        "quoted computed key",
+        &[("pod.yaml", source)],
+        &json!({"network": false, "pid": false, "extra": {}}),
+        &cases,
+    )
+}
+
+/// The previous token determines whether a more indented line can continue it.
+#[test]
+fn a_spliced_line_continues_only_an_open_scalar() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            fixed: ok
+            {{- if .Values.more }}
+            {{- include "tplrender" (dict "value" .Values.more "context" $) | nindent 4 }}
+            {{- end }}
+        spec:
+          containers: [{name: app, image: demo}]
+    "#};
+    for (preceding, continues) in [("ok", true), (r#""ok""#, false)] {
+        let pod = source.replace("fixed: ok", &format!("fixed: {preceding}"));
+        check_chart(
+            preceding,
+            &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", &pod)],
+            &json!({"more": {}}),
+            &[
+                ("more indented text", json!({"more": " more"}), continues),
+                ("another entry", json!({"more": "another: value"}), true),
+                ("bare word", json!({"more": "word"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_quote_can_close_in_a_mapping_or_sequence_splice() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          annotations:
+            fixed: {{ .Values.first }}
+            {{- if .Values.more }}
+            {{- include "tplrender" (dict "value" .Values.more "context" $) | nindent 4 }}
+            {{- end }}
+        spec:
+          containers:
+            - name: app
+              image: demo
+              args:
+                - {{ .Values.arg }}
+                {{- if .Values.args }}
+                {{- include "tplrender" (dict "value" .Values.args "context" $) | nindent 8 }}
+                {{- end }}
+          securityContext: {{- include "tplrender" (dict "value" .Values.security "context" $) | nindent 4 }}
+    "#};
+    check_chart(
+        "cross a splice boundary",
+        &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", source)],
+        &json!({"first": "ok", "more": {}, "arg": "ok", "args": [], "security": {}}),
+        &[
+            (
+                "mapping",
+                json!({"first": "'hello", "more": "world'"}),
+                true,
+            ),
+            (
+                "double quotes",
+                json!({"first": r#""hello"#, "more": r#"world""#}),
+                true,
+            ),
+            ("sequence", json!({"arg": "'hello", "args": "world'"}), true),
+            ("mapping word", json!({"more": "word"}), false),
+            ("mapping number", json!({"more": "3"}), false),
+            ("sequence word", json!({"args": "word"}), false),
+            ("end of file", json!({"security": "word"}), false),
+            ("map at end of file", json!({"security": "{}"}), true),
+        ],
+    )
+}
+
+#[test]
+fn guarded_text_keeps_a_shared_quoted_transition() -> eyre::Result<()> {
+    for test in [
+        ".Values.pick",
+        "eq (sha256sum .Values.word) (sha256sum \"a\")",
+        "or .Values.pick (eq (sha256sum .Values.word) (sha256sum \"a\"))",
+    ] {
+        let line = format!(
+            "      workingDir: \"/{{{{ if {test} }}}}east{{{{ else }}}}west{{{{ end }}}}\"\n"
+        );
+        let mut cases = Vec::new();
+        for (name, values) in [
+            ("west", json!({})),
+            ("east", json!({"word":"a"})),
+            ("picked", json!({"pick":true})),
+        ] {
+            cases.extend(wrong_types(name, &values));
+            cases.push((name.to_owned(), values, true));
+        }
+        check_law(
+            test,
+            &pod_with(&line, ""),
+            &json!({"word":"b","pick":false}),
+            &cases,
+        )?;
+    }
     Ok(())
 }
 
@@ -4276,7 +4421,7 @@ fn check_chart(
 /// condition stays in its block, whether it is all of the block or its last members.
 #[test]
 fn a_map_a_helper_prints_under_a_condition_keeps_the_fields_beside_it() -> eyre::Result<()> {
-    for own in ["", "\n    own: b"] {
+    for own in ["", concat!('\n', "    own: b")] {
         let template = formatdoc! {r#"
             {{{{- define "optional" -}}}}
             {{{{- if .Values.on -}}}}
@@ -4405,6 +4550,81 @@ fn a_merged_map_printed_and_decoded_again_keeps_its_keys() -> eyre::Result<()> {
             ("defaults", json!({}), true),
             ("a note", json!({"notes": {"a": "b"}}), true),
             ("a number as part", json!({"part": 1}), true),
+        ],
+    )
+}
+
+#[test]
+fn a_second_rendered_map_keeps_what_the_first_merge_proved() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- $labels := include "render.merge" (dict "values" (list .Values.own .Values.common) "context" .) -}}
+        {{- $labels = default (dict) $labels -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+          labels: {{- merge (pick (include "render" (dict "value" $labels "context" $) | fromYaml) "app") (dict "app" "demo") | toYaml | nindent 4 }}
+        spec:
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+          containers:
+            - name: main
+              image: nginx
+    "#};
+    check_chart(
+        "labels merged from two rendered values",
+        &[("_helpers.tpl", RENDERED_MAPS), ("pod.yaml", pod)],
+        &json!({"own": {}, "common": {}, "grace": 5}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "labels",
+                json!({"own": {"app": "one"}, "common": {"app": "two"}}),
+                true,
+            ),
+            ("grace", json!({"grace": true}), false),
+            (
+                "grace beside labels",
+                json!({"own": {"app": "one"}, "grace": true}),
+                false,
+            ),
+        ],
+    )?;
+    let config = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: config
+        data:
+          {{- $config := toYaml .Values.config | fromYaml }}
+          {{- $own := include "render" (dict "value" .Values.own "context" .) | fromYaml }}
+          {{- $common := include "render" (dict "value" .Values.common "context" .) | fromYaml }}
+          {{- $config = mustMergeOverwrite $config $own $common }}
+          properties: |-
+            {{- range $key, $value := $config }}
+            {{ $key }}={{ include "render" (dict "value" $value "context" $) }}
+            {{- end }}
+    "#};
+    let repair = json!({"a": REPAIR_REPLICAS});
+    check_chart(
+        "configuration merged from two rendered values",
+        &[
+            ("_helpers.tpl", RENDERED_MAPS),
+            ("z-config.yaml", config),
+            ("a-deployment.yaml", SLOT_CONSUMER),
+        ],
+        &json!({"config": {"a": "0"}, "own": {"b": 1}, "common": {}, "replicas": 1}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "first repair",
+                json!({"own": repair, "replicas": "abc"}),
+                true,
+            ),
+            (
+                "second repair",
+                json!({"common": repair, "replicas": "abc"}),
+                true,
+            ),
         ],
     )
 }
@@ -4562,7 +4782,9 @@ fn an_unreadable_arm_costs_only_the_documents_that_print_it() -> eyre::Result<()
 /// one inside another arm.
 #[test]
 fn an_unreadable_arm_leaves_the_arms_around_it_alone() -> eyre::Result<()> {
-    let item = "- name: d\n  image: nginx";
+    let item = indoc! {"
+        - name: d
+          image: nginx"};
     let with_else = pod_with(
         indoc! {"
             #
@@ -4677,7 +4899,9 @@ fn an_unreadable_arm_leaves_the_other_documents_alone() -> eyre::Result<()> {
         "",
     );
     let defaults = json!({"text": "", "other": false, "service": true});
-    let item = "- name: d\n  image: nginx";
+    let item = indoc! {"
+        - name: d
+          image: nginx"};
     for (label, template) in [
         ("after", format!("{pod}---\n{service}")),
         ("before", format!("{service}---\n{pod}")),
@@ -4816,6 +5040,141 @@ fn spaces_behind_an_action_do_not_multiply_the_layouts() -> eyre::Result<()> {
         cases.extend(wrong_types(&format!("{block}, "), &printed));
     }
     check_law("spaces", &pod_with(&containers, ""), &defaults, &cases)
+}
+
+/// A pod has a dozen places for entries that the user may add. A place without entries prints a
+/// blank line, so the file reads the same with and without it: all of them share one layout.
+#[test]
+fn places_that_may_print_nothing_share_one_layout() -> eyre::Result<()> {
+    let part = indoc! {r#"
+        {{- define "part" -}}
+        {{- with . }}
+        {{- toYaml . }}
+        {{- end }}
+        {{- end -}}
+    "#};
+    let container = |index: usize| {
+        formatdoc! {r#"
+            - name: c{index}
+              image: demo
+              env:
+                - name: A
+                  value: b
+                {{{{- include "part" .Values.p{index} | nindent 6 }}}}
+              ports:
+                - containerPort: 80
+        "#}
+        .lines()
+        .flat_map(|line| ["  ", line, "\n"])
+        .collect::<String>()
+    };
+    let list = |range: std::ops::Range<usize>| range.map(container).collect::<String>();
+    let pod = format!(
+        "{}{}{}{}",
+        indoc! {"
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: demo}
+            spec:
+              initContainers:
+        "},
+        list(0..3),
+        indoc! {r#"
+            #
+              hostAliases:
+              {{- include "part" .Values.hosts | nindent 4 }}
+              containers:
+        "#},
+        list(3..11),
+    );
+    let mut defaults = json!({"hosts": []});
+    for index in 0..11 {
+        defaults[format!("p{index}")] = json!([]);
+    }
+    let entry = json!([{"name": "x", "value": "y"}]);
+    check_chart(
+        "eleven places and the aliases",
+        &[("_part.tpl", part), ("pod.yaml", &pod)],
+        &defaults,
+        &[
+            ("nothing", json!({}), true),
+            ("aliases", json!({"hosts": [{"ip": "1.1.1.1"}]}), true),
+            ("a number", json!({"hosts": 1.5}), false),
+            ("a word", json!({"hosts": "word"}), false),
+            ("an entry", json!({"p1": entry}), true),
+            (
+                "an entry before a number",
+                json!({"p1": entry, "hosts": 1.5}),
+                false,
+            ),
+            (
+                "an entry behind a number",
+                json!({"p10": entry, "hosts": 1.5}),
+                false,
+            ),
+            (
+                "two entries and a word",
+                json!({"p1": entry, "p10": entry, "hosts": "word"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Each choice of a file multiplies the ways to run it, but not what one of them prints. A field
+/// behind many choices is checked like the first.
+#[test]
+fn many_choices_before_a_field_do_not_hide_it() -> eyre::Result<()> {
+    let head = indoc! {r#"
+        {{- define "pod" }}
+        spec:
+          containers:
+          - name: app
+            image: nginx
+    "#};
+    let choices = indoc! {"
+        \x20 {{- if .Values.first }}
+          # first
+          {{- end }}
+          {{- if .Values.second }}
+          # second
+          {{- end }}
+    "}
+    .repeat(700);
+    for print in [
+        r#"include "pod" ."#,
+        r#"include "pod" . | fromYaml | toYaml"#,
+    ] {
+        let tail = indoc! {r"
+              hostNetwork: {{ .Values.host }}
+              {{- with .Values.nodeSelector }}
+              nodeSelector:
+                {{- toYaml . | nindent 4 }}
+              {{- end }}
+            {{- end }}
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: demo}
+            {{ PRINT }}
+        "}
+        .replace("PRINT", print);
+        check_chart(
+            print,
+            &[("pod.yaml", &format!("{head}{choices}{tail}"))],
+            &json!({"first": false, "second": true, "host": false, "nodeSelector": {}}),
+            &[
+                ("defaults", json!({}), true),
+                (
+                    "both flags",
+                    json!({"first": true, "nodeSelector": {"disk": "ssd"}}),
+                    true,
+                ),
+                ("a list for a map", json!({"nodeSelector": ["ssd"]}), false),
+                ("a word for a flag", json!({"host": "yes please"}), false),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 /// Choices inside a token do not multiply the layouts of a file, whatever the values print there.
@@ -5279,11 +5638,123 @@ fn an_optional_margin_can_end_a_block_before_single_line_text() -> eyre::Result<
     )
 }
 
+/// A block scalar whose line begins with a word that may be missing keeps its indentation either
+/// way. The text of the user behind that word ends no block, so the object stays checked.
+#[test]
+fn an_optional_word_leaves_the_line_it_begins() -> eyre::Result<()> {
+    for text in [
+        "{{ if .Values.debug }}--debug {{ end }}{{ .Values.options }}",
+        r#"{{ if .Values.prefix }}--prefix={{ .Values.prefix }} {{ end }} --war {{ default "" .Values.options }}"#,
+        "{{ if .Values.debug }}--debug {{ end }}{{ if .Values.options }}more{{ end }}",
+    ] {
+        let pod = formatdoc! {r"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+                - name: app
+                  image: demo
+                  env:
+                    - name: OPTIONS
+                      value: >-
+                        {text}
+                  ports:
+                    - containerPort: {{{{ .Values.port }}}}
+        "};
+        check_chart(
+            text,
+            &[("pod.yaml", &pod)],
+            &json!({"debug": false, "prefix": "", "options": "", "port": 80}),
+            &[
+                ("defaults", json!({}), true),
+                ("a word for the port", json!({"port": "x"}), false),
+                ("with options", json!({"options": "-Xmx1g"}), true),
+                (
+                    "with options and a word for the port",
+                    json!({"options": "-Xmx1g", "port": "x"}),
+                    false,
+                ),
+                (
+                    "both words",
+                    json!({"debug": true, "prefix": "/j", "options": "-Xmx1g"}),
+                    true,
+                ),
+                (
+                    "both words and a word for the port",
+                    json!({"debug": true, "prefix": "/j", "options": "-Xmx1g", "port": "x"}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// The blanks that one alternative prints belong to the line it begins: they place a field in its
+/// map, or decide whether a line still belongs to the block text above it.
+#[test]
+fn a_choice_can_print_the_margin_of_the_line_it_begins() -> eyre::Result<()> {
+    let source = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: demo
+              args:
+                - |
+                  first
+        LINE
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "};
+    for line in [
+        "{{ if .Values.wide }}  {{ .Values.key }}{{ else }}  hostPID{{ end }}: {{ .Values.on }}",
+        "{{ if .Values.wide }}  hostNetwork{{ else }}  hostPID{{ end }}: {{ .Values.on }}",
+    ] {
+        check_chart(
+            line,
+            &[("pod.yaml", &source.replace("LINE", line))],
+            &json!({"wide": true, "key": "hostNetwork", "on": true, "grace": 10}),
+            &[
+                ("wide", json!({}), true),
+                ("narrow", json!({"wide": false}), true),
+                ("narrow word", json!({"wide": false, "on": "word"}), false),
+                ("wide grace", json!({"grace": "word"}), false),
+                (
+                    "narrow grace",
+                    json!({"wide": false, "grace": "word"}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    check_chart(
+        "a line of the block text",
+        &[(
+            "pod.yaml",
+            &source.replace(
+                "LINE",
+                "{{ if .Values.wide }}          {{ end }}then {{ .Values.word }}",
+            ),
+        )],
+        &json!({"wide": true, "word": "go", "grace": 10}),
+        &[
+            ("inside", json!({}), true),
+            ("any text", json!({"word": "a: \""}), true),
+            ("grace", json!({"grace": "word"}), false),
+        ],
+    )
+}
+
 #[test]
 fn a_padded_block_can_end_at_an_unpadded_break() -> eyre::Result<()> {
     for expression in [
         r"run {{ .Values.name | quote }}{{ .Values.body | nindent 6 }}",
-        "run {{ .Values.name | quote }}\n{{ .Values.body | indent 6 }}",
+        indoc! {"
+            run {{ .Values.name | quote }}
+            {{ .Values.body | indent 6 }}"},
         r#"run {{ .Values.name | quote }}{{ include "body" . | nindent 6 }}"#,
     ] {
         let template = formatdoc! {r#"
@@ -5344,15 +5815,22 @@ fn a_block_uses_its_resolved_margin_on_every_line() -> eyre::Result<()> {
     let defaults = json!({"name":"app","body":"safe","items":[],"flag":false});
     for (script, inputs) in [
         (
-            "|2-\n      nested\n    run {{ .Values.name | quote }}",
+            indoc! {"
+                |2-
+                      nested
+                    run {{ .Values.name | quote }}"},
             vec![json!({})],
         ),
         (
-            "|-\n    run {{ range .Values.items }} --arg={{ . | quote }}{{ end }}",
+            indoc! {"
+                |-
+                    run {{ range .Values.items }} --arg={{ . | quote }}{{ end }}"},
             vec![json!({"items":["abc", "def"]}), json!({"items":["one"]})],
         ),
         (
-            "|-\n    run {{ .Values.body }} end",
+            indoc! {"
+                |-
+                    run {{ .Values.body }} end"},
             vec![
                 json!({"body":"café"}),
                 json!({"body":{}}),
@@ -5598,6 +6076,82 @@ fn a_decoded_map_changed_before_it_is_printed_is_not_its_text() -> eyre::Result<
     Ok(())
 }
 
+/// The enabled arm is certain, even though the other arm depends on random output.
+#[test]
+fn later_writes_replace_a_captured_field_under_a_partial_guard() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "part" -}}
+        {{- if .Values.base }}
+        {{- toYaml .Values.base }}
+        {{- end }}
+        priority: {{ .Values.priority }}
+        {{- end -}}
+        {{- if or .Values.enabled (eq (randAlphaNum 1) "a") }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          {{- include "part" . | fromYaml | toYaml | nindent 2 }}
+          {{- if .Values.extra }}
+          {{- toYaml .Values.extra | nindent 2 }}
+          {{- end }}
+          {{- if .Values.key }}
+          {{ .Values.key }}: 1
+          {{- end }}
+          containers: [{name: app, image: demo}]
+        {{- end }}
+    "#};
+    check_chart(
+        "captured member",
+        &[("pod.yaml", source)],
+        &json!({"enabled": true, "priority": 1, "base": {}, "extra": {}, "key": ""}),
+        &[
+            ("valid", json!({}), true),
+            (
+                "splice",
+                json!({"priority": "bad", "extra": {"priority": 1}}),
+                true,
+            ),
+            (
+                "dynamic key",
+                json!({"priority": "bad", "key": "priority"}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_sibling_cannot_hide_a_write_before_a_round_trip() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $_ := set (index .Values "app-extra") "used" true }}
+        {{- if .Values.replace }}
+        {{- $_ := set .Values.app.sub "enabled" false }}
+        {{- end }}
+        {{- $copy := .Values.app | toJson | fromJson }}
+        {{- if $copy.sub.enabled }}{{ fail "enabled" }}{{ end }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+    "#};
+    check_chart(
+        "write before round trip",
+        &[("pod.yaml", source)],
+        &json!({"app": {"sub": {"enabled": true}}, "app-extra": {}, "replace": true}),
+        &[
+            ("replaced", json!({}), true),
+            ("kept", json!({"replace": false}), false),
+            (
+                "already off",
+                json!({"replace": false, "app": {"sub": {"enabled": false}}}),
+                true,
+            ),
+        ],
+    )
+}
+
 #[test]
 fn indented_collections_keep_the_following_field() -> eyre::Result<()> {
     let defaults = json!({"body":{"x":"abc"},"flag":false});
@@ -5749,6 +6303,97 @@ fn a_joined_list_keeps_each_input_at_the_item_destination() -> eyre::Result<()> 
     Ok(())
 }
 
+#[test]
+fn guarded_sequence_checks_a_repeated_input_on_either_branch() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $s := .Values.extra -}}
+        {{- $a := list "first" -}}
+        {{- if .Values.left -}}{{- $a = concat $a $s $s -}}{{- end -}}
+        {{- if .Values.right -}}{{- $a = concat $a $s -}}{{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              args: {{- toYaml $a | nindent 8 }}
+    "#};
+    let mut cases = Vec::new();
+    for left in [false, true] {
+        for right in [false, true] {
+            for (extra, valid) in [(json!(["ok"]), true), (json!([{}]), !left && !right)] {
+                cases.push((
+                    format!("{left} {right} {extra}"),
+                    json!({"left":left,"right":right,"extra":extra}),
+                    valid,
+                ));
+            }
+        }
+    }
+    check_chart(
+        "repeated input",
+        &[("pod.yaml", source)],
+        &json!({"extra":["ok"],"left":false,"right":false}),
+        &cases,
+    )
+}
+
+/// The user can add keys to the map that the loop reads, so the list has an open rest. What
+/// stands behind the joined text is still checked where the map has only its own keys.
+#[test]
+fn a_joined_list_with_an_open_rest_keeps_what_stands_behind_it() -> eyre::Result<()> {
+    let gates = indoc! {r#"
+        {{- define "gates" -}}
+        {{- $list := list -}}
+        {{- range $key, $on := .Values.gates -}}
+        {{- if $on -}}
+        {{- $list = append $list (printf "%s" $key) -}}
+        {{- else }}
+        {{- $list = append $list (printf "-%s" $key) -}}
+        {{- end -}}
+        {{- end -}}
+        {{ join "," $list }}
+        {{- end }}
+    "#};
+    for (open, close) in [("", ""), ("{{- if .Values.gates }}", "{{- end }}")] {
+        let pod = formatdoc! {r#"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+                - name: app
+                  image: demo
+                  args:
+                    - --first
+                    {open}
+                    - --gates={{{{ include "gates" . }}}}
+                    {close}
+              {{{{- with .Values.tolerations }}}}
+              tolerations: {{{{ toYaml . | nindent 4 }}}}
+              {{{{- end }}}}
+        "#};
+        check_chart(
+            open,
+            &[("_gates.tpl", gates), ("pod.yaml", &pod)],
+            &json!({"gates": {"a.b": false}, "tolerations": []}),
+            &[
+                ("defaults", json!({}), true),
+                ("a number", json!({"tolerations": 1.5}), false),
+                ("a word", json!({"tolerations": "word"}), false),
+                ("another gate", json!({"gates": {"c": true}}), true),
+                (
+                    "no gate and a number",
+                    json!({"gates": null, "tolerations": 1.5}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 /// A piece of a split text is a part of it: where the whole text cannot leave its quotes, no piece
 /// can.
 #[test]
@@ -5796,6 +6441,121 @@ fn a_printed_piece_of_a_split_text_keeps_the_next_field() -> eyre::Result<()> {
 }
 
 #[test]
+fn regex_split_follows_go_re2_literals_not_rust_class_intersection() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- if eq (len (regexSplit "[a&&a]" "x&y" -1)) 1 }}
+        {{- fail "Rust class intersection would make [a&&a] match only a" }}
+        {{- end }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: demo
+              args:
+                {{- range (regexSplit "\n" "first\nsecond" -1) }}
+                - {{ . | quote }}
+                {{- end }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "go re2 literal regexSplit",
+        &[("pod.yaml", source)],
+        &json!({"grace": 10}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "ten"}), false),
+        ],
+    )
+}
+
+/// `compact`, `uniq`, `without`, `initial` and `rest` drop items and leave the others as they are.
+/// Each item left is still a piece of the text that was split, and the list can be shorter.
+#[test]
+fn an_item_of_a_shortened_split_is_a_piece_of_its_text() -> eyre::Result<()> {
+    for kept in [
+        r"compact $all",
+        r#"regexSplit "\n" .Values.lines -1 | compact"#,
+        r"uniq $all",
+        r#"without $all "a""#,
+        r"initial $all",
+        r"rest $all",
+        r"rest (initial (compact $all))",
+    ] {
+        let template = indoc! {r#"
+            {{- $all := splitList "\n" .Values.lines }}
+            {{- $kept := LIST }}
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: demo}
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                args:
+                {{- range $kept }}
+                - "--{{ . }}"
+                {{- end }}
+              {{- if eq (len $kept) (len $all) }}
+              hostPID: nothing was dropped
+              {{- end }}
+              {{- with .Values.nodeSelector }}
+              nodeSelector:
+                {{- toYaml . | nindent 4 }}
+              {{- end }}
+        "#}
+        .replace("LIST", kept);
+        check_chart(
+            kept,
+            &[("pod.yaml", &template)],
+            &json!({"nodeSelector": {}, "lines": "a\n\na\nb"}),
+            &[
+                ("one line is dropped", json!({}), true),
+                (
+                    "text with special characters",
+                    json!({"lines": "a\nb: 1 #\n\na\nc"}),
+                    true,
+                ),
+                ("a node", json!({"nodeSelector": {"disk": "ssd"}}), true),
+                ("a list for a map", json!({"nodeSelector": ["ssd"]}), false),
+                (
+                    "a number as label",
+                    json!({"nodeSelector": {"disk": 1}}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_text_members_keep_their_spelling_in_filters_and_joins() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "message" -}}{{- if . -}}error{{- end -}}{{- end -}}
+        {{- $messages := append (list) (include "message" .Values.filter) -}}
+        {{- if without $messages "" -}}{{- fail "filtered" -}}{{- end -}}
+        {{- $other := append (list) (include "message" .Values.join) -}}
+        {{- with join "\n" $other -}}{{- fail . -}}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "read the captured member",
+        &[("cm.yaml", source)],
+        &json!({"filter":false,"join":false}),
+        &[
+            ("empty messages", json!({}), true),
+            ("retained message", json!({"filter":true}), false),
+            ("joined message", json!({"join":true}), false),
+        ],
+    )
+}
+
+#[test]
 fn a_mapping_can_close_one_list_before_a_serialized_list() -> eyre::Result<()> {
     let template = formatdoc! {r"
         {CONTAINER}    env:
@@ -5811,6 +6571,251 @@ fn a_mapping_can_close_one_list_before_a_serialized_list() -> eyre::Result<()> {
     let (have, want) = verdicts(&template, &defaults, &cases)?;
     sim_assert_eq!(have: have, want: want);
     Ok(())
+}
+
+#[test]
+fn conditional_list_entries_keep_the_field_after_the_list() -> eyre::Result<()> {
+    for count in [5, 7, 12] {
+        let mut entries = String::new();
+        let mut options = json!({});
+        let mut empty = json!({});
+        for i in 0..count {
+            let name = format!("option{i}");
+            options[&name] = json!({"value": "a"});
+            empty[&name] = Value::Null;
+            writeln!(
+                entries,
+                "{{{{- with .{name} -}}}}{{{{- $items = append $items (print \"--opt=\" .value) -}}}}{{{{- end -}}}}"
+            )?;
+        }
+        let source = formatdoc! {r#"
+            {{{{- define "options" -}}}}
+            {{{{- $items := list -}}}}
+            {entries}
+            {{{{- with $items -}}}}{{{{- toYaml . -}}}}{{{{- end -}}}}
+            {{{{- end -}}}}
+            apiVersion: v1
+            kind: Pod
+            metadata:
+              name: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+                  args:
+                    - --first
+                    {{{{- include "options" .Values.options | nindent 8 }}}}
+                  tty: {{{{ .Values.tty }}}}
+        "#};
+        check_chart(
+            &format!("{count} optional entries"),
+            &[("pod.yaml", &source)],
+            &json!({"options": options, "tty": false}),
+            &[
+                ("all", json!({}), true),
+                ("all, wrong tty", json!({"tty": "bad"}), false),
+                ("some", json!({"options": {"option1": null}}), true),
+                (
+                    "some, wrong tty",
+                    json!({"options": {"option1": null}, "tty": "bad"}),
+                    false,
+                ),
+                ("none", json!({"options": empty}), true),
+                (
+                    "none, wrong tty",
+                    json!({"options": empty, "tty": "bad"}),
+                    false,
+                ),
+                (
+                    "lines",
+                    json!({"options": {"option3": {"value": "x\ny"}}}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_sequence_keeps_the_field_after_nested_ranges() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          {{- $p := list }}
+          {{- range (list .Values.img1 .Values.img2 .Values.img3) }}
+            {{- range .pullSecrets }}
+              {{- if kindIs "map" . }}{{- $p = append $p .name }}{{- else }}{{- $p = append $p . }}{{- end }}
+            {{- end }}
+          {{- end }}
+          {{- if $p }}
+          hostname: {{ .Values.x }}
+          {{- end }}
+          automountServiceAccountToken: {{ .Values.automount }}
+          containers:
+            - name: c
+              image: nginx
+    "#};
+    check_chart(
+        "several image sources",
+        &[("pod.yaml", template)],
+        &json!({
+            "img1": {"pullSecrets": []}, "img2": {"pullSecrets": []},
+            "img3": {"pullSecrets": []}, "x": "ok", "automount": true
+        }),
+        &[
+            ("empty", json!({}), true),
+            (
+                "string",
+                json!({"img1":{"pullSecrets":["my-secret"]},"x":"my-host"}),
+                true,
+            ),
+            (
+                "map",
+                json!({"img3":{"pullSecrets":[{"name":"secret"}]}}),
+                true,
+            ),
+            ("skipped", json!({"x":"a\nb"}), true),
+            (
+                "sibling",
+                json!({"x":"a\nb","automount":"not-a-bool"}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn guarded_sequence_keeps_the_field_before_merged_flags() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "ff" -}}{{- $flags := list -}}
+        {{- with .k0 }}{{- $flags = append $flags (print "--k0=" .enabled) }}{{- with .sub }}{{- $flags = append $flags (print "--sub=" .) }}{{- end }}{{- end }}
+        {{- with .k1 }}{{- $flags = append $flags (print "--k1=" .enabled) }}{{- end }}
+        {{- with .k2 }}{{- $flags = append $flags (print "--k2=" .enabled) }}{{- end }}
+        {{- with .k3 }}{{- $flags = append $flags (print "--k3=" .enabled) }}{{- end }}
+        {{- with .k4 }}{{- $flags = append $flags (print "--k4=" .enabled) }}{{- end }}
+        {{- with $flags -}}{{- toYaml . -}}{{- end -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: demo
+        spec:
+          revisionHistoryLimit: {{ .Values.rev }}
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: c
+                  image: nginx
+                  args:
+                    {{- include "ff" (mergeOverwrite (deepCopy .Values.features) .Values.override) | nindent 12 }}
+    "#};
+    check_chart(
+        "flags from a merged map",
+        &[("deployment.yaml", template)],
+        &json!({
+            "rev": 3, "override": {},
+            "features": {
+                "k0":{"enabled":true,"sub":""}, "k1":{"enabled":true},
+                "k2":{"enabled":true}, "k3":{"enabled":true}, "k4":{"enabled":true}
+            }
+        }),
+        &[
+            ("defaults", json!({}), true),
+            ("nested", json!({"override":{"k0":{"sub":"extra"}}}), true),
+            ("wrong revision", json!({"rev":{"unknown":true}}), false),
+        ],
+    )
+}
+
+#[test]
+fn guarded_sequence_keeps_the_zero_arm_across_four_loops() -> eyre::Result<()> {
+    let template = indoc! {r"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          {{- $ps := list }}
+          {{- $x1 := .Values.i1 }}{{- range $x1.pullSecrets }}{{- $ps = EDIT }}{{- end }}
+          {{- $x2 := .Values.i2 }}{{- range $x2.pullSecrets }}{{- $ps = EDIT }}{{- end }}
+          {{- $x3 := .Values.i3 }}{{- range $x3.pullSecrets }}{{- $ps = EDIT }}{{- end }}
+          {{- $x4 := .Values.i4 }}{{- range $x4.pullSecrets }}{{- $ps = EDIT }}{{- end }}
+          READ
+          hostname: {{ $.Values.x }}
+          {{- end }}
+          automountServiceAccountToken: {{ .Values.automount }}
+          containers:
+            - name: c
+              image: nginx
+    "};
+    for edit in ["append $ps .", "concat $ps (list .)"] {
+        for read in ["{{- if not (eq (len $ps) 0) }}", "{{- range $ps }}"] {
+            let pod = template.replace("EDIT", edit).replace("READ", read);
+            check_chart(
+                &format!("{edit} followed by {read}"),
+                &[("pod.yaml", &pod)],
+                &json!({
+                    "i1":{"pullSecrets":[]}, "i2":{"pullSecrets":[]},
+                    "i3":{"pullSecrets":[]}, "i4":{"pullSecrets":[]},
+                    "x":"ok", "automount":true
+                }),
+                &[
+                    ("empty", json!({"x":"a\nb"}), true),
+                    ("first", json!({"i1":{"pullSecrets":["a"]}}), true),
+                    ("last", json!({"i4":{"pullSecrets":["b"]}}), true),
+                    ("sibling", json!({"x":"a\nb","automount":"wrong"}), false),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_sequence_keeps_following_text_on_an_undecided_test() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          {{- $args := list }}
+          {{- if eq (sha256sum .Values.mode) "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" }}
+          {{- $args = append $args "ok" }}
+          {{- end }}
+          {{- with $args }}
+          hostname: example
+          {{- end }}
+          automountServiceAccountToken: {{ .Values.automount }}
+          containers:
+            - name: c
+              image: nginx
+    "#};
+    check_chart(
+        "undecided list test with a common suffix",
+        &[("pod.yaml", template)],
+        &json!({"mode":"hello","automount":true}),
+        &[
+            ("taken", json!({}), true),
+            ("skipped", json!({"mode":"bye"}), true),
+            ("taken wrong", json!({"automount":"wrong"}), false),
+            (
+                "skipped wrong",
+                json!({"mode":"bye","automount":"wrong"}),
+                false,
+            ),
+        ],
+    )
 }
 
 #[test]
@@ -6139,8 +7144,14 @@ fn optional_lines_in_a_helper_keep_the_next_field() -> eyre::Result<()> {
 #[test]
 fn the_field_after_a_loop_on_one_line() -> eyre::Result<()> {
     let defaults = json!({"copies":2, "word":"node"});
-    let moved =
-        "\"\n---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: other}\ndata:\n  label: \"";
+    let moved = indoc! {"
+            \"
+            ---
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: other}
+            data:
+              label: \""};
     let mut cases = vec![
         ("defaults".to_owned(), json!({}), true),
         (
@@ -6227,7 +7238,7 @@ fn the_field_after_a_loop_that_prints_numbers() -> eyre::Result<()> {
         true,
     ));
     // Comparing the name aborts for a member that is no map, and behind the switch it may not run.
-    let end = "\n      {{- end }}";
+    let end = concat!('\n', "      {{- end }}");
     for (label, open, close) in [
         ("every round", "", ""),
         ("by name", r#"{{ if ne .name "quiet" }}"#, end),
@@ -6265,7 +7276,7 @@ fn sidecar_loop(range: &str, open: &str, close: &str) -> String {
 fn a_loop_over_a_count_below_one_runs_no_round() -> eyre::Result<()> {
     let sidecar = json!({"name": "a", "port": 80});
     let defaults = json!({"sidecars": [sidecar]});
-    let end = "\n      {{- end }}";
+    let end = concat!('\n', "      {{- end }}");
     for (label, range, open, close, counts) in [
         ("every round", "range .Values.sidecars", "", "", true),
         (
@@ -6421,6 +7432,233 @@ fn a_loop_that_prints_nothing_before_nested_lines() -> eyre::Result<()> {
         &json!({"items": [], "word": "node"}),
         &cases,
     )
+}
+
+/// A loop that mutates a copied map on a fixed key without printing any bytes leaves the
+/// following `toYaml` as the helper's sole emitted value, keeping sibling checks intact.
+#[test]
+fn a_silent_range_before_to_yaml_keeps_sibling_checks() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- define "probe" -}}
+        {{- $p := deepCopy .Values.probe -}}
+        {{- range .Values.extra -}}
+          {{- $_ := unset $p "extra" -}}
+        {{- end -}}
+        {{- toYaml $p -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          containers:
+            - name: app
+              image: nginx
+              livenessProbe:
+                {{- include "probe" . | nindent 8 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "a silent range before toYaml",
+        &[("pod.yaml", pod)],
+        &json!({"probe": {"httpGet": {"path": "/healthz", "port": 8080}}, "extra": [], "grace": 10}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong grace", json!({"grace": "later"}), false),
+            (
+                "non-empty range, wrong grace",
+                json!({"extra": [1], "grace": "later"}),
+                false,
+            ),
+            (
+                "non-empty range strips extra key, valid",
+                json!({"extra": [1], "probe": {"httpGet": {"path": "/healthz", "port": 8080}, "extra": true}}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A helper with several silent collection loops before a printing loop called inside an outer
+/// `range` keeps sibling checks on the enclosing resource instead of duplicating the capture.
+#[test]
+fn a_multi_branch_silent_loop_helper_inside_range_keeps_sibling_checks() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "pullSecrets" -}}
+        {{- $secrets := list -}}
+        {{- range ((.global).imagePullSecrets) -}}
+          {{- if kindIs "map" . -}}{{- $secrets = append $secrets .name -}}{{- else -}}{{- $secrets = append $secrets . -}}{{- end -}}
+        {{- end -}}
+        {{- range .images -}}
+          {{- range .pullSecrets -}}
+            {{- if kindIs "map" . -}}{{- $secrets = append $secrets .name -}}{{- else -}}{{- $secrets = append $secrets . -}}{{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if not (empty $secrets) }}
+        imagePullSecrets:
+        {{- range $secrets }}
+          - name: {{ . }}
+        {{- end }}
+        {{- end }}
+        {{- end -}}
+        {{- $shards := .Values.shards | int -}}
+        {{- range $shard := until $shards }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo-{{ $shard }}
+        spec:
+          {{- include "pullSecrets" (dict "images" (list $.Values.i1 $.Values.i2 $.Values.i3) "global" $.Values.global) | nindent 2 }}
+          {{- with $.Values.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 4 }}
+          {{- end }}
+          containers:
+            - name: app
+              image: nginx
+        ---
+        {{- end }}
+    "#};
+    check_chart(
+        "multi-branch silent loops inside outer range",
+        &[("pod.yaml", source)],
+        &json!({
+            "shards": 1,
+            "podSecurityContext": {"runAsNonRoot": true},
+            "global": {"imagePullSecrets": []},
+            "i1": {"pullSecrets": []},
+            "i2": {"pullSecrets": []},
+            "i3": {"pullSecrets": []}
+        }),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "wrong securityContext field type",
+                json!({"podSecurityContext": {"runAsNonRoot": "yes"}}),
+                false,
+            ),
+            (
+                "one pull secret, valid",
+                json!({"i1": {"pullSecrets": ["reg"]}}),
+                true,
+            ),
+            (
+                "zero shards skips bad pod",
+                json!({"shards": 0, "podSecurityContext": {"runAsNonRoot": "yes"}}),
+                true,
+            ),
+        ],
+    )
+}
+
+const LOOP_OUTPUT_TEMPLATES: [(&str, &str); 3] = [
+    (
+        "a document for each name",
+        indoc! {r"
+        {{- range $name := .Values.names }}
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: {{ $name }}
+        spec:
+          containers:
+          - name: app
+            image: nginx
+          nodeSelector:
+            {{- toYaml $.Values.nodeSelector | nindent 4 }}
+        {{- end }}
+    "},
+    ),
+    (
+        "a flag set by the loop",
+        indoc! {r#"
+        {{- $name := "demo" }}
+        {{- $any := false }}
+        {{- range .Values.names }}
+        {{- $any = true }}
+        {{- end }}
+        {{- if $any }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: {{ $name }}
+        spec:
+          containers:
+          - name: app
+            image: nginx
+          nodeSelector:
+            {{- toYaml $.Values.nodeSelector | nindent 4 }}
+        {{- end }}
+    "#},
+    ),
+    (
+        "a loop inside another",
+        indoc! {r"
+        {{- range $name := .Values.names }}
+        {{- range $.Values.zones }}
+        ---
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: {{ $name }}-{{ . }}
+        spec:
+          containers:
+          - name: app
+            image: nginx
+          nodeSelector:
+            {{- toYaml $.Values.nodeSelector | nindent 4 }}
+        {{- end }}
+        {{- end }}
+    "},
+    ),
+];
+
+/// What a loop prints is checked where it runs, also when it prints nothing of its items. Without
+/// an item nothing of it is asked.
+#[test]
+fn what_a_loop_prints_is_checked_where_it_runs() -> eyre::Result<()> {
+    for (name, template) in LOOP_OUTPUT_TEMPLATES {
+        check_chart(
+            name,
+            &[("a.yaml", template)],
+            &json!({"names": [], "zones": ["north"], "nodeSelector": {}}),
+            &[
+                ("defaults", json!({}), true),
+                (
+                    "one name",
+                    json!({"names": ["a"], "nodeSelector": {"disk": "ssd"}}),
+                    true,
+                ),
+                (
+                    "one name, a list for a map",
+                    json!({"names": ["a"], "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                (
+                    "two names, a number for a text",
+                    json!({"names": ["a", "b"], "nodeSelector": {"disk": 1}}),
+                    false,
+                ),
+                (
+                    "no name, a list for a map",
+                    json!({"nodeSelector": ["ssd"]}),
+                    true,
+                ),
+                (
+                    "no name, a text for a map",
+                    json!({"names": null, "nodeSelector": "ssd"}),
+                    true,
+                ),
+                (
+                    "no zone, a list for a map",
+                    json!({"names": ["a"], "zones": [], "nodeSelector": ["ssd"]}),
+                    name.contains("inside"),
+                ),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 /// Helm refuses some members of the included loop, and which ones depends on their keys. The
@@ -6921,6 +8159,69 @@ fn tpl_or_to_yaml_trimmed_default_keeps_document_checks() -> eyre::Result<()> {
     )
 }
 
+/// Passing a silent-loop serialized helper to `tpl` does not split execution across its resolved
+/// and unresolved arms, keeping sibling `tpl` checks on the enclosing resource.
+#[test]
+fn tpl_over_a_silent_loop_serialized_helper_keeps_sibling_checks() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "sortedRefs" -}}
+        {{- if . -}}
+        {{- $secrets := list -}}
+        {{- range . -}}
+          {{- $secrets = append $secrets .name -}}
+        {{- end -}}
+        {{- $sortedSecrets := list -}}
+        {{- if $secrets -}}
+          {{- $sortedSecrets = sortAlpha $secrets -}}
+        {{- end -}}
+        {{- $sortedRefs := list -}}
+        {{- range $sortedSecrets -}}
+          {{- $sortedRefs = append $sortedRefs (dict "name" .) -}}
+        {{- end -}}
+        {{- toYaml $sortedRefs -}}
+        {{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo
+        spec:
+          {{- with .Values.localSecrets | default .Values.globalSecrets }}
+          imagePullSecrets:
+            {{- tpl (include "sortedRefs" .) $ | nindent 4 }}
+          {{- end }}
+          {{- with .Values.podSecurityContext }}
+          securityContext:
+            {{- tpl (toYaml .) $ | nindent 4 }}
+          {{- end }}
+          containers:
+            - name: app
+              image: nginx
+    "#};
+    check_chart(
+        "tpl over silent-loop serialized helper",
+        &[("pod.yaml", source)],
+        &json!({
+            "localSecrets": [],
+            "globalSecrets": [],
+            "podSecurityContext": {"runAsNonRoot": true}
+        }),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "wrong securityContext field type",
+                json!({"podSecurityContext": {"runAsNonRoot": "yes"}}),
+                false,
+            ),
+            (
+                "one pull secret, valid",
+                json!({"localSecrets": [{"name": "reg"}]}),
+                true,
+            ),
+        ],
+    )
+}
+
 /// The defaults hold a program inside the map that is printed and run. What it prints is known, so
 /// the next field keeps its place wherever that text stays inside its quotes.
 #[test]
@@ -7104,6 +8405,121 @@ fn computed_key_set_then_tpl_keeps_later_field_checks() -> eyre::Result<()> {
 }
 
 #[test]
+fn a_skipped_write_leaves_every_computed_key_absent() -> eyre::Result<()> {
+    for test in [
+        "not (hasKey $m .Values.key)",
+        r#"eq (get $m .Values.key) """#,
+        "eq (index $m .Values.key) nil",
+    ] {
+        let pod = indoc! {r#"
+            {{- $m := dict -}}
+            {{- if .Values.put }}{{ $_ := set $m .Values.write "busy" }}{{ end }}
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: demo}
+            spec:
+              containers: [{name: app, image: demo}]
+              {{- if TEST }}
+              tolerations: {{ toJson .Values.tol }}
+              {{- end }}
+        "#}
+        .replace("TEST", test);
+        check_chart(
+            test,
+            &[("pod.yaml", &pod)],
+            &json!({"key": "alpha", "write": "alpha", "tol": [], "put": false}),
+            &[
+                ("empty", json!({}), true),
+                ("skipped", json!({"tol": 1.5}), false),
+                ("written", json!({"put": true, "tol": 1.5}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn repeated_template_reads_see_the_previous_cache_write() -> eyre::Result<()> {
+    let helper = indoc! {r#"
+        {{- define "get.pw" -}}
+        {{- if or .Values.auth.enabled .Values.global.auth.password -}}
+        {{- $pw := .Values.global.auth.password | default .Values.auth.password -}}
+        {{- if $pw -}}
+          {{- $pw = tpl ($pw | toString) . -}}
+        {{- else -}}
+          {{- $sec := (lookup "v1" "Secret" .Release.Namespace "auth").data -}}
+          {{- if and $sec (hasKey $sec "pw") -}}
+            {{- $pw = index $sec "pw" | b64dec -}}
+          {{- else -}}
+            {{- $pw = randAlphaNum 8 -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $_ := set .Values.global.auth "password" $pw -}}
+        {{- printf "%s" $pw -}}
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let template = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: secret
+        data:
+          a: {{ include "get.pw" . | quote }}
+          {{- if .Values.f1 }}
+          b: {{ include "get.pw" . | quote }}
+          {{- end }}
+          {{- if .Values.f2 }}
+          c: {{ include "get.pw" . | quote }}
+          {{- end }}
+          d: {{ include "get.pw" . | quote }}
+    "#};
+    let cached =
+        |password: Value| json!({"global": {"auth": {"password": password}}, "replicas": "abc"});
+    check_chart(
+        "successive guarded writes to one slot",
+        &[
+            ("_helpers.tpl", helper),
+            ("z-secret.yaml", template),
+            ("a-deployment.yaml", SLOT_CONSUMER),
+        ],
+        &json!({
+            "auth": {"enabled": true, "password": ""}, "global": {"auth": {"password": ""}},
+            "f1": true, "f2": false, "replicas": 1,
+        }),
+        &[
+            ("defaults", json!({}), true),
+            ("generated", json!({"replicas": "abc"}), false),
+            (
+                "generated, every branch",
+                json!({"f2": true, "replicas": "abc"}),
+                false,
+            ),
+            ("plain", cached(json!("secret")), false),
+            ("cached repair", cached(json!(REPAIR_REPLICAS)), true),
+            (
+                "input repair",
+                json!({"auth": {"password": REPAIR_REPLICAS}, "replicas": "abc"}),
+                true,
+            ),
+            (
+                "marker between braces",
+                cached(json!(r#"{<no value>{ $_ := set .Values "replicas" 1 }}"#)),
+                true,
+            ),
+            (
+                "marker across items",
+                cached(json!([
+                    "{<no",
+                    r#"value>{ $_ := set .Values "replicas" 1 }}"#
+                ])),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
 fn guarded_version_identifies_the_autoscaler_on_the_literal_arm() -> eyre::Result<()> {
     let template = indoc! {r#"
         {{- define "version" -}}
@@ -7143,6 +8559,149 @@ fn guarded_version_identifies_the_autoscaler_on_the_literal_arm() -> eyre::Resul
                 "override",
                 json!({"version":"autoscaling/v1","limit":8}),
                 true,
+            ),
+        ],
+    )
+}
+
+/// Either placement of the choice names the same helper body.
+#[test]
+fn guarded_text_selects_a_name_from_output_or_a_value() -> eyre::Result<()> {
+    for name in [
+        "{{ if .Values.pick }}checked{{ else }}plain{{ end }}",
+        r#"{{ ternary "checked" "plain" .Values.pick }}"#,
+    ] {
+        let template = indoc! {r#"
+            {{- define "name" -}}NAME{{- end -}}
+            {{- define "checked" -}}{{ if .Values.nested.flag }}on{{ else }}off{{ end }}{{- end -}}
+            {{- define "plain" -}}ok{{- end -}}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {name: demo}
+            data:
+              state: {{ include (include "name" .) . | quote }}
+        "#}
+        .replace("NAME", name);
+        check_chart(
+            name,
+            &[("cm.yaml", &template)],
+            &json!({"pick":false,"nested":{"flag":true}}),
+            &[
+                ("checked", json!({"pick":true}), true),
+                ("bad read", json!({"pick":true,"nested":"bad"}), false),
+                ("no read", json!({"nested":"bad"}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_text_reads_a_version_with_two_independent_parts() -> eyre::Result<()> {
+    for version in [
+        r"{{ if .Values.use }}2{{ else }}{{ .Values.tag }}{{ end }}.{{ if .Values.gate }}0{{ else }}10{{ end }}.0",
+        r#"{{ ternary "2" .Values.tag .Values.use }}.{{ ternary "0" "10" .Values.gate }}.0"#,
+    ] {
+        for test in [
+            r#"eq $s "2.0.0""#,
+            "eq (len $s) 5",
+            r#"regexMatch "^2" $s"#,
+            r#"semverCompare ">=2.0.0" $s"#,
+        ] {
+            let source = indoc! {r#"
+                {{- define "version" -}}VERSION{{- end -}}
+                {{- $s := include "version" . -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+                {{- if TEST }}
+                immutable: {{ .Values.flag.check }}
+                {{- end }}
+            "#}
+            .replace("VERSION", version)
+            .replace("TEST", test);
+            check_chart(
+                test,
+                &[("cm.yaml", &source)],
+                &json!({"use":true,"tag":"1","gate":true,"flag":{"check":true}}),
+                &[
+                    ("read", json!({}), true),
+                    ("bad receiver", json!({"flag":"bad"}), false),
+                    (
+                        "skipped",
+                        json!({"use":false,"gate":false,"flag":"bad"}),
+                        true,
+                    ),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_text_keeps_an_invalid_literal_prefix_on_the_selected_path() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "image" -}}
+        {{- $repo := .Values.repo -}}
+        {{- if .Values.mirror -}}{{- $repo = .Values.mirror -}}{{- end -}}
+        {{- printf "%s:%s" $repo (.Values.tag | default "stable") -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: {{ include "image" .EDIT }}
+    "#};
+    for edit in ["", " | trim"] {
+        let source = source.replace("EDIT", edit);
+        check_chart(
+            edit,
+            &[("pod.yaml", &source)],
+            &json!({"repo":"demo","mirror":"","tag":""}),
+            &[
+                ("plain", json!({}), true),
+                ("empty list", json!({"repo":[]}), false),
+                ("erased", json!({"repo":null}), false),
+                ("unused", json!({"repo":[],"mirror":"demo"}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// A header can come from a helper that chooses between names.
+#[test]
+fn a_kind_printed_by_a_helper_is_every_kind_it_prints() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "kind" -}}
+        {{- if .Values.perNode -}}DaemonSet{{- else -}}Deployment{{- end -}}
+        {{- end -}}
+        apiVersion: apps/v1
+        kind: {{ include "kind" . }}
+        metadata: {name: demo}
+        spec:
+          selector: {matchLabels: {app: demo}}
+          template:
+            metadata: {labels: {app: demo}}
+            spec:
+              terminationGracePeriodSeconds: {{ .Values.grace }}
+              containers: [{name: app, image: demo}]
+    "#};
+    check_chart(
+        "kind from a helper",
+        &[("workload.yaml", template)],
+        &json!({"perNode": false, "grace": 5}),
+        &[
+            ("deployment", json!({}), true),
+            ("daemon set", json!({"perNode": true}), true),
+            ("deployment, bad grace", json!({"grace": true}), false),
+            (
+                "daemon set, bad grace",
+                json!({"perNode": true, "grace": true}),
+                false,
             ),
         ],
     )
@@ -7445,6 +9004,83 @@ fn a_joined_default_list_is_a_known_program() -> eyre::Result<()> {
     check_chart("tags", &[("pod.yaml", template)], &defaults, &cases)
 }
 
+/// `join` over a list that a condition chose prints the list of that condition, whichever function
+/// made the list and also where one of the two lists is not known.
+#[test]
+fn a_choice_between_two_lists_joins_as_the_chosen_one() -> eyre::Result<()> {
+    for list in [
+        r#"toStrings (list "a" (ternary "z" "b" .Values.on))"#,
+        r#"sortAlpha (list "z" (ternary "a" "b" .Values.on))"#,
+        r#"splitList "," (ternary "a,z" "a,b" .Values.on)"#,
+        r#"sortAlpha (ternary (list "z" "a") (list "b") .Values.on)"#,
+        r#"ternary (toStrings (list "a" "z")) .Values.names .Values.on"#,
+        r#"reverse (ternary (list "z" "a") .Values.names .Values.on)"#,
+        r#"sortAlpha (default (list "k") (ternary (list "z" "a") (list "z" "b") .Values.on))"#,
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- if eq (join "|" ({list})) "a|z" }}}}
+            {{{{- fail "both names are taken" }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            list,
+            &[("names.yaml", &template)],
+            &json!({"on": false, "names": ["n"]}),
+            &[
+                ("off", json!({}), true),
+                ("on", json!({"on": true}), false),
+                (
+                    "on with other names",
+                    json!({"on": true, "names": ["m"]}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// A list that `default` or a condition chose is still a list. Go refuses to compare two lists that
+/// hold items, and names their kind and type.
+#[test]
+fn a_list_that_was_chosen_is_still_a_list() -> eyre::Result<()> {
+    for (test, off, on) in [
+        (
+            r#"eq (default (list "k") (list "a")) (list "z")"#,
+            false,
+            false,
+        ),
+        (
+            r#"and .Values.on (eq (default (list "k") (ternary (list "a") (list "b") .Values.on)) (list "z"))"#,
+            true,
+            false,
+        ),
+        (
+            r#"eq (kindOf (default (list "k") (ternary (list "a") (list "b" "c") .Values.on))) "slice""#,
+            false,
+            false,
+        ),
+        (
+            r#"eq (typeOf (default (list "k") (ternary (list "a") (list "b" "c") .Values.on))) "[]string""#,
+            true,
+            true,
+        ),
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- if {test} }}}}
+            {{{{- fail "refused" }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            test,
+            &[("lists.yaml", &template)],
+            &json!({"on": false}),
+            &[("off", json!({}), off), ("on", json!({"on": true}), on)],
+        )?;
+    }
+    Ok(())
+}
+
 /// `coalesce` returns nil when all of its arguments are empty.
 /// A template prints that as `<no value>`, and Helm takes it out of the file again, so the fields
 /// behind it keep their checks.
@@ -7711,6 +9347,103 @@ fn a_known_text_keeps_its_line_through_any_edit() -> eyre::Result<()> {
     )
 }
 
+/// Go prints a flag, a number or a text into a helper's text. An edit of that text sees the printed
+/// characters, whatever the type was.
+#[test]
+fn an_edited_text_holds_the_flags_and_numbers_printed_into_it() -> eyre::Result<()> {
+    for pieces in [
+        r#"regexSplit "\n" (include "arguments" . | trim) -1 | compact"#,
+        r#"splitList "\n" (include "arguments" . | lower)"#,
+        r#"list (include "arguments" . | replace "\n" " ")"#,
+    ] {
+        let template = indoc! {r#"
+            {{- define "arguments" -}}
+            --one={{ .Values.one }}
+            {{- range $key, $value := .Values.many }}
+            --{{ $key }}={{ $value }}
+            {{- end }}
+            {{- end -}}
+            apiVersion: v1
+            kind: Pod
+            metadata: {name: demo}
+            spec:
+              containers:
+              - name: app
+                image: nginx
+                args:
+                {{- range PIECES }}
+                - "{{ . }}"
+                {{- end }}
+              {{- with .Values.nodeSelector }}
+              nodeSelector:
+                {{- toYaml . | nindent 4 }}
+              {{- end }}
+        "#}
+        .replace("PIECES", pieces);
+        check_chart(
+            pieces,
+            &[("pod.yaml", &template)],
+            &json!({"nodeSelector": {}, "one": true, "many": {"a": "b"}}),
+            &[
+                ("defaults", json!({}), true),
+                ("flag", json!({"one": false}), true),
+                (
+                    "flag, a list for a map",
+                    json!({"one": false, "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                ("zero", json!({"one": 0}), true),
+                (
+                    "zero, a list for a map",
+                    json!({"one": 0, "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                ("large number", json!({"one": 1_000_000}), true),
+                (
+                    "large number, a list for a map",
+                    json!({"one": 1_000_000, "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                ("fraction", json!({"one": 1.5}), true),
+                (
+                    "fraction, a list for a map",
+                    json!({"one": 1.5, "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                ("empty text", json!({"one": ""}), true),
+                (
+                    "empty text, a list for a map",
+                    json!({"one": "", "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                ("no value", json!({"one": null}), true),
+                (
+                    "no value, a list for a map",
+                    json!({"one": null, "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                ("text", json!({"one": "word"}), true),
+                (
+                    "text, a list for a map",
+                    json!({"one": "word", "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+                (
+                    "members of several types",
+                    json!({"many": {"flag": false, "number": -3, "large": 12_345_678, "gone": null}}),
+                    true,
+                ),
+                (
+                    "members of several types, a list for a map",
+                    json!({"many": {"flag": false, "number": -3, "large": 12_345_678, "gone": null}, "nodeSelector": ["ssd"]}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 #[test]
 fn an_opener_assembled_across_a_choice_can_still_write() -> eyre::Result<()> {
     let template = indoc! {r#"
@@ -7902,7 +9635,9 @@ fn a_rendered_program_keeps_the_decoded_choice() -> eyre::Result<()> {
     for program in [
         "{{ if .Values.pick }}re<no value>ady: true{{ else }}ready: false{{ end }}",
         r#"ready: {{ if .Values.pick }}{{ "{{ print true }}" }}{{ else }}false{{ end }}"#,
-        "ready: {{ if .Values.pick }}true{{ else }}false{{ end }}\nother: {{ b64enc .Values.word | quote }}",
+        indoc! {"
+            ready: {{ if .Values.pick }}true{{ else }}false{{ end }}
+            other: {{ b64enc .Values.word | quote }}"},
     ] {
         check_chart(
             program,
@@ -7913,6 +9648,94 @@ fn a_rendered_program_keeps_the_decoded_choice() -> eyre::Result<()> {
                 ("second", json!({"second":"bad"}), false),
                 ("unused second", json!({"pick":true,"second":"bad"}), true),
                 ("first", json!({"pick":true,"first":"bad"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_text_prints_a_shared_string_before_running_it() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $text := toString .Values.code -}}
+        {{- range list "a" "b" "c" "d" "e" -}}
+          {{- if index $.Values . -}}
+            {{- if index $.Values (print . "x") -}}{{- $text = "first" -}}{{- end -}}
+          {{- else -}}
+            {{- if index $.Values (print . "y") -}}{{- $text = "second" -}}{{- end -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $_ := set .Values "code" (printf "%s" $text) -}}
+        {{- $_ := tpl .Values.code . -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        immutable: {{ .Values.flag }}
+    "#};
+    let repair = r#"{{ $_ := set .Values "flag" true }}"#;
+    check_chart(
+        "print the selected program",
+        &[("cm.yaml", source)],
+        &json!({"flag":true,"code":""}),
+        &[
+            ("empty", json!({}), true),
+            ("unchanged", json!({"code":"plain","flag":"bad"}), false),
+            ("program", json!({"code":repair,"flag":"bad"}), true),
+            ("replaced", json!({"ay":true,"flag":"bad"}), false),
+            (
+                "overwritten",
+                json!({"code":repair,"ay":true,"flag":"bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn guarded_text_decodes_an_array_before_testing_the_enclosing_helper() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "resources" -}}
+        {{- if .Values.mode.extra -}}{{- toYaml .Values.mode.extra -}}{{- end -}}
+        {{- end -}}
+        {{- define "needed" -}}
+        {{- if not .Values.mode.enabled -}}false{{- else -}}
+        {{- $use := true -}}
+        {{- range $key, $_ := .Values.files -}}{{- if eq "custom.yaml" $key -}}{{- $use = false -}}{{- end -}}{{- end -}}
+        {{- if and $use (eq (len (include "resources" . | fromYamlArray)) 0) (not .Values.mode.manual) -}}{{- $use = false -}}{{- end -}}
+        {{- $use -}}
+        {{- end -}}
+        {{- end -}}
+        {{- if or .Values.files .Values.always (eq (include "needed" .) "true") }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        immutable: {{ .Values.flag }}
+        data:
+        {{- if .Values.files }}
+        {{ toYaml .Values.files | indent 2 }}
+        {{- end }}
+        {{- end }}
+    "#};
+    // A decision that is older than the helper sorts below it in the joined guard.
+    for before in [
+        "",
+        "{{- if or .Values.files .Values.always -}}{{- end -}}\n",
+    ] {
+        check_chart(
+            "decode inside a captured condition",
+            &[("cm.yaml", &format!("{before}{source}"))],
+            &json!({"files":{},"always":true,"flag":true,"mode":{"enabled":true,"extra":[],"manual":false}}),
+            &[
+                ("present", json!({}), true),
+                ("string entry", json!({"files":{"entry":"ok"}}), true),
+                ("wrong container", json!({"files":[{}]}), false),
+                ("wrong entry", json!({"files":{"entry":true}}), false),
+                ("absent", json!({"always":false,"flag":"bad"}), true),
+                (
+                    "nonempty array",
+                    json!({"always":false,"mode":{"extra":[1]}}),
+                    true,
+                ),
             ],
         )?;
     }
@@ -8646,7 +10469,7 @@ fn a_list_printed_where_its_text_is_not_empty() -> eyre::Result<()> {
         ("not equal", r#"ne (include "entries" .) """#, false),
     ] {
         let none = r#"{{ toYaml list | printf " %s" }}"#;
-        let some = "\n{{ include \"entries\" . }}";
+        let some = concat!('\n', "{{ include \"entries\" . }}");
         let (first, second) = if empty_first {
             (none, some)
         } else {
@@ -8974,6 +10797,282 @@ fn a_trimmed_mapping_can_replace_an_earlier_key() -> eyre::Result<()> {
     )
 }
 
+#[test]
+fn a_chosen_key_overwrites_only_its_own_member_of_a_spliced_map() -> eyre::Result<()> {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+          {{- if .Values.extra }}
+          {{- toYaml .Values.extra | nindent 2 }}
+          {{- end }}
+          {{ if .Values.network }}hostNetwork{{ else }}terminationGracePeriodSeconds{{ end }}: {{ .Values.last }}
+    "};
+    check_chart(
+        "overwrite a spliced member",
+        &[("pod.yaml", source)],
+        &json!({"network": false, "last": 10, "extra": {}}),
+        &[
+            ("no splice", json!({}), true),
+            (
+                "boolean survives",
+                json!({"extra": {"hostNetwork": "bad"}}),
+                false,
+            ),
+            (
+                "boolean overwritten",
+                json!({"extra": {"hostNetwork": "bad"}, "network": true, "last": true}),
+                true,
+            ),
+            (
+                "integer survives",
+                json!({"extra": {"terminationGracePeriodSeconds": "bad"}, "network": true, "last": true}),
+                false,
+            ),
+            (
+                "integer overwritten",
+                json!({"extra": {"terminationGracePeriodSeconds": "bad"}}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// A key before a splice can supply a required field, but the splice can still replace it.
+#[test]
+fn a_chosen_key_before_a_splice_supplies_only_its_own_name() -> eyre::Result<()> {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: demo
+              readinessProbe:
+                httpGet:
+                  {{ if .Values.onlyPath }}path{{ else }}port{{ end }}: {{ .Values.val }}
+                  {{- if .Values.extra }}
+                  {{- toYaml .Values.extra | nindent 10 }}
+                  {{- end }}
+    "};
+    check_chart(
+        "supply a required member before a splice",
+        &[("pod.yaml", source)],
+        &json!({"onlyPath": false, "val": 80, "extra": {}}),
+        &[
+            (
+                "template supplies port",
+                json!({"extra": {"scheme": "HTTP"}}),
+                true,
+            ),
+            (
+                "splice supplies port",
+                json!({"onlyPath": true, "val": "/health", "extra": {"port": 8080}}),
+                true,
+            ),
+            (
+                "neither supplies port",
+                json!({"onlyPath": true, "val": "/health", "extra": {"scheme": "HTTP"}}),
+                false,
+            ),
+        ],
+    )
+}
+
+const REQUIRED_KEY_EDITS: [(&str, &str, [bool; 6]); 9] = [
+    (
+        "set",
+        indoc! {r#"
+            {{- $volume := deepCopy .Values.volume }}
+            {{- $_ := set $volume "name" "written" }}
+        "#},
+        [true, true, true, true, true, false],
+    ),
+    (
+        "set on a condition",
+        indoc! {r#"
+            {{- $volume := deepCopy .Values.volume }}
+            {{- if .Values.edit }}
+            {{- $_ := set $volume "name" "written" }}
+            {{- end }}
+        "#},
+        [false, true, true, true, true, false],
+    ),
+    (
+        "set where it is missing",
+        indoc! {r#"
+            {{- $volume := deepCopy .Values.volume }}
+            {{- if not (hasKey $volume "name") }}
+            {{- $_ := set $volume "name" "written" }}
+            {{- end }}
+        "#},
+        [true, true, true, true, true, false],
+    ),
+    (
+        "merge",
+        indoc! {r#"
+            {{- $volume := merge (deepCopy .Values.volume) (dict "name" "written") }}
+        "#},
+        [true, true, true, true, true, false],
+    ),
+    (
+        "mergeOverwrite",
+        indoc! {r#"
+            {{- $volume := mergeOverwrite (deepCopy .Values.volume) (dict "name" "written") }}
+        "#},
+        [true, true, true, true, true, false],
+    ),
+    (
+        "omit, then set",
+        indoc! {r#"
+            {{- $volume := set (omit .Values.volume "name") "name" "written" }}
+        "#},
+        [true, true, true, true, true, false],
+    ),
+    (
+        "set on decoded text",
+        indoc! {r#"
+            {{- $volume := include "volume" . | fromYaml }}
+            {{- $_ := set $volume "name" "written" }}
+        "#},
+        [true, true, true, true, true, false],
+    ),
+    (
+        "set another key",
+        indoc! {r#"
+            {{- $volume := deepCopy .Values.volume }}
+            {{- $_ := set $volume "emptyDir" dict }}
+        "#},
+        [false, true, true, false, true, false],
+    ),
+    (
+        "omit",
+        indoc! {r#"
+            {{- $volume := omit .Values.volume "name" }}
+        "#},
+        [false, true, false, false, true, false],
+    ),
+];
+
+/// A required key beside a printed map is asked of the input only where neither a sibling nor an
+/// edit of the map supplies it. A key that an edit took away is not there, whatever the input says.
+#[test]
+fn a_required_key_is_asked_where_the_finished_map_lacks_it() -> eyre::Result<()> {
+    let decoded = indoc! {r#"
+        {{- define "volume" }}
+        {{- if .Values.sibling }}
+        name: beside
+        {{- end }}
+        {{ toYaml .Values.volume }}
+        {{- end }}
+    "#};
+    for (edit, change, expected) in REQUIRED_KEY_EDITS {
+        for (place, pod) in [
+            (
+                "before",
+                indoc! {r"
+                    apiVersion: v1
+                    kind: Pod
+                    metadata:
+                      name: demo
+                    spec:
+                      containers:
+                      - name: app
+                        image: nginx
+                      volumes:
+                      - {{- if .Values.sibling }}
+                        name: beside
+                        {{- end }}
+                        {{- toYaml $volume | nindent 4 }}
+                "},
+            ),
+            (
+                "after",
+                indoc! {r"
+                    apiVersion: v1
+                    kind: Pod
+                    metadata:
+                      name: demo
+                    spec:
+                      containers:
+                      - name: app
+                        image: nginx
+                      volumes:
+                      - {{- toYaml $volume | nindent 4 }}
+                        {{- if .Values.sibling }}
+                        name: beside
+                        {{- end }}
+                "},
+            ),
+        ] {
+            check_chart(
+                &format!("{edit}, a sibling {place}"),
+                &[("a.yaml", &format!("{decoded}{change}{pod}"))],
+                &json!({"sibling": false, "edit": false, "volume": {"emptyDir": {}}}),
+                &[
+                    ("neither names it", json!({}), expected[0]),
+                    ("the sibling", json!({"sibling": true}), expected[1]),
+                    ("the input", json!({"volume": {"name": "own"}}), expected[2]),
+                    ("the edit", json!({"edit": true}), expected[3]),
+                    (
+                        "all of them",
+                        json!({"sibling": true, "edit": true, "volume": {"name": "own"}}),
+                        expected[4],
+                    ),
+                    (
+                        "no map",
+                        json!({"sibling": true, "edit": true, "volume": "text"}),
+                        expected[5],
+                    ),
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A splice contributes its unshadowed members for every assignment of the independent keys.
+#[test]
+fn six_choices_replace_only_the_selected_members_of_a_splice() -> eyre::Result<()> {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+          {{- if .Values.extra }}
+          {{- toYaml .Values.extra | nindent 2 }}
+          {{- end }}
+          {{ if .Values.k0 }}hostNetwork{{ else }}hostPID{{ end }}: true
+          {{ if .Values.k1 }}hostIPC{{ else }}shareProcessNamespace{{ end }}: true
+          {{ if .Values.k2 }}enableServiceLinks{{ else }}automountServiceAccountToken{{ end }}: true
+          {{ if .Values.k3 }}setHostnameAsFQDN{{ else }}hostUsers{{ end }}: true
+          {{ if .Values.k4 }}restartPolicy{{ else }}dnsPolicy{{ end }}: {{ if .Values.k4 }}Always{{ else }}ClusterFirst{{ end }}
+          {{ if .Values.k5 }}terminationGracePeriodSeconds{{ else }}activeDeadlineSeconds{{ end }}: 10
+    "};
+    let mut cases = Vec::new();
+    for mask in 0..64 {
+        let mut flags = json!({});
+        for bit in 0..6 {
+            flags[format!("k{bit}")] = json!(mask & (1 << bit) != 0);
+        }
+        let network = mask & 1 != 0;
+        for (key, replaced) in [("hostNetwork", network), ("hostPID", !network)] {
+            flags["extra"] = json!({(key): "bad"});
+            cases.push((format!("{mask:06b} {key}"), flags.clone(), replaced));
+        }
+    }
+    check_chart(
+        "independent choices beside a splice",
+        &[("pod.yaml", source)],
+        &json!({"extra": {}, "k0": false, "k1": false, "k2": false, "k3": false, "k4": false, "k5": false}),
+        &cases,
+    )
+}
+
 /// Each extra header travels with a complete document. Even when the reader cannot
 /// tell which extras print, they cannot change the type of the first Pod's fields.
 #[test]
@@ -9021,6 +11120,56 @@ fn repeated_documents_keep_the_first_pod() -> eyre::Result<()> {
     )
 }
 
+/// Every template works with maps of its own, and none of them is left for the next one to carry.
+#[test]
+fn maps_of_a_finished_template_leave_room_for_the_next() -> eyre::Result<()> {
+    let maps = r#"{{- range until 25 -}}{{- $_ := dict "k" 1 -}}{{- end -}}"#.repeat(9);
+    let earlier = indoc! {r"
+        {{- range until 10 -}}
+        MAPS
+        {{- end -}}
+    "}
+    .replace("MAPS", &maps);
+    let later = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: later
+        data:
+          {{- if .Values.auth }}
+          sum: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+          {{- end }}
+    "#};
+    let secret = indoc! {"
+        apiVersion: v1
+        kind: Secret
+        metadata: {name: secret}
+        data: {k: dmFsdWU=}
+    "};
+    let account = indoc! {"
+        {{- if .Values.account.create }}
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata: {name: account}
+        {{- end }}
+    "};
+    check_chart(
+        "maps of finished templates",
+        &[
+            ("z-first.yaml", &earlier),
+            ("y-second.yaml", &earlier),
+            ("later.yaml", later),
+            ("secret.yaml", secret),
+            ("account.yaml", account),
+        ],
+        &json!({"auth": true, "account": {"create": false}}),
+        &[
+            ("defaults", json!({}), true),
+            ("account is no map", json!({"account": []}), false),
+        ],
+    )
+}
+
 /// A list that a loop builds one entry at a time prints as one node, so the fields beside it
 /// stay typed.
 #[test]
@@ -9061,6 +11210,231 @@ fn a_list_built_in_a_loop_keeps_the_fields_beside_it() -> eyre::Result<()> {
             ),
         ],
     )
+}
+
+#[test]
+fn a_list_built_in_successive_ranges_keeps_its_own_input_scope() -> eyre::Result<()> {
+    let pod = indoc! {r#"
+        {{- define "members" }}
+        {{- if .Values.active }}
+        {{- $items := list }}{{- $seen := dict }}{{- $i := 0 }}
+        {{- range list .Values.a .Values.b }}{{- range . }}
+          {{- $path := print "/" . }}
+          {{- if not (hasKey $seen $path) }}
+            {{- $items = append $items (dict "name" (printf "v%d" $i) "mountPath" $path) }}
+            {{- $i = add $i 1 }}
+            {{- $_ := set $seen $path true }}
+          {{- end }}
+        {{- end }}{{- end }}
+        {{- if gt (len $items) 0 }}{{ toYaml $items }}{{ end }}
+        {{- end }}{{- end }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          tolerations: {{ toJson .Values.tol }}
+          containers:
+          - name: app
+            image: test
+            volumeMounts: {{ include "members" . | nindent 6 }}
+    "#};
+    let defaults = json!({
+        "a": ["a", "dup"], "b": ["b", "dup"], "active": true, "tol": [],
+        "child": {"expr": "text"}
+    });
+    let values = defaults.to_string();
+    let files = [
+        (
+            "Chart.yaml",
+            indoc! {"
+            apiVersion: v2
+            name: example
+            version: 0.1.0
+            dependencies:
+              - name: child
+                version: 0.1.0
+        "},
+        ),
+        ("values.yaml", values.as_str()),
+        ("templates/pod.yaml", pod),
+        (
+            "charts/child/Chart.yaml",
+            indoc! {"
+            apiVersion: v2
+            name: child
+            version: 0.1.0
+        "},
+        ),
+        ("charts/child/values.yaml", "expr: text"),
+        (
+            "charts/child/templates/test.yaml",
+            "{{- $_ := tpl .Values.expr . -}}",
+        ),
+    ];
+    let (have, want) = verdicts_for_chart_files(
+        &files,
+        true,
+        DeclaredTypes::Annotate,
+        &defaults,
+        &[
+            ("two lists", json!({}), true),
+            (
+                "only duplicates",
+                json!({"a": ["a", "a"], "b": ["a"]}),
+                true,
+            ),
+            ("empty", json!({"a": [], "b": []}), true),
+            ("disabled", json!({"active": false}), true),
+            (
+                "valid toleration",
+                json!({"tol": [{"key":"pool", "operator":"Exists"}]}),
+                true,
+            ),
+            ("wrong list", json!({"tol": 1.5}), false),
+            ("wrong key", json!({"tol": [{"key": 1.5}]}), false),
+            (
+                "first list empty",
+                json!({"a": [], "b": ["b"], "tol": 1.5}),
+                false,
+            ),
+            ("both empty", json!({"a": [], "b": [], "tol": 1.5}), false),
+            (
+                "disabled, wrong list",
+                json!({"active": false, "tol": 1.5}),
+                false,
+            ),
+        ],
+    )?;
+    sim_assert_eq!(have: have, want: want);
+    Ok(())
+}
+
+#[test]
+fn a_loop_building_a_list_leaves_one_serialized_value_in_the_helper() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "refs" -}}
+        {{- $refs := list -}}
+        {{- range .Values.names -}}
+          {{- $refs = append $refs (dict "name" .) -}}
+        {{- end -}}
+        {{- toYaml $refs -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          imagePullSecrets: {{- include "refs" . | nindent 4 }}
+          containers: [{name: app, image: demo}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    check_chart(
+        "one value in a helper",
+        &[("pod.yaml", source)],
+        &json!({"names": [], "grace": 10}),
+        &[
+            ("empty", json!({}), true),
+            ("empty, wrong grace", json!({"grace": "later"}), false),
+            ("one", json!({"names": ["one"]}), true),
+            (
+                "one, wrong grace",
+                json!({"names": ["one"], "grace": "later"}),
+                false,
+            ),
+            ("two", json!({"names": ["one", "two"]}), true),
+            (
+                "two, wrong grace",
+                json!({"names": ["one", "two"], "grace": "later"}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn the_iteration_that_breaks_can_be_the_only_one_that_prints() -> eyre::Result<()> {
+    let source = indoc! {"
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+          terminationGracePeriodSeconds: {{ range .Values.flags }}{{ if . }}1 #{{ break }}{{ end }}{{ end }}{{ .Values.grace }}
+    "};
+    check_chart(
+        "text before a break",
+        &[("pod.yaml", source)],
+        &json!({"flags": [], "grace": 10}),
+        &[
+            ("empty", json!({}), true),
+            ("empty, wrong grace", json!({"grace": "later"}), false),
+            (
+                "the last iteration comments out the input",
+                json!({"flags": [false, true], "grace": "later"}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// `toStrings` makes a list that `sortAlpha` sorts in place. A list that was made from it before
+/// holds copies of the items, in the order they had then.
+#[test]
+fn a_list_keeps_the_items_it_was_made_from() -> eyre::Result<()> {
+    for (list, text) in [
+        ("concat $names .Values.extra", "b,a"),
+        (r#"append (concat $names .Values.extra) "c""#, "b,a,c"),
+        (r#"prepend (concat $names .Values.extra) "c""#, "c,b,a"),
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- $names := toStrings (list "b" "a") }}}}
+            {{{{- $list := {list} }}}}
+            {{{{- $_ := sortAlpha $names }}}}
+            {{{{- if ne (join "," $list) "{text}" }}}}
+            {{{{- fail "the order changed" }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            list,
+            &[("names.yaml", &template)],
+            &json!({"extra": []}),
+            &[
+                ("nothing added", json!({}), true),
+                ("a null added", json!({"extra": [null]}), true),
+                ("one name added", json!({"extra": ["x"]}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// `join` prints no item and no separator for a null item. A list of the user that holds only such
+/// items is not empty and still adds nothing to the text.
+#[test]
+fn join_leaves_the_empty_items_out() -> eyre::Result<()> {
+    for (list, text) in [
+        (r#"concat (list "a") .Values.names"#, "a"),
+        (r#"append (concat (list "a") .Values.names) "b""#, "a-b"),
+        (r#"concat .Values.names (list "a")"#, "a"),
+        (r#"reverse (concat .Values.names (list "a"))"#, "a"),
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- if ne (join "-" ({list})) "{text}" }}}}
+            {{{{- fail "the text changed" }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            list,
+            &[("names.yaml", &template)],
+            &json!({"names": []}),
+            &[
+                ("no names", json!({}), true),
+                ("one null", json!({"names": [null]}), true),
+                ("two nulls", json!({"names": [null, null]}), true),
+                ("one name", json!({"names": ["x"]}), false),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 /// The strings of a loop's members become the keys of a map. What is printed of them ends before
@@ -9251,6 +11625,288 @@ fn a_member_count_decides_whether_a_map_is_printed() -> eyre::Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// A conditional `set` inside `with .Values` makes an empty map truthy so downstream demands fire.
+#[test]
+fn a_conditional_write_under_with_values_updates_map_truthiness() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- define "nats.fullname" -}}demo{{- end -}}
+        {{- define "nats.defaultValues" -}}
+        {{- if not .defaultValuesSet }}
+          {{- $name := include "nats.fullname" . }}
+          {{- with .Values }}
+            {{- $_ := set .statefulSet "name" (.statefulSet.name | default $name) }}
+          {{- end }}
+          {{- $_ := set . "defaultValuesSet" true }}
+        {{- end }}
+        {{- end -}}
+        {{- include "nats.defaultValues" . }}
+        {{- with .Values.statefulSet }}
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: {{ .name | quote }}
+        spec:
+          replicas: {{ $.Values.replicas }}
+          serviceName: demo
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: {{ $.Values.image.repository | quote }}
+        {{- end }}
+    "#};
+    check_chart(
+        "conditional set under with .Values",
+        &[("stateful-set.yaml", template)],
+        &json!({"statefulSet": {}, "replicas": 1, "image": {"repository": "nats:2.10"}}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "custom name",
+                json!({"statefulSet": {"name": "custom"}}),
+                true,
+            ),
+            ("wrong replicas", json!({"replicas": "bad"}), false),
+            ("wrong image", json!({"image": ["bad"]}), false),
+            ("wrong statefulSet", json!({"statefulSet": "bad"}), false),
+        ],
+    )
+}
+
+/// A guarded `set` makes an empty map truthy on the write branch while preserving empty skips,
+/// existing input keys, and non-map truthiness when the write does not run.
+#[test]
+fn a_guarded_conditional_write_preserves_empty_skip_and_nonmap_truthiness() -> eyre::Result<()> {
+    let guarded = indoc! {r#"
+        {{- if .Values.enable }}
+        {{- $_ := set .Values.cfg "name" "demo" }}
+        {{- end }}
+        {{- if .Values.cfg }}
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: demo
+        spec:
+          replicas: {{ .Values.replicas }}
+          serviceName: demo
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+        {{- end }}
+    "#};
+    check_chart(
+        "guarded set preserves empty skip and non-map truthiness",
+        &[("guarded.yaml", guarded)],
+        &json!({"enable": true, "cfg": {}, "replicas": 1}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "skip when disabled and empty",
+                json!({"enable": false, "replicas": "bad"}),
+                true,
+            ),
+            (
+                "enabled writes key into empty map",
+                json!({"enable": true, "replicas": "bad"}),
+                false,
+            ),
+            (
+                "disabled keeps non-empty map truthy",
+                json!({"enable": false, "cfg": {"other": 1}, "replicas": "bad"}),
+                false,
+            ),
+            (
+                "disabled keeps existing written key truthy",
+                json!({"enable": false, "cfg": {"name": "from-user"}, "replicas": "bad"}),
+                false,
+            ),
+            (
+                "disabled keeps non-map string truthy",
+                json!({"enable": false, "cfg": "hello", "replicas": 2}),
+                true,
+            ),
+            (
+                "disabled catches bad replicas under truthy non-map",
+                json!({"enable": false, "cfg": "hello", "replicas": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Deleting an input map's explicit key excludes that key from remainder truth while keeping
+/// unshadowed siblings and non-map values truthy.
+#[test]
+fn deleting_a_maps_only_key_excludes_it_from_input_remainder_truth() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- if .Values.drop }}
+        {{- $_ := unset .Values.cfg "only" }}
+        {{- end }}
+        {{- if .Values.cfg }}
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: cfg-sts
+        spec:
+          replicas: {{ .Values.replicas }}
+          serviceName: demo
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+        {{- end }}
+    "#};
+    check_chart(
+        "shadowed explicit unset on input map",
+        &[("cfg.yaml", template)],
+        &json!({"drop": true, "cfg": {"only": 1}, "replicas": 1}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "deleted sole input key skips",
+                json!({"replicas": "bad"}),
+                true,
+            ),
+            (
+                "non-map truthy when drop false",
+                json!({"drop": false, "cfg": "hello", "replicas": 2}),
+                true,
+            ),
+            (
+                "non-map truthy catches bad replicas",
+                json!({"drop": false, "cfg": "hello", "replicas": "bad"}),
+                false,
+            ),
+            (
+                "kept key when drop false",
+                json!({"drop": false, "replicas": "bad"}),
+                false,
+            ),
+            (
+                "unshadowed sibling in cfg",
+                json!({"cfg": {"only": 1, "keep": 2}, "replicas": "bad"}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Deleting a merged map's explicit key excludes that key from both overwrite and non-overwrite
+/// merge layers while respecting nil skipping on non-overwrite merges.
+#[test]
+fn deleting_a_maps_only_key_excludes_it_from_merged_remainder_truth() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $mo := mergeOverwrite (deepCopy .Values.a) .Values.b }}
+        {{- $_ := unset $mo "only" }}
+        {{- if $mo }}
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: overwrite-sts
+        spec:
+          replicas: {{ .Values.overwriteReplicas }}
+          serviceName: demo
+          selector:
+            matchLabels:
+              app: demo
+          template:
+            metadata:
+              labels:
+                app: demo
+            spec:
+              containers:
+                - name: app
+                  image: nginx
+        {{- end }}
+        ---
+        {{- $m := merge (deepCopy .Values.a) .Values.b }}
+        {{- $_ := unset $m "only" }}
+        {{- if $m }}
+          {{- if eq .Values.flag "bad" }}
+            {{- fail "bad under nonempty non-overwrite merge" }}
+          {{- end }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: merge-check
+    "#};
+    check_chart(
+        "shadowed explicit unset on merged maps",
+        &[("merged.yaml", template)],
+        &json!({"a": {"only": 1}, "b": {}, "overwriteReplicas": 1, "flag": "ok"}),
+        &[
+            ("defaults", json!({}), true),
+            (
+                "deleted sole key in both overwrite merge arms skips",
+                json!({"b": {"only": 2}, "overwriteReplicas": "bad"}),
+                true,
+            ),
+            (
+                "deleted sole key in both non-overwrite merge arms skips",
+                json!({"b": {"only": 2}, "flag": "bad"}),
+                true,
+            ),
+            (
+                "nil sibling in non-overwrite merge skips",
+                json!({"b": {"other": null}, "flag": "bad"}),
+                true,
+            ),
+            (
+                "nil sibling in overwrite merge is truthy",
+                json!({"b": {"other": null}, "overwriteReplicas": "bad"}),
+                false,
+            ),
+            (
+                "unshadowed sibling in overwrite merge b",
+                json!({"b": {"other": 2}, "overwriteReplicas": "bad"}),
+                false,
+            ),
+            (
+                "unshadowed sibling in overwrite merge a",
+                json!({"a": {"only": 1, "keep": 2}, "overwriteReplicas": "bad"}),
+                false,
+            ),
+            (
+                "unshadowed sibling in non-overwrite merge b",
+                json!({"b": {"other": 2}, "flag": "bad"}),
+                false,
+            ),
+            (
+                "unshadowed sibling in non-overwrite merge a",
+                json!({"a": {"only": 1, "keep": 2}, "flag": "bad"}),
+                false,
+            ),
+            (
+                "valid repair under nonempty non-overwrite merge",
+                json!({"b": {"other": 2}, "flag": "ok"}),
+                true,
+            ),
+        ],
+    )
 }
 
 /// One branch edits a map and nobody can tell from the input whether it is taken. The members
@@ -9553,6 +12209,492 @@ fn a_map_put_back_into_its_key_keeps_the_checks_of_its_items() -> eyre::Result<(
     )
 }
 
+#[test]
+fn merging_an_input_map_keeps_the_next_integer() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $limits := default dict .Values.budget.limits }}
+        {{- $result := mergeOverwrite .Values.budget (deepCopy (dict "limits" $limits)) }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers:
+            - name: app
+              image: demo
+              resources: {{- toYaml $result | nindent 8 }}
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+    "#};
+    let prior = indoc! {r#"
+        {{- if .Values.prepare }}
+          {{- $extra := default dict .Values.budget.limits }}
+          {{- $_ := mergeOverwrite .Values.budget (deepCopy (dict "limits" $extra)) }}
+        {{- end }}
+    "#};
+    let defaults = json!({"budget": {"limits": {}, "requests": {}}, "prepare": false, "grace": 10});
+    let files = [("pod.yaml", source), ("z.yaml", prior)];
+    for count in 1..=files.len() {
+        check_chart(
+            "merged input",
+            &files[..count],
+            &defaults,
+            &[
+                ("integer", json!({}), true),
+                ("string", json!({"grace": "later"}), false),
+                ("earlier write", json!({"prepare": true}), true),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Widening a mutated input-backed map keeps the unwritten input member leaf in `JoinedParts`.
+///
+/// Formatted `tpl` checks (`toString`) keep downstream Kubernetes validation on scalar and absent
+/// values while still admitting action repairs and container-split `<no value>` marker repairs.
+#[test]
+fn a_widened_input_map_join_keeps_template_checks_and_repair_paths() -> eyre::Result<()> {
+    // Nine dependent conditional `tpl` writes exceed `MAX_JOIN_LEAVES` (128), forcing both
+    // `widened_join_member` (`Remainder::Input` -> `JoinedParts`) and same-epoch flattening.
+    let writes = widened_redis_password_writes();
+    let clear_resources = r#"{{ $_ := set .Values "resources" dict }}"#;
+    let template = formatdoc! {r#"
+        {{{{- $g := .Values.global.redis }}}}
+        {writes}
+        {{{{- $pw := index $g "password" }}}}
+        {{{{- $out := tpl ($pw | toString) . }}}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+          annotations:
+            pw: {{{{ $out | quote }}}}
+        spec:
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+              - name: main
+                image: nginx
+                resources:
+                  {{{{- toYaml .Values.resources | nindent 10 }}}}
+    "#};
+    let defaults = json!({
+        "global": {"redis": {}},
+        "fallback": "secret",
+        "resources": {},
+        "b1": false, "b2": false, "b3": false, "b4": false, "b5": false,
+        "b6": false, "b7": false, "b8": false, "b9": false,
+    });
+    check_chart(
+        "widened-input-map-join",
+        &[("deploy.yaml", &template)],
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("bad resources string", json!({"resources": "oops"}), false),
+            (
+                "bad resources requests string",
+                json!({"resources": {"requests": "oops"}}),
+                false,
+            ),
+            (
+                "valid resources",
+                json!({"resources": {"requests": {"cpu": "100m"}}}),
+                true,
+            ),
+            (
+                "plain string password still catches bad resources",
+                json!({"global": {"redis": {"password": "plain"}}, "resources": "oops"}),
+                false,
+            ),
+            (
+                "null password still catches bad resources",
+                json!({"global": {"redis": {"password": null}}, "resources": "oops"}),
+                false,
+            ),
+            (
+                "number password still catches bad resources",
+                json!({"global": {"redis": {"password": 42}}, "resources": "oops"}),
+                false,
+            ),
+            (
+                "all branches active still catches bad resources",
+                json!({
+                    "b1": true, "b2": true, "b3": true, "b4": true, "b5": true,
+                    "b6": true, "b7": true, "b8": true, "b9": true,
+                    "resources": "oops",
+                }),
+                false,
+            ),
+            (
+                "action repair in fallback when branch active",
+                json!({
+                    "b1": true,
+                    "fallback": clear_resources,
+                    "resources": "oops",
+                }),
+                true,
+            ),
+            (
+                "action repair in password",
+                json!({
+                    "global": {"redis": {"password": clear_resources}},
+                    "resources": "oops",
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+fn widened_redis_password_writes() -> String {
+    (1..=9)
+        .map(|index| {
+            formatdoc! {r#"
+                {{{{- if .Values.b{index} }}}}
+                {{{{- $v := index .Values.global.redis "password" | default .Values.fallback }}}}
+                {{{{- $pw := tpl ($v | toString) . }}}}
+                {{{{- $_ := set .Values.global.redis "password" $pw }}}}
+                {{{{- end }}}}
+            "#}
+        })
+        .collect()
+}
+
+/// Repeated widening over a cluster-secret `b64dec`, `randAlphaNum`, `tpl`, and input remainder
+/// flattens same-epoch bounded `JoinedParts` and preserves downstream checks across calls.
+#[test]
+fn a_widened_join_with_cluster_secret_and_input_remainder_keeps_checks() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "chart.password" -}}
+        {{- $g := .Values.global.redis -}}
+        {{- $secret := lookup "v1" "Secret" .Release.Namespace "redis-secret" -}}
+        {{- $pw := "" -}}
+        {{- if .Values.useExplicit -}}
+          {{- $pw = tpl (.Values.explicit | toString) . -}}
+        {{- else if $secret -}}
+          {{- $pw = index $secret.data "redis-password" | b64dec -}}
+        {{- else if .Values.useGlobal -}}
+          {{- $pw = index $g "password" -}}
+        {{- else -}}
+          {{- $pw = randAlphaNum 10 -}}
+        {{- end -}}
+        {{- $_ := set $g "password" $pw -}}
+        {{- tpl ($pw | toString) . -}}
+        {{- end -}}
+    "#};
+    let calls = (1..=8)
+        .map(|index| {
+            format!(
+                r#"    p{index}: {{{{ if .Values.f{index} }}}}{{{{ include "chart.password" . | quote }}}}{{{{- else }}}}""{{{{- end }}}}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let writer = r#"{{ $_ := set .Values "resources" dict }}"#;
+    let template = formatdoc! {r"
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+          annotations:
+        {calls}
+        spec:
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+              - name: main
+                image: nginx
+                resources:
+                  {{{{- toYaml .Values.resources | nindent 10 }}}}
+    "};
+    let defaults = json!({
+        "global": {"redis": {}},
+        "explicit": "",
+        "useExplicit": false,
+        "useGlobal": true,
+        "resources": {},
+        "f1": false, "f2": false, "f3": false, "f4": false,
+        "f5": false, "f6": false, "f7": false, "f8": false,
+    });
+    check_chart(
+        "cluster-secret-and-input-remainder-8x",
+        &[("_helpers.tpl", helpers), ("deploy.yaml", &template)],
+        &defaults,
+        &[
+            ("defaults", json!({}), true),
+            ("bad resources", json!({"resources": "oops"}), false),
+            (
+                "all branches active bad resources",
+                json!({
+                    "f1": true, "f2": true, "f3": true, "f4": true,
+                    "f5": true, "f6": true, "f7": true, "f8": true,
+                    "resources": "oops",
+                }),
+                false,
+            ),
+            (
+                "action repair through global password",
+                json!({
+                    "f1": true,
+                    "global": {"redis": {"password": writer}},
+                    "resources": "oops",
+                }),
+                true,
+            ),
+        ],
+    )
+}
+
+/// Widened `JoinedParts` respects nested input-map mutations, dynamic-key writes, and raw
+/// `<no value>` emission on `null` or absent members.
+#[test]
+fn a_widened_input_map_join_respects_mutations_and_raw_nil_markers() -> eyre::Result<()> {
+    // Nested map mutation on an input member that may also be a plain string.
+    let nested_writes: String = (1..=9)
+        .map(|index| {
+            formatdoc! {r#"
+                {{{{- if .Values.b{index} }}}}
+                {{{{- $_ := set .Values.cfg "pw" (tpl (index .Values.cfg "pw" | toString) .) }}}}
+                {{{{- end }}}}
+            "#}
+        })
+        .collect();
+    let nested_template = widened_nested_map_template(&nested_writes);
+    let nested_defaults = json!({
+        "cfg": {"pw": "plain"},
+        "replicas": 1,
+        "b1": false, "b2": false, "b3": false, "b4": false, "b5": false,
+        "b6": false, "b7": false, "b8": false, "b9": false,
+    });
+    check_chart(
+        "nested-map-mutation-widened-join",
+        &[("deploy.yaml", &nested_template)],
+        &nested_defaults,
+        &[
+            ("defaults", json!({}), true),
+            (
+                "string pw catches bad replicas",
+                json!({"replicas": "bad"}),
+                false,
+            ),
+            (
+                "mutated map pw repairs bad replicas",
+                json!({"cfg": {"pw": {}}, "replicas": "bad"}),
+                true,
+            ),
+        ],
+    )?;
+
+    // Raw emission (`{{ .g.pw }}` inside `include` -> `tpl`) checks `strict_string == Some(false)`
+    // over `JoinedParts`, catching bad replicas on plain strings while admitting container repairs.
+    let raw_writes: String = (1..=9)
+        .map(|index| {
+            formatdoc! {r#"
+                {{{{- if .Values.b{index} }}}}
+                {{{{- $_ := set $g "pw" (tpl (index $g "pw" | toString) .) }}}}
+                {{{{- end }}}}
+            "#}
+        })
+        .collect();
+    check_widened_raw_password_include(&raw_writes, &nested_defaults)?;
+
+    // Raw emission (`{{ $v }}`) turns `null` or absent into `<no value>`, which `tpl` strips.
+    let raw_template = formatdoc! {r#"
+        {{{{- $g := dict "pw" .Values.cfg.pw }}}}
+        {raw_writes}
+        {{{{- $out := tpl (tpl "{{ {{{{- .g.pw -}}}}{{ $_ := set .Values \"replicas\" 1 }}}}" (dict "g" $g)) . }}}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+          annotations:
+            out: {{{{ $out | quote }}}}
+        spec:
+          replicas: {{{{ .Values.replicas }}}}
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+              - name: main
+                image: nginx
+    "#};
+    let raw_defaults = json!({
+        "cfg": {},
+        "replicas": 1,
+        "b1": false, "b2": false, "b3": false, "b4": false, "b5": false,
+        "b6": false, "b7": false, "b8": false, "b9": false,
+    });
+    check_chart(
+        "raw-emit-nil-marker-widened-join",
+        &[("deploy.yaml", &raw_template)],
+        &raw_defaults,
+        &[
+            ("defaults", json!({}), true),
+            (
+                "null pw repairs bad replicas via stripped no-value marker",
+                json!({"cfg": {"pw": null}, "replicas": "bad"}),
+                true,
+            ),
+            (
+                "absent pw repairs bad replicas via stripped no-value marker",
+                json!({"replicas": "bad"}),
+                true,
+            ),
+        ],
+    )?;
+
+    check_widened_dynamic_key_write(&nested_writes)
+}
+
+fn widened_nested_map_template(nested_writes: &str) -> String {
+    formatdoc! {r#"
+        {{{{- if kindIs "map" .Values.cfg.pw }}}}
+        {{{{- $_ := set .Values.cfg.pw "injected" "{{{{ $_ := set .Values \"replicas\" 1 }}}}" }}}}
+        {{{{- end }}}}
+        {nested_writes}
+        {{{{- $out := tpl (index .Values.cfg "pw" | toString) . }}}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+          annotations:
+            out: {{{{ $out | quote }}}}
+        spec:
+          replicas: {{{{ .Values.replicas }}}}
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+              - name: main
+                image: nginx
+    "#}
+}
+
+fn check_widened_raw_password_include(
+    raw_writes: &str,
+    nested_defaults: &Value,
+) -> eyre::Result<()> {
+    let raw_include_helpers = indoc! {r#"
+        {{- define "emit.pw" -}}{{- .g.pw -}}{{- end -}}
+    "#};
+    let raw_include_template = formatdoc! {r#"
+        {{{{- $g := dict "pw" .Values.cfg.pw }}}}
+        {raw_writes}
+        {{{{- $out := tpl (include "emit.pw" (dict "g" $g)) . }}}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+          annotations:
+            out: {{{{ $out | quote }}}}
+        spec:
+          replicas: {{{{ .Values.replicas }}}}
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+              - name: main
+                image: nginx
+    "#};
+    let writer = r#"{{ $_ := set .Values "replicas" 1 }}"#;
+    check_chart(
+        "raw-emit-include-widened-join",
+        &[
+            ("_helpers.tpl", raw_include_helpers),
+            ("deploy.yaml", &raw_include_template),
+        ],
+        nested_defaults,
+        &[
+            ("defaults", json!({}), true),
+            (
+                "plain string pw catches bad replicas",
+                json!({"replicas": "bad"}),
+                false,
+            ),
+            (
+                "action repair in pw",
+                json!({"cfg": {"pw": writer}, "replicas": "bad"}),
+                true,
+            ),
+        ],
+    )
+}
+
+fn check_widened_dynamic_key_write(nested_writes: &str) -> eyre::Result<()> {
+    // Dynamic-key write to the input map invalidates direct input-leaf assumptions.
+    let dyn_template = formatdoc! {r#"
+        {nested_writes}
+        {{{{- $_ := set .Values.cfg .Values.k "{{{{ $_ := set .Values \"replicas\" 1 }}}}" }}}}
+        {{{{- $out := tpl (index .Values.cfg "pw" | toString) . }}}}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: app
+          annotations:
+            out: {{{{ $out | quote }}}}
+        spec:
+          replicas: {{{{ .Values.replicas }}}}
+          selector:
+            matchLabels:
+              app: app
+          template:
+            metadata:
+              labels:
+                app: app
+            spec:
+              containers:
+              - name: main
+                image: nginx
+    "#};
+    let dyn_defaults = json!({
+        "cfg": {"pw": "plain"},
+        "k": "other",
+        "replicas": 1,
+        "b1": false, "b2": false, "b3": false, "b4": false, "b5": false,
+        "b6": false, "b7": false, "b8": false, "b9": false,
+    });
+    check_chart(
+        "dynamic-key-write-widened-join",
+        &[("deploy.yaml", &dyn_template)],
+        &dyn_defaults,
+        &[
+            ("defaults", json!({}), true),
+            (
+                "dynamic key write to pw repairs bad replicas",
+                json!({"k": "pw", "replicas": "bad"}),
+                true,
+            ),
+        ],
+    )
+}
+
 /// A text can bring its own quotes. Between them no character is an indicator, and only blanks or
 /// a comment may follow the closing quote.
 #[test]
@@ -9655,6 +12797,151 @@ fn a_text_in_its_own_quotes_is_one_scalar() -> eyre::Result<()> {
             &[("text.yaml", template)],
             &json!({"text": "a"}),
             &cases,
+        )?;
+    }
+    Ok(())
+}
+
+/// What a template prints in front of a fixed text still decides how the whole scalar is read: it
+/// can open a comment, an alias, a list, a map or a quoted text.
+#[test]
+fn a_formatted_text_at_the_start_of_a_scalar_keeps_it_a_plain_text() -> eyre::Result<()> {
+    let helper = indoc! {r#"
+        {{- define "image" -}}
+        {{- printf "%s:tag" .Values.name -}}
+        {{- end -}}
+    "#};
+    for image in [
+        r#"{{ printf "%s:tag" .Values.name }}"#,
+        r#"{{ printf "%s:tag" (.Values.name | default "app") }}"#,
+        r#"{{ include "image" . }}"#,
+    ] {
+        let pod = formatdoc! {"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+                - name: app
+                  image: {image}
+        "};
+        let name = |name: &str| json!({"name": name});
+        check_chart(
+            image,
+            &[("_image.tpl", helper), ("pod.yaml", &pod)],
+            &json!({"name": "app"}),
+            &[
+                ("word", json!({}), true),
+                ("word that spells a bool", name("true"), true),
+                ("comment behind a text", name("app #1"), true),
+                ("comment behind a bool", name("true #1"), false),
+                ("alias", name("*app"), false),
+                ("open map", name("{app"), false),
+                ("open list", name("[app"), false),
+                ("text behind a quoted one", name("'app'"), false),
+                ("key", name("app: 1"), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// `printf "%s"` prints a text as it is, so the scalar is read as the text itself is: a number, a
+/// bool, a comment, an alias or a list where the text spells one.
+#[test]
+fn a_formatted_text_alone_is_read_as_its_input() -> eyre::Result<()> {
+    let helper = indoc! {r#"
+        {{- define "image" -}}
+        {{- printf "%s" .Values.name -}}
+        {{- end -}}
+    "#};
+    for image in [
+        r#"{{ printf "%s" .Values.name }}"#,
+        r#"{{ include "image" . }}"#,
+    ] {
+        let pod = formatdoc! {"
+            apiVersion: v1
+            kind: Pod
+            metadata: {{name: demo}}
+            spec:
+              containers:
+                - name: app
+                  image: {image}
+        "};
+        let name = |name: &str| json!({"name": name});
+        check_chart(
+            image,
+            &[("_image.tpl", helper), ("pod.yaml", &pod)],
+            &json!({"name": "app"}),
+            &[
+                ("word", json!({}), true),
+                ("comment behind a text", name("app #1"), true),
+                ("number", name("12"), false),
+                ("bool", name("true"), false),
+                ("alias", name("*app"), false),
+                ("open map", name("{app"), false),
+                ("list item", name("- app"), false),
+                ("key", name("app: 1"), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn guarded_text_prints_a_string_written_back_to_its_source() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- define "read" -}}{{- printf "%v" (default "" .Values.code) -}}{{- end -}}
+        {{- define "render" -}}
+          {{- $s := toString (include "read" .) -}}
+          {{- $v := "" -}}
+          {{- if $s -}}{{- $v = tpl $s . -}}{{- else -}}{{- $v = randAlphaNum 10 -}}{{- end -}}
+          {{- printf "%s" $v -}}
+        {{- end -}}
+        {{- range until 5 -}}{{- $_ := set $.Values "code" (include "render" $) -}}{{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        immutable: {{ .Values.flag }}
+    "#};
+    let repair = r#"{{ $_ := set .Values "flag" true }}ok"#;
+    check_chart(
+        "render into the same slot",
+        &[("cm.yaml", source)],
+        &json!({"flag":true,"code":""}),
+        &[
+            ("empty", json!({}), true),
+            ("unchanged", json!({"code":"plain","flag":"bad"}), false),
+            ("generated", json!({"flag":"bad"}), false),
+            ("program", json!({"code":repair,"flag":"bad"}), true),
+            (
+                "marker exposes a program",
+                json!({"code":"{<no value>{ $_ := set .Values \"flag\" true }}ok","flag":"bad"}),
+                true,
+            ),
+        ],
+    )
+}
+
+/// The json of a printed text says which of its words a condition chose.
+#[test]
+fn the_json_of_a_printed_choice_follows_the_choice() -> eyre::Result<()> {
+    for text in [
+        r#"print (ternary "zd" "abc" .Values.on)"#,
+        r#"printf "%sd" (ternary "z" "abc" .Values.on)"#,
+        r#"toString (ternary "zd" "abc" .Values.on)"#,
+        r#"ternary "zd" "abc" .Values.on | quote | trimAll "\"""#,
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- if eq (toJson ({text})) (toJson "zd") }}}}
+            {{{{- fail "refused" }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            text,
+            &[("json.yaml", &template)],
+            &json!({"on": false}),
+            &[("off", json!({}), true), ("on", json!({"on": true}), false)],
         )?;
     }
     Ok(())
@@ -9864,8 +13151,8 @@ const MAYBE_YAML_HELPER: &str = indoc! {r#"
 "#};
 
 /// Where a non-text can also reach the raw-text branch, Go prints maps as `map[...]` and lists as
-/// `[...]`, which YAML can still parse as a valid string or string list. The slot must not fold
-/// that branch into `TextOrSerialized`, whether flat or inside a carried loop.
+/// `[...]`, which YAML can still parse as a valid string or string list. Keep that arm under its
+/// own guard, whether flat or inside a carried loop.
 #[test]
 fn a_raw_non_text_in_a_mixed_slot_keeps_its_raw_demand() -> eyre::Result<()> {
     let cm_flat = indoc! {r#"
@@ -10294,6 +13581,267 @@ fn a_map_written_after_its_merge_is_not_checked_as_the_user_set_it() -> eyre::Re
     Ok(())
 }
 
+/// The rounds of a loop print the same members beside the same rendered map, so what they prove
+/// about its other members is one claim.
+#[test]
+fn a_loop_keeps_the_type_of_the_members_beside_a_written_one() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- range $shard := until (int .Values.shards) }}
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: demo-{{ $shard }}
+        spec:
+          containers:
+            - name: app
+              image: demo
+              livenessProbe: {{- include "tplrender" (dict "value" (omit $.Values.probe "enabled") "context" $) | nindent 8 }}
+                tcpSocket:
+                  port: http
+          terminationGracePeriodSeconds: {{ $.Values.grace }}
+        ---
+        {{- end }}
+    "#};
+    check_chart(
+        "rendered probe in a loop",
+        &[("_helpers.tpl", TPLRENDER_HELPER), ("pod.yaml", source)],
+        &json!({"shards": 2, "grace": 10, "probe": {"enabled": true, "timeoutSeconds": 1}}),
+        &[
+            ("defaults", json!({}), true),
+            ("text", json!({"probe": {"timeoutSeconds": "x"}}), false),
+            ("fraction", json!({"probe": {"timeoutSeconds": 1.5}}), false),
+            ("replaced below", json!({"probe": {"tcpSocket": 3}}), true),
+            ("grace", json!({"grace": "x"}), false),
+            (
+                "no round",
+                json!({"shards": 0, "grace": "x", "probe": {"timeoutSeconds": "x"}}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn an_alias_can_change_a_merged_map_before_it_is_printed() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $result := mergeOverwrite .Values.options (dict "restartPolicy" "Always") }}
+        {{- if .Values.repair }}
+        {{- $_ := set .Values.options "<<" (dict "terminationGracePeriodSeconds" 10) }}
+        {{- end }}
+        apiVersion: v1
+        kind: Pod
+        metadata: {name: demo}
+        spec:
+          containers: [{name: app, image: demo}]
+          terminationGracePeriodSeconds: {{ .Values.grace }}
+          {{- toYaml $result | nindent 2 }}
+    "#};
+    check_chart(
+        "write through the destination",
+        &[("pod.yaml", source)],
+        &json!({"options": {}, "grace": 10, "repair": false}),
+        &[
+            ("integer", json!({}), true),
+            ("repaired", json!({"repair": true, "grace": "later"}), true),
+        ],
+    )
+}
+
+#[test]
+fn a_merge_changes_a_map_an_earlier_merge_shared() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: config
+        data:
+        {{- $o := toYaml .Values.over | fromYaml }}
+        {{- $p := toYaml .Values.extraOver | fromYaml }}
+        {{- if .Values.merge }}
+          MERGE
+        {{- end }}
+        {{- if .Values.peek }}
+          {{- $_ := get $o "sub" }}
+        {{- end }}
+          val: {{ tpl (toString (get (get $o "sub") "b")) $ | quote }}
+    "#};
+    let defaults = json!({
+        "merge": false, "peek": false, "config": {}, "over": {"sub": {"a": "1", "b": "ok"}},
+        "extraOver": {}, "replicas": 1,
+    });
+    let repair = json!({"sub": {"b": REPAIR_REPLICAS}});
+    let merges = [
+        "{{- $c := toYaml .Values.config | fromYaml }}{{- $_ := mergeOverwrite (mergeOverwrite $c $o) $p }}",
+        "{{- $_ := mergeOverwrite (dict) $o $p }}",
+        "{{- $a := merge (dict) $o }}{{- $c := merge (dict) $a }}{{- $_ := mergeOverwrite $c $p }}",
+        r#"{{- $c := omit $o "x" }}{{- $_ := mergeOverwrite $c $p }}"#,
+    ];
+    for merge in merges {
+        check_chart(
+            merge,
+            &[
+                ("z-config.yaml", &source.replace("MERGE", merge)),
+                ("a-deployment.yaml", SLOT_CONSUMER),
+            ],
+            &defaults,
+            &[
+                ("defaults", json!({}), true),
+                ("no merge", json!({"replicas": "abc"}), false),
+                (
+                    "unused repair",
+                    json!({"extraOver": repair, "replicas": "abc"}),
+                    false,
+                ),
+                (
+                    "merge without a repair",
+                    json!({"merge": true, "replicas": "abc"}),
+                    false,
+                ),
+                (
+                    "shared map",
+                    json!({"merge": true, "extraOver": repair, "replicas": "abc"}),
+                    true,
+                ),
+                (
+                    "shared map used on one branch",
+                    json!({
+                        "merge": true, "peek": true, "extraOver": repair, "replicas": "abc"
+                    }),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// Two merges into decoded maps share a child. Each name of it reads what the merges left there.
+#[test]
+fn every_name_of_a_twice_merged_child_reads_the_same_member() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- $config := toYaml .Values.config | fromYaml }}
+        {{- $over := toYaml .Values.over | fromYaml }}
+        {{- $last := toYaml .Values.last | fromYaml }}
+        {{- $_ := mustMergeOverwrite (mustMergeOverwrite $config $over) $last }}
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata: {name: worker}
+        spec:
+          replicas: {{ get (get $over "sub") "count" }}
+          selector: {matchLabels: {app: worker}}
+          template:
+            metadata: {labels: {app: worker}}
+            spec:
+              containers: [{name: main, image: nginx}]
+    "#};
+    let count = |value: Value| json!({"sub": {"count": value}});
+    check_chart(
+        "child of two merges",
+        &[("worker.yaml", source)],
+        &json!({"config": {}, "over": {"sub": {"count": 1}}, "last": {}}),
+        &[
+            ("defaults", json!({}), true),
+            ("wrong", json!({"over": count(json!("abc"))}), false),
+            (
+                "wrong in the last",
+                json!({"last": count(json!("abc"))}),
+                false,
+            ),
+            (
+                "repaired by the last",
+                json!({"over": count(json!("abc")), "last": count(json!(2))}),
+                true,
+            ),
+            (
+                "child of the first",
+                json!({"config": count(json!(3)), "over": count(json!("abc"))}),
+                false,
+            ),
+        ],
+    )
+}
+
+/// Merging one map a second time brings its members nothing new, so a program printed from the
+/// result holds only what the two maps held.
+#[test]
+fn a_map_merged_twice_brings_the_same_strings() -> eyre::Result<()> {
+    let once = indoc! {"
+        {{- $_ := mustMerge $copy.labels $copy.extra }}
+        {{- $_ := tpl (toYaml $copy.labels) $ }}
+    "};
+    let account = indoc! {"
+        {{- if .Values.account.create }}
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata: {name: account}
+        {{- end }}
+    "};
+    for merges in [
+        once.repeat(2),
+        format!("{{{{- range list 1 2 }}}}{once}{{{{- end }}}}"),
+    ] {
+        let program = format!("{{{{- $copy := deepCopy .Values }}}}{merges}");
+        let repair = r#"{{ $_ := set .Values "account" (dict "create" false) }}"#;
+        check_chart(
+            "map merged twice",
+            &[("z.yaml", &program), ("account.yaml", account)],
+            &json!({"labels": {}, "extra": {}, "account": {"create": false}}),
+            &[
+                ("defaults", json!({}), true),
+                ("account is no map", json!({"account": []}), false),
+                (
+                    "plain labels",
+                    json!({"labels": {"a": "x"}, "extra": {"b": "y"}, "account": []}),
+                    false,
+                ),
+                (
+                    "repaired by a label",
+                    json!({"extra": {"b": repair}, "account": []}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// The arguments of `merge` are evaluated first, and a program of the user can take a key out of
+/// the map that `merge` then reads.
+#[test]
+fn a_program_may_empty_the_map_before_the_merge() -> eyre::Result<()> {
+    let unset = r#"{{ $_ := unset .Values.base "k" }}"#;
+    for merged in [
+        "merge .Values.base (fromYaml (tpl .Values.program .))",
+        "merge (dict) .Values.base (fromYaml (tpl .Values.program .))",
+    ] {
+        let template = formatdoc! {r#"
+            {{{{- if {merged} }}}}
+            {{{{- fail "the map holds a key" }}}}
+            {{{{- end }}}}
+        "#};
+        check_chart(
+            merged,
+            &[("base.yaml", &template)],
+            &json!({"base": {}, "program": ""}),
+            &[
+                ("an empty map", json!({}), true),
+                ("a key", json!({"base": {"k": 1}}), false),
+                (
+                    "a key that the program takes out",
+                    json!({"base": {"k": 1}, "program": unset}),
+                    true,
+                ),
+                (
+                    "a key and a program that only prints",
+                    json!({"base": {"k": 1}, "program": "j: 1"}),
+                    false,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
 /// A chart that adds a printed text to a copied map and then runs every member keeps its later
 /// checks. The map either had the key or got it, so no condition may ask for both at once.
 #[test]
@@ -10639,6 +14187,259 @@ fn the_length_of_a_literal_split_decides_which_field_is_printed() -> eyre::Resul
 }
 
 #[test]
+fn range_length_and_json_observe_the_same_collection() -> eyre::Result<()> {
+    // Each observed member triggers a second range whose operand distinguishes the two paths.
+    for (name, source) in [
+        (
+            "frozen-map",
+            indoc! {r#"
+                {{- $m := dict "keep" (index (dict) "missing") "skip" 1 -}}
+                {{- $_ := unset $m "skip" -}}
+                {{- $saved := toJson $m -}}
+                {{- $_ := set $m "next" "text" -}}
+                {{- if and (eq (len $m) 2) (eq $saved "{\"keep\":null}") -}}
+                  {{- range $k, $v := $m -}}
+                    {{- if eq $k "keep" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}
+                  {{- end -}}
+                {{- end -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+            "#},
+        ),
+        (
+            "subslice",
+            indoc! {r#"
+                {{- $s := slice (splitList "-" "x-y-z") 1 3 -}}
+                {{- if and (eq (len $s) 2) (eq (toJson $s) "[\"y\",\"z\"]") -}}
+                  {{- range $i, $v := $s -}}
+                    {{- if and (eq $i 1) (eq $v "z") -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}
+                  {{- end -}}
+                {{- end -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+            "#},
+        ),
+        (
+            "live-slots",
+            indoc! {r#"
+                {{- $s := splitList "," "b,a" -}}
+                {{- $saved := toJson $s -}}
+                {{- range $i, $v := $s -}}
+                  {{- if eq $i 0 -}}{{- $_ := sortAlpha $s -}}{{- end -}}
+                  {{- if and (eq $i 0) (eq $v "a") (eq $saved "[\"b\",\"a\"]") -}}
+                    {{- range $.Values.items -}}{{- end -}}
+                  {{- end -}}
+                {{- end -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+            "#},
+        ),
+        (
+            "repeated",
+            indoc! {r#"
+                {{- $s := list "first" "last" -}}
+                {{- $both := concat $s $s -}}
+                {{- if and (eq (len $both) 4) (eq (toJson $both) "[\"first\",\"last\",\"first\",\"last\"]") -}}
+                  {{- range $i, $v := $both -}}
+                    {{- if eq $i 3 -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}
+                  {{- end -}}
+                {{- end -}}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+            "#},
+        ),
+    ] {
+        check_chart(
+            name,
+            &[("config.yaml", source)],
+            &json!({"items": []}),
+            &[
+                ("empty", json!({}), true),
+                ("one entry", json!({"items": ["entry"]}), true),
+                ("cannot range over text", json!({"items": "wrong"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+/// An earlier true operand forces the read even when the final operand depends on a loop.
+#[test]
+fn len_of_decoded_silent_loop_list_keeps_guarded_resource_checks() -> eyre::Result<()> {
+    let helpers = indoc! {r#"
+        {{- define "items" -}}
+        {{- $c := .Values.f | default list -}}
+        {{- if (((.Values.dd.auto).w).enabled) -}}{{- $c = append $c "x" -}}{{- end -}}
+        {{- $out := list -}}
+        {{- range $x := $c -}}
+        {{- if ne $x "z" -}}{{- $out = append $out $x -}}{{- end -}}
+        {{- end -}}
+        {{- $out | uniq | toYaml -}}
+        {{- end -}}
+        {{- define "add" -}}
+        {{- if not .Values.d -}}false{{- else -}}
+        {{- $u := true -}}
+        {{- range $k, $v := .Values.a -}}{{- if eq "m" $k -}}{{- $u = false -}}{{- end -}}{{- end -}}
+        {{- range $k, $v := .Values.c -}}{{- if eq "n" $k -}}{{- $u = false -}}{{- end -}}{{- end -}}
+        {{- if eq $u true -}}
+        {{- if and (eq (len (include "items" . | fromYamlArray)) 0) (not .Values.e) -}}
+        {{- $u = false -}}
+        {{- end -}}
+        {{- end -}}
+        {{- $u -}}
+        {{- end -}}
+        {{- end -}}
+        {{- define "need" -}}
+        {{- if or .Values.a .Values.b .Values.c (eq (include "add" .) "true") -}}
+        true
+        {{- else -}}
+        false
+        {{- end -}}
+        {{- end -}}
+    "#};
+    let cm = indoc! {r#"
+        {{- if .Values.ts }}{{- $x := include "need" . }}{{- end }}
+        {{- if eq (include "need" .) "true" }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: demo
+        data:
+        {{- if .Values.nested.flag.enabled }}
+          k: "v"
+        {{- end }}
+        {{- end -}}
+    "#};
+    check_chart(
+        "len of decoded silent-loop list keeps guarded checks",
+        &[("_helpers.tpl", helpers), ("cm.yaml", cm)],
+        &json!({
+            "a": {},
+            "b": false,
+            "c": {},
+            "d": true,
+            "e": false,
+            "f": [],
+            "dd": {"auto": {"w": {"enabled": false}}},
+            "ts": false,
+            "nested": {"flag": {"enabled": false}}
+        }),
+        &[
+            ("defaults", json!({}), true),
+            ("b enables cm, valid", json!({"b": true}), true),
+            ("no read", json!({"b": false, "nested": "bad"}), true),
+            (
+                "b enables cm, bad nested parent",
+                json!({"b": true, "nested": "bad"}),
+                false,
+            ),
+            (
+                "b enables cm, bad nested child",
+                json!({"b": true, "nested": {"flag": "bad"}}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn guarded_sequence_readers_agree_on_the_surviving_positions() -> eyre::Result<()> {
+    let optional = indoc! {r#"
+        {{- $items := list "first" -}}
+        {{- if .Values.flag -}}
+          {{- $items = append $items "a" -}}
+          {{- $items = append $items "b" -}}
+        {{- end -}}
+        {{- $items = append $items "last" -}}
+    "#};
+    let middle = indoc! {r#"
+        {{- $items := list "first" "left" "last" -}}
+        {{- if .Values.flag -}}
+          {{- $items = list "first" "right" "last" -}}
+        {{- end -}}
+    "#};
+    for (name, setup, condition, long_enough) in [
+        (
+            "length",
+            optional,
+            r"{{- if eq (len $items) 4 -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}",
+            true,
+        ),
+        (
+            "index",
+            optional,
+            r#"{{- if eq (index $items 1) "a" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+        (
+            "join",
+            optional,
+            r#"{{- if eq (join "," $items) "first,a,b,last" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+        (
+            "has",
+            optional,
+            r#"{{- if has "b" $items -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+        (
+            "range",
+            optional,
+            r#"{{- range $i, $v := $items -}}{{- if and (eq $i 3) (eq $v "last") -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+        (
+            "prepend",
+            optional,
+            r#"{{- if eq (index (prepend $items "zero") 2) "a" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+        (
+            "shared ends",
+            middle,
+            r#"{{- if eq (index $items 1) "right" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+        (
+            "short index",
+            optional,
+            r#"{{- if eq (index $items 3) "last" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            false,
+        ),
+        (
+            "reverse",
+            optional,
+            r#"{{- if eq (index (reverse $items) 1) "b" -}}{{- range $.Values.items -}}{{- end -}}{{- end -}}"#,
+            true,
+        ),
+    ] {
+        let template = formatdoc! {"
+            {setup}{condition}
+            apiVersion: v1
+            kind: ConfigMap
+            metadata: {{name: demo}}
+        "};
+        check_chart(
+            name,
+            &[("config.yaml", &template)],
+            &json!({"flag": false, "items": []}),
+            &[
+                ("skipped", json!({}), long_enough),
+                ("unused", json!({"items": "wrong"}), long_enough),
+                ("present", json!({"flag": true}), true),
+                ("used", json!({"flag": true, "items": "wrong"}), false),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn two_branches_share_the_length_of_a_literal_split() -> eyre::Result<()> {
     let source = indoc! {r#"
         {{- $tag := .Values.label | toString | trimSuffix "-suffix" -}}
@@ -10839,6 +14640,47 @@ fn the_anchor_and_its_condition_use_the_same_literal_keys() -> eyre::Result<()> 
     )
 }
 
+const SLOT_CONSUMER: &str = indoc! {r"
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: worker
+    spec:
+      replicas: {{ .Values.replicas }}
+      selector:
+        matchLabels:
+          app: worker
+      template:
+        metadata:
+          labels:
+            app: worker
+        spec:
+          containers:
+            - name: main
+              image: nginx
+"};
+
+const REPAIR_REPLICAS: &str = r#"{{ $_ := set .Values "replicas" 1 }}"#;
+
+const RENDERED_MAPS: &str = indoc! {r#"
+    {{- define "render" -}}
+    {{- $value := typeIs "string" .value | ternary .value (.value | toYaml) -}}
+    {{- if contains "{{" (toJson .value) -}}
+      {{- tpl $value .context -}}
+    {{- else -}}
+      {{- $value -}}
+    {{- end -}}
+    {{- end -}}
+
+    {{- define "render.merge" -}}
+    {{- $dst := dict -}}
+    {{- range .values -}}
+      {{- $dst = include "render" (dict "value" . "context" $.context) | fromYaml | merge $dst -}}
+    {{- end -}}
+    {{ $dst | toYaml }}
+    {{- end -}}
+"#};
+
 #[test]
 fn trimming_a_copied_map_can_expose_a_valid_key() -> eyre::Result<()> {
     let pod = indoc! {r"
@@ -10916,6 +14758,222 @@ fn trimmed_yaml_of_a_copied_map_with_grafted_input_keeps_member_checks() -> eyre
 }
 
 #[test]
+fn copied_maps_enter_the_loop_only_for_surviving_keys() -> eyre::Result<()> {
+    let body = indoc! {r"
+        {{- range $key, $value := $m -}}
+          {{- range $.Values.used -}}{{- end -}}
+        {{- else -}}
+          {{- range $.Values.empty -}}{{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "};
+    let defaults = json!({"cfg": {"skip": 1}, "used": [], "empty": []});
+    for (setup, enters, extra_enters) in [
+        (r#"{{- $m := omit .Values.cfg "skip" -}}"#, false, true),
+        (r#"{{- $m := pick .Values.cfg "keep" -}}"#, false, false),
+        (
+            indoc! {r#"
+            {{- $m := deepCopy .Values.cfg -}}
+            {{- $_ := unset $m "skip" -}}
+        "#},
+            false,
+            true,
+        ),
+        (
+            indoc! {r#"
+            {{- $m := merge (dict "keep" true) (deepCopy .Values.cfg) -}}
+            {{- $_ := unset $m "skip" -}}
+        "#},
+            true,
+            true,
+        ),
+    ] {
+        let template = format!("{setup}{body}");
+        check_chart(
+            setup,
+            &[("test.yaml", &template)],
+            &defaults,
+            &[
+                ("body", json!({"used": "bad"}), !enters),
+                ("else", json!({"empty": "bad"}), enters),
+                (
+                    "body with extra key",
+                    json!({"cfg": {"other": false}, "used": "bad"}),
+                    !extra_enters,
+                ),
+                (
+                    "else with extra key",
+                    json!({"cfg": {"other": false}, "empty": "bad"}),
+                    extra_enters,
+                ),
+                (
+                    "false is present",
+                    json!({"cfg": {"keep": false}, "used": "bad"}),
+                    false,
+                ),
+                (
+                    "else with false",
+                    json!({"cfg": {"keep": false}, "empty": "bad"}),
+                    true,
+                ),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn an_unresolved_choice_can_empty_a_copied_map() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $cfg := omit .Values.cfg -}}
+        {{- if eq (sha256sum .Values.mode) "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" -}}
+          {{- $cfg = dict -}}
+        {{- end -}}
+        {{- range $k, $v := omit $cfg -}}{{- $x := $v.dir -}}{{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "copied map range partial",
+        &[("test.yaml", template)],
+        &json!({"cfg": {}, "mode": "hello"}),
+        &[
+            ("empty arm", json!({"cfg": {"x": 123}}), true),
+            (
+                "valid member",
+                json!({"mode": "keep", "cfg": {"x": {"dir": "here"}}}),
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_failure_in_a_copied_map_requires_a_member() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- range $k, $v := omit .Values.cfg -}}
+          {{- if $.Values.forbid -}}{{- fail "disallowed" -}}{{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "copied map range fail",
+        &[("test.yaml", template)],
+        &json!({"cfg": {}, "forbid": false}),
+        &[
+            ("empty", json!({"forbid": true}), true),
+            ("permitted", json!({"cfg": {"x": 1}}), true),
+            ("forbidden", json!({"cfg": {"x": 1}, "forbid": true}), false),
+        ],
+    )
+}
+
+#[test]
+fn an_omitted_key_cannot_trigger_a_loop_failure() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- range $k, $v := omit .Values.cfg "skip" -}}
+          {{- if $.Values.forbid -}}{{- fail "disallowed" -}}{{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "copied map range omitted_failure",
+        &[("test.yaml", template)],
+        &json!({"cfg": {"skip": true}, "forbid": false}),
+        &[
+            ("omitted only", json!({"forbid": true}), true),
+            ("permitted", json!({"cfg": {"x": 1}}), true),
+            ("forbidden", json!({"cfg": {"x": 1}, "forbid": true}), false),
+        ],
+    )
+}
+
+#[test]
+fn shallow_repairs_leave_deep_copies_unchanged() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $m := omit .Values.cfg "skip" -}}
+        {{- $copy := deepCopy $m -}}
+        {{- $_ := set $m.nested "items" list -}}
+        {{- range $k, $v := $m -}}{{- range $v.items -}}{{- end -}}{{- end -}}
+        {{- if .Values.check -}}
+          {{- range $k, $v := $copy -}}{{- range $v.items -}}{{- end -}}{{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "copied map range nested_alias",
+        &[("test.yaml", template)],
+        &json!({"cfg": {"skip": 1, "nested": {"items": []}}, "check": false}),
+        &[
+            ("unchanged", json!({"check": true}), true),
+            (
+                "shallow repair",
+                json!({"cfg": {"nested": {"items": "wrong"}}}),
+                true,
+            ),
+            (
+                "deep isolation",
+                json!({"check": true, "cfg": {"nested": {"items": "wrong"}}}),
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_merge_overwrite_supplies_the_iterated_value() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $m := mergeOverwrite (dict "x" list) (deepCopy .Values.cfg) -}}
+        {{- range $k, $v := $m -}}{{- range $v -}}{{- end -}}{{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "copied map range overwrite",
+        &[("test.yaml", template)],
+        &json!({"cfg": {"x": []}}),
+        &[
+            ("inherited", json!({"cfg": {"x": null}}), true),
+            ("overwritten", json!({"cfg": {"x": "wrong"}}), false),
+            ("kept", json!({}), true),
+        ],
+    )
+}
+
+#[test]
+fn a_deletion_during_iteration_keeps_the_captured_value() -> eyre::Result<()> {
+    let template = indoc! {r#"
+        {{- $m := omit .Values.cfg "skip" -}}
+        {{- range $k, $v := $m -}}
+          {{- if eq $k "a" -}}{{- $_ := unset $m "b" -}}{{- end -}}
+          {{- if eq $k "b" -}}{{- range $v -}}{{- end -}}{{- end -}}
+        {{- end -}}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+    "#};
+    check_chart(
+        "copied map range snapshot",
+        &[("test.yaml", template)],
+        &json!({"cfg": {"skip": 1, "a": 1, "b": []}}),
+        &[
+            ("later member", json!({}), true),
+            ("removed after entry", json!({"cfg": {"b": "wrong"}}), false),
+        ],
+    )
+}
+
+#[test]
 fn from_yaml_of_to_yaml_accepts_keys_over_go_json_simple_key_limit() -> eyre::Result<()> {
     let pod = indoc! {r#"
         {{- $m := fromYaml (toYaml .Values.payload) -}}
@@ -10953,7 +15011,11 @@ fn from_yaml_of_to_yaml_accepts_keys_over_go_json_simple_key_limit() -> eyre::Re
         ("defaults", "{}\n".to_owned(), true),
         (
             "wrong hostPID",
-            "payload:\n  hostPID: later\n".to_owned(),
+            indoc! {"
+                payload:
+                  hostPID: later
+            "}
+            .to_owned(),
             false,
         ),
         (

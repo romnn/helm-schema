@@ -1,8 +1,6 @@
 use super::eval::{Executor, local_name, normal};
 use super::relationship::{Item, RelationshipQuery, ValueOperation};
-use super::{
-    Coverage, Datum, Exit, Flow, Leaf, Normal, ObjectData, Remainder, State, Value, ValueNode,
-};
+use super::{Coverage, Datum, Exit, Flow, Leaf, Normal, Remainder, State, Value, ValueNode};
 use crate::losses::lost;
 use helm_schema_ast::TemplateExpr;
 use helm_schema_core::{
@@ -1025,26 +1023,11 @@ impl Executor<'_> {
                 DefaultRange::List(items) => sequence_entries(items.iter().map(|item| {
                     super::operations::decode_with_numbers(item, &mut exact, loaded_number)
                 })),
-                DefaultRange::Map { path, keys } => {
-                    // Go sorts and collects map entries before executing the body.
-                    keys.into_iter()
-                        .map(|key| {
-                            let present = Predicate::from(Guard::HasKey {
-                                path: path.clone(),
-                                key: key.clone(),
-                            });
-                            let present = exact.heap.arena.decision(
-                                present.clone(),
-                                present.negated(),
-                                Coverage::Exact,
-                            );
-                            RangeEntry {
-                                value: exact.field(value, &key),
-                                key: Value::string(&key),
-                                present: Some(present),
-                            }
-                        })
-                        .collect()
+                DefaultRange::Map { snapshot, keys } => {
+                    let Some(entries) = map_entries(&mut exact, &snapshot, &keys) else {
+                        return [Some((state, domain)), None];
+                    };
+                    entries
                 }
             };
             Some((exact, RangeInput::Exact(entries)))
@@ -1068,15 +1051,14 @@ impl Executor<'_> {
         let mut results = Vec::new();
         if let Some(present) = entries
             .iter()
-            .map(|entry| entry.present.as_ref().map(|test| test.when_true.clone()))
+            .map(|entry| entry.present.clone())
             .collect::<Option<Vec<_>>>()
         {
-            let nonempty = Predicate::Or(present);
-            let decision =
-                state
-                    .heap
-                    .arena
-                    .decision(nonempty.clone(), nonempty.negated(), Coverage::Exact);
+            let yes = state.test(&Value::literal(GuardValue::Bool(true)));
+            let no = state.test(&Value::literal(GuardValue::Bool(false)));
+            let decision = present.into_iter().fold(no, |rest, test| {
+                state.heap.arena.choose_test(test, Rc::clone(&yes), rest)
+            });
             let empty = state.fork(Rc::clone(&decision), false);
             if !empty.path_is_infeasible() {
                 results.extend(self.range_else(program, boundaries, empty, id));
@@ -1571,66 +1553,40 @@ fn literal_span(program: &Program<'_>, next: usize, span: Span) -> Span {
     .unwrap_or_else(|| Span::new(span.start, span.start))
 }
 
-/// A shared walk needs the same entry test and no arm-specific binding.
-/// An unknown collection can be an integer, whose truth does not decide entry.
+/// Select the range domain only where the alternatives need different
+/// bindings (for example a map and an integer). Ordered runs stay together.
 fn range_inputs(
     state: State,
     value: Value,
     two_variables: bool,
 ) -> Vec<(State, Value, RangeInput)> {
-    let input = |mut state: State, value: Value| {
-        let domain = range_domain(&mut state, &value, two_variables);
-        (state, value, domain)
-    };
-    let choice = state.consumed(&value);
-    if !matches!(choice.node.as_ref(), ValueNode::Select { .. }) {
-        return vec![input(state, value)];
-    }
-    let arms = range_arms(state.clone(), value.clone(), 8)
-        .into_iter()
-        .map(|(branch, collection)| input(branch, collection))
-        .collect::<Vec<_>>();
-    if arms.len() > 1
-        && range_enters_iff_truthy(&state, &value, 8)
-        && arms
-            .iter()
-            .all(|(branch, collection, domain)| match domain {
-                RangeInput::Summary(summary) => {
-                    summary.first.is_none()
-                        && summary.key.is_none()
-                        && member_collection(branch, collection).is_none()
+    let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
+    let mut pending = vec![(state, value)];
+    let mut inputs = Vec::new();
+    while let Some((mut state, value)) = pending.pop() {
+        let consumed = state.consumed(&value);
+        let value = if remaining > 0
+            && let ValueNode::Select { decision, yes, no } = consumed.node.as_ref()
+        {
+            if let Some(joined) = Value::join_sequences(decision, yes, no, &state.heap) {
+                joined
+            } else {
+                remaining -= 1;
+                for (taken, arm) in [(false, no), (true, yes)] {
+                    let branch = state.fork(Rc::clone(decision), taken);
+                    if !branch.path_is_infeasible() {
+                        pending.push((branch, arm.clone()));
+                    }
                 }
-                RangeInput::Exact(_) | RangeInput::Invalid => false,
-            })
-    {
-        vec![input(state, value)]
-    } else {
-        arms
+                continue;
+            }
+        } else {
+            value
+        };
+        let domain = range_domain(&mut state, &value, two_variables);
+        inputs.push((state, value, domain));
     }
-}
-
-/// The collection is chosen once, before the loop binds its first key and value.
-/// Each arm has its own entry test even when neither length is known.
-fn range_arms(state: State, value: Value, depth: usize) -> Vec<(State, Value)> {
-    if depth == 0 {
-        return vec![(state, value)];
-    }
-    let consumed = state.consumed(&value);
-    let super::ValueNode::Select { decision, yes, no } = consumed.node.as_ref() else {
-        return vec![(state, value)];
-    };
-    let mut arms = Vec::new();
-    for (taken, arm) in [(true, yes), (false, no)] {
-        let branch = state.fork(Rc::clone(decision), taken);
-        if !branch.path_is_infeasible() {
-            arms.extend(range_arms(branch, arm.clone(), depth - 1));
-        }
-    }
-    if arms.is_empty() {
-        vec![(state, value)]
-    } else {
-        arms
-    }
+    inputs
 }
 
 fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {
@@ -1650,27 +1606,6 @@ fn member_collection(state: &State, value: &Value) -> Option<ValuesPath> {
         return None;
     }
     Some(path)
-}
-
-/// In Go `text/template`, `range` over a slice, map, or nil enters its body iff `isTrue(value)`
-/// (`len > 0` for slices and maps, `false` for nil). Integers differ (`range -1` has 0 iterations
-/// while `isTrue(-1)` is true), so a single binding needs proof of the collection kind.
-fn range_enters_iff_truthy(state: &State, value: &Value, depth: usize) -> bool {
-    let consumed = state.consumed(value);
-    if let ValueNode::Select {
-        decision: _,
-        yes,
-        no,
-    } = consumed.node.as_ref()
-    {
-        return depth > 0
-            && range_enters_iff_truthy(state, yes, depth - 1)
-            && range_enters_iff_truthy(state, no, depth - 1);
-    }
-    matches!(
-        state.heap.freeze(&consumed).go_type(),
-        super::kinds::GoType::Slice | super::kinds::GoType::Map | super::kinds::GoType::Nil
-    )
 }
 
 fn summary_range_enter(
@@ -1694,7 +1629,12 @@ fn summary_range_enter(
     }
     // Two bindings rule out integers on every successful render, even after a write
     // leaves the collection's concrete kind unknown.
-    if bindings.key.is_some() || range_enters_iff_truthy(state, value, 8) {
+    if bindings.key.is_some()
+        || matches!(
+            state.heap.freeze(&consumed).go_type(),
+            super::kinds::GoType::Slice | super::kinds::GoType::Map | super::kinds::GoType::Nil
+        )
+    {
         return state.test(value);
     }
     state
@@ -1704,7 +1644,10 @@ fn summary_range_enter(
 }
 
 enum DefaultRange {
-    Map { path: ValuesPath, keys: Vec<String> },
+    Map {
+        snapshot: super::FrozenValue,
+        keys: Vec<String>,
+    },
     List(Vec<serde_json::Value>),
 }
 
@@ -1747,104 +1690,62 @@ fn default_range(
     program: &Program<'_>,
     bindings: &RangeBindings,
 ) -> Option<(DefaultRange, Predicate)> {
-    use helm_schema_core::ValuePattern;
-
-    let snapshot = state.heap.freeze(&state.consumed(value));
-    let mut budget = super::work::WorkBudget::new(1024);
-    // A copy inherits its frozen source's keys except where a later write shadows a slot.
-    // Walking from the live map inward keeps the outermost write to each key.
-    let mut frozen = &snapshot;
-    let mut written = std::collections::BTreeMap::new();
-    while let Some(id) = super::query::map_object_id(&frozen.value)
-        && let Some(storage) = frozen.heap.borrowed_object(id)
-        && let ObjectData::Map {
-            fields,
-            remainder: Remainder::Layered(layers),
-        } = &storage.data
-        && let Some(source) = layers.deep_source().or_else(|| layers.shallow_source())
+    let snapshot = state.heap.freeze(&state.consumed_contents(value));
+    if snapshot.value.operation_preimage().is_none()
+        && let Some(path) = snapshot.value.identity()
+        && let Some(defaults) = db.chart_default(path)
+        && let Some(items) = defaults.as_array()
     {
-        if storage.multiplicity != super::Multiplicity::Singleton
-            || frozen.heap.store.has_unknown_write()
-            || !budget.charge(1 + fields.len())
-        {
-            return None;
-        }
-        for (key, field) in fields.iter() {
-            written.entry(key).or_insert(field);
-        }
-        frozen = source;
-    }
-    let ValueNode::Leaf(Leaf { datum, origin }) = frozen.value.node.as_ref() else {
-        return None;
-    };
-    if origin.derivation.is_some() {
-        return None;
-    }
-    let inputs = state.heap.arena.input_objects.borrow();
-    let mut query = super::relationship::RelationshipQuery::new(
-        &inputs,
-        &state.heap.arena.predicate_memo,
-        budget.remaining,
-    );
-    let path = query.direct_input_path(datum, origin)?;
-    let defaults = db.chart_default(&path)?;
-    if frozen.heap.unindexed_input_members_may_be_written(&path) {
-        return None;
-    }
-    let unchanged = query.original_unchanged_guard(&path, &frozen.heap)?;
-    if let Some(items) = defaults.as_array() {
         if items.is_empty()
             || items.len() > MAX_RANGE_ENTRIES
             || !read_only_range(program, bindings)
+            || snapshot.heap.unindexed_input_members_may_be_written(path)
         {
             return None;
         }
+        let inputs = state.heap.arena.input_objects.borrow();
+        let mut query = RelationshipQuery::new(&inputs, &state.heap.arena.predicate_memo, 1024);
+        let unchanged = query.original_unchanged_guard(path, &snapshot.heap)?;
         let literal = super::text::value_literal(&defaults, &mut 1024, 20, |_| true)?;
         let known = Predicate::all(vec![
             unchanged,
-            super::text::default_equality(&path, literal),
+            super::text::default_equality(path, literal),
         ]);
         known.node_work(1024)?;
         return Some((DefaultRange::List(items.clone()), known));
     }
-    let fields = defaults.as_object()?;
-    if fields.is_empty() || fields.len() > MAX_RANGE_ENTRIES {
+    let super::collection::MapKeys {
+        names: mut keys,
+        inputs,
+        ..
+    } = snapshot.map_keys()?;
+    for path in &inputs {
+        if let Some(defaults) = db.chart_default(path)
+            && let Some(fields) = defaults.as_object()
+        {
+            if fields.len() > MAX_RANGE_ENTRIES {
+                return None;
+            }
+            keys.extend(fields.keys().cloned());
+        }
+    }
+    if keys.len() > MAX_RANGE_ENTRIES || keys.is_empty() && !inputs.is_empty() {
         return None;
     }
-    let mut keys = fields.keys().cloned().collect::<Vec<_>>();
-    keys.sort_unstable();
-    // The range reads values from the live map, so only membership must agree.
-    let mut guards = vec![unchanged];
-    for (key, field) in written {
-        let present = super::query::field_presence_value(field.clone(), &Value::unknown());
-        let decision = state.test(&present);
-        let [yes, no] = decision.certified_guards()?;
-        let original = Predicate::from(Guard::HasKey {
-            path: path.clone(),
-            key: key.clone(),
-        });
-        guards.push(Predicate::Or(vec![
-            Predicate::all(vec![original.clone(), yes.clone()]),
-            Predicate::all(vec![original.negated(), no.clone()]),
-        ]));
-    }
-    let known = Predicate::all(vec![
-        Predicate::all(guards),
-        Predicate::from(Guard::TypeIs {
+    // Defaults supply candidate names only. Every source must fit the union
+    // before the loop can run without an open remainder.
+    let keys = keys.into_iter().collect::<Vec<_>>();
+    let mut guards = Vec::new();
+    for path in inputs {
+        guards.push(Predicate::from(Guard::TypeIs {
             path: path.clone(),
             schema_type: "object".to_owned(),
-        }),
-        Predicate::from(Guard::MatchesValue {
-            path: path.clone(),
-            pattern: ValuePattern::Object {
-                keys: Box::new(ValuePattern::StringEnum(keys.clone())),
-                values: Box::new(ValuePattern::Any),
-            }
-            .into(),
-        }),
-    ]);
+        }));
+        guards.push(super::collection::keys_within(path, keys.clone()));
+    }
+    let known = Predicate::all(guards);
     known.node_work(1024)?;
-    Some((DefaultRange::Map { path, keys }, known))
+    Some((DefaultRange::Map { snapshot, keys }, known))
 }
 
 fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeInput {
@@ -1864,7 +1765,15 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
         Some(entries) => {
             tracing::debug!(reason = ?super::BoundReason::LoopMembers, "widen range");
             let mut entries = entries.into_iter();
-            let first = entries.next();
+            let first = if entries
+                .as_slice()
+                .first()
+                .is_some_and(|entry| entry.present.is_none())
+            {
+                entries.next()
+            } else {
+                None
+            };
             let source = state.heap.freeze(&value);
             let member = summarized_member(state, entries.as_slice(), value.inputs())
                 .derived(source, ValueOperation::Item(Item::Any));
@@ -1916,13 +1825,13 @@ fn range_domain(state: &mut State, value: &Value, two_variables: bool) -> RangeI
 }
 
 fn merged_range_member(state: &State, value: &Value) -> Option<Rc<super::merged::MergedMember>> {
-    let id = super::query::map_object_id(value)?;
     let heap = &state.heap;
-    let storage = heap.version.object(id)?;
-    let ObjectData::Map {
+    let super::collection::Collection::Map {
+        id,
         fields,
         remainder: Remainder::Layered(layers),
-    } = &storage.data
+        ..
+    } = heap.version.collection(value)?
     else {
         return None;
     };
@@ -2041,16 +1950,51 @@ fn integer_entries(value: &Value, two_variables: bool) -> RangeInput {
     RangeInput::Exact((0..*count).map(entry).collect())
 }
 
-fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
-    match value.node.as_ref() {
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Strings(slice),
-            origin: _,
-        }) => Some(
+fn map_entries<'a>(
+    state: &mut State,
+    snapshot: &super::FrozenValue,
+    keys: impl IntoIterator<Item = &'a String>,
+) -> Option<Vec<RangeEntry>> {
+    use super::Field;
+    let mut entries = Vec::new();
+    let mut budget = super::work::WorkBudget::new(1024);
+    for key in keys {
+        state.record_field_read(&snapshot.value, key);
+        let field = state.effective_slot(snapshot, key, &mut budget);
+        let (value, present) = match state.consumed_field(&field) {
+            Field::Absent => continue,
+            Field::Unknown => return None,
+            Field::Present(value) => (value, None),
+            choice @ Field::Select { .. } => {
+                let present = super::query::field_presence_value(&choice, &Value::unknown());
+                let value = choice.project(
+                    |value| Some(value.clone()),
+                    || Some(Value::invalid()),
+                    || None,
+                    |decision, yes, no| Some(Value::select(Rc::clone(decision), yes?, no?)),
+                )?;
+                (value, Some(state.test(&present)))
+            }
+        };
+        entries.push(RangeEntry {
+            key: Value::string(key),
+            value: state.consumed(&value),
+            present,
+        });
+    }
+    Some(entries)
+}
+
+fn entries(state: &mut State, value: &Value) -> Option<Vec<RangeEntry>> {
+    use super::collection::Collection;
+
+    let snapshot = state.heap.freeze(value);
+    match snapshot.heap.collection(value) {
+        Some(Collection::Strings { slice, heap: _ }) => Some(
             (0..slice.length)
                 .map(|index| RangeEntry {
                     present: None,
-                    key: range_index(index),
+                    key: super::collection::position(index),
                     value: Value::leaf(Datum::Slot {
                         backing: slice.backing.clone(),
                         index: slice.start + index,
@@ -2058,55 +2002,35 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
                 })
                 .collect(),
         ),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Sequence(sequence),
-            origin: _,
-        }) => Some(sequence_entries(sequence.items()?.iter().cloned())),
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Map {
-                target: None,
-                view: _,
-            },
-            origin: _,
-        }) => Some(Vec::new()),
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Map {
-                    target: Some(id),
-                    view: _,
-                },
-            origin: _,
-        }) => {
-            let storage = state.heap.version.object(id)?;
-            let ObjectData::Map {
-                fields,
-                remainder: Remainder::Closed,
-            } = &storage.data
-            else {
-                return None;
-            };
-            fields
-                .iter()
-                .filter_map(|(key, field)| match state.consumed_field(field) {
-                    super::Field::Absent => None,
-                    super::Field::Present(value) => Some(Some(RangeEntry {
-                        present: None,
-                        key: Value::string(key),
-                        value: state.consumed(&value),
-                    })),
-                    super::Field::Unknown
-                    | super::Field::Select {
-                        decision: _,
-                        yes: _,
-                        no: _,
-                    } => Some(None),
-                })
-                .collect()
+        Some(Collection::Runs(_)) => {
+            let mut rank = super::collection::Rank::default();
+            let items = snapshot.guarded_items(state)?;
+            Some(
+                items
+                    .into_iter()
+                    .map(|item| {
+                        let key = rank.value();
+                        rank.include(state, item.present.as_ref());
+                        RangeEntry {
+                            key,
+                            value: item.value,
+                            present: item.present,
+                        }
+                    })
+                    .collect(),
+            )
         }
-        ValueNode::Leaf(Leaf {
-            datum: Datum::Unknown(_),
-            origin: _,
-        }) => {
+        Some(Collection::Sequence(sequence)) => {
+            Some(sequence_entries(sequence.items()?.iter().cloned()))
+        }
+        Some(Collection::NilMap) => Some(Vec::new()),
+        Some(Collection::Map {
+            fields,
+            remainder: Remainder::Closed,
+            ..
+        }) => map_entries(state, &snapshot, fields.keys()),
+        Some(Collection::Map { .. }) => None,
+        None => {
             let items = value.operation_preimage()?.int_progression()?.items()?;
             Some(sequence_entries(
                 items
@@ -2114,24 +2038,6 @@ fn entries(state: &State, value: &Value) -> Option<Vec<RangeEntry>> {
                     .map(|item| Value::literal(GuardValue::Int(item))),
             ))
         }
-        ValueNode::Leaf(Leaf {
-            datum:
-                Datum::Text(_)
-                | Datum::Scalar {
-                    go_type: _,
-                    content: _,
-                }
-                | Datum::Slot {
-                    backing: _,
-                    index: _,
-                },
-            origin: _,
-        })
-        | ValueNode::Select {
-            decision: _,
-            yes: _,
-            no: _,
-        } => None,
     }
 }
 
@@ -2140,7 +2046,7 @@ fn sequence_entries(items: impl Iterator<Item = Value>) -> Vec<RangeEntry> {
         .enumerate()
         .map(|(index, value)| RangeEntry {
             present: None,
-            key: range_index(index),
+            key: super::collection::position(index),
             value,
         })
         .collect()
@@ -2552,13 +2458,6 @@ impl Reconvergent for Exit {
             flow: Flow::Normal(Normal { value }),
         }
     }
-}
-
-fn range_index(index: usize) -> Value {
-    i64::try_from(index).map_or_else(
-        |_| Value::unknown(),
-        |index| Value::literal(GuardValue::Int(index)),
-    )
 }
 
 struct RangeBindings {

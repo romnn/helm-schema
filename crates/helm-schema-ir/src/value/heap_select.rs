@@ -15,8 +15,9 @@ pub(super) struct MemberJoin<'a> {
     pub(super) decision: &'a Rc<FrozenTest>,
     pub(super) join_id: Option<super::SnapshotId>,
     pub(super) joined_unknown_writes: Option<u64>,
-    pub(super) yes_heap: Option<&'a Rc<super::HeapVersion>>,
-    pub(super) no_heap: Option<&'a Rc<super::HeapVersion>>,
+    pub(super) yes_heap: Option<Rc<super::HeapVersion>>,
+    pub(super) no_heap: Option<Rc<super::HeapVersion>>,
+    reader: Option<Box<super::State>>,
     scratch: MemberScratch,
 }
 
@@ -29,6 +30,7 @@ impl<'a> MemberJoin<'a> {
             joined_unknown_writes: None,
             yes_heap: None,
             no_heap: None,
+            reader: None,
             scratch: arena.member_scratch.take(),
         }
     }
@@ -45,10 +47,78 @@ impl<'a> MemberJoin<'a> {
             decision,
             join_id: Some(join_id),
             joined_unknown_writes: Some(yes.unknown_writes.max(no.unknown_writes)),
-            yes_heap: Some(yes),
-            no_heap: Some(no),
+            yes_heap: Some(Rc::clone(yes)),
+            no_heap: Some(Rc::clone(no)),
+            reader: None,
             scratch: arena.member_scratch.take(),
         }
+    }
+
+    /// A branch with no override reads its own frozen map. Only layered reads
+    /// can materialize children of a deep copy.
+    pub(super) fn inherited(
+        &mut self,
+        taken: bool,
+        object: &super::ObjectId,
+        remainder: &super::Remainder,
+        path: Option<&helm_schema_core::ValuesPath>,
+        key: &str,
+        budget: &mut WorkBudget,
+    ) -> Field {
+        use super::Remainder;
+        match remainder {
+            Remainder::Closed => Field::Absent,
+            Remainder::Input => {
+                path.map_or(Field::Unknown, |path| self.arena.input_slot(path, key))
+            }
+            Remainder::Decoded { decoder, source } => {
+                super::heap::decoded_missing_field(object, *decoder, source, self.arena)
+            }
+            Remainder::Open | Remainder::Unknown { inputs: _ } => Field::Unknown,
+            Remainder::Layered(_) => {
+                let branch = if taken {
+                    &mut self.yes_heap
+                } else {
+                    &mut self.no_heap
+                };
+                let Some(heap) = branch else {
+                    return Field::Unknown;
+                };
+                let Some(arena) = heap.arena.upgrade() else {
+                    return Field::Unknown;
+                };
+                let state = self.reader.get_or_insert_with(|| {
+                    Box::new(super::State::with_heap(
+                        Value::invalid(),
+                        super::Heap {
+                            arena,
+                            version: Rc::clone(heap),
+                        },
+                    ))
+                });
+                state.heap.version = Rc::clone(heap);
+                let field =
+                    state.effective_slot(&super::FrozenValue::map_at(heap, object), key, budget);
+                *heap = Rc::clone(&state.heap.version);
+                field
+            }
+        }
+    }
+
+    /// The copies that reading an inherited member named on either branch.
+    pub(super) fn named_copies(
+        &self,
+        yes: &Rc<super::HeapVersion>,
+        no: &Rc<super::HeapVersion>,
+    ) -> Vec<super::ObjectId> {
+        [(&self.yes_heap, yes), (&self.no_heap, no)]
+            .into_iter()
+            .filter_map(|(read, original)| Some((read.as_ref()?, original)))
+            .filter(|(read, original)| !Rc::ptr_eq(read, original))
+            .flat_map(|(read, original)| {
+                super::heap_store::Store::one_sided_identities(&read.store, &original.store).0
+            })
+            .collect()
     }
 
     /// What holds of the strings of `object` in both arms, where at least one arm states it.
@@ -72,12 +142,8 @@ impl<'a> MemberJoin<'a> {
             if !heap.version.has_allocated_object(object) {
                 heap.install(object.clone(), version.clone());
             }
-            let map = Value::leaf(super::Datum::Map {
-                view: super::MapType::Interface,
-                target: Some(object.clone()),
-            });
             super::text_actions::string_contents(
-                &super::FrozenValue::at(heap.version, map),
+                &super::FrozenValue::map_at(&heap.version, object),
                 &self.arena.input_objects.borrow(),
                 memo,
                 stated
@@ -88,8 +154,8 @@ impl<'a> MemberJoin<'a> {
         };
         let joined = match (yes.strings.as_deref(), no.strings.as_deref()) {
             (Some(yes), Some(no)) => yes.and(no, memo),
-            (Some(stated), None) => stated.and(&read(self.no_heap, no, stated)?, memo),
-            (None, Some(stated)) => stated.and(&read(self.yes_heap, yes, stated)?, memo),
+            (Some(stated), None) => stated.and(&read(self.no_heap.as_ref(), no, stated)?, memo),
+            (None, Some(stated)) => stated.and(&read(self.yes_heap.as_ref(), yes, stated)?, memo),
             (None, None) => None,
         }?;
         Some(Rc::new(joined))
@@ -272,13 +338,13 @@ impl<'a> MemberNode<'a> {
 
 /// Each distinct node costs storage once. Every path to it costs a reader a visit.
 /// Save the path count added between entering and leaving each node.
-fn paths_fit(
-    [yes, no]: [MemberNode<'_>; 2],
+fn paths_fit<'a>(
+    roots: impl IntoIterator<Item = MemberNode<'a>>,
     paths: &mut AHashMap<MemberChoice, usize>,
-    mut visit: impl FnMut(MemberNode<'_>) -> bool,
+    mut visit: impl FnMut(MemberNode<'a>) -> bool,
 ) -> bool {
     paths.clear();
-    let mut pending = vec![(yes, None), (no, None)];
+    let mut pending: Vec<_> = roots.into_iter().map(|root| (root, None)).collect();
     let mut total = 0;
     while let Some((node, start)) = pending.pop() {
         let key = node.key();
@@ -301,6 +367,18 @@ fn paths_fit(
         }
     }
     true
+}
+
+/// Whether `field` keeps at most `limit` alternatives. Choices that share one count it once.
+pub(super) fn alternatives_fit(field: &Field, limit: usize) -> bool {
+    let mut leaves = 0;
+    paths_fit([MemberNode::Field(field)], &mut AHashMap::new(), |node| {
+        let wraps = matches!(node, MemberNode::Field(Field::Present(_)));
+        if !wraps && node.arms().is_none() {
+            leaves += 1;
+        }
+        leaves <= limit
+    })
 }
 
 pub(super) fn value_join_fits(yes: &Value, no: &Value) -> bool {

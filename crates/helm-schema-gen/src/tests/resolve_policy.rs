@@ -203,7 +203,7 @@ fn bounded_numeric_preimage_preserves_native_bounds_and_unknown_strings() -> eyr
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     for bound in [
         "minimum",
@@ -278,7 +278,7 @@ fn bounded_numeric_preimage_preserves_native_one_of_exclusivity() -> eyre::Resul
             false,
             BTreeSet::new(),
             None,
-            BTreeMap::new(),
+            BTreeSet::new(),
         );
         let actual = ResolvePolicy::provider_schema_for_value_use(&original, &policy)
             .ok_or_eyre("bounded numeric composite preimage")?;
@@ -360,7 +360,7 @@ fn bounded_numeric_preimage_counts_typeless_siblings_for_mapping_inputs() -> eyr
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     for (other, accepts_map) in [
         (serde_json::json!({}), false),
@@ -392,7 +392,7 @@ fn bounded_numeric_preimage_preserves_mapping_inputs_of_string_siblings() -> eyr
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     for (original, projected) in [
         (
@@ -437,7 +437,7 @@ fn bounded_numeric_preimage_keeps_non_string_composition_exclusive() -> eyre::Re
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let string = expected_plain_string_preimage();
     for (original, projected, accepts_mapping) in [
@@ -476,7 +476,7 @@ fn overlapping_nullable_one_of_rejects_plain_null_spellings() -> eyre::Result<()
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let schema = ResolvePolicy::provider_schema_for_value_use(
         &serde_json::json!({
@@ -521,7 +521,7 @@ fn bounded_numeric_preimage_inherits_only_proven_numeric_parent_type() -> eyre::
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let original = serde_json::json!({"type": "integer", "oneOf": [
         {"minimum": 1, "maximum": 10}, {"minimum": 100}
@@ -563,7 +563,7 @@ fn int_or_string_preimage_partitions_numeric_string_spellings() -> eyre::Result<
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let schema = ResolvePolicy::provider_schema_for_value_use(
         &serde_json::json!({
@@ -618,7 +618,7 @@ fn plain_numbers_allow_rounding_and_unbounded_spellings() -> eyre::Result<()> {
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let projected = |schema: Value| -> eyre::Result<_> {
         let input = ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
@@ -689,7 +689,7 @@ fn plain_string_comment_preimage_tracks_the_parsed_prefix() -> eyre::Result<()> 
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let schema = ResolvePolicy::provider_schema_for_value_use(
         &serde_json::json!({ "type": "string" }),
@@ -722,7 +722,7 @@ fn a_spelling_demand_reads_the_scalar_inside_its_text() -> eyre::Result<()> {
         false,
         BTreeSet::new(),
         None,
-        BTreeMap::new(),
+        BTreeSet::new(),
     );
     let schema = ResolvePolicy::provider_schema_for_value_use(
         &serde_json::json!({"type": "string", "enum": ["HTTP"]}),
@@ -1017,7 +1017,7 @@ fn pathless_conditional_target_does_not_own_descendant_defaults() {
         stringified: false,
         plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
         text_preimage: None,
-        template_supplied_member_keys: BTreeSet::new(),
+        template_supplied_member_keys: std::collections::BTreeMap::new(),
         split_segment: None,
         merge_layers: None,
         range_key: false,
@@ -1275,7 +1275,7 @@ fn go_formatted_container_preimages_retain_only_proven_top_type_incompatibility(
                 false,
                 BTreeSet::new(),
                 None,
-                BTreeMap::new(),
+                BTreeSet::new(),
             );
             let have = ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
                 .ok_or_eyre("missing formatted-class preimage")?;
@@ -1323,7 +1323,9 @@ fn raw_stringified_structured_provider_preimages_judge_only_scalars() -> eyre::R
         "[x]",
         "{a: 1}",
         "{{ .x }}",
-        "a\nb",
+        indoc::indoc! {"
+            a
+            b"},
         "&x",
         "!!null",
         "*x",
@@ -1372,7 +1374,7 @@ fn raw_stringified_structured_provider_preimages_judge_only_scalars() -> eyre::R
                 false,
                 BTreeSet::new(),
                 None,
-                BTreeMap::new(),
+                BTreeSet::new(),
             )
             .with_text_preimage(relation);
             let have = ResolvePolicy::provider_schema_for_value_use(&schema, &policy)
@@ -1488,7 +1490,7 @@ fn composed_text_preimages_retain_provider_demands() -> eyre::Result<()> {
             false,
             BTreeSet::new(),
             None,
-            BTreeMap::new(),
+            BTreeSet::new(),
         )
         .with_plain_scalar_placement(helm_schema_core::PlainScalarPlacement::BlockValue)
         .with_text_preimage(Some(relation));
@@ -1581,10 +1583,7 @@ fn an_exclusive_choice_admits_what_the_template_omits_or_supplies() -> eyre::Res
             false,
             supplied.into_iter().map(str::to_owned).collect(),
             None,
-            omitted
-                .into_iter()
-                .map(|key| (key.to_owned(), Vec::new()))
-                .collect(),
+            omitted.into_iter().map(str::to_owned).collect(),
         );
         let mut schema = ResolvePolicy::provider_schema_for_value_use(&provider, &policy)
             .ok_or_eyre("missing provider preimage")?;
