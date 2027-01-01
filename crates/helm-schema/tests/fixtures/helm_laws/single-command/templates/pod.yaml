@@ -1,0 +1,13 @@
+{{- define "arg" -}}
+{{- if .Values.other }}{{ .Values.other }}{{ else }}{{ .Values.arg }}{{ end -}}
+{{- end -}}
+apiVersion: v1
+kind: Pod
+metadata: {name: app}
+spec:
+  containers:
+  - name: app
+    image: app
+    args:
+    - 'run {{ include "arg" . | quote }} -d {{ .Values.arg | quote }}'
+    resources: {{- toYaml .Values.resources | nindent 6 }}

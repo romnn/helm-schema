@@ -4177,7 +4177,12 @@ impl<'a> LexicalTransfers<'a> {
         }
     }
 
-    fn quote_text(value: &FrozenValue, state: LexicalState, memo: &PredicateMemo) -> States {
+    fn quote_text(
+        &mut self,
+        value: &FrozenValue,
+        state: LexicalState,
+        memo: &PredicateMemo,
+    ) -> States {
         // Go's %q escapes line breaks, and a skipped nil prints nothing.
         if state == LexicalState::BlockLine || state.is_absorbing() {
             return States::from([(state, Predicate::True)]);
@@ -4199,6 +4204,14 @@ impl<'a> LexicalTransfers<'a> {
             quoted::merge(&mut result, LexicalState::OptionalScalar, undecided, memo);
         }
         quoted::merge(&mut result, state, must, memo);
+        // Go quoting adds double quotes and escapes, but leaves apostrophes alone.
+        if state == LexicalState::Single
+            && let Some(safe) = self
+                .value(value, LexicalState::SingleSafe, memo)
+                .remove(&LexicalState::SingleSafe)
+        {
+            quoted::merge(&mut result, state, safe, memo);
+        }
         if matches!(
             state,
             LexicalState::PlainStart | LexicalState::FlowPlainStart
@@ -4301,7 +4314,7 @@ impl<'a> LexicalTransfers<'a> {
             super::text::TextTerm::Encoded { value: _, alphabet } => {
                 Self::encoded_text(*alphabet, state, initial, memo)
             }
-            super::text::TextTerm::Quote { value } => Self::quote_text(value, state, memo),
+            super::text::TextTerm::Quote { value } => self.quote_text(value, state, memo),
             super::text::TextTerm::Indent {
                 value,
                 width,

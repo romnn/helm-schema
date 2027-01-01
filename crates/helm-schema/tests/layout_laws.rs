@@ -6292,6 +6292,44 @@ fn a_quoted_print_stays_in_its_comment() -> eyre::Result<()> {
     )
 }
 
+#[test]
+fn quoted_arguments_inside_single_quotes_keep_the_next_field() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "single-command",
+        &[
+            ("defaults", json!({}), true, true),
+            ("bad resources", json!({"resources":"bad"}), false, false),
+            (
+                "another argument",
+                json!({"other":"other","resources":"bad"}),
+                false,
+                false,
+            ),
+            ("doubled apostrophe", json!({"arg":"a''b"}), true, true),
+            ("line break", json!({"arg":"a\nb"}), true, true),
+            ("double quote", json!({"arg":"a\"b"}), true, true),
+            ("nil argument", json!({"arg":null}), true, true),
+        ],
+    )
+}
+
+#[test]
+fn an_apostrophe_can_close_the_command_before_the_next_field() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "quoted-flow",
+        &[
+            ("defaults", json!({}), true, true),
+            // Go quoting leaves the apostrophe intact, so the comment hides resources.
+            (
+                "early close",
+                json!({"arg":"x']} #","resources":"bad"}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
 /// Quoting prints nothing or one closed scalar, whatever a lookup returns, so the fields behind it
 /// keep their places.
 #[test]
