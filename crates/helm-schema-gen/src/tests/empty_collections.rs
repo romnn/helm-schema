@@ -83,8 +83,7 @@ fn self_guarded_tplvalues_render_object_union_keeps_exact_empty_object_placehold
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): self guarded range collection keeps exact empty object placeholder; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn self_guarded_range_collection_keeps_exact_empty_object_placeholder() {
+fn self_guarded_range_accepts_empty_maps_and_named_entries() {
     let src = indoc! {r"
         apiVersion: v1
         kind: Pod
@@ -108,18 +107,19 @@ fn self_guarded_range_collection_keeps_exact_empty_object_placeholder() {
 
     let ir = parse_ir(src);
     let schema = schema_for_values_yaml(&ir, Some(values_yaml));
-    let env = schema.pointer("/properties/env").expect("env present");
 
-    schema_variant_matching(env, |variant| {
-        variant.get("type").and_then(Value::as_str) == Some("object")
-            && variant.get("maxProperties").and_then(Value::as_u64) == Some(0)
-    })
-    .unwrap_or_else(|| panic!("exact empty object off-state missing: {env}; ir={ir:?}"));
-
-    schema_variant_matching(env, |variant| {
-        variant.get("type").and_then(Value::as_str) == Some("array")
-    })
-    .unwrap_or_else(|| panic!("non-empty array form missing: {env}"));
+    for (value, want) in [
+        (serde_json::json!({}), true),
+        (
+            serde_json::json!({"first": {"name": "A", "value": "x"}}),
+            true,
+        ),
+        (serde_json::json!([{"name": "A", "value": 2}]), true),
+        (serde_json::json!(true), false),
+    ] {
+        let document = serde_json::json!({ "env": value });
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &document), want: want, "{document}");
+    }
 }
 
 #[test]

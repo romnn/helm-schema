@@ -555,7 +555,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: execution error at (postgresql/templates/primary/statefulset.yaml:483:25): ERROR: Preset key 'huge' invalid. Allowed values are nano,micro,small,medium,large,xlarge,2xlarge",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "b0cb14c01a95b58d",
             },
             Witness {
@@ -1135,7 +1135,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
             oracle: OracleExpectation::Aborts {
                 diagnostic: "Error: synapse/templates/deployment.yaml:1:27 — wrong type for value; expected string; got interface {}",
             },
-            schema: SchemaExpectation::KnownFalseAcceptance,
+            schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
             adjudicated: "2181e36a8f27395d",
         }],
         size_obligations: &[],
@@ -1224,7 +1224,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: clickhouse/templates/statefulset.yaml:201:23 — nil pointer evaluating interface {}.enabled",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "e824001734c35ffe",
             },
             Witness {
@@ -1235,7 +1235,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: clickhouse/templates/statefulset.yaml:226:24 — nil pointer evaluating interface {}.volumeName",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "3193aa607740303b",
             },
         ],
@@ -1293,7 +1293,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: clickhouse/templates/statefulset.yaml:208:23 — nil pointer evaluating interface {}.enabled",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "55a1bc2ec6e16d15",
             },
         ],
@@ -1503,7 +1503,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: external-secrets/templates/deployment.yaml:222:32 — can't evaluate field labelSelector in type interface {}",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "29249d915a052bbf",
             },
             Witness {
@@ -3110,7 +3110,7 @@ pub(crate) const FAMILY_WITNESSES: &[FamilyWitnesses] = &[
                 oracle: OracleExpectation::Aborts {
                     diagnostic: "Error: YAML parse error on surveyor/templates/deployment.yaml: error converting YAML to JSON: yaml: line 33: found character that cannot start any token",
                 },
-                schema: SchemaExpectation::KnownFalseAcceptance,
+                schema: SchemaExpectation::Fixed(SchemaVerdict::Rejects),
                 adjudicated: "b87bcd85e87728dc",
             },
         ],

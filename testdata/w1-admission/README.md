@@ -31,7 +31,7 @@ documents here are the canonical inputs. The lane grounds they were taken from a
   document for every other cell.
 - `coalesced/`: Helm's document for the 8 cells whose `values.yaml` holds a YAML 1.1 boolean, which
   the Rust values port does not model.
-- `obligations.tsv`: the 43 cells main gets wrong, with their owner.
+- `obligations.tsv`: the 41 cells main gets wrong, with their owner.
 
 Each `expect` column holds `helm_class=<pass|reject> main=<accept|reject>`. Every cell renders at
 Kubernetes 1.29.0.
@@ -102,11 +102,10 @@ the lanes' `--no-k8s-schemas`, so the recorded verdicts belong to this protocol.
 
 ## Obligations
 
-Main gets 43 cells wrong: 15 false rejections and 28 false acceptances. The other 650 cells it
-once got wrong were re-recorded with their pinned-Helm verdict once the line agreed with Helm
-(Helm 4.2.3 is the target, not main).
+Main rejects 15 valid cells and accepts 26 invalid ones. The table now records the Helm verdict
+for 652 former errors, including the two header writes checked with Helm 4.3.3.
 
-- 20 cells belong to R1–R3.
+- 18 cells belong to R1–R3.
 - 8 cells belong to R3b. The 36 R2-11 controls stay listed in `reachability-controls.tsv`.
 - 15 cells (`ternary127.selected-{0,2,3}-{4..8}.0`) belong to ADR 0042, not W1 (decision D2,
   2026-10-23). They render once the root's `additionalProperties: false` is lifted
@@ -115,7 +114,7 @@ once got wrong were re-recorded with their pinned-Helm verdict once the line agr
 
 | Lane | Wrong | Lane | Wrong |
 |---|---:|---|---:|
-| ternary127 | 16 (15 ADR 0042) | frozen614 | 9 |
+| ternary127 | 16 (15 ADR 0042) | frozen614 | 7 |
 | r2-twins | 6 | r0-probes | 4 |
 | r2 | 4 | 4 lanes | 1 each |
 

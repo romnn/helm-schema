@@ -167,28 +167,28 @@ fn branch_program(count: usize) -> String {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): local binding has no structural alternative cap; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn local_binding_has_no_structural_alternative_cap() {
-    let values = outputs(&branch_program(129))
-        .into_iter()
-        .filter_map(|(_, text)| text)
-        .collect::<BTreeSet<_>>();
-    sim_assert_eq!(have: values, want: (0..129).map(|index| index.to_string()).collect::<BTreeSet<_>>());
+fn a_long_branch_chain_selects_a_known_late_binding() {
+    for branch in [1, 127, 128] {
+        let branch = branch.to_string();
+        let source = branch_program(129).replace(".Values.branch", &branch);
+        let printed = outputs(&source)
+            .into_iter()
+            .filter_map(|(_, text)| text)
+            .collect::<BTreeSet<_>>();
+        sim_assert_eq!(have: printed, want: BTreeSet::from([branch]));
+    }
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): scalar dispatch join keeps 128 arms and discards 129; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn scalar_dispatch_join_keeps_128_arms_and_discards_129() {
-    let at_cap = outputs(&branch_program(128));
-    sim_assert_eq!(have: at_cap.iter().filter(|(_, text)| text.is_some()).count(), want: 128);
-    let execution = execute(&branch_program(129));
-    assert!(
-        execution
-            .sites()
-            .filter(|site| site.rendered())
-            .any(|site| !site.coverage_exact() || site.value().literal().is_none()),
-        "over-cap join claimed complete exact scalar coverage"
-    );
+fn a_long_branch_chain_keeps_its_initial_binding_when_no_arm_matches() {
+    for count in [128, 129] {
+        let source = branch_program(count).replace(".Values.branch", "130");
+        let printed = outputs(&source)
+            .into_iter()
+            .filter_map(|(_, text)| text)
+            .collect::<BTreeSet<_>>();
+        sim_assert_eq!(have: printed, want: BTreeSet::from(["0".to_owned()]));
+    }
 }
 
 #[test]

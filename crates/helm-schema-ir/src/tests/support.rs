@@ -140,3 +140,15 @@ pub(super) fn values_validator(
     );
     Ok(jsonschema::validator_for(&schema)?)
 }
+
+pub(super) fn assert_helm_verdicts(
+    source: &str,
+    defines: &helm_schema_ast::DefineIndex,
+    cases: &[(serde_json::Value, bool)],
+) -> eyre::Result<()> {
+    let schema = values_validator(source, defines, &super::expr_eval::NoProvider, None)?;
+    for (values, want) in cases {
+        sim_assert_eq!(have: schema.is_valid(values), want: *want, "{values}");
+    }
+    Ok(())
+}

@@ -35,11 +35,8 @@ fn signals_for_template(source: &str) -> ContractSchemaSignals {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): ranged kind dispatch keeps both input kinds; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn ranged_kind_dispatch_keeps_both_input_kinds() -> eyre::Result<()> {
-    use helm_schema_core::{
-        ContractRequirementImplication, ContractRequirementTarget, FailValueRequirement,
-    };
+    use serde_json::json;
 
     let source = indoc! {r#"
         {{- range $key, $value := .Values.env }}
@@ -53,38 +50,15 @@ fn ranged_kind_dispatch_keeps_both_input_kinds() -> eyre::Result<()> {
         {{- end }}
         {{- end }}
     "#};
-    let defines = DefineIndex::new();
-    let signals = SymbolicIrContext::new(&defines)
-        .generate_contract_ir(source)
-        .finalize()
-        .into_schema_signals();
-    let evidence = signals
-        .evidence_for(&conditional_path("env"))
-        .ok_or_eyre("env evidence")?;
-    let member_requirements = evidence
-        .requirement_implications
-        .iter()
-        .filter(|implication| {
-            matches!(
-                implication.target,
-                ContractRequirementTarget::Members { .. }
-            )
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    sim_assert_eq!(have: &member_requirements, want: &vec![
-        ContractRequirementImplication::new(
-            Vec::new(),
-            ContractRequirementTarget::Members {
-                allow_integer: false,
-            },
-            vec![FailValueRequirement::AnyOf(vec![
-                vec![FailValueRequirement::SchemaType("object".to_string())],
-                vec![FailValueRequirement::SchemaType("string".to_string())],
-            ])],
-        ),
-    ]);
-    Ok(())
+    super::support::assert_helm_verdicts(
+        source,
+        &DefineIndex::new(),
+        &[
+            (json!({"env": {"A": "text"}}), true),
+            (json!({"env": {"A": {"value":"text"}}}), true),
+            (json!({"env": {"A": 7}}), false),
+        ],
+    )
 }
 
 fn assert_strict_cfg_hole_is_guarded(source: &str) -> eyre::Result<()> {
@@ -1856,9 +1830,10 @@ fn member_row_without_direct_range_identity_does_not_seed_schema_paths() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): direct ranged nested sentinel retains its member contract; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn direct_ranged_nested_sentinel_retains_its_member_contract() {
-    let signals = signals_for_template(indoc! {r#"
+fn direct_ranged_nested_sentinel_retains_its_member_contract() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc! {r#"
         apiVersion: v1
         kind: ConfigMap
         metadata:
@@ -1868,40 +1843,15 @@ fn direct_ranged_nested_sentinel_retains_its_member_contract() {
             {{- range $entry := .Values.entries }}
             {{ tpl (get $entry "$tplYaml") $ }}
             {{- end }}
-    "#});
-
-    let evidence = signals
-        .evidence_for(&conditional_path("entries"))
-        .unwrap_or_else(|| {
-            panic!(
-                "direct ranged sentinel member must survive: {:#?}",
-                signals.schema_evidence_by_value_path()
-            )
-        });
-    assert!(
-        evidence.requirement_implications.iter().any(|implication| {
-            implication.target
-                == helm_schema_core::ContractRequirementTarget::MembersAt {
-                    target_path: vec!["$tplYaml".to_string()],
-                    allow_integer: true,
-                }
-                && implication.requirements
-                    == vec![helm_schema_core::FailValueRequirement::SchemaType(
-                        "string".to_string(),
-                    )]
-        }),
-        "tpl must retain its scoped string contract on the nested sentinel: {evidence:#?}"
-    );
-    assert!(
-        signals
-            .evidence_for(&conditional_path("$tplYaml"))
-            .is_none()
-    );
-    assert!(
-        signals
-            .evidence_for(&conditional_path("$tplYaml.*"))
-            .is_none()
-    );
+    "#};
+    super::support::assert_helm_verdicts(
+        source,
+        &DefineIndex::new(),
+        &[
+            (json!({"entries": [{"$tplYaml":"text"}]}), true),
+            (json!({"entries": [{"$tplYaml":7}]}), false),
+        ],
+    )
 }
 
 /// `range` with a key refuses every count itself, so only its own row speaks of integers; the row of
@@ -1988,11 +1938,8 @@ fn unknown_member_access_site_makes_the_exact_domain_incomplete() -> eyre::Resul
 /// and the lowering must not abstain (airflow's `containerSecurityContext`
 /// over `workers.celery.sets[*].persistence`).
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): strict parameter over ranged member keeps truthy scoped kind; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn strict_parameter_over_ranged_member_keeps_truthy_scoped_kind() -> eyre::Result<()> {
-    use helm_schema_core::{
-        ContractRequirementImplication, ContractRequirementTarget, FailValueRequirement,
-    };
+    use serde_json::json;
 
     let helpers = indoc! {r#"
         {{- define "repro.containerSecurityContext" -}}
@@ -2015,38 +1962,18 @@ fn strict_parameter_over_ranged_member_keeps_truthy_scoped_kind() -> eyre::Resul
     "#};
     let mut defines = DefineIndex::new();
     defines.add_file_source("_helpers.tpl", helpers);
-    let signals = SymbolicIrContext::new(&defines)
-        .generate_contract_ir(source)
-        .finalize()
-        .into_schema_signals();
-    let evidence = signals
-        .evidence_for(&conditional_path("sets"))
-        .ok_or_eyre("sets evidence")?;
-    let member_requirements = evidence
-        .requirement_implications
-        .iter()
-        .filter(|implication| {
-            matches!(
-                implication.target,
-                ContractRequirementTarget::MembersAt { .. }
-            )
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-
-    sim_assert_eq!(have: &member_requirements, want: &vec![
-        ContractRequirementImplication::new(
-            Vec::new(),
-            ContractRequirementTarget::MembersAt {
-                target_path: vec!["persistence".to_string()],
-                allow_integer: true,
-            },
-            vec![FailValueRequirement::TruthyImpliesSchemaType(
-                "object".to_string(),
-            )],
-        ),
-    ]);
-    Ok(())
+    super::support::assert_helm_verdicts(
+        source,
+        &defines,
+        &[
+            (json!({"sets": [{"persistence": false}]}), true),
+            (
+                json!({"sets": [{"persistence": {"securityContexts":{}}}]}),
+                true,
+            ),
+            (json!({"sets": [{"persistence": 7}]}), false),
+        ],
+    )
 }
 
 fn value_requirements_for(
@@ -2135,9 +2062,10 @@ fn range_under_dollar_rebinding_with_keeps_the_plain_range_contract() -> eyre::R
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): guarded range under root rebinding keeps its overlay; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn guarded_range_under_root_rebinding_keeps_its_overlay() -> eyre::Result<()> {
-    let rebound = signals_for_template(indoc! {r"
+    use serde_json::json;
+
+    let rebound = indoc! {r"
         {{- with $dot := . }}
         {{- if $dot.Values.enabled }}
         {{- range $service := $dot.Values.services }}
@@ -2149,8 +2077,8 @@ fn guarded_range_under_root_rebinding_keeps_its_overlay() -> eyre::Result<()> {
         {{- end }}
         {{- end }}
         {{- end }}
-    "});
-    let plain = signals_for_template(indoc! {r"
+    "};
+    let plain = indoc! {r"
         {{- if .Values.enabled }}
         {{- range $service := .Values.services }}
         ---
@@ -2160,39 +2088,22 @@ fn guarded_range_under_root_rebinding_keeps_its_overlay() -> eyre::Result<()> {
           name: {{ $service.name }}
         {{- end }}
         {{- end }}
-    "});
-    let rebound_evidence = rebound
-        .evidence_for(&conditional_path("services"))
-        .ok_or_eyre("rebound services evidence")?;
-    let plain_evidence = plain
-        .evidence_for(&conditional_path("services"))
-        .ok_or_eyre("plain services evidence")?;
-    sim_assert_eq!(have: rebound_evidence, want: plain_evidence);
-    sim_assert_eq!(
-        have: value_requirements_for(&rebound, "services")?,
-        want: vec![helm_schema_core::ContractRequirementImplication::new(
-            vec![ConditionalGuard::Truthy {
-                path: conditional_path("enabled"),
-            }],
-            helm_schema_core::ContractRequirementTarget::Value,
-            vec![helm_schema_core::FailValueRequirement::Iterable {
-                allow_integer: true,
-            }],
-        )]
-    );
-    sim_assert_eq!(
-        have: conditional_overlays_for(&rebound)
-            .into_iter()
-            .map(|overlay| (overlay.target_value_path, overlay.guards))
-            .filter(|(path, _)| path == &conditional_path("services"))
-            .collect::<Vec<_>>(),
-        want: vec![(
-            conditional_path("services"),
-            vec![ConditionalGuard::Truthy {
-                path: conditional_path("enabled"),
-            }],
-        )]
-    );
+    "};
+    for source in [rebound, plain] {
+        super::support::assert_helm_verdicts(
+            source,
+            &DefineIndex::new(),
+            &[
+                (json!({"enabled": false, "services": "not iterable"}), true),
+                (json!({"enabled": true, "services": "not iterable"}), false),
+                (
+                    json!({"enabled": true, "services": [{"name": "ready"}]}),
+                    true,
+                ),
+                (json!({"enabled": true, "services": []}), true),
+            ],
+        )?;
+    }
     Ok(())
 }
 

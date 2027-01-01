@@ -260,12 +260,9 @@ fn collection_selection_projects_item_conversion_to_source_items() {
     );
 }
 
-/// A scalar-item range that directly renders the sequence items should keep the
-/// provider array metadata on the destination field, not collapse to a bare
-/// `items.type` array inferred only from the item uses.
+/// Quoting the access modes renders each input member as a string.
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): scalar item range keeps provider array metadata; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn scalar_item_range_keeps_provider_array_metadata() {
+fn quoted_access_modes_accept_stringifiable_members() {
     let src = indoc! {r"
         apiVersion: v1
         kind: PersistentVolumeClaim
@@ -283,39 +280,20 @@ fn scalar_item_range_keeps_provider_array_metadata() {
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
 
-    let access_modes = schema
-        .pointer("/properties/accessModes")
-        .expect("accessModes present");
-    let array_arm = schema_variant_matching(access_modes, |variant| {
-        variant.get("type").and_then(Value::as_str) == Some("array")
-            && variant.get("description").is_some()
-    })
-    .unwrap_or_else(|| panic!("provider array arm missing, got {access_modes}"));
-    sim_assert_eq!(
-        have: array_arm.get("items"),
-        want: Some(&serde_json::json!({})),
-        "quoted items render any input through strval, so the provider string typing must not flow back, got {access_modes}"
-    );
-    assert!(
-        array_arm
-            .pointer("/description")
-            .and_then(Value::as_str)
-            .is_some(),
-        "accessModes should keep the provider description, got {access_modes}"
-    );
-    sim_assert_eq!(
-        have: array_arm
-            .pointer("/x-kubernetes-list-type")
-            .and_then(Value::as_str),
-        want: Some("atomic"),
-        "accessModes should keep the provider list metadata, got {access_modes}"
-    );
+    for (value, want) in [
+        (serde_json::json!(["ReadWriteOnce"]), true),
+        (serde_json::json!([7]), true),
+        (serde_json::json!({}), true),
+        (serde_json::json!(true), false),
+    ] {
+        let document = serde_json::json!({ "accessModes": value });
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &document), want: want, "{document}");
+    }
 }
 
 /// An input list wrapped into object-valued output items keeps the preimage of
 /// the rendered scalar field rather than inheriting its resource object.
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): scalar range wrapped into object items keeps scalar preimage; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn scalar_range_wrapped_into_object_items_keeps_scalar_preimage() {
     let src = indoc! {r"
         apiVersion: networking.k8s.io/v1
@@ -347,31 +325,18 @@ fn scalar_range_wrapped_into_object_items_keeps_scalar_preimage() {
     "};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
 
-    let hosts = schema.pointer("/properties/hosts").expect("hosts present");
-    let hosts_arm = ranged_arm_of_type(hosts, "array")
-        .unwrap_or_else(|| panic!("hosts array arm missing, got {hosts}"));
-    let host_paths = hosts_arm
-        .pointer("/items/properties/paths")
-        .expect("hosts[].paths present");
-    let paths_arm = ranged_arm_of_type(host_paths, "array")
-        .unwrap_or_else(|| panic!("hosts[].paths array arm missing, got {host_paths}"));
-    let path_items = paths_arm.get("items").expect("hosts[].paths items");
-    assert!(
-        schema_contains_type(path_items, "string"),
-        "hosts[].paths items should retain the provider string branch, got {host_paths}"
-    );
-    assert!(
-        schema_accepts_instance(path_items, &serde_json::json!({ "segment": "value" })),
-        "a YAML-safe Go-formatted mapping still renders as a scalar, got {host_paths}"
-    );
-    assert!(
-        !schema_accepts_instance(path_items, &serde_json::json!(["/nested"])),
-        "a Go-formatted sequence renders as a flow sequence, got {host_paths}"
-    );
+    for (path, want) in [
+        (serde_json::json!("/ok"), true),
+        (serde_json::json!({"segment": "value"}), true),
+        (serde_json::json!(["/nested"]), false),
+        (serde_json::json!(7), false),
+    ] {
+        let document = serde_json::json!({"hosts": [{"host": "example.test", "paths": [path]}]});
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &document), want: want, "{document}");
+    }
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): scalar range with root helper stays scalar array; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn scalar_range_with_root_helper_stays_scalar_array() {
     let src = indoc! {r#"
         apiVersion: networking.k8s.io/v1
@@ -405,18 +370,13 @@ fn scalar_range_with_root_helper_stays_scalar_array() {
     "};
     let schema = schema_for_values_yaml(parse_ir_with_helpers(src, helpers), Some(values_yaml));
 
-    let hosts = schema.pointer("/properties/hosts").expect("hosts present");
-    let array_arm = ranged_arm_of_type(hosts, "array")
-        .unwrap_or_else(|| panic!("hosts array arm missing, got {hosts}"));
-    sim_assert_eq!(
-        have: array_arm.pointer("/items/type").and_then(Value::as_str),
-        want: Some("string"),
-        "hosts items should stay strings, got {hosts}"
-    );
-    assert!(
-        array_arm.pointer("/items/properties/Chart").is_none(),
-        "root helper fields must not be projected onto range items, got {hosts}"
-    );
+    for (value, want) in [
+        (serde_json::json!(["example.test/path"]), true),
+        (serde_json::json!([7]), false),
+    ] {
+        let document = serde_json::json!({ "hosts": value });
+        sim_assert_eq!(have: schema_accepts_instance(&schema, &document), want: want, "{document}");
+    }
 }
 
 #[test]

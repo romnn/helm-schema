@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use color_eyre::eyre;
+
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::{Conjunction, Guard, GuardValue, Predicate, ValuesPath};
 use indoc::indoc;
@@ -131,21 +133,41 @@ fn a_proven_arm_does_not_co_assert_a_sibling_binding_of_the_same_path() {
 
 /// Strict obligations remain scoped to the provable selection subset.
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): mixed selection proves only the decidable arm; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn mixed_selection_proves_only_the_decidable_arm() {
-    let execution = execute(indoc! {r#"
+fn strict_consumer_follows_the_proven_selection() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "selection.tpl",
+        indoc! {r#"{{- define "unknown" -}}{{- if fromYaml .Values.unknown -}}yes{{- end -}}{{- end -}}"#},
+    );
+    let source = indoc! {r#"
         {{- $cfg := .Values.unproven -}}
         {{- if or .Values.flag (include "unknown" .) -}}{{- $cfg = .Values.proven -}}{{- end -}}
-        {{- semverCompare "<1.0.0" $cfg -}}
-    "#});
-    let captures = &execution.observed_facts().captures;
-    assert!(!captures.is_empty(), "strict consumer lost all obligations");
-    assert!(
-        captures.iter().all(|capture| capture
-            .conjunction
-            .contains(&Predicate::truthy_path("flag"))),
-        "strict obligation escaped its proven arm: {captures:?}"
-    );
+        {{- $_ := semverCompare "<1.0.0" $cfg -}}
+    "#};
+    super::support::assert_helm_verdicts(
+        source,
+        &defines,
+        &[
+            (
+                json!({"flag": true, "unproven": "wrong", "proven":"1.0.0"}),
+                true,
+            ),
+            (
+                json!({"flag": true, "unproven": "1.0.0", "proven":"wrong"}),
+                false,
+            ),
+            (
+                json!({"flag": false, "unknown": "{}", "unproven":"1.0.0", "proven":"wrong"}),
+                true,
+            ),
+            (
+                json!({"flag": false, "unknown": "ready: true", "unproven":"wrong", "proven":"1.0.0"}),
+                true,
+            ),
+        ],
+    )
 }
 
 #[test]

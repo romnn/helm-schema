@@ -172,51 +172,31 @@ fn subchart_helper_render_with_guard_surfaces_scoped_self_guarded_fact() -> eyre
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): harbor defaulted secret string contract keeps its truthy tooth; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn harbor_defaulted_secret_string_contract_keeps_its_truthy_tooth() -> eyre::Result<()> {
-    let chart_dir = test_util::workspace_testdata()
-        .join("charts")
-        .join("harbor");
-    let chart_dir_str = chart_dir.to_string_lossy().to_string();
-    let chart_dir = VfsPath::new(vfs::PhysicalFS::new(&chart_dir_str));
-    let charts = discover_chart_contexts(&chart_dir)?;
-    let defines = chart::build_define_index(&charts)?;
-    let collection = analyze_charts(
-        &charts,
-        &defines,
-        &crate::values_roots::ValuesRoots::from_values_document(&serde_yaml::Value::Null),
-        None,
-    )?;
-    let signals = contract_schema_signals!(collection);
+    use helm_schema_test_support::generate::{chart_dir, chart_schema};
+    use helm_schema_test_support::registry::ChartRecipe;
+    use serde_json::json;
+    use test_util::helm_values::{AcceptanceDocument, AcceptanceInputs};
 
-    for path in [
-        "core.secret",
-        "core.xsrfKey",
-        "jobservice.secret",
-        "registry.secret",
+    let recipe = ChartRecipe::corpus("harbor", crate::generation::SchemaProfile::Full);
+    let validator = jsonschema::validator_for(&chart_schema(&recipe)?)?;
+    let inputs = AcceptanceInputs::load(&chart_dir("harbor"))?;
+    for (section, key) in [
+        ("core", "secret"),
+        ("core", "xsrfKey"),
+        ("jobservice", "secret"),
+        ("registry", "secret"),
     ] {
-        let Some(evidence) = signals.evidence_for(&helm_schema_core::ValuesPath::parse(path))
-        else {
-            return Err(eyre::eyre!("missing evidence for {path}"));
-        };
-        let keeps_truthy_string_tooth =
-            evidence.requirement_implications.iter().any(|implication| {
-                implication.requirements.contains(
-                    &helm_schema_core::FailValueRequirement::SchemaType("string".to_string()),
-                ) && implication.outer_guards.iter().any(|guard| {
-                    matches!(
-                        guard,
-                        helm_schema_core::ConditionalGuard::Truthy { path: guard_path }
-                            if guard_path == &conditional_path(path)
-                    )
-                })
-            });
-        assert!(
-            keeps_truthy_string_tooth,
-            "the selected default primary still reaches b64enc when truthy: {evidence:#?}"
-        );
+        for (value, want) in [
+            (json!(""), true),
+            (json!("stable-string"), true),
+            (json!(7), false),
+        ] {
+            let overlay = json!({(section): {(key): value}});
+            let values = inputs.compose(overlay.clone(), AcceptanceDocument::Template)?;
+            sim_assert_eq!(have: validator.is_valid(&values.root), want: want, "{overlay}");
+        }
     }
-
     Ok(())
 }
 

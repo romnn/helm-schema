@@ -321,48 +321,6 @@ fn helm_truthy_guard(path: &str) -> Value {
     })
 }
 
-fn expected_range_key_string_schema(path: &str, includes_declared_map: bool) -> Value {
-    let mut variants = vec![serde_json::json!({ "type": "array" })];
-    if includes_declared_map {
-        variants.insert(
-            0,
-            serde_json::json!({ "additionalProperties": {}, "type": "object" }),
-        );
-        variants.extend([
-            serde_json::json!({ "type": "null" }),
-            serde_json::json!({ "type": "object" }),
-        ]);
-    } else {
-        variants.extend([
-            serde_json::json!({ "type": "object" }),
-            serde_json::json!({ "type": "null" }),
-        ]);
-    }
-    let iterable = serde_json::json!({ "type": ["array", "null", "object"] });
-    let collection = if includes_declared_map {
-        serde_json::json!({ "anyOf": variants })
-    } else {
-        iterable.clone()
-    };
-    let string_key_domain = serde_json::json!({
-        "anyOf": [
-            { "type": "object" },
-            { "maxItems": 0, "type": "array" },
-            { "type": "null" },
-        ]
-    });
-    let mut properties = serde_json::Map::new();
-    properties.insert(path.to_string(), collection);
-    expected_values_schema(
-        properties,
-        vec![
-            root_property_schema(path, string_key_domain),
-            root_property_schema(path, iterable),
-        ],
-        false,
-    )
-}
-
 /// The `if <host is absent> then false` arm a navigated host's presence
 /// claim emits: Go template member access aborts on a nil receiver, and a
 /// parent-owned key is absent exactly when the user null-deleted it.
@@ -439,7 +397,7 @@ fn merge_composed_override(base: &mut Value, overrides: Value) {
     }
 }
 
-fn schema_accepts_instance(schema: &Value, instance: &Value) -> bool {
+pub(crate) fn schema_accepts_instance(schema: &Value, instance: &Value) -> bool {
     // Detached fragments need their internal shared definitions.
     // Preserve a complete document's own definitions so its references keep their scope.
     let needs_truthy = crate::condition_encoding::value_references_helm_truthy(schema)

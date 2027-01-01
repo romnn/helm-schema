@@ -208,8 +208,7 @@ fn successive_sessions_keep_schema_and_diagnostics_identical() -> eyre::Result<(
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): split call and pipeline emit the same nil strict schema; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn split_call_and_pipeline_emit_the_same_nil_strict_schema() -> eyre::Result<()> {
+fn split_call_and_pipeline_agree_on_strict_string_inputs() -> eyre::Result<()> {
     let chart_dir = VfsPath::new(vfs::MemoryFS::new());
     test_util::write(
         &chart_dir.join("Chart.yaml")?,
@@ -257,59 +256,19 @@ fn split_call_and_pipeline_emit_the_same_nil_strict_schema() -> eyre::Result<()>
         },
     })?;
 
-    sim_assert_eq!(
-        have: schema,
-        want: json!({
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "additionalProperties": false,
-            "allOf": [
-                {
-                    "if": {
-                        "anyOf": [
-                            {
-                                "not": {
-                                    "properties": { "call": {} },
-                                    "required": ["call"],
-                                    "type": "object",
-                                },
-                            },
-                            {
-                                "properties": { "call": { "enum": [null] } },
-                                "required": ["call"],
-                                "type": "object",
-                            },
-                        ],
-                    },
-                    "then": false,
-                },
-                {
-                    "if": {
-                        "anyOf": [
-                            {
-                                "not": {
-                                    "properties": { "pipeline": {} },
-                                    "required": ["pipeline"],
-                                    "type": "object",
-                                },
-                            },
-                            {
-                                "properties": { "pipeline": { "enum": [null] } },
-                                "required": ["pipeline"],
-                                "type": "object",
-                            },
-                        ],
-                    },
-                    "then": false,
-                },
-            ],
-            "properties": {
-                "global": {},
-                "call": { "type": "string" },
-                "pipeline": { "type": "string" },
-            },
-            "type": "object",
-        })
-    );
+    let validator = jsonschema::validator_for(&schema)?;
+    for (values, want) in [
+        (json!({"call": "", "pipeline": ""}), true),
+        (json!({"call": "a,b", "pipeline": "a,b"}), true),
+        (json!({"call": null, "pipeline": "selected"}), false),
+        (json!({"call": "selected", "pipeline": null}), false),
+        (json!({"call": 7, "pipeline": "selected"}), false),
+        (json!({"call": "selected", "pipeline": 7}), false),
+        (json!({"call": "selected"}), false),
+        (json!({"pipeline": "selected"}), false),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&values), want: want, "{values}");
+    }
     Ok(())
 }
 

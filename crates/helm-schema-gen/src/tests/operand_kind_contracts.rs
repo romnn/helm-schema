@@ -1033,7 +1033,6 @@ fn substr_contract_projects_through_helper_arguments() {
 /// conjunct (`eq $length 1`) must not widen the exclusion: `¬E` alone is a
 /// sound subset of `¬(A ∧ E)`.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): conditional literal reassignment excludes the sentinel from the parser domain; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn conditional_literal_reassignment_excludes_the_sentinel_from_the_parser_domain() {
     let src = indoc! {r#"
         {{- $version := .Values.image.tag | toString -}}
@@ -2977,7 +2976,6 @@ fn reflection_backed_calls_require_a_present_operand() {
 /// effects in the body follow the range's exact execution condition, not the
 /// raw source path's truthiness (Airflow's synthesized default worker set).
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): reflection call in synthesized range uses range execution condition; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn reflection_call_in_synthesized_range_uses_range_execution_condition() {
     let src = indoc! {r#"
         {{- $workerSets := .Values.workers.celery.sets | default list -}}

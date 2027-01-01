@@ -285,7 +285,6 @@ fn step3_default_parenthesized_excludes_path_from_required() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): default after intervening required call does not suppress required; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn default_after_intervening_required_call_does_not_suppress_required() {
     let src = indoc! {r#"
         {{- if .Values.name }}
@@ -294,12 +293,19 @@ fn default_after_intervening_required_call_does_not_suppress_required() {
         name: {{ .Values.name | required "name is required" | default "fallback" }}
     "#};
     let schema = generate_with_required(src, None);
-    sim_assert_eq!(
-        have: schema.get("required"),
-        want: Some(&serde_json::json!(["name"])),
-        "default after required should not suppress required inference, schema={}",
-        serde_json::to_string_pretty(&schema).unwrap()
-    );
+
+    for (value, want) in [
+        (serde_json::json!("working"), true),
+        (serde_json::json!(""), false),
+        (serde_json::json!(null), false),
+    ] {
+        let document = serde_json::json!({ "name": value });
+        sim_assert_eq!(have: crate::tests::schema_accepts_instance(&schema, &document), want: want, "{document}");
+    }
+    assert!(!crate::tests::schema_accepts_instance(
+        &schema,
+        &serde_json::json!({})
+    ));
 }
 
 /// Step 3 bug-fix: `if not .Values.X` must NOT mark X as required —

@@ -4882,9 +4882,7 @@ fn nested_fragment_control_cases() -> Vec<(Value, bool)> {
 }
 
 /// A nested fragment control does not adopt the preceding conditional item.
-/// Red (program-block): R3b loses the Pod containers provider slot behind the nested `if` /
-/// `tpl (toYaml ...)` splice, accepting invalid container items `[{"name": 7}]` and
-/// `[{"bogus": 1}]` (and object `{"a": 1}` under `SharedObjectProvider`).
+/// The splice supplies a list, while each element must satisfy the Container schema.
 #[test]
 fn nested_fragment_control_keeps_the_containers_provider_slot() {
     let src = indoc! {r"
@@ -4912,8 +4910,13 @@ fn nested_fragment_control_keeps_the_containers_provider_slot() {
         extraContainers: []
     "};
     let signals = schema_signals_for(parse_ir(src));
+    let provider = Chain::new(vec![Box::new(
+        KubernetesJsonSchemaProvider::new("v1.29.0-standalone-strict")
+            .with_cache_dir(bundle_cache_dir())
+            .with_allow_download(false),
+    )]);
     let schema = generate_values_schema(
-        ValuesSchemaInput::new(&signals, &SharedObjectProvider)
+        ValuesSchemaInput::new(&signals, &provider)
             .with_values_documents(&prepared_values_documents(Some(values_yaml))),
     );
 

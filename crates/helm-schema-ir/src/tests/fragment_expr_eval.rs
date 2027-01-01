@@ -622,10 +622,9 @@ fn constructed_finite_tpl_program_executes_its_required_call() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): finite range append accumulator reaches the terminal clause; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn finite_range_append_accumulator_reaches_the_terminal_clause() {
-    let defines = DefineIndex::new();
-    let context = crate::SymbolicIrContext::new(&defines);
+fn finite_range_append_accumulator_reaches_the_terminal_clause() -> eyre::Result<()> {
+    use serde_json::json;
+
     let source = indoc! {r#"
         {{- $keys := list "ebpf" "gvisor" -}}
         {{- $found := list -}}
@@ -638,25 +637,16 @@ fn finite_range_append_accumulator_reaches_the_terminal_clause() {
           {{- fail "removed" -}}
         {{- end -}}
     "#};
-    let document = context.eval_document_fragment(source);
-    let signals = context
-        .generate_contract_ir(source)
-        .finalize()
-        .into_schema_signals();
-
-    assert!(
-        ["driver.ebpf", "driver.gvisor"].iter().all(|path| {
-            signals.terminal_clauses().iter().any(|clause| {
-                clause.iter().any(|guard| {
-                    guard
-                        .value_paths()
-                        .into_iter()
-                        .any(|guard_path| guard_path == helm_schema_core::ValuesPath::parse(path))
-                })
-            })
-        }),
-        "finite append accumulation must preserve every presence alternative: {signals:#?}; document={document:#?}"
-    );
+    super::support::assert_helm_verdicts(
+        source,
+        &DefineIndex::new(),
+        &[
+            (json!({"driver": {}}), true),
+            (json!({"driver": {"other": true}}), true),
+            (json!({"driver": {"ebpf": false}}), false),
+            (json!({"driver": {"gvisor": false}}), false),
+        ],
+    )
 }
 
 #[test]

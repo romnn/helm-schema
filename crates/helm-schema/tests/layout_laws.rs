@@ -16949,3 +16949,36 @@ fn a_long_default_program_leaves_the_users_text_its_checks() -> eyre::Result<()>
     }
     Ok(())
 }
+
+#[test]
+fn a_conditional_splice_checks_each_extra_container() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "container-splice",
+        &[
+            (
+                "container with image",
+                json!({"extraContainers": [{"name": "extra", "image": "busybox"}]}),
+                true,
+                true,
+            ),
+            (
+                "dormant scalar",
+                json!({"sidecar": true, "extraContainers": 7}),
+                true,
+                true,
+            ),
+            (
+                "numeric name",
+                json!({"extraContainers": [{"name": 7}]}),
+                false,
+                false,
+            ),
+            (
+                "unknown field",
+                json!({"extraContainers": [{"name": "extra", "unknown": true}]}),
+                false,
+                false,
+            ),
+        ],
+    )
+}

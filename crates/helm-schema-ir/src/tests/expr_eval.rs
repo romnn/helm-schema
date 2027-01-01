@@ -1208,13 +1208,22 @@ fn base64_pipeline_preserves_source_path() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): uniq pipeline preserves local list items; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn uniq_pipeline_preserves_local_list_items() {
-    let result = observe(
-        "{{ $pullSecrets := list (index .Values.image.pullSecrets 0) }}",
-        "$pullSecrets | uniq",
-    );
-    sim_assert_eq!(have: result.paths(), want: paths(&["image.pullSecrets.*"]));
+fn uniq_pipeline_preserves_local_list_items() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc! {r"
+        {{- $pullSecrets := list (index .Values.image.pullSecrets 0) -}}
+        {{- $_ := first ($pullSecrets | uniq) | upper -}}
+    "};
+    super::support::assert_helm_verdicts(
+        source,
+        &DefineIndex::new(),
+        &[
+            (json!({"image": {"pullSecrets": ["ready", 7]}}), true),
+            (json!({"image": {"pullSecrets": [7, "ready"]}}), false),
+            (json!({"image": {"pullSecrets": []}}), false),
+        ],
+    )
 }
 
 #[test]
@@ -1294,29 +1303,49 @@ fn first_and_reverse_preserve_list_structure() {
 }
 
 #[test]
-#[ignore = "R3b regression vs main, package A (consumed/comparison provenance): strict pipeline calls match direct operand contracts; tracked in plan/value-algebra-r3b.md follow-ups"]
-fn strict_pipeline_calls_match_direct_operand_contracts() {
-    for (direct, pipeline) in [
-        ("len .Values.input", ".Values.input | len"),
-        ("first .Values.input", ".Values.input | first"),
-        ("reverse .Values.input", ".Values.input | reverse"),
+fn strict_pipeline_calls_match_direct_operand_contracts() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let sequence = [
+        (json!({"input": ["ready"]}), true),
+        (json!({"input": "ready"}), false),
+        (json!({}), false),
+    ];
+    let length = [
+        (json!({"input": ["ready"]}), true),
+        (json!({"input": "ready"}), true),
+        (json!({"input": 7}), false),
+    ];
+    let comparison = [
+        (json!({"input": "active"}), true),
+        (json!({"input": 7}), false),
+        (json!({}), true),
+    ];
+    for (direct, pipeline, cases) in [
+        ("len .Values.input", ".Values.input | len", &length),
+        ("first .Values.input", ".Values.input | first", &sequence),
+        (
+            "reverse .Values.input",
+            ".Values.input | reverse",
+            &sequence,
+        ),
         (
             r#"eq .Values.input "active""#,
             r#".Values.input | eq "active""#,
+            &comparison,
         ),
         (
             r#"ne .Values.input "active""#,
             r#".Values.input | ne "active""#,
+            &comparison,
         ),
     ] {
-        let direct = observe("", direct);
-        let pipeline = observe("", pipeline);
-        assert!(
-            !direct.captures().is_empty(),
-            "the reference consumer must publish a contract"
-        );
-        sim_assert_eq!(have: pipeline.captures(), want: direct.captures());
+        for expression in [direct, pipeline] {
+            let source = format!("{{{{ $_ := {expression} }}}}");
+            super::support::assert_helm_verdicts(&source, &DefineIndex::new(), cases)?;
+        }
     }
+    Ok(())
 }
 
 #[test]

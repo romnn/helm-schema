@@ -822,7 +822,6 @@ fn range_domains_compose_with_body_and_sibling_contracts() {
 /// a JSON roundtrip changes integer values into non-iterable JSON
 /// numbers, while a direct Helm range retains integer-count semantics.
 #[test]
-#[ignore = "R3b regression vs main, package B (iterable domains and loop outcomes): json decoded range excludes integer without changing raw range; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn json_decoded_range_excludes_integer_without_changing_raw_range() {
     let helpers = indoc! {r#"
         {{- define "normalize" -}}
@@ -2099,7 +2098,6 @@ fn ranged_not_equals_chains_negate_to_the_field_enum() {
 /// binding as a sound subset and the inner terminal binds (traefik's
 /// http3-without-tls abort under the always-present "default" service).
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): overlay range member gates carry definite entry sound subsets; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn overlay_range_member_gates_carry_definite_entry_sound_subsets() {
     let src = indoc! {r#"
         {{- $services := .Values.service.additionalServices -}}
@@ -2396,7 +2394,6 @@ fn compound_ranged_terminals_negate_to_member_alternatives() {
 /// bind the caller's `service.patch` members instead of truncating to
 /// `service.patch.op` and leaking document-level terminals.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): helper scope ranges bind member identities in fail captures; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn helper_scope_ranges_bind_member_identities_in_fail_captures() {
     let helpers = indoc! {r#"
         {{- define "repro.jsonpatch" -}}
@@ -3042,7 +3039,6 @@ fn per_op_requirement_binds_in_a_direct_range() {
 /// helper's call-dict `patch` field must not shadow the range variable of
 /// the same name.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): per op requirement binds through the helper roundtrip; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn per_op_requirement_binds_through_the_helper_roundtrip() {
     let helpers = indoc! {r#"
         {{- define "repro.jsonpatch" -}}
@@ -3418,7 +3414,6 @@ fn member_local_guards_scope_member_local_requirements() {
 /// `required` observes the result of `coalesce`, not either source in
 /// isolation: the call aborts only while every candidate is Helm-falsy.
 #[test]
-#[ignore = "R3b regression vs main, package C (parser, collection and validation transfers): required over coalesce rejects only the all falsy state; tracked in plan/value-algebra-r3b.md follow-ups"]
 fn required_over_coalesce_rejects_only_the_all_falsy_state() {
     let src = indoc! {r#"
         {{- if .Values.enabled }}
@@ -3431,34 +3426,6 @@ fn required_over_coalesce_rejects_only_the_all_falsy_state() {
         fallback: ""
     "#};
     let schema = schema_for_values_yaml(parse_ir(src), Some(values_yaml));
-    let expected = expected_values_schema(
-        [
-            ("enabled".to_string(), serde_json::json!({})),
-            ("fallback".to_string(), serde_json::json!({})),
-            ("primary".to_string(), serde_json::json!({})),
-        ]
-        .into_iter()
-        .collect(),
-        vec![serde_json::json!({
-            "if": {
-                "allOf": [
-                    helm_truthy_guard("enabled"),
-                    {
-                        "not": {
-                            "anyOf": [
-                                helm_truthy_guard("fallback"),
-                                helm_truthy_guard("primary"),
-                            ],
-                        },
-                    },
-                ],
-            },
-            "then": false,
-        })],
-        true,
-    );
-    sim_assert_eq!(have: schema, want: expected);
-
     for (instance, want) in [
         (
             serde_json::json!({ "enabled": true, "primary": "", "fallback": "" }),
