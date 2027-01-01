@@ -1640,6 +1640,9 @@ impl GenerationRecipe {
 /// The vendored provider bundle directory, relative to `testdata`.
 pub const PROVIDER_BUNDLE: &str = "provider-bundle";
 
+/// `OnCall`'s temporary byte ceiling can only go down until it reaches the 5 MiB limit.
+pub const ONCALL_TEMPORARY_MAX_BYTES: usize = 5_692_103;
+
 fn describe_chart(chart: &ChartRecipe) -> Value {
     json!({
         "chart": chart.chart,

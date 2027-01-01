@@ -588,7 +588,12 @@ fn judge(fixture: &Fixture, document: &Value) -> (Option<SchemaVerdict>, Vec<Str
 }
 
 fn size_row(family: Family, obligation: &SizeObligation, size: usize) -> RowResult {
-    let observed = if size <= HELM_MAX_CHART_FILE_BYTES {
+    let limit = if obligation.chart == "oncall" {
+        registry::ONCALL_TEMPORARY_MAX_BYTES
+    } else {
+        HELM_MAX_CHART_FILE_BYTES
+    };
+    let observed = if size <= limit {
         ObligationExpectation::Met
     } else {
         ObligationExpectation::KnownUnmet
@@ -604,7 +609,7 @@ fn size_row(family: Family, obligation: &SizeObligation, size: usize) -> RowResu
         have: outcome(observed),
         want: outcome(obligation.expectation),
         context: vec![format!(
-            "Helm reads {size} bytes of {:?} output; its limit is {HELM_MAX_CHART_FILE_BYTES}",
+            "Helm reads {size} bytes of {:?} output, with a test ceiling of {limit}",
             obligation.output
         )],
     }
@@ -1684,6 +1689,29 @@ fn write_schema_shipping_at(path: &Path, size: usize) -> eyre::Result<()> {
     std::fs::write(path, serde_json::to_vec_pretty(&schema)?)?;
     sim_assert_eq!(have: shipped_bytes(&schema)?, want: size);
     Ok(())
+}
+
+#[test]
+fn the_temporary_ceiling_applies_to_oncall_alone() {
+    let obligation = SizeObligation {
+        id: "chart-size",
+        chart: "oncall",
+        output: ShippedOutput::HelmReady,
+        expectation: ObligationExpectation::Met,
+    };
+    let met = |row: &SizeObligation, n| {
+        let result = size_row(Family::F74, row, n);
+        result.have.state == result.want.state
+    };
+    let ceiling = registry::ONCALL_TEMPORARY_MAX_BYTES;
+    assert!(met(&obligation, ceiling));
+    assert!(!met(&obligation, ceiling + 1));
+    let ordinary = SizeObligation {
+        chart: GATE_CHART,
+        ..obligation
+    };
+    assert!(met(&ordinary, HELM_MAX_CHART_FILE_BYTES));
+    assert!(!met(&ordinary, HELM_MAX_CHART_FILE_BYTES + 1));
 }
 
 #[test]

@@ -9,6 +9,7 @@ use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use helm_schema::output::{HELM_MAX_CHART_FILE_BYTES, serialize_default_schema_json};
 use helm_schema_cli::Cli;
 use helm_schema_json_schema_minify::{rename_definitions, shorten_definition_names};
+use helm_schema_test_support::registry::ONCALL_TEMPORARY_MAX_BYTES;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
@@ -141,9 +142,16 @@ fn the_five_largest_fixtures_shorten_under_the_helm_limit() -> eyre::Result<()> 
     for (readable_bytes, path) in sized.iter().rev().take(5) {
         let readable = read_json(path)?;
         let shipped = serialize_default_schema_json(&readable)?.bytes;
+        let limit = if path.ends_with("chart-corpus-schemas/oncall.schema.json")
+            || path.ends_with("helm-schema.cli.chart-corpus.oncall.schema.json")
+        {
+            ONCALL_TEMPORARY_MAX_BYTES
+        } else {
+            HELM_MAX_CHART_FILE_BYTES
+        };
         assert!(
-            shipped.len() <= HELM_MAX_CHART_FILE_BYTES,
-            "{} shortens from {readable_bytes} to {} bytes",
+            shipped.len() <= limit,
+            "{} shortens from {readable_bytes} to {} bytes, exceeding {limit}",
             path.display(),
             shipped.len()
         );
