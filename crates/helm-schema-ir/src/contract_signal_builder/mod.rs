@@ -48,7 +48,8 @@ pub(crate) fn validity_reach_condition(predicate: &Predicate) -> Option<(Conditi
     }
     let (predicate, range_exact) = replace_range_with_truthy(predicate);
     let guard = predicate_to_guard(&predicate, None)?;
-    let (projected, global_exact) = project_dependency_global_guard(&guard, true)?;
+    let (projected, global_exact) =
+        project_dependency_global_guard(&guard, true, &mut AHashMap::new())?;
     Some((projected, range_exact && global_exact))
 }
 
@@ -116,7 +117,8 @@ pub(crate) fn validity_ok_condition(predicate: &Predicate) -> Option<(Conditiona
     }
     let (rewritten, wildcard_exact) = under_approx_wildcard_ok(predicate)?;
     let guard = predicate_to_guard(&rewritten, None)?;
-    let (projected, global_exact) = project_dependency_global_guard(&guard, false)?;
+    let (projected, global_exact) =
+        project_dependency_global_guard(&guard, false, &mut AHashMap::new())?;
     Some((projected, wildcard_exact && global_exact))
 }
 
@@ -368,6 +370,10 @@ fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) 
     is_hereditary_free_pattern(pattern) || pattern.is_action_free_except_literals()
 }
 
+/// What one condition's lists became, by their address, whether all items have to hold, and whether
+/// each item is negated.
+type ProjectedLists = AHashMap<(usize, bool, bool), Option<(ConditionalGuard, bool)>>;
+
 /// Carries a condition on a dependency's `global` over to the ancestors that Helm merges it from:
 /// a condition that holds wherever `guard` does (`over_approx`), or one that holds only there.
 ///
@@ -376,47 +382,64 @@ fn is_coalesce_preserved_free_pattern(pattern: &helm_schema_core::ValuePattern) 
 fn project_dependency_global_guard(
     guard: &ConditionalGuard,
     over_approx: bool,
+    projected: &mut ProjectedLists,
 ) -> Option<(ConditionalGuard, bool)> {
     if !guard.value_paths().iter().any(has_dependency_global_path) {
         return Some((guard.clone(), true));
     }
-    let negated = |items: &[ConditionalGuard]| {
-        items
+    let (all, items, negated) = match guard {
+        ConditionalGuard::AllOf(items) => (true, items, false),
+        ConditionalGuard::AnyOf(items) => (false, items, false),
+        ConditionalGuard::Not(inner) => match inner.as_ref() {
+            ConditionalGuard::AllOf(items) => (false, items, true),
+            ConditionalGuard::AnyOf(items) => (true, items, true),
+            ConditionalGuard::Not(inner) => {
+                return project_dependency_global_guard(inner, over_approx, projected);
+            }
+            leaf => {
+                let (projected, exact) = project_dependency_global_leaf(leaf, !over_approx)?;
+                return Some((ConditionalGuard::Not(std::sync::Arc::new(projected)), exact));
+            }
+        },
+        _ => return project_dependency_global_leaf(guard, over_approx),
+    };
+    // The root keeps every list alive throughout this projection. Negating an item
+    // wraps or unwraps it, retaining its original list and its address.
+    let key = (std::sync::Arc::as_ptr(items).addr(), all, negated);
+    if let Some(done) = projected.get(&key) {
+        return done.clone();
+    }
+    let reversed;
+    let items = if negated {
+        reversed = items
             .iter()
             .map(|item| match item {
                 ConditionalGuard::Not(inner) => inner.as_ref().clone(),
                 item => ConditionalGuard::Not(std::sync::Arc::new(item.clone())),
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        &reversed
+    } else {
+        items.as_ref()
     };
-    match guard {
-        ConditionalGuard::AllOf(items) => project_dependency_global_all_of(items, over_approx),
-        ConditionalGuard::AnyOf(items) => project_dependency_global_any_of(items, over_approx),
-        ConditionalGuard::Not(inner) => match inner.as_ref() {
-            ConditionalGuard::AllOf(items) => {
-                project_dependency_global_any_of(&negated(items), over_approx)
-            }
-            ConditionalGuard::AnyOf(items) => {
-                project_dependency_global_all_of(&negated(items), over_approx)
-            }
-            ConditionalGuard::Not(inner) => project_dependency_global_guard(inner, over_approx),
-            leaf => {
-                let (projected, exact) = project_dependency_global_leaf(leaf, !over_approx)?;
-                Some((ConditionalGuard::Not(std::sync::Arc::new(projected)), exact))
-            }
-        },
-        leaf => project_dependency_global_leaf(leaf, over_approx),
-    }
+    let done = if all {
+        project_dependency_global_all_of(items, over_approx, projected)
+    } else {
+        project_dependency_global_any_of(items, over_approx, projected)
+    };
+    projected.insert(key, done.clone());
+    done
 }
 
 fn project_dependency_global_all_of(
     items: &[ConditionalGuard],
     over_approx: bool,
+    memo: &mut ProjectedLists,
 ) -> Option<(ConditionalGuard, bool)> {
     let mut projected = Vec::with_capacity(items.len());
     let mut all_exact = true;
     for item in items {
-        if let Some((next, exact)) = project_dependency_global_guard(item, over_approx) {
+        if let Some((next, exact)) = project_dependency_global_guard(item, over_approx, memo) {
             all_exact &= exact;
             projected.push(next);
         } else if over_approx {
@@ -436,12 +459,13 @@ fn project_dependency_global_all_of(
 fn project_dependency_global_any_of(
     items: &[ConditionalGuard],
     over_approx: bool,
+    memo: &mut ProjectedLists,
 ) -> Option<(ConditionalGuard, bool)> {
     if over_approx {
         let mut projected = Vec::with_capacity(items.len());
         let mut all_exact = true;
         for item in items {
-            let (next, exact) = project_dependency_global_guard(item, true)?;
+            let (next, exact) = project_dependency_global_guard(item, true, memo)?;
             all_exact &= exact;
             projected.push(next);
         }
@@ -504,7 +528,7 @@ fn project_dependency_global_any_of(
         if paired_indices.contains(&idx) {
             continue;
         }
-        if let Some((next, exact)) = project_dependency_global_guard(item, false) {
+        if let Some((next, exact)) = project_dependency_global_guard(item, false, memo) {
             all_exact &= exact;
             projected.push(next);
         } else {

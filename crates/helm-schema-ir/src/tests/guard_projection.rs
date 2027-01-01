@@ -135,7 +135,7 @@ fn compound_payloads(guard: &ConditionalGuard) -> BTreeSet<usize> {
 #[test]
 fn projecting_a_shared_boolean_dag_keeps_linear_compound_storage() -> eyre::Result<()> {
     for levels in [2usize, 5, 8] {
-        let mut predicate = Predicate::truthy_path("seed");
+        let mut predicate = Predicate::truthy_path("child.global.seed");
         // Each level references the same earlier formula in both positive and negative polarity.
         for level in 0..levels {
             predicate = Predicate::Or(vec![
@@ -153,6 +153,10 @@ fn projecting_a_shared_boolean_dag_keeps_linear_compound_storage() -> eyre::Resu
             predicate_to_guard(&predicate, None).ok_or_eyre("guard projection missing")?;
         // One disjunction, two conjunctions, and one negation suffice for each shared level.
         sim_assert_eq!(have: compound_payloads(&projected).len(), want: 4 * levels);
+        let (reach, _) =
+            super::validity_reach_condition(&predicate).ok_or_eyre("dependency reach missing")?;
+        // A shared level can occur in both polarities. The seed has two global sources.
+        assert!(compound_payloads(&reach).len() <= 8 * levels + 2);
         sim_assert_eq!(have: projected.predicate(), want: predicate);
     }
     Ok(())
