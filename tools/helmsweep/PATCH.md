@@ -20,8 +20,9 @@ copy under the target directory, never the source tree:
    `git apply --check`, then `git apply` (no fuzz; any reject refuses);
 5. appends `replace helm.sh/helm/v4 => ./third_party/helm-v4.3.3` and
    `replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema-v6`
-   to the build copy's `go.mod`, where `go build -trimpath -buildvcs=false` and
-   the tests run.
+   to the build copy's `go.mod`.
+   The staged Helm module also replaces `github.com/santhosh-tekuri/jsonschema/v6`
+   with `../jsonschema-v6`, so both programs build against the same validator.
 
 The Helm patch changes `pkg/chart/common/util/jsonschema.go` (patched SHA-256
 `4e1abb4bd3cd5df23722ecdb6df4ebbd6996cdf4de3a4c035b01acaa08c0c277`)
@@ -31,8 +32,8 @@ and exposes the existing private install metadata visitor from
 for sidecar evidence.
 The bridge delegates directly and changes no install behavior.
 Patch SHA-256: `a498df42782874c7ec75b62d02a123355adbb1cb97fa00acb5383a0ff76b6c3b`.
-`TestVendoredHelmIsUpstreamPlusOnePatch` pins both changed files and all 2,015
-unchanged files; `helmsweep version` prints the patch identity.
+`TestVendoredHelmIsUpstreamPlusOnePatch` pins the patched sources, the staged `go.mod`,
+and all unchanged files.
 
 ## The Helm change (`helm-memo.patch`)
 

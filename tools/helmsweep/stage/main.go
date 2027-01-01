@@ -4,7 +4,9 @@
 // <out>/third_party/, refuses unless their content digests are the pinned ones, applies each
 // patch strictly (git apply --check, then git apply: no fuzz, no rejects), writes a go.mod
 // replacing helm.sh/helm/v4 and github.com/santhosh-tekuri/jsonschema/v6 with those copies,
-// and records each patch's sha256. The source tree is never written.
+// and records each patch's sha256.
+// The staged Helm module also replaces jsonschema/v6 for its CLI build.
+// The source tree is never written.
 //
 // Run it from tools/helmsweep: go run ./stage <build directory>. It uses only the standard
 // library, so it builds with the pinned Go toolchain on every platform, Windows included.
@@ -87,21 +89,20 @@ func stage(out string) error {
 	if err := copyTree(filepath.Join(src, "testdata"), filepath.Join(out, "testdata")); err != nil {
 		return err
 	}
-	if err := stagePatchedModule(helmModule, filepath.Join(thirdParty, "helm-v4.3.3"), pinnedHelm, filepath.Join(out, "helm-memo.patch"), thirdParty); err != nil {
+	helmDir := filepath.Join(thirdParty, "helm-v4.3.3")
+	if err := stagePatchedModule(helmModule, helmDir, pinnedHelm, filepath.Join(out, "helm-memo.patch"), thirdParty); err != nil {
 		return err
 	}
 	if err := stagePatchedModule(jsonschemaModule, filepath.Join(thirdParty, "jsonschema-v6"), pinnedJSONSchema, filepath.Join(out, "jsonschema-perf.patch"), thirdParty); err != nil {
 		return err
 	}
-	goModPath := filepath.Join(out, "go.mod")
-	goModBytes, err := os.ReadFile(goModPath)
-	if err != nil {
+	if err := run(helmDir, nil, "go", "mod", "edit", "-replace", "github.com/santhosh-tekuri/jsonschema/v6=../jsonschema-v6"); err != nil {
 		return err
 	}
-	goModText := string(goModBytes)
-	goModText += "\nreplace helm.sh/helm/v4 => ./third_party/helm-v4.3.3\n"
-	goModText += "replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema-v6\n"
-	return os.WriteFile(goModPath, []byte(goModText), 0o644)
+	return run(out, nil, "go", "mod", "edit",
+		"-replace", "helm.sh/helm/v4=./third_party/helm-v4.3.3",
+		"-replace", "github.com/santhosh-tekuri/jsonschema/v6=./third_party/jsonschema-v6",
+	)
 }
 
 func stagePatchedModule(moduleDir, dst, pinnedDigest, patch, ceilingDir string) error {

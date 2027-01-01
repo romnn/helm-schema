@@ -7,6 +7,7 @@ vars:
   GORELEASER_VERSION: "2.17.0"
   # The Go toolchain the pinned Helm v4.3.3 release binary was built with.
   HELMSWEEP_GO: "1.27.4"
+  HELM_BIN_DIR: "{{.ROOT_DIR}}/.cache/helm/bin"
   # The pinned Helm release's build information (`helm version` of the v4.3.3
   # release binary), linked in as Helm's Makefile does: templates read it as
   # .Capabilities.HelmVersion.
@@ -217,7 +218,7 @@ tasks:
       - cargo fc --exclude-package clippy-wrapper nextest run -P default --lib --bins --no-tests warn --no-fail-fast {{.CLI_ARGS}}
 
   build:helmsweep:
-    desc: "build the in-process Helm v4.3.3 lint/template driver of the landing sweep"
+    desc: "build the patched Helm v4.3.3 CLI and in-process lint/template driver"
     dir: "{{.ROOT_DIR}}/tools/helmsweep"
     vars:
       # The go command's work files stay under the target directory, never in
@@ -229,7 +230,7 @@ tasks:
     env:
       GOTOOLCHAIN: local
     cmds:
-      - mkdir -p "{{.BUILD_TMP}}"
+      - mkdir -p "{{.BUILD_TMP}}" "{{.HELM_BIN_DIR}}"
       # A missing or different toolchain fails here; nothing falls back.
       - >-
         test "$({{.TEMP_ENV}} mise exec go@{{.HELMSWEEP_GO}} -- go env GOVERSION)" = "go{{.HELMSWEEP_GO}}"
@@ -244,6 +245,14 @@ tasks:
         cd "${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep-build" && {{.TEMP_ENV}} CGO_ENABLED=0
         mise exec go@{{.HELMSWEEP_GO}} -- go build -trimpath -buildvcs=false -ldflags "{{.HELMSWEEP_LDFLAGS}}"
         -o "${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep{{exeExt}}" .
+      - >-
+        cd "${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep-build/third_party/helm-v4.3.3" && {{.TEMP_ENV}} CGO_ENABLED=0
+        mise exec go@{{.HELMSWEEP_GO}} -- go build -trimpath -buildvcs=false -ldflags "{{.HELMSWEEP_LDFLAGS}}"
+        -o "{{.HELM_BIN_DIR}}/helm{{exeExt}}" ./cmd/helm
+      - |
+        version="$("{{.HELM_BIN_DIR}}/helm{{exeExt}}" version --template '{{"{{.Version}} {{.GitCommit}} {{.GitTreeState}} {{.GoVersion}}"}}')"
+        test "$version" = "v4.3.3 {{.HELMSWEEP_HELM_COMMIT}} clean go{{.HELMSWEEP_GO}}" ||
+          { echo "unexpected Helm build: $version" >&2; exit 1; }
       # The binary must report the pinned toolchain, modules and patch.
       - |
         version="$("${CARGO_TARGET_DIR:-{{.ROOT_DIR}}/target}/helmsweep{{exeExt}}" version)"
@@ -323,7 +332,7 @@ tasks:
     env:
       HELM_SCHEMA_CORPUS_ARTIFACTS: "{{.CORPUS_ARTIFACTS}}"
     cmds:
-      # The Helm adjudication renders in resident helmsweep servers.
+      # Integration tests use the patched CLI and resident helmsweep servers.
       - task: build:helmsweep
       # YAML differential laws use their own executable to preserve the adjudication cache identity.
       - task: build:goyamlsweep
@@ -331,7 +340,9 @@ tasks:
       # A stale manifest fails verification and the consuming tests.
       - '{{if and .CORPUS_VERIFY .CORPUS_VERIFIED}}true{{else}}cargo run -p helm-schema-test-support --bin corpus_generation -- --{{if .CORPUS_VERIFY}}verify{{else}}out{{end}} "{{.CORPUS_ARTIFACTS}}"{{if and (not .CORPUS_VERIFY) .CORPUS_JOBS}} --jobs {{.CORPUS_JOBS}}{{end}}{{end}}'
       # Only the `tests/` binaries, which are all that the integration profiles run.
-      - cargo nextest run -P {{.INTEGRATION_PROFILE | default "integration"}} --workspace --test '*' --no-tests warn {{.CLI_ARGS}}
+      - >-
+        PATH="{{.HELM_BIN_DIR}}{{if eq OS "windows"}};{{else}}:{{end}}$PATH"
+        cargo nextest run -P {{.INTEGRATION_PROFILE | default "integration"}} --workspace --test '*' --no-tests warn {{.CLI_ARGS}}
 
   test:network:
     desc: "run the live fetch-on-demand tests against real upstream schema hosts"

@@ -2,6 +2,9 @@
 lockfile = true
 lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
 
+[env]
+_.path = [".cache/helm/bin"]
+
 [tools]
 # Developer tools
 zig = "latest"
@@ -12,8 +15,6 @@ actionlint = "latest"
 golangci-lint = "2.14.0"
 "github:romnn/cooldown" = { version = "latest", minimum_release_age = "0" }
 "github:romnn/bumpversion" = { version = "latest", matching = "bumpversion", minimum_release_age = "0" }
-# Schema adjudication depends on Helm's exact rendering behavior.
-helm = "4.3.3"
 # Explicit aqua backend and exact pin: the bare `tokei` registry name resolves to
 # `cargo:tokei`, which needs a source build (or cargo-binstall) on every install.
 # Upstream stopped attaching release binaries after v12.1.2, so that is also the
@@ -37,3 +38,11 @@ python = "latest"
 "github:romnn/cargo-feature-combinations" = { version = "latest", matching = "cargo-fc", minimum_release_age = "0" }
 "github:est31/cargo-udeps" = "latest"
 "aqua:nextest-rs/nextest/cargo-nextest" = "latest"
+
+[tools."http:helm-upstream"]
+version = "4.3.3"
+strip_components = 1
+rename_exe = "helm-upstream"
+platforms.linux-x64.url = "https://get.helm.sh/helm-v{{ version }}-linux-amd64.tar.gz"
+platforms.macos-arm64.url = "https://get.helm.sh/helm-v{{ version }}-darwin-arm64.tar.gz"
+platforms.windows-x64.url = "https://get.helm.sh/helm-v{{ version }}-windows-amd64.tar.gz"

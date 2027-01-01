@@ -170,14 +170,13 @@ func TestConcurrentValidationMatchesFreshCompiles(t *testing.T) {
 	}
 }
 
-// The staged module (stage/main.go; the tests run in its build directory) is the
-// tagged v4.3.3 module (h1:vg9PIJyl… in go.sum), every file byte-identical
-// except the two files helm-memo.patch changes (PATCH.md).
+// The staged Helm module matches the pinned tag with the source patch and
+// the validator replacement in go.mod.
 func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 	const (
 		root      = "third_party/helm-v4.3.3"
 		patched   = "pkg/chart/common/util/jsonschema.go"
-		upstream  = "06591bfc194815ccaaf8c913cc3e1f27029e8bee460a4c00e85640e39ae23fdb" // 2015 unpatched files
+		filesHash = "76a0cdab0b2f5d780e6e2f4cd3c7955b83db0f4c0775985b7f15c6e4394c4ecd"
 		patchedTo = "4e1abb4bd3cd5df23722ecdb6df4ebbd6996cdf4de3a4c035b01acaa08c0c277"
 		patchFile = "a498df42782874c7ec75b62d02a123355adbb1cb97fa00acb5383a0ff76b6c3b"
 	)
@@ -193,6 +192,7 @@ func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		rel = filepath.ToSlash(rel)
 		sum, err := fileSHA256(path)
 		if err != nil {
 			return err
@@ -216,8 +216,8 @@ func TestVendoredHelmIsUpstreamPlusOnePatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	sort.Slice(lines, func(i, j int) bool { return lines[i][66:] < lines[j][66:] })
-	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 2015 || got != upstream {
-		t.Fatalf("%d unpatched files hash to %s, want 2015 hashing to %s", len(lines), got, upstream)
+	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "")))); len(lines) != 2015 || got != filesHash {
+		t.Fatalf("%d remaining files hash to %s, want 2015 hashing to %s", len(lines), got, filesHash)
 	}
 }
 

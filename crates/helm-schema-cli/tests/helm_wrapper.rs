@@ -1,7 +1,8 @@
 //! `helm-schema lint` and `helm-schema template`: the real Helm on a chart
 //! copy whose root schema has short `definitions` keys.
 //!
-//! Needs Helm 4.3.3 on `PATH` (`mise install`).
+//! Run `task test:integration` to build Helm 4.3.3 and put it on `PATH`.
+//! The CLI parity test also needs `mise install http:helm-upstream`.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -26,7 +27,7 @@ impl Case {
         let version = Command::new("helm")
             .args(["version", "--short"])
             .output()
-            .wrap_err("these tests run the real Helm: `mise install` puts Helm 4.3.3 on PATH")?;
+            .wrap_err("run `task build:helmsweep` and add .cache/helm/bin to PATH")?;
         let version = String::from_utf8(version.stdout)?;
         eyre::ensure!(
             version.starts_with("v4.3.3"),
@@ -115,6 +116,67 @@ fn run(command: &mut Command) -> eyre::Result<Output> {
 
 fn text(bytes: &[u8]) -> eyre::Result<String> {
     Ok(String::from_utf8(bytes.to_vec())?)
+}
+
+#[test]
+fn patched_helm_matches_upstream() -> eyre::Result<()> {
+    let testdata = test_util::workspace_testdata();
+    let scratch = ScratchDir::new("helm-parity")?;
+    for (name, wrong_value) in [
+        ("dict-config", "not-a-chart-value=1"),
+        ("nats", "nameOverride.not-a-string=1"),
+    ] {
+        let chart = scratch.path().join(name);
+        copy_dir(&testdata.join("charts").join(name), &chart)?;
+        std::fs::copy(
+            testdata
+                .join("chart-corpus-schemas")
+                .join(format!("{name}.schema.json")),
+            chart.join("values.schema.json"),
+        )?;
+
+        for command in ["template", "lint"] {
+            for (extra, expected_code) in [(&[][..], 0), (&["--set", wrong_value][..], 1)] {
+                let invoke = |binary| {
+                    let mut helm = Command::new(binary);
+                    helm.arg(command);
+                    if command == "template" {
+                        helm.arg("parity");
+                    }
+                    run(helm
+                        .arg(&chart)
+                        .args(["--kube-version", "1.29.0"])
+                        .args(extra))
+                };
+                let patched = invoke("helm")?;
+                let upstream = invoke("helm-upstream")?;
+                let case = format!("{name} {command} {extra:?}");
+                sim_assert_eq!(have: upstream.status.code(), want: Some(expected_code), "{case}: {upstream:?}");
+                sim_assert_eq!(have: patched.status.code(), want: upstream.status.code(), "{case}: {patched:?}");
+                if expected_code == 1 {
+                    assert!(
+                        (text(&upstream.stdout)? + &text(&upstream.stderr)?)
+                            .contains("values don't meet the specifications of the schema"),
+                        "{case}: {upstream:?}"
+                    );
+                }
+
+                // Helm can report sibling schema errors in a different order each run.
+                let messages = |bytes: &[u8]| -> eyre::Result<String> {
+                    let output = text(bytes)?;
+                    if expected_code == 0 {
+                        return Ok(output);
+                    }
+                    let mut lines: Vec<_> = output.lines().collect();
+                    lines.sort_unstable();
+                    Ok(lines.join("\n"))
+                };
+                sim_assert_eq!(have: messages(&patched.stdout)?, want: messages(&upstream.stdout)?, "{case} stdout");
+                sim_assert_eq!(have: messages(&patched.stderr)?, want: messages(&upstream.stderr)?, "{case} stderr");
+            }
+        }
+    }
+    Ok(())
 }
 
 #[test]

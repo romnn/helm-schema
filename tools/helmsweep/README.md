@@ -1,7 +1,7 @@
 # helmsweep
 
 The landing sweep's Helm oracle, in-process: `helm lint` and
-`helm template --skip-schema-validation` verdicts from Helm v4.2.3's own code
+`helm template --skip-schema-validation` verdicts from Helm v4.3.3's own code
 (the tagged `helm.sh/helm/v4` module, patched at build time: `PATCH.md`).
 It deviates from the Helm CLI only in performance:
 
@@ -12,24 +12,10 @@ It deviates from the Helm CLI only in performance:
 
 ## Build
 
-```sh
-task build:helmsweep
-```
-
-stages the patched Helm and jsonschema/v6 modules and this module's sources in
-`$CARGO_TARGET_DIR/helmsweep-build` (`stage/main.go`, `PATCH.md`) and builds
-`$CARGO_TARGET_DIR/helmsweep` (else `./target/…`) there with
-`mise exec go@1.26.5`, `GOTOOLCHAIN=local`, `-trimpath` and `-buildvcs=false`
-(so its sha256, the cache's build id, depends only on sources and toolchain), then checks
-`helmsweep version`: Go 1.26.5, `helm.sh/helm/v4 v4.2.3 => ./third_party/helm-v4.2.3`,
-`github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 => ./third_party/jsonschema-v6`,
-the sha256 of `helm-memo.patch`, and the sha256 of `jsonschema-perf.patch`.
-
-The versioned validator replacement is fetched by Go and verified against
-`go.sum`; a landing clone needs no local fork checkout.
-It is based on upstream v6.0.2 and removes the linear compiler-queue scan
-that accounted for 27.40% of the measured OnCall compile/validation CPU.
-`PATCH.md` records the change and how to remove the override.
+`task build:helmsweep` stages the pinned Helm and jsonschema modules with both patches and builds
+`target/helmsweep` (or under `$CARGO_TARGET_DIR`) and `.cache/helm/bin/helm` with Go 1.27.4.
+The task verifies the release identity of both programs and the staged module and patch identities of `helmsweep`.
+Mise puts the patched CLI on `PATH` as `helm` and installs the stock v4.3.3 release as `helm-upstream`.
 
 ## Commands
 
@@ -101,7 +87,7 @@ records go to stderr (redirect it to a step log).
 Each cell uses fresh Helm settings (`cli.New`), values (`values.Options.MergeValues`),
 chart load and action (`action.Lint`, or `action.Configuration` plus
 `action.Install` with `DryRunClient`), following `pkg/cmd/lint.go`,
-`pkg/cmd/template.go` and `pkg/cmd/install.go runInstall` at v4.2.3 with the
+`pkg/cmd/template.go` and `pkg/cmd/install.go runInstall` at v4.3.3 with the
 CLI's default flags, after the root command's configuration initialization
 (`initRootConfig`) that the CLI runs before every command.
 
