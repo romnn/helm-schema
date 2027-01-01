@@ -3839,6 +3839,33 @@ impl<'a> GuardAtom<'a> {
         })
     }
 
+    fn requirement_test(self) -> Option<crate::ConditionalGuard> {
+        use crate::{ConditionalGuard, ValuePattern};
+
+        let guard = self.to_guard()?;
+        let Guard::Range { path } = guard else {
+            return ConditionalGuard::try_from(&guard).ok();
+        };
+        // At export, member bindings have already been discharged. A range on the
+        // original input runs for a truthy collection or a positive integer.
+        // Negative integers are truthy but produce no iterations.
+        let negative = ConditionalGuard::MatchesValue {
+            path: path.clone(),
+            pattern: ValuePattern::IntegerRange {
+                minimum: i64::MIN,
+                maximum: -1,
+            }
+            .into(),
+        };
+        Some(ConditionalGuard::AllOf(
+            vec![
+                ConditionalGuard::Truthy { path },
+                ConditionalGuard::Not(negative.into()),
+            ]
+            .into(),
+        ))
+    }
+
     fn rank(self) -> u8 {
         match self {
             Self::Truthy(_, _) => 0,
@@ -5072,8 +5099,7 @@ impl PredicateBdd<'_> {
         } else {
             let atom = self.atoms.get(variable).copied()?;
             let known = atom
-                .to_guard()
-                .and_then(|guard| crate::ConditionalGuard::try_from(&guard).ok())
+                .requirement_test()
                 .is_some_and(|guard| guard.scoped_requirement_encoding_cost(member).is_some());
             self.tables
                 .scratch
@@ -5113,8 +5139,7 @@ impl PredicateBdd<'_> {
         let test = if let Some(cached) = var_tests.get(&variable) {
             cached.clone()
         } else {
-            let guard =
-                crate::ConditionalGuard::try_from(&self.atoms.get(variable)?.to_guard()?).ok()?;
+            let guard = self.atoms.get(variable)?.requirement_test()?;
             var_tests.insert(variable, guard.clone());
             guard
         };

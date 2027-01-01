@@ -12339,6 +12339,54 @@ fn a_list_built_in_a_loop_keeps_the_fields_beside_it() -> eyre::Result<()> {
 }
 
 #[test]
+fn empty_range_keeps_the_initial_flag_for_the_collection_read_at_entry() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "saved-range",
+        &[
+            (
+                "empty list",
+                json!({"entries": [], "names": false}),
+                false,
+                false,
+            ),
+            (
+                "empty map",
+                json!({"entries": {}, "names": false}),
+                false,
+                false,
+            ),
+            (
+                "valid append",
+                json!({"entries": [], "names": ["red"]}),
+                true,
+                true,
+            ),
+            (
+                "saved list contains a match",
+                json!({"entries": [{"name": "red"}, {"name": "blue"}], "names": false}),
+                true,
+                true,
+            ),
+            (
+                "saved map contains a match",
+                json!({"entries": {"k": {"name": "blue"}}, "names": false}),
+                true,
+                true,
+            ),
+        ],
+    )?;
+    check_fixture_verdicts(
+        "replaced-range",
+        &[(
+            "replacement sets the flag",
+            json!({"entries": [], "names": false}),
+            true,
+            true,
+        )],
+    )
+}
+
+#[test]
 fn a_list_built_in_successive_ranges_keeps_its_own_input_scope() -> eyre::Result<()> {
     let pod = indoc! {r#"
         {{- define "members" }}

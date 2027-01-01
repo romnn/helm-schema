@@ -1,0 +1,15 @@
+{{- $found := false }}
+{{- $entries := .Values.entries }}
+{{- $_ := set .Values "entries" (list) }}
+{{- range $entries }}
+  {{- if eq (get . "name") "blue" }}
+    {{- $found = true }}
+  {{- end }}
+{{- end }}
+{{- if not $found }}
+  {{- $_ := append .Values.names "blue" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sample

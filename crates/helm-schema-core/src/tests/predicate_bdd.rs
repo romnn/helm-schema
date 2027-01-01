@@ -997,15 +997,29 @@ fn requirement_fold_never_correlates_distinct_unknown_choices() -> eyre::Result<
 }
 
 #[test]
-fn requirement_fold_eliminates_atoms_without_exact_encodings() -> eyre::Result<()> {
-    for guard in [
-        Guard::IntGt {
-            path: ValuesPath::parse("count"),
-            bound: 0,
-        },
-        Guard::Range {
-            path: ValuesPath::parse("count"),
-        },
+fn requirement_fold_keeps_exact_atoms_and_eliminates_the_others() -> eyre::Result<()> {
+    let count = || ValuesPath::parse("count");
+    let negative = Predicate::from(Guard::MatchesValue {
+        path: count(),
+        pattern: crate::ValuePattern::IntegerRange {
+            minimum: i64::MIN,
+            maximum: -1,
+        }
+        .into(),
+    });
+    for (guard, want) in [
+        (
+            Guard::IntGt {
+                path: count(),
+                bound: 0,
+            },
+            Predicate::False,
+        ),
+        // Helm ranges over a truthy collection and a positive integer, and over no negative one.
+        (
+            Guard::Range { path: count() },
+            Predicate::all(vec![Predicate::truthy_path("count"), negative.negated()]),
+        ),
     ] {
         let atoms = vec![crate::RequirementAtom::Value(guard)];
         let mut work = 16_384;
@@ -1015,7 +1029,10 @@ fn requirement_fold_eliminates_atoms_without_exact_encodings() -> eyre::Result<(
             .atom(atoms.first().ok_or_eyre("atom missing")?)
             .ok_or_eyre("atom exhausted")?;
         let projected = bdd.finish(root).ok_or_eyre("projection exhausted")?;
-        sim_assert_eq!(have: projected.predicate().normalize_boolean(), want: Predicate::False);
+        sim_assert_eq!(
+            have: projected.predicate().normalize_boolean(),
+            want: want.normalize_boolean()
+        );
     }
     Ok(())
 }

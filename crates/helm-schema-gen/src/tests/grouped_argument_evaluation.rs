@@ -2745,9 +2745,9 @@ fn approximate_break_keeps_later_exact_and_symbolic_range_consumers_guarded() ->
     Ok(())
 }
 
-/// A symbolic loop retains named root reads even when its output is approximate.
+/// `tpl` in a loop needs its text only when the loop runs.
 #[test]
-fn symbolic_range_keeps_named_root_reads_without_inferring_their_shape() {
+fn symbolic_range_requires_the_text_it_reads_when_it_runs() {
     let source = indoc! {r"
         apiVersion: v1
         kind: ConfigMap
@@ -2758,14 +2758,28 @@ fn symbolic_range_keeps_named_root_reads_without_inferring_their_shape() {
           stop: {{ tpl $.Values.stop $ | quote }}
         {{- end }}
     "};
-    let expected = serde_json::json!({
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "additionalProperties": false,
-        "allOf": [{"additionalProperties": {}, "properties": {"items": {"type": ["array", "integer", "null", "object"]}}}],
-        "properties": { "global": {}, "items": {}, "stop": {} },
-        "type": "object",
-    });
-    sim_assert_eq!(have: schema_for(parse_ir(source)), want: expected);
+    let schema = schema_for(parse_ir(source));
+    // Helm 4.3.3 gives these answers; `--set` passes integers to the range.
+    for (instance, want) in [
+        (serde_json::json!({}), true),
+        (serde_json::json!({"items": [1]}), false),
+        (serde_json::json!({"items": [1], "stop": 5}), false),
+        (serde_json::json!({"items": [1], "stop": null}), false),
+        (serde_json::json!({"items": [1], "stop": "a"}), true),
+        (serde_json::json!({"items": [], "stop": 5}), true),
+        (serde_json::json!({"items": {"a": 1}}), false),
+        (serde_json::json!({"items": 2}), false),
+        (serde_json::json!({"items": -1}), true),
+        (serde_json::json!({"items": 0, "stop": 5}), true),
+        (serde_json::json!({"items": "text", "stop": "a"}), false),
+        (serde_json::json!({"item": [1]}), false),
+    ] {
+        sim_assert_eq!(
+            have: schema_accepts_instance(&schema, &instance),
+            want: want,
+            "instance={instance} schema={schema}",
+        );
+    }
 }
 
 /// Escaped and direct branch segments retain their shared source order.
