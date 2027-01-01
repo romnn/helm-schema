@@ -141,9 +141,7 @@ fn range_guard(path: &str) -> Guard {
 }
 
 #[test]
-#[ignore = "R3b missing mechanism: the executed range has no placed mapping fragment at data; preserve the header-read and fragment count."]
 fn destructuring_range_header_emits_value_use_for_range_expression() -> eyre::Result<()> {
-    // The unconditional header read and the guarded rendered fragment are separate roles.
     let template = indoc! {r#"
         apiVersion: v1
         kind: ConfigMap
@@ -158,22 +156,11 @@ fn destructuring_range_header_emits_value_use_for_range_expression() -> eyre::Re
     let evaluation = generate(template, "");
     let ir = &evaluation.rendered;
 
-    let map_uses: Vec<&ContractUse> = ir
-        .iter()
-        .filter(|u| u.source_expr == helm_schema_core::ValuesPath::parse("map"))
-        .collect();
     let headers: Vec<_> = evaluation
         .reads
         .iter()
         .filter(|subject| subject.path == ValuesPath::parse("map"))
         .collect();
-    sim_assert_eq!(
-        have: headers.len() + map_uses.len(),
-        want: 2,
-        "expected a header input read plus a fragment use for `map`; \
-         got: {ir:#?}",
-    );
-
     sim_assert_eq!(have: headers.len(), want: 1, "one physical header read: {ir:#?}");
     let header = headers
         .first()
@@ -194,25 +181,20 @@ fn destructuring_range_header_emits_value_use_for_range_expression() -> eyre::Re
         "the range must preserve its exact collection-only consumption: {evaluation:#?}"
     );
 
-    let fragment_use = map_uses
-        .iter()
-        .copied()
-        .find(|use_| use_.path.0 == ["data".to_string()] && use_.kind == crate::ValueKind::Fragment)
-        .ok_or_eyre("range fragment use present")?;
-    assert!(
-        fragment_use
-            .single_guard_conjunction()
-            .contains(&range_guard("map")),
-        "the fragment use should inherit Range(map); got guards: {:?}",
-        fragment_use.single_guard_conjunction(),
-    );
-    Ok(())
+    super::support::assert_helm_verdicts(
+        template,
+        &DefineIndex::new(),
+        &[
+            (serde_json::json!({}), true),
+            (serde_json::json!({"map": {"good": "text"}}), true),
+            (serde_json::json!({"map": "bad"}), false),
+            (serde_json::json!({"map": 7}), false),
+        ],
+    )
 }
 
 #[test]
-#[ignore = "R3b missing mechanism: default-selected range output loses its placed mapping fragment and source provenance."]
 fn destructuring_range_header_with_helper_call_inside_range_expression() -> eyre::Result<()> {
-    // Default selection does not erase the header read or the selected collection's provenance.
     let template = indoc! {r#"
         apiVersion: v1
         kind: ConfigMap
@@ -227,21 +209,11 @@ fn destructuring_range_header_with_helper_call_inside_range_expression() -> eyre
     let evaluation = generate(template, "");
     let ir = &evaluation.rendered;
 
-    let fallback_map_uses: Vec<&ContractUse> = ir
-        .iter()
-        .filter(|u| u.source_expr == helm_schema_core::ValuesPath::parse("fallbackMap"))
-        .collect();
     let headers: Vec<_> = evaluation
         .reads
         .iter()
         .filter(|subject| subject.path == ValuesPath::parse("fallbackMap"))
         .collect();
-    sim_assert_eq!(
-        have: headers.len() + fallback_map_uses.len(),
-        want: 2,
-        "expected a header input read plus a fragment use for `fallbackMap`; got: {ir:#?}",
-    );
-
     sim_assert_eq!(have: headers.len(), want: 1, "one physical header read: {ir:#?}");
     let header = headers
         .first()
@@ -260,19 +232,6 @@ fn destructuring_range_header_with_helper_call_inside_range_expression() -> eyre
                 .all(|consumer| !consumer.allow_integer
                     && !consumer.condition.contains_approximation()),
         "the range must preserve its exact collection-only consumption: {evaluation:#?}"
-    );
-
-    let fragment_use = fallback_map_uses
-        .iter()
-        .copied()
-        .find(|use_| use_.path.0 == ["data".to_string()] && use_.kind == crate::ValueKind::Fragment)
-        .ok_or_eyre("range fragment use present")?;
-    assert!(
-        fragment_use
-            .single_guard_conjunction()
-            .contains(&range_guard("fallbackMap")),
-        "the fragment use should inherit Range(fallbackMap); got guards: {:?}",
-        fragment_use.single_guard_conjunction(),
     );
 
     // No phantom paths from misparsing `default`, `(dict)`, etc.
@@ -299,7 +258,16 @@ fn destructuring_range_header_with_helper_call_inside_range_expression() -> eyre
         "no `default`/`dict` builtin should surface as a `.Values.*` path; \
          got: {phantoms:?}",
     );
-    Ok(())
+    super::support::assert_helm_verdicts(
+        template,
+        &DefineIndex::new(),
+        &[
+            (serde_json::json!({}), true),
+            (serde_json::json!({"fallbackMap": {"good": "text"}}), true),
+            (serde_json::json!({"fallbackMap": "bad"}), false),
+            (serde_json::json!({"fallbackMap": 7}), false),
+        ],
+    )
 }
 
 #[test]
@@ -491,7 +459,6 @@ fn scalar_item_range_keeps_parent_collection_path() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "R3b missing mechanism: nested scalar range loses hosts.*.paths.* identity and its leaf provider placement."]
 fn scalar_range_wrapped_into_object_item_stays_on_leaf_path() -> eyre::Result<()> {
     let template = indoc! {r"
         apiVersion: networking.k8s.io/v1

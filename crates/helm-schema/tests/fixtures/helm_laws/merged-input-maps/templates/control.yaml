@@ -1,0 +1,6 @@
+{{- $merged := mergeOverwrite .Values.config .Values.defaults }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: merge-input}
+data:
+  selected: {{ get $merged "name" | quote }}

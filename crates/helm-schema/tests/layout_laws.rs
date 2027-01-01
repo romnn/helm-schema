@@ -17107,3 +17107,100 @@ fn a_later_write_cannot_change_the_copied_argument() -> eyre::Result<()> {
         ],
     )
 }
+
+#[test]
+fn a_selected_loop_member_must_reach_upper_as_text() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "guarded-loop-member",
+        &[
+            (
+                "selected string",
+                json!({"enabled": true, "members": [{"selected": true, "name": "ready"}]}),
+                true,
+                true,
+            ),
+            (
+                "selected list",
+                json!({"enabled": true, "members": [{"selected": true, "name": ["wrong"]}]}),
+                false,
+                false,
+            ),
+            (
+                "unselected list",
+                json!({"enabled": true, "members": [{"selected": false, "name": ["wrong"]}]}),
+                true,
+                true,
+            ),
+            (
+                "disabled range",
+                json!({"members": [{"selected": true, "name": ["wrong"]}]}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_merge_keeps_both_inputs_as_maps_when_the_receiver_acquires_a_layer() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "merged-input-maps",
+        &[
+            (
+                "the receiver and incoming layer are maps",
+                json!({"config": {"name": "user"}, "defaults": {"name": "base"}}),
+                true,
+                true,
+            ),
+            (
+                "the empty receiver takes the incoming layer",
+                json!({"defaults": {"name": "base"}}),
+                true,
+                true,
+            ),
+            (
+                "the receiver is text",
+                json!({"config": "wrong", "defaults": {"name": "base"}}),
+                false,
+                false,
+            ),
+            (
+                "the incoming layer is a list",
+                json!({"config": {"name": "user"}, "defaults": []}),
+                false,
+                false,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn an_outer_file_guard_keeps_the_pod_check_beside_optional_documents() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "outer-layout",
+        &[
+            ("whole file disabled", json!({"grace": "later"}), true, true),
+            (
+                "all documents, valid Pod",
+                json!({"enabled": true, "a": true, "b": true, "c": true, "d": true, "e": true}),
+                true,
+                true,
+            ),
+            (
+                "all documents, invalid Pod",
+                json!({
+                    "enabled": true, "a": true, "b": true, "c": true, "d": true, "e": true,
+                    "grace": "later",
+                }),
+                false,
+                false,
+            ),
+            (
+                "only invalid Pod",
+                json!({"enabled": true, "grace": "later"}),
+                false,
+                false,
+            ),
+        ],
+    )
+}

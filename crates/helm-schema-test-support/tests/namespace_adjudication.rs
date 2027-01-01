@@ -14,8 +14,7 @@ use serde_json::json;
 use test_util::prelude::sim_assert_eq;
 
 #[test]
-#[ignore = "requires the pinned Helm 4.2.3 engine"]
-fn two_namespace_adjudication_has_a_helm_4_2_3_receipt() -> eyre::Result<()> {
+fn two_namespace_adjudication_preserves_namespace_receipts() -> eyre::Result<()> {
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/namespace-adjudication");
     let chart = PinnedHelmChart::prepare(HelmRunner::shared()?, &source)?;
@@ -70,7 +69,7 @@ fn two_namespace_adjudication_has_a_helm_4_2_3_receipt() -> eyre::Result<()> {
     .ok_or_eyre("namespace-dependent tightening was counted as matched")?;
     sim_assert_eq!(have: FailureKind::of(&err), want: FailureKind::UnattributedRejection);
     eprintln!(
-        "Helm 4.2.3 namespace receipt: {}",
+        "Helm namespace receipt: {}",
         preserve_failure(&evidence)
             .join("namespace-verdicts.json")
             .display()
@@ -79,7 +78,6 @@ fn two_namespace_adjudication_has_a_helm_4_2_3_receipt() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "requires the pinned Helm 4.2.3 engine"]
 fn namespace_dependent_lint_acceptances_remain_undecided() -> eyre::Result<()> {
     use helm_schema_test_support::acceptance::adjudicate::adjudicate_lint_flip;
     use helm_schema_test_support::acceptance::screen::{
@@ -121,7 +119,6 @@ fn namespace_dependent_lint_acceptances_remain_undecided() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "requires the pinned Helm 4.2.3 engine"]
 fn resident_namespace_processes_do_not_leak_between_requests() -> eyre::Result<()> {
     use helm_schema_test_support::helm::invocation::{Cacheability, TemplateRequest};
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -158,7 +155,6 @@ fn resident_namespace_processes_do_not_leak_between_requests() -> eyre::Result<(
 }
 
 #[test]
-#[ignore = "requires the pinned Helm 4.2.3 engine"]
 fn fallback_coverage_uses_decisive_resources_in_each_namespace() -> eyre::Result<()> {
     use std::fs;
 

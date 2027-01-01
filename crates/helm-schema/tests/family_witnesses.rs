@@ -229,12 +229,7 @@ mod live {
     fn generate_size(chart: &str) -> eyre::Result<usize> {
         let mut command = Command::new(std::env::current_exe()?);
         command
-            .args([
-                "--exact",
-                "live::generate_default_cli_size",
-                "--ignored",
-                "--nocapture",
-            ])
+            .args(["--exact", "live::generate_default_cli_size", "--nocapture"])
             .env(CHART, chart);
         if let Some(trace) = std::env::var_os(TRACE_OUTPUT) {
             command.env(
@@ -260,20 +255,32 @@ mod live {
     }
 
     #[test]
-    #[ignore = "child process for one family size obligation"]
     fn generate_default_cli_size() -> eyre::Result<()> {
         helm_schema_test_support::init_perfetto_from_env()?;
-        let requested = std::env::var(CHART)?;
-        let chart = FAMILY_WITNESSES
+        let requested = match std::env::var(CHART) {
+            Ok(chart) => Some(chart),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(error) => return Err(error.into()),
+        };
+        let chart = requested.as_deref().unwrap_or("nats");
+        let (family, obligation) = FAMILY_WITNESSES
             .iter()
-            .flat_map(|entry| entry.size_obligations)
-            .find(|obligation| {
-                obligation.output == ShippedOutput::DefaultCli && obligation.chart == requested
+            .flat_map(|entry| {
+                entry
+                    .size_obligations
+                    .iter()
+                    .map(|obligation| (entry.family, obligation))
             })
-            .ok_or_else(|| eyre::eyre!("unknown Default CLI size obligation chart {requested}"))?
-            .chart;
+            .find(|(_, obligation)| {
+                obligation.output == ShippedOutput::DefaultCli && obligation.chart == chart
+            })
+            .ok_or_else(|| eyre::eyre!("unknown Default CLI size obligation chart {chart}"))?;
+        let chart = obligation.chart;
         let size = default_cli_size(chart, &Layout::corpus().chart_dir(chart))?;
         println!("{SIZE_PREFIX}{size}");
+        if requested.is_none() {
+            assert_gate(&[size_row(family, obligation, size)])?;
+        }
         Ok(())
     }
 }

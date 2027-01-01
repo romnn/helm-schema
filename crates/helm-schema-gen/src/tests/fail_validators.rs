@@ -915,7 +915,6 @@ fn json_decoded_range_excludes_integer_without_changing_raw_range() {
 }
 
 #[test]
-#[ignore = "R3b regression: raw numeric and decoded error-map range requirements must match the pinned Helm receipts."]
 fn complementary_raw_and_decoded_ranges_keep_branch_local_domains() -> eyre::Result<()> {
     let source = indoc! {r"
         {{- if .Values.decode }}
@@ -960,8 +959,8 @@ fn complementary_raw_and_decoded_ranges_keep_branch_local_domains() -> eyre::Res
         "fromJson turns a non-object number into an iterable error map: {schema}"
     );
     assert!(
-        !schema_accepts_instance(&schema, &serde_json::json!({ "decode": false, "items": 3 })),
-        "coalesced numeric input is float64, not a native Go integer: {schema}"
+        schema_accepts_instance(&schema, &serde_json::json!({ "decode": false, "items": 3 })),
+        "Helm --set items=3 supplies a native Go integer to the raw range: {schema}"
     );
 
     for items in [

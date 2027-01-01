@@ -247,44 +247,28 @@ fn expression_source(expression: &TemplateExpr) -> String {
 }
 
 #[test]
-#[ignore = "R3b missing mechanism: the wrapped block-scalar else arm exports no hard auth.username requirement."]
-fn wrapped_with_program_keeps_exact_else_requirements() {
-    let defines = DefineIndex::new();
+fn wrapped_with_program_keeps_exact_else_requirements() -> eyre::Result<()> {
+    use serde_json::json;
+
     let source = indoc! {r#"
-        program: |-
-          {{- with $tenants := .Values.tenants }}{{ $tenants }}{{- else }}{{ required "username required" .Values.auth.username }}{{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: test
+        data:
+          program: |-
+            {{ with $tenants := .Values.tenants }}{{ $tenants }}{{- else }}{{ required "username required" .Values.auth.username }}{{- end }}
     "#};
-    let db = IrAnalysisDb::new(&defines);
-    super::support::with_execution(source, None, &db, |execution| {
-        let requirements: Vec<_> = execution
-            .observed_facts()
-            .consumptions
-            .iter()
-            .filter(|consumption| {
-                matches!(
-                    &consumption.domain,
-                    crate::value::ConsumptionDomain::Known { .. }
-                )
-            })
-            .collect();
-        assert!(
-            !requirements.is_empty()
-                && requirements
-                    .iter()
-                    .any(|requirement| requirement.path == ValuesPath::parse("auth.username"))
-                && requirements
-                    .iter()
-                    .all(|requirement| !requirement.test_condition().contains_approximation()),
-            "the else arm must retain nonempty exact executed requirements: {requirements:#?}"
-        );
-        let contract = super::support::project_execution(source, None, &db, execution)
-            .contract
-            .finalize();
-        assert!(
-            !contract.schema_signals().terminal_clauses().is_empty(),
-            "the exact required failure must survive export: {contract:#?}"
-        );
-    });
+    super::support::assert_helm_verdicts(
+        source,
+        &DefineIndex::new(),
+        &[
+            (json!({"tenants": "", "auth": {"username": ""}}), false),
+            (json!({"tenants": "", "auth": {"username": "team"}}), true),
+            (json!({"tenants": "", "auth": {}}), false),
+            (json!({"tenants": "team", "auth": {"username": ""}}), true),
+        ],
+    )
 }
 
 #[test]

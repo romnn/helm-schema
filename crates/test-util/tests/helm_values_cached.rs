@@ -165,7 +165,6 @@ fn replacement_requirements_and_nested_fallbacks_activate_ancestors() -> eyre::R
 }
 
 #[test]
-#[ignore = "diagnostic inventory over every corpus chart"]
 fn dependency_probe_corpus_inventory() -> eyre::Result<()> {
     let root = test_util::workspace_testdata().join("charts");
     let mut entries = std::fs::read_dir(root)?.collect::<Result<Vec<_>, _>>()?;

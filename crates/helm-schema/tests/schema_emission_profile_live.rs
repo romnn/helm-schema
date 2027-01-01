@@ -5,13 +5,16 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
+use helm_schema_test_support::helm::adjudication::{
+    KUBERNETES_RELEASE, KubernetesVerdict, OfflineKubernetesValidator,
+};
+use helm_schema_test_support::helm::invocation::HelmRunner;
 use indoc::indoc;
 use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 use test_util::scratch::ScratchDir;
 
 const HELM_VERSION: &str = "v4.3.3";
-const PROVIDER_VERSION: &str = "1.29.0";
 
 #[derive(Clone, Debug)]
 enum LiveTransport {
@@ -119,10 +122,15 @@ const INVOCATION_FAMILIES: &[InvocationFamily] = &[
 ];
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm and kubeconform"]
 fn replay_semantic_controls_against_helm_and_provider() -> eyre::Result<()> {
     assert_helm_version()?;
-    let chart = test_util::workspace_testdata().join("charts/schema-emission-controls");
+    let testdata = test_util::workspace_testdata();
+    let chart = testdata.join("charts/schema-emission-controls");
+    let kubernetes = OfflineKubernetesValidator::new(
+        &testdata.join("provider-bundle/kubernetes-json-schema-cache"),
+        KUBERNETES_RELEASE,
+    )?;
+    let runner = HelmRunner::shared()?;
     let controls = live_controls();
 
     let mut failures = Vec::new();
@@ -142,8 +150,19 @@ fn replay_semantic_controls_against_helm_and_provider() -> eyre::Result<()> {
         if !control.renders || control.sink == SinkVerdict::Unresolved {
             continue;
         }
-        let sink_accepts = validate_rendered_sink(&rendered.stdout)
-            .wrap_err_with(|| format!("validate rendered sink for {}", control.name))?;
+        let sink_accepts = match kubernetes
+            .validate(runner, &rendered.stdout)
+            .wrap_err_with(|| format!("validate rendered sink for {}", control.name))?
+        {
+            KubernetesVerdict::Valid => true,
+            KubernetesVerdict::Invalid(_) => false,
+            KubernetesVerdict::Uncertain(reasons) => {
+                eyre::bail!(
+                    "{}: provider verdict is unresolved: {reasons:?}",
+                    control.name
+                );
+            }
+        };
         let expected = control.sink == SinkVerdict::Accept;
         if sink_accepts != expected {
             failures.push(format!(
@@ -161,7 +180,6 @@ fn replay_semantic_controls_against_helm_and_provider() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_unconditional_fail_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = test_util::workspace_testdata().join("charts/schema-emission-unconditional-fail");
@@ -186,7 +204,6 @@ fn replay_unconditional_fail_against_helm() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_structural_helper_widening_matrix_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = test_util::workspace_testdata().join("charts/structural-helper-widening");
@@ -242,7 +259,6 @@ fn replay_structural_helper_widening_matrix_against_helm() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_call_and_pipeline_invocation_families_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart =
@@ -300,7 +316,6 @@ fn replay_call_and_pipeline_invocation_families_against_helm() -> eyre::Result<(
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_else_with_successor_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = ScratchDir::new("else-with-successor").wrap_err("create else-with chart")?;
@@ -367,7 +382,6 @@ fn replay_else_with_successor_against_helm() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_chained_default_printf_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = ScratchDir::new("chained-default").wrap_err("create chained-default chart")?;
@@ -425,7 +439,6 @@ fn replay_chained_default_printf_against_helm() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_opaque_formatter_default_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart =
@@ -566,7 +579,6 @@ fn replay_opaque_formatter_expression(
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_literal_default_primary_reachability_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart =
@@ -656,7 +668,6 @@ fn replay_literal_default_primary_reachability_against_helm() -> eyre::Result<()
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_oauth2_proxy_tpl_default_eagerness_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = test_util::workspace_testdata().join("charts/oauth2-proxy");
@@ -690,7 +701,6 @@ fn replay_oauth2_proxy_tpl_default_eagerness_against_helm() -> eyre::Result<()> 
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_yaml_boolean_key_composition_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = create_yaml_boolean_key_chart()?;
@@ -757,7 +767,6 @@ fn replay_yaml_boolean_key_composition_against_helm() -> eyre::Result<()> {
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_selector_independent_ranged_provider_use_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let chart = test_util::workspace_testdata().join("charts/schema-emission-kind-range");
@@ -784,7 +793,6 @@ fn replay_selector_independent_ranged_provider_use_against_helm() -> eyre::Resul
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn replay_round68_corpus_loosenings_against_helm() -> eyre::Result<()> {
     assert_helm_version()?;
     let cases = [
@@ -918,7 +926,6 @@ fn live_control(
 }
 
 #[test]
-#[ignore = "live maintenance lane: requires pinned Helm"]
 fn helm_embedded_validator_matches_rust_for_touched_constructs() -> eyre::Result<()> {
     assert_helm_version()?;
     let cases = [
@@ -1121,19 +1128,6 @@ fn render_control(chart: &Path, transport: &LiveTransport) -> eyre::Result<Outpu
         }
     }
     command.output().wrap_err("run helm template")
-}
-
-fn validate_rendered_sink(rendered: &[u8]) -> eyre::Result<bool> {
-    let dir = ScratchDir::new("schema_emission_profile_live")
-        .wrap_err("create rendered-manifest tempdir")?;
-    let manifest = dir.path().join("rendered.yaml");
-    std::fs::write(&manifest, rendered).wrap_err("write rendered manifest")?;
-    let output = Command::new("kubeconform")
-        .args(["-strict", "-kubernetes-version", PROVIDER_VERSION])
-        .arg(manifest)
-        .output()
-        .wrap_err("run kubeconform")?;
-    Ok(output.status.success())
 }
 
 fn helm_validates_schema(schema: &Value, instance: &Value) -> eyre::Result<bool> {

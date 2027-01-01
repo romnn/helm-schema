@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guarded-loop-member
+data:
+  names: |-
+    {{- if .Values.enabled }}
+      {{- range $member := .Values.members }}
+        {{- if $member.selected }}
+    {{ upper $member.name }}
+        {{- end }}
+      {{- end }}
+    {{- end }}

@@ -697,3 +697,16 @@ fn inline_resources_use_the_same_walk_for_valid_zeros() {
         sim_assert_eq!(have: &actual["properties"]["value"]["type"], want: &json!("integer"), "{target:?}");
     }
 }
+
+#[test]
+fn reading_the_catalog_preserves_references_into_all_of() {
+    let published = json!({
+        "$ref": "#/definitions/Composite/allOf/0",
+        "definitions": {
+            "Composite": {
+                "allOf": [{"type": "string"}],
+            },
+        },
+    });
+    sim_assert_eq!(have: read_as_api_server(published.clone(), None), want: published);
+}

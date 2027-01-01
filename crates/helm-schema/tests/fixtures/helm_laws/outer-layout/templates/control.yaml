@@ -1,0 +1,38 @@
+{{- if .Values.enabled }}
+{{- if .Values.a }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: extra-a}
+---
+{{- end }}
+{{- if .Values.b }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: extra-b}
+---
+{{- end }}
+{{- if .Values.c }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: extra-c}
+---
+{{- end }}
+{{- if .Values.d }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: extra-d}
+---
+{{- end }}
+{{- if .Values.e }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: extra-e}
+---
+{{- end }}
+apiVersion: v1
+kind: Pod
+metadata: {name: main}
+spec:
+  containers: [{name: app, image: demo}]
+  terminationGracePeriodSeconds: {{ .Values.grace }}
+{{- end }}
