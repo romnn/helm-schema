@@ -1060,6 +1060,13 @@ impl Target {
             Some(true) => yes,
             Some(false) => no,
             None if yes == no => yes,
+            None if matches!(
+                (&yes, &no),
+                (Self::Unknown, Self::Itself) | (Self::Itself, Self::Unknown)
+            ) =>
+            {
+                Self::Unknown
+            }
             None => Self::Choice {
                 decision,
                 yes: Rc::new(yes),

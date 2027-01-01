@@ -1,0 +1,19 @@
+{{- $input := mergeOverwrite (deepCopy .Values.features) .Values.overrides -}}
+{{- $flags := list -}}
+{{- range until 20 -}}
+  {{- $key := printf "flag%d" . -}}
+  {{- with get $input $key -}}
+    {{- $flags = append $flags (print $key "=" .enabled) -}}
+  {{- end -}}
+{{- end -}}
+apiVersion: v1
+kind: Pod
+metadata: {name: sample}
+spec:
+  containers:
+  - name: app
+    image: demo
+    args:
+    - fixed
+    {{- toYaml $flags | nindent 4 }}
+  hostPID: {{ .Values.isolate }}

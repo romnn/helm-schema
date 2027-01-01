@@ -1439,13 +1439,15 @@ fn default_choice_records_primary_and_fallback_selection_conditions() {
 }
 
 #[test]
-fn chained_default_records_the_composed_primary_selection_on_the_final_fallback() {
+fn chained_default_records_the_composed_primary_selection_on_the_final_fallback() -> eyre::Result<()>
+{
+    use crate::tests::guard_oracle::{assert_equivalent, representatives};
     let result = observe("", ".Values.x | default .Values.y | default .Values.z");
-    assert_selected(
-        &result,
-        "z",
-        Predicate::all(vec![truthy("x").negated(), truthy("y").negated()]),
-    );
+    let have = result
+        .raw_conditions("z")
+        .ok_or_eyre("z must be selected")?;
+    let want = Predicate::all(vec![truthy("x").negated(), truthy("y").negated()]);
+    assert_equivalent(&have, &want, &representatives(&[]))
 }
 
 /// `printf "%s"` renders the empty text only for the empty string (nil renders `%!s(<nil>)`), so

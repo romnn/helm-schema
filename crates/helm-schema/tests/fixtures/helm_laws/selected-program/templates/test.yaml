@@ -1,0 +1,8 @@
+{{- $_ := merge (dict "root" $) .Values.options -}}
+{{- $_ := tpl .Values.word . -}}
+apiVersion: v1
+kind: Pod
+metadata: {name: sample}
+spec:
+  containers: [{name: app, image: demo}]
+  hostPID: {{ .Values.pid }}

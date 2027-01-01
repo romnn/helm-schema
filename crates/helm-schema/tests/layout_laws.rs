@@ -10051,6 +10051,100 @@ fn ranging_over_one_item_keeps_both_nine_way_choices() -> eyre::Result<()> {
 }
 
 #[test]
+fn joined_argument_text_keeps_the_following_field() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "joined-argument-text",
+        &[
+            ("boolean hostPID", json!({"isolate":false}), true, true),
+            ("string hostPID", json!({"isolate":"bad"}), false, false),
+        ],
+    )
+}
+
+#[test]
+fn tpl_requires_only_the_selected_program_to_be_read_only() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "selected-program",
+        &[
+            ("defaults", json!({}), true, true),
+            ("original word", json!({"pid":"bad"}), false, false),
+            (
+                "empty merge source",
+                json!({"options":{}, "pid":"bad"}),
+                false,
+                false,
+            ),
+            (
+                "program repairs the field",
+                json!({"word":r#"{{ $_ := set .Values "pid" true }}"#, "pid":"bad"}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn stored_tpl_text_can_change_a_later_read_only_by_running_an_action() -> eyre::Result<()> {
+    let bad = |text: &str, fallback: &str| json!({"cache":{"text":text}, "fallback":fallback, "flag":"wrong"});
+    let repair = r#"{{ $_ := set .Values "flag" true }}ok"#;
+    check_fixture_verdicts(
+        "stored-text",
+        &[
+            ("defaults", json!({}), true, true),
+            ("generated", bad("", ""), false, false),
+            ("stored", bad("one", ""), false, false),
+            ("fallback", bad("", "seed"), false, false),
+            ("fallback writes", bad("", repair), true, true),
+            (
+                "map contains an action",
+                json!({"cache":{"text":{"part":repair}}, "flag":"wrong"}),
+                true,
+                true,
+            ),
+            (
+                "list contains an action",
+                json!({"cache":{"text":[repair]}, "flag":"wrong"}),
+                true,
+                true,
+            ),
+            (
+                "marker deletion exposes an action",
+                bad(r#"{<no value>{ $_ := set .Values "flag" true }}ok"#, ""),
+                true,
+                true,
+            ),
+            (
+                "one action prints another",
+                bad(r#"{{ print "{{" }} $_ := set .Values "flag" true }}ok"#, ""),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn tpl_checks_the_assembled_program_across_piece_boundaries() -> eyre::Result<()> {
+    let parts = |left: &str, right: &str| json!({"left":left, "right":right, "settings":1.5});
+    let action = r#"{ $_ := set .Values "settings" (dict "enabled" true) }}"#;
+    check_fixture_verdicts(
+        "assembled-text",
+        &[
+            ("defaults", json!({}), true, true),
+            ("plain", parts("safe", "text"), false, false),
+            ("split opener", parts("{", action), true, true),
+            (
+                "split marker",
+                parts("{<n", &format!("o value>{action}")),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
 fn tpl_removes_a_marker_split_over_a_choice_before_the_next_field() -> eyre::Result<()> {
     let program = indoc! {r"
         apiVersion: v1

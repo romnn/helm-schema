@@ -1032,22 +1032,17 @@ fn transfer_values(
         } => Some(receiver),
     };
     let function = invocation.callee.function_name();
-    for (index, value) in receiver
+    for value in receiver
         .into_iter()
         .chain(invocation.operands.iter().map(|operand| &operand.value))
-        .enumerate()
     {
-        // The default is returned as supplied. Only its primary drives the test.
-        if index == 0 && function == Some("default") {
-            continue;
-        }
         if let ValueNode::Select {
             decision,
             yes: _,
             no: _,
         } = value.node.as_ref()
         {
-            if function == Some("coalesce")
+            if matches!(function, Some("coalesce" | "default"))
                 || super::operations::preserves_selected_text(invocation, state)
             {
                 break;

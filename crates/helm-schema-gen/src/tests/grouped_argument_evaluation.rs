@@ -2733,7 +2733,7 @@ fn approximate_break_keeps_later_exact_and_symbolic_range_consumers_guarded() ->
     let symbolic_schema = schema_for(parse_ir(symbolic));
     let symbolic_expected = schema_for(parse_ir(&symbolic_reference));
 
-    sim_assert_eq!(have: &symbolic_schema, want: &symbolic_expected);
+    super::schema_quotient::assert_equivalent(&symbolic_schema, &symbolic_expected)?;
     sim_assert_eq!(
         have: schema_accepts_instance(
             &symbolic_schema,

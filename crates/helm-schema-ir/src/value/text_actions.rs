@@ -218,16 +218,18 @@ fn condition_test(condition: &TruthCondition, state: &State) -> Rc<super::Frozen
 /// text before skipping the program reader and its choices from chart defaults.
 pub(super) fn renders_verbatim(value: &Value, state: &State) -> bool {
     let source = state.heap.freeze(value);
+    if source.go_type() != super::kinds::GoType::String {
+        return false;
+    }
     let inputs = state.heap.arena.input_objects.borrow();
     let memo = &state.heap.arena.predicate_memo;
     let mut query = Query::new(&inputs, memo, 4 * super::output::OUTPUT_EVENT_LIMIT, false);
     let plain = query.string(&source, 0).opener.when_false_with_memo(memo);
-    (plain == Predicate::True || state.path_implies_action_free(&plain))
-        && source.go_type() == super::kinds::GoType::String
-        && query
-            .scalar_check(ScalarTextCheck::Marker, &source, 0, false)
-            .when_false_with_memo(memo)
-            == Predicate::True
+    let unmarked = query
+        .scalar_check(ScalarTextCheck::Marker, &source, 0, true)
+        .when_false_with_memo(memo);
+    let verbatim = memo.normalize(Predicate::all(vec![plain, unmarked]));
+    verbatim == Predicate::True || state.path_implies_action_free(&verbatim)
 }
 
 pub(super) fn action_free(
@@ -3241,9 +3243,6 @@ impl<'a> Query<'a> {
             return None;
         };
         let referenced = summary_references(datum).is_none_or(|reach| !reach.is_empty());
-        if referenced && frozen.heap.unknown_writes != *unknown_writes {
-            return Some(TruthCondition::Unknown);
-        }
         let items = derivation
             .source
             .heap
@@ -3253,6 +3252,9 @@ impl<'a> Query<'a> {
             return None;
         }
         let mut results = Vec::with_capacity(items.len());
+        if referenced && frozen.heap.unknown_writes != *unknown_writes {
+            results.push(may_have_changed(&derivation.source, self.memo));
+        }
         for item in items {
             let part = FrozenValue::at(Rc::clone(&frozen.heap), item.clone());
             let cond = match strict_string {
@@ -3753,7 +3755,7 @@ impl<'a> Query<'a> {
         let mut bytes_ends_with_prefix = false;
         for node in &graph.parts {
             match node.content() {
-                TextPart::Bytes(text) if text.is_empty() => {}
+                part if self.prints_nothing(part, depth + 1) => {}
                 TextPart::Bytes(text) => {
                     if let Some(hazard) = check.capture_bytes_hazard(text, strip_marker) {
                         return hazard;
@@ -4611,14 +4613,11 @@ impl<'a> Query<'a> {
     }
 
     fn prints_nothing(&mut self, part: &TextPart, depth: usize) -> bool {
-        if !self.charge(depth) {
-            return false;
-        }
+        // The caller already visits this part. Charge here when the proof walks child buffers.
         let mut empty = |buffer: &TextBuffer| {
-            buffer
-                .parts
-                .iter()
-                .all(|part| self.prints_nothing(part.content(), depth + 1))
+            buffer.parts.iter().all(|part| {
+                self.charge(depth + 1) && self.prints_nothing(part.content(), depth + 1)
+            })
         };
         match part {
             TextPart::Bytes(text) => text.is_empty(),
@@ -4630,7 +4629,11 @@ impl<'a> Query<'a> {
             TextPart::Repeat(repeat) => {
                 repeat.bodies.iter().all(&mut empty) && repeat.breaks.iter().all(empty)
             }
-            TextPart::Frozen(_) | TextPart::Unknown(_) => false,
+            TextPart::Frozen(value) => matches!(
+                value.value.constant(),
+                Some(helm_schema_core::GuardValue::String(text)) if text.is_empty()
+            ),
+            TextPart::Unknown(_) => false,
         }
     }
 
@@ -5855,13 +5858,16 @@ impl ContentsFact<'_, '_, '_> {
         };
         let live_heap = Rc::clone(self.live_heap);
         let referenced = summary_references(datum).is_none_or(|reach| !reach.is_empty());
+        let mut results = Vec::new();
         if referenced
             && (live_heap.unknown_writes != *unknown_writes
                 || frozen.heap.unknown_writes != *unknown_writes)
         {
-            return TruthCondition::Unknown;
+            if !layers.is_empty() {
+                return TruthCondition::Unknown;
+            }
+            results.push(may_have_changed(&derivation.source, self.query.memo));
         }
-        let mut results = Vec::new();
         let present = FrozenValue::at(Rc::clone(&live_heap), derivation.source.value.clone());
         results.push(
             self.query
@@ -6130,6 +6136,34 @@ fn yaml_escape_free_unknown_input(path: &helm_schema_core::ValuesPath) -> Predic
             .negated(),
         ]),
     ])
+}
+
+fn may_have_changed(source: &FrozenValue, memo: &PredicateMemo) -> TruthCondition {
+    let Some(items) = source
+        .heap
+        .collection(&source.value)
+        .and_then(|list| list.items())
+    else {
+        return TruthCondition::Unknown;
+    };
+    let mut guards = Vec::new();
+    for item in items {
+        let part = FrozenValue::at(Rc::clone(&source.heap), item.clone());
+        if part.immutable_string().is_some() {
+            continue;
+        }
+        let Some(path) = item
+            .identity()
+            .filter(|path| is_direct_input_leaf(&part, path))
+        else {
+            return TruthCondition::Unknown;
+        };
+        guards.push(Predicate::from(Guard::TypeIs {
+            path: path.clone(),
+            schema_type: "string".to_owned(),
+        }));
+    }
+    TruthCondition::from_subsets_with_memo(Predicate::False, Predicate::all(guards), false, memo)
 }
 
 /// Whether `frozen` is a direct, unmodified leaf read from input `path`.

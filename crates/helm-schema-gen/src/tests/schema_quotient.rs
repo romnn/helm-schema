@@ -15,6 +15,7 @@ struct Features {
     keys: BTreeSet<String>,
     constrained: bool,
     action_open: bool,
+    bounds: BTreeSet<i64>,
 }
 
 struct Quotient {
@@ -237,6 +238,16 @@ impl Quotient {
                     features.action_open = true;
                 }
             }
+            "minimum" | "maximum" => {
+                let bound = value
+                    .as_i64()
+                    .ok_or_eyre("unsupported schema number bound")?;
+                if let Some(path) = path {
+                    let features = self.nodes.entry(path.to_vec()).or_default();
+                    features.constrained = true;
+                    features.bounds.insert(bound);
+                }
+            }
             _ => eyre::bail!("unsupported schema proof keyword: {keyword}"),
         }
         Ok(())
@@ -262,6 +273,7 @@ impl Quotient {
             keys,
             constrained,
             action_open,
+            bounds,
         } = self
             .nodes
             .get(path)
@@ -288,6 +300,16 @@ impl Quotient {
         if *action_open {
             charge_representatives(remaining, 1)?;
             values.push(serde_json::json!("{{"));
+        }
+        // A bound separates the whole numbers and the fractions on its two sides.
+        charge_representatives(remaining, bounds.len() * 5)?;
+        for bound in bounds {
+            let bound = Value::from(*bound);
+            let near = bound.as_f64().ok_or_eyre("expected a number bound")?;
+            values.push(bound);
+            values.extend(
+                [near - near.abs() - 1.0, near - 0.5, near + 0.5, near + 1.0].map(Value::from),
+            );
         }
         let mut objects = vec![Map::new()];
         for key in keys {
