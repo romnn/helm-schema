@@ -4712,6 +4712,77 @@ fn an_optional_first_merge_preserves_annotation_checks() -> eyre::Result<()> {
 }
 
 #[test]
+fn integer_casts_distinguish_zero_from_one() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- if and .Values.enabled (lt (int .Values.count) 1) }}
+        {{- fail "count must be positive" }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: sample}
+    "#};
+    check_chart(
+        "positive-count",
+        &[("check.yaml", source)],
+        &json!({"enabled": true, "count": 2}),
+        &[
+            ("empty list", json!({"count": []}), false),
+            ("nonempty list", json!({"count": [{}]}), false),
+            ("empty map", json!({"count": {}}), false),
+            ("nonempty map", json!({"count": {"key": 1}}), false),
+            ("false", json!({"count": false}), false),
+            ("true", json!({"count": true}), true),
+            ("digits", json!({"count": "3"}), true),
+            ("inactive", json!({"enabled": false, "count": []}), true),
+        ],
+    )
+}
+
+#[test]
+fn only_true_exceeds_zero_among_booleans_and_collections() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- if gt (int64 .Values.count) 0 }}
+        {{- fail "count must be nonpositive" }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: sample}
+    "#};
+    check_chart(
+        "nonpositive-count",
+        &[("check.yaml", source)],
+        &json!({"count": 0}),
+        &[
+            ("list", json!({"count": [1]}), true),
+            ("map", json!({"count": {"key": 1}}), true),
+            ("false", json!({"count": false}), true),
+            ("true", json!({"count": true}), false),
+        ],
+    )
+}
+
+#[test]
+fn integer_casts_return_zero_for_constructed_collections() -> eyre::Result<()> {
+    let source = indoc! {r#"
+        {{- if and (eq (int (dict "key" "value")) 0) (eq (int64 (list 1)) 0) .Values.stop }}
+        {{- fail "both casts returned zero" }}
+        {{- end }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: sample}
+    "#};
+    check_chart(
+        "cast-constructed-collections",
+        &[("check.yaml", source)],
+        &json!({"stop": false}),
+        &[
+            ("continue", json!({}), true),
+            ("stop", json!({"stop": true}), false),
+        ],
+    )
+}
+
+#[test]
 fn open_input_remainder_never_recovers_child_identity() -> eyre::Result<()> {
     check_fixture_verdicts(
         "joined-type",

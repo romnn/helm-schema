@@ -3810,6 +3810,14 @@ fn transfer_numeric_cast(input: TransferInput<'_>, state: &State) -> Value {
             truncated_float(value).map(GuardValue::Int)
         }
         Some(GuardValue::Float(value)) => Some(GuardValue::Float(value.clone())),
+        None if function != "float64"
+            && matches!(
+                state.heap.freeze(&first).go_type(),
+                super::kinds::GoType::Map | super::kinds::GoType::Slice
+            ) =>
+        {
+            Some(GuardValue::Int(0))
+        }
         Some(GuardValue::Int(_) | GuardValue::String(_)) | None => None,
     };
     let content = content.map(|value| {

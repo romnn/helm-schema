@@ -2,8 +2,9 @@
 //!
 //! `lt`/`le`/`gt`/`ge` compare two operands of one basic kind (integers of either sign compare
 //! across). Other kinds abort the call. A comparison of a Sprig integer cast against a literal bound
-//! lifts to its raw input as a certified pair of sound subsets: a raw JSON integer in the region
-//! certainly satisfies it, and the generator adds the base-0 string spellings parsing into it.
+//! lifts to its raw input as two sound subsets.
+//! Exact integers keep their value, collections cast to zero and booleans to zero or one.
+//! The generator also admits string spellings known to parse into each region.
 
 use helm_schema_core::{Guard, GuardValue, Predicate};
 
@@ -61,7 +62,7 @@ impl Order {
         }
     }
 
-    /// The raw-integer subsets on which `int(value) OP bound` certainly holds and certainly fails.
+    /// Raw inputs for which the integer comparison certainly holds or certainly fails.
     fn regions(self, path: &helm_schema_core::ValuesPath, bound: i64) -> Option<[Predicate; 2]> {
         // The cast is the identity on integers represented exactly in both JSON and Go.
         // Keep their exact interval separate from the one-sided coercion proof. The
@@ -105,14 +106,42 @@ impl Order {
         let previous = bound.checked_sub(1)?;
         let equal = Predicate::all(vec![above(previous), below(next)]);
         let different = Predicate::Or(vec![above(bound), below(bound)]);
-        Some(match self {
+        let [holds, fails] = match self {
             Self::Less => [below(bound), above(previous)],
             Self::LessOrEqual => [below(next), above(bound)],
             Self::Greater => [above(bound), below(next)],
             Self::GreaterOrEqual => [above(previous), below(bound)],
             Self::Equal => [equal, different],
             Self::NotEqual => [different, equal],
-        })
+        };
+        let mut holds = vec![holds];
+        let mut fails = vec![fails];
+        let zero = if self.holds(0, bound) {
+            &mut holds
+        } else {
+            &mut fails
+        };
+        // Sprig discards the cast error for a map or list and returns zero.
+        for schema_type in ["object", "array"] {
+            zero.push(Predicate::from(Guard::TypeIs {
+                path: path.clone(),
+                schema_type: schema_type.to_owned(),
+            }));
+        }
+        zero.push(Predicate::from(Guard::Eq {
+            path: path.clone(),
+            value: GuardValue::Bool(false),
+        }));
+        let one = if self.holds(1, bound) {
+            &mut holds
+        } else {
+            &mut fails
+        };
+        one.push(Predicate::from(Guard::Eq {
+            path: path.clone(),
+            value: GuardValue::Bool(true),
+        }));
+        Some([Predicate::Or(holds), Predicate::Or(fails)])
     }
 
     /// Where the number of members of a map at `path` compares as asked against `bound`.

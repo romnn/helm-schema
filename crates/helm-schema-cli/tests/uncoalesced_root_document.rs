@@ -879,7 +879,121 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
                     "then": true
                 },
                 "helm-condition-2": {
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-1"
+                    },
+                    "if": {
+                        "properties": {
+                            "cpuCount": {
+                                "type": "object"
+                            }
+                        },
+                        "required": [
+                            "cpuCount"
+                        ],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-value-pattern-0": {
+                    "maximum": 0,
+                    "minimum": -9_007_199_254_740_991_i64,
+                    "type": "integer"
+                },
+                "helm-condition-3": {
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-2"
+                    },
+                    "if": {
+                        "properties": {
+                            "cpuCount": {
+                                "type": "array"
+                            }
+                        },
+                        "required": [
+                            "cpuCount"
+                        ],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-condition-4": {
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-3"
+                    },
+                    "if": {
+                        "properties": {
+                            "cpuCount": {
+                                "enum": [
+                                    true
+                                ]
+                            }
+                        },
+                        "required": [
+                            "cpuCount"
+                        ],
+                        "type": "object"
+                    },
+                    "then": {
+                        "$ref": "#/definitions/helm-condition-1"
+                    }
+                },
+                "helm-condition-5": {
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-4"
+                    },
+                    "if": {
+                        "properties": {
+                            "cpuCount": {
+                                "enum": [
+                                    false
+                                ]
+                            }
+                        },
+                        "required": [
+                            "cpuCount"
+                        ],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-condition-6": {
                     "anyOf": [
+                        {
+                            "properties": {
+                                "cpuCount": {
+                                    "enum": [
+                                        false
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "cpuCount"
+                            ],
+                            "type": "object"
+                        },
+                        {
+                            "properties": {
+                                "cpuCount": {
+                                    "type": "array"
+                                }
+                            },
+                            "required": [
+                                "cpuCount"
+                            ],
+                            "type": "object"
+                        },
+                        {
+                            "properties": {
+                                "cpuCount": {
+                                    "type": "object"
+                                }
+                            },
+                            "required": [
+                                "cpuCount"
+                            ],
+                            "type": "object"
+                        },
                         {
                             "properties": {
                                 "cpuCount": {
@@ -929,11 +1043,6 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
                             ]
                         }
                     ]
-                },
-                "helm-value-pattern-0": {
-                    "maximum": 0,
-                    "minimum": -9_007_199_254_740_991_i64,
-                    "type": "integer"
                 }
             },
             "properties": {
@@ -944,7 +1053,42 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
                             "if": {
                                 "anyOf": [
                                     {
-                                        "$ref": "#/definitions/helm-condition-1"
+                                        "$ref": "#/definitions/helm-condition-5"
+                                    },
+                                    {
+                                        "properties": {
+                                            "cpuCount": {
+                                                "enum": [
+                                                    false
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "cpuCount"
+                                        ],
+                                        "type": "object"
+                                    },
+                                    {
+                                        "properties": {
+                                            "cpuCount": {
+                                                "type": "array"
+                                            }
+                                        },
+                                        "required": [
+                                            "cpuCount"
+                                        ],
+                                        "type": "object"
+                                    },
+                                    {
+                                        "properties": {
+                                            "cpuCount": {
+                                                "type": "object"
+                                            }
+                                        },
+                                        "required": [
+                                            "cpuCount"
+                                        ],
+                                        "type": "object"
                                     },
                                     {
                                         "properties": {
@@ -963,7 +1107,7 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
                         },
                         {
                             "if": {
-                                "$ref": "#/definitions/helm-condition-2"
+                                "$ref": "#/definitions/helm-condition-6"
                             },
                             "then": {
                                 "if": {
@@ -1037,6 +1181,26 @@ fn a_dependency_numeric_abort_guard_reads_an_absent_value_as_zero() -> eyre::Res
             serde_json::json!({ "kid": { "cpuCount": "2.0." } }),
             true,
             "a positive cast with a trailing decimal dot stays above zero",
+        ),
+        (
+            serde_json::json!({ "kid": { "cpuCount": [2] } }),
+            false,
+            "Sprig drops the cast error of a list and counts it as zero",
+        ),
+        (
+            serde_json::json!({ "kid": { "cpuCount": { "a": 2 } } }),
+            false,
+            "a map counts as zero too",
+        ),
+        (
+            serde_json::json!({ "kid": { "cpuCount": false } }),
+            false,
+            "`false` counts as zero",
+        ),
+        (
+            serde_json::json!({ "kid": { "cpuCount": true } }),
+            true,
+            "`true` counts as one",
         ),
         (
             serde_json::json!({ "kid": { "cpuCount": "0o1000000000000000000000" } }),

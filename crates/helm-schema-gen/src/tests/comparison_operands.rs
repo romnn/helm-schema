@@ -142,6 +142,28 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                         {
                             "properties": {
                                 "count": {
+                                    "type": "array"
+                                }
+                            },
+                            "required": [
+                                "count"
+                            ],
+                            "type": "object"
+                        },
+                        {
+                            "properties": {
+                                "count": {
+                                    "type": "object"
+                                }
+                            },
+                            "required": [
+                                "count"
+                            ],
+                            "type": "object"
+                        },
+                        {
+                            "properties": {
+                                "count": {
                                     "$ref": "#/definitions/helm-value-pattern-0"
                                 }
                             },
@@ -205,11 +227,13 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                     "then": true
                 },
                 "helm-condition-3": {
-                    "else": false,
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-2"
+                    },
                     "if": {
                         "properties": {
                             "count": {
-                                "$ref": "#/definitions/t"
+                                "type": "object"
                             }
                         },
                         "required": [
@@ -217,9 +241,7 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                         ],
                         "type": "object"
                     },
-                    "then": {
-                        "$ref": "#/definitions/helm-condition-2"
-                    }
+                    "then": true
                 },
                 "helm-value-pattern-0": {
                     "maximum": 0,
@@ -250,6 +272,61 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                             "type": "object"
                         }
                     ]
+                },
+                "helm-condition-4": {
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-3"
+                    },
+                    "if": {
+                        "properties": {
+                            "count": {
+                                "type": "array"
+                            }
+                        },
+                        "required": [
+                            "count"
+                        ],
+                        "type": "object"
+                    },
+                    "then": true
+                },
+                "helm-condition-5": {
+                    "else": {
+                        "$ref": "#/definitions/helm-condition-4"
+                    },
+                    "if": {
+                        "properties": {
+                            "count": {
+                                "enum": [
+                                    true
+                                ]
+                            }
+                        },
+                        "required": [
+                            "count"
+                        ],
+                        "type": "object"
+                    },
+                    "then": {
+                        "$ref": "#/definitions/helm-condition-2"
+                    }
+                },
+                "helm-condition-6": {
+                    "else": false,
+                    "if": {
+                        "properties": {
+                            "count": {
+                                "$ref": "#/definitions/t"
+                            }
+                        },
+                        "required": [
+                            "count"
+                        ],
+                        "type": "object"
+                    },
+                    "then": {
+                        "$ref": "#/definitions/helm-condition-5"
+                    }
                 }
             },
             "$schema": "http://json-schema.org/draft-07/schema#",
@@ -277,7 +354,7 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                                 ]
                             },
                             {
-                                "$ref": "#/definitions/helm-condition-3"
+                                "$ref": "#/definitions/helm-condition-6"
                             }
                         ]
                     },
@@ -311,6 +388,10 @@ fn defaulted_int_cast_region_claims_only_truthy_inputs() {
                 serde_json::json!({ "count": "0o1000000000000000000000" }),
                 false,
             ),
+            // Sprig drops the cast error of a list or map and counts it as 0; `true` counts as 1.
+            (serde_json::json!({ "count": [1] }), false),
+            (serde_json::json!({ "count": { "a": 1 } }), false),
+            (serde_json::json!({ "count": true }), true),
             (serde_json::json!({ "count": "2.0." }), true),
         ],
     );

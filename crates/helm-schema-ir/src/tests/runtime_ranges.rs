@@ -964,11 +964,12 @@ fn sprig_until_int_cast_certifies_only_proven_entry_inputs() -> eyre::Result<()>
     use serde_json::json;
 
     let db = IrAnalysisDb::new(&DefineIndex::new());
-    for (consumer, reject_negative, reject_zero, reject_positive) in [
+    for (consumer, reject_negative, reject_zero, reject_one, reject_positive) in [
         (
             r#"{{ range until (int .Values.n) }}{{ fail "entry" }}{{ end }}"#,
             true,
             false,
+            true,
             true,
         ),
         (
@@ -976,11 +977,13 @@ fn sprig_until_int_cast_certifies_only_proven_entry_inputs() -> eyre::Result<()>
             true,
             false,
             true,
+            true,
         ),
         (
             r#"{{ if gt (len (until (int .Values.n))) 0 }}{{ fail "entry" }}{{ end }}"#,
             true,
             false,
+            true,
             true,
         ),
         (
@@ -988,9 +991,11 @@ fn sprig_until_int_cast_certifies_only_proven_entry_inputs() -> eyre::Result<()>
             false,
             true,
             false,
+            false,
         ),
         (
             r#"{{ range untilStep 1 (int .Values.n) 1 }}{{ fail "ascending" }}{{ end }}"#,
+            false,
             false,
             false,
             true,
@@ -1000,25 +1005,22 @@ fn sprig_until_int_cast_certifies_only_proven_entry_inputs() -> eyre::Result<()>
             true,
             true,
             false,
+            false,
         ),
     ] {
         let guard = execute_document(consumer, None, &db).abort_predicate();
         for (n, expected) in [
             (json!(-2), reject_negative),
             (json!(0), reject_zero),
+            // Sprig drops the cast error of a list and counts it as 0; `true` counts as 1.
+            (json!([1]), reject_zero),
+            (json!(true), reject_one),
             (json!(2), reject_positive),
         ] {
             let document = json!({"n": n});
             sim_assert_eq!(have: crate::tests::guard_oracle::predicate_holds(&guard, &document)?, want: expected, "{consumer} with {document}, {guard:?}");
         }
-        for n in [
-            json!("0"),
-            json!("abc"),
-            json!(0.5),
-            json!(true),
-            json!("2"),
-            json!([1]),
-        ] {
+        for n in [json!("0"), json!("abc"), json!(0.5), json!("2")] {
             let document = json!({"n": n});
             assert!(
                 !crate::tests::guard_oracle::predicate_holds(&guard, &document)?,
