@@ -217,7 +217,7 @@ impl FrozenValue {
                     keys.only_deletions = false;
                     keys.inputs.insert(path.clone());
                 }
-                Base::KnownWhen { .. } | Base::Unknown(_, _) | Base::DecodedText { .. } => {
+                Base::KnownWhen { .. } | Base::Unknown(_, _, _) | Base::DecodedText { .. } => {
                     return None;
                 }
             }
@@ -1358,12 +1358,13 @@ impl MapTruth<'_> {
         }
         let base = match &layers.base {
             Base::Plain(Original::Closed) => Bounds::decided(false),
-            Base::Unknown(_, _) | Base::DecodedText { .. } => Bounds::unknown(),
+            Base::Unknown(_, _, _) | Base::DecodedText { .. } => Bounds::unknown(),
             Base::KnownWhen {
                 decision,
                 original,
                 inputs: _,
                 aliases: _,
+                cover: _,
             } => self.choose(
                 decision,
                 |_| {

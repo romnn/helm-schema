@@ -35,6 +35,16 @@ pub(super) trait Fact {
     type Output: Clone;
     fn charge(&mut self, depth: usize) -> bool;
     fn unknown(&self) -> Self::Output;
+    /// Possible strings alone cannot establish that the object is serializable.
+    fn covering(
+        &mut self,
+        _cover: Option<&super::layers::Cover>,
+        _context: &super::layers::MapContentsContext<'_>,
+        _depth: usize,
+        _active: &mut BTreeSet<ObjectId>,
+    ) -> Self::Output {
+        self.unknown()
+    }
     fn examine(
         &mut self,
         value: &Value,

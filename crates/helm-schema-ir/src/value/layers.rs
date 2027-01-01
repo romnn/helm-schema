@@ -165,13 +165,14 @@ impl Layers {
             return false;
         }
         match &self.base {
-            Base::Unknown(_, _) => true,
+            Base::Unknown(_, _, cover) => cover.is_none(),
             Base::KnownWhen {
                 decision,
                 original: _,
                 inputs: _,
+                cover,
                 aliases: _,
-            } => guard.implies_test(decision) == Some(false),
+            } => cover.is_none() && guard.implies_test(decision) == Some(false),
             Base::Plain(_)
             | Base::Copy {
                 source: _,
@@ -245,7 +246,7 @@ pub(super) fn unknown_members(
             inputs: Rc::clone(inputs),
         },
         super::Reach::Bounded(_) => Remainder::Layered(Rc::new(Layers::new(
-            Base::Unknown(Rc::clone(inputs), aliases.clone()),
+            Base::Unknown(Rc::clone(inputs), aliases.clone(), None),
             Vec::new(),
         ))),
     }
@@ -271,15 +272,113 @@ pub(super) fn covering_remainder(
 ) -> Remainder {
     let mut inputs = BTreeSet::new();
     let mut aliases = super::Reach::empty();
-    for remainder in [yes, no] {
-        let layers = as_layers(remainder);
+    let arms = [as_layers(yes), as_layers(no)];
+    for layers in &arms {
         layers.collect_source_inputs(path, &mut inputs);
         aliases = aliases.union(&layers.child_aliases(path, ""));
+    }
+    if let Some(cover) = Cover::layers(arms.iter().map(Rc::as_ref)) {
+        let base = Base::Unknown(Rc::new(inputs), aliases, Some(cover));
+        return Remainder::Layered(Rc::new(Layers::new(base, Vec::new())));
     }
     if inputs.is_empty() && aliases.is_empty() {
         return Remainder::Open;
     }
     unknown_members(&Rc::new(inputs), &aliases)
+}
+
+/// Every possible string comes from at least one of these bases. A merge borrows
+/// its source's children just as a shallow copy does. No member lookup uses this set.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Cover {
+    pub(super) sources: Vec<Base>,
+}
+
+impl PartialEq for Cover {
+    fn eq(&self, other: &Self) -> bool {
+        self.sources.len() == other.sources.len()
+            && self
+                .sources
+                .iter()
+                .all(|source| other.sources.contains(source))
+    }
+}
+
+impl Eq for Cover {}
+
+impl Cover {
+    fn layers<'a>(layers: impl IntoIterator<Item = &'a Layers>) -> Option<Rc<Self>> {
+        let mut cover = Self::default();
+        for layers in layers {
+            match &layers.base {
+                Base::Unknown(_, _, sources) => cover.extend(sources.as_ref()?)?,
+                Base::KnownWhen {
+                    original,
+                    cover: sources,
+                    ..
+                } => {
+                    cover.extend(sources.as_ref()?)?;
+                    cover.add(&Base::Plain(*original))?;
+                }
+                base => cover.add(base)?,
+            }
+            for layer in &layers.merges {
+                cover.add(&Base::Copy {
+                    source: layer.source.clone(),
+                    depth: CopyDepth::Shallow,
+                })?;
+            }
+        }
+        Some(Rc::new(cover))
+    }
+
+    fn extend(&mut self, sources: &Self) -> Option<()> {
+        for source in &sources.sources {
+            self.add(source)?;
+        }
+        Some(())
+    }
+
+    fn add(&mut self, source: &Base) -> Option<()> {
+        if matches!(source, Base::Plain(Original::Closed))
+            || self
+                .sources
+                .iter()
+                .any(|known| same_contents(known, source))
+        {
+            return Some(());
+        }
+        if self.sources.len() == MAX_LAYERS {
+            return None;
+        }
+        self.sources.push(source.clone());
+        Some(())
+    }
+}
+
+/// A branch may have written elsewhere between two captures of the same source.
+fn same_contents(left: &Base, right: &Base) -> bool {
+    if let (
+        Base::Copy {
+            source: a,
+            depth: ad,
+        },
+        Base::Copy {
+            source: b,
+            depth: bd,
+        },
+    ) = (left, right)
+    {
+        return ad == bd
+            && a.value == b.value
+            && (Rc::ptr_eq(&a.heap, &b.heap)
+                || reach_revisions_match(
+                    &super::heap::values_reach([&a.value]),
+                    &a.heap,
+                    &b.heap,
+                ));
+    }
+    left == right
 }
 
 /// The two original key sets a write can obscure without pinning a heap snapshot.
@@ -306,13 +405,14 @@ pub(super) enum Base {
     },
     /// The key set and members are unknown (a decoded map of unknown text, a widened map):
     /// they depend on these inputs and may alias these objects.
-    Unknown(Rc<BTreeSet<ValuesPath>>, super::Reach),
+    Unknown(Rc<BTreeSet<ValuesPath>>, super::Reach, Option<Rc<Cover>>),
     /// The original key set survives where the frozen decision holds.
     KnownWhen {
         decision: Rc<FrozenTest>,
         original: Original,
         inputs: Rc<BTreeSet<ValuesPath>>,
         aliases: super::Reach,
+        cover: Option<Rc<Cover>>,
     },
 }
 
@@ -540,7 +640,7 @@ impl State {
     ) -> Field {
         match base {
             Base::Plain(Original::Closed) => Field::Absent,
-            Base::Unknown(_, _) => Field::Unknown,
+            Base::Unknown(_, _, _) => Field::Unknown,
             // The layout of the text is not known: no answer holds for every key.
             Base::DecodedText {
                 decoder: _,
@@ -571,6 +671,7 @@ impl State {
                 decision,
                 original,
                 inputs: _,
+                cover: _,
                 aliases: _,
             } => {
                 let taken = query
@@ -2449,7 +2550,7 @@ impl State {
             }
             Base::Plain(Original::Closed)
             | Base::DecodedInput(_)
-            | Base::Unknown(_, _)
+            | Base::Unknown(_, _, _)
             | Base::KnownWhen {
                 original: Original::Closed,
                 ..
@@ -2683,7 +2784,7 @@ impl State {
                 }
             }
             Remainder::Open => Layers::new(
-                Base::Unknown(Rc::default(), super::Reach::empty()),
+                Base::Unknown(Rc::default(), super::Reach::empty(), None),
                 vec![layer.clone()],
             ),
             Remainder::Decoded { decoder, source } => Layers::new(
@@ -2694,7 +2795,7 @@ impl State {
                 vec![layer.clone()],
             ),
             Remainder::Unknown { inputs } => Layers::new(
-                Base::Unknown(Rc::clone(inputs), super::Reach::Top),
+                Base::Unknown(Rc::clone(inputs), super::Reach::Top, None),
                 vec![layer.clone()],
             ),
         };
@@ -2857,7 +2958,7 @@ impl State {
                     Remainder::Layered(layers) => {
                         if !layers_depend_on_key(layers) {
                             return match &layers.base {
-                                Base::Unknown(_, _) | Base::KnownWhen { .. } => {
+                                Base::Unknown(_, _, _) | Base::KnownWhen { .. } => {
                                     Some(Remainder::Layered(Rc::clone(layers)))
                                 }
                                 Base::Plain(_)
@@ -2913,7 +3014,7 @@ impl State {
                 source: _,
                 depth: CopyDepth::Shallow,
             } => return None,
-            Base::Unknown(_, _) | Base::Plain(Original::Input) | Base::KnownWhen { .. } => {
+            Base::Unknown(_, _, _) | Base::Plain(Original::Input) | Base::KnownWhen { .. } => {
                 base.clone()
             }
             Base::DecodedInput(path) => {
@@ -3532,7 +3633,7 @@ impl State {
                 source: _,
             } => remainder.clone(),
             Remainder::Unknown { inputs } => Remainder::Layered(Rc::new(Layers::new(
-                Base::Unknown(Rc::clone(inputs), super::Reach::empty()),
+                Base::Unknown(Rc::clone(inputs), super::Reach::empty(), None),
                 Vec::new(),
             ))),
             Remainder::Input | Remainder::Layered(_) => {
@@ -3742,7 +3843,7 @@ impl Layers {
                 decoder: _,
                 source: _,
             }
-            | Base::Unknown(_, _) => {}
+            | Base::Unknown(_, _, _) => {}
         }
     }
 
@@ -3792,6 +3893,7 @@ impl Layers {
                 decision,
                 original: Original::Input,
                 inputs: _,
+                cover: _,
                 aliases: _,
             } => {
                 let [known, _] = decision.certified_guards()?;
@@ -3814,7 +3916,7 @@ impl Layers {
                 decoder: _,
                 source: _,
             }
-            | Base::Unknown(_, _) => return None,
+            | Base::Unknown(_, _, _) => return None,
         };
         if self.merges.is_empty() {
             return Some(base_guard);
@@ -3862,7 +3964,7 @@ impl Layers {
                 decoder: _,
                 source: _,
             }
-            | Base::Unknown(_, _)
+            | Base::Unknown(_, _, _)
             | Base::KnownWhen { .. } => None,
         }
     }
@@ -3882,7 +3984,7 @@ impl Layers {
             } => true,
             Base::KnownWhen { .. }
             | Base::Plain(_)
-            | Base::Unknown(_, _)
+            | Base::Unknown(_, _, _)
             | Base::Copy {
                 source: _,
                 depth: CopyDepth::Shallow,
@@ -3896,7 +3998,7 @@ impl Layers {
             Base::Plain(Original::Input) => true,
             Base::KnownWhen { original, .. } => *original == Original::Input,
             Base::Plain(Original::Closed)
-            | Base::Unknown(_, _)
+            | Base::Unknown(_, _, _)
             | Base::Copy {
                 source: _,
                 depth: _,
@@ -3947,11 +4049,12 @@ impl Layers {
     ) {
         match &self.base {
             Base::Plain(Original::Closed) => {}
-            Base::Unknown(known, _) => inputs.extend(known.iter().cloned()),
+            Base::Unknown(known, _, _) => inputs.extend(known.iter().cloned()),
             Base::KnownWhen {
                 decision: _,
                 original,
                 inputs: known,
+                cover: _,
                 aliases: _,
             } => {
                 inputs.extend(known.iter().cloned());
@@ -3976,7 +4079,8 @@ impl Layers {
     fn widened(&self, path: Option<&ValuesPath>, aliases: super::Reach) -> Self {
         let mut inputs = BTreeSet::new();
         self.collect_source_inputs(path, &mut inputs);
-        Self::new(Base::Unknown(Rc::new(inputs), aliases), Vec::new())
+        let cover = Cover::layers([self]);
+        Self::new(Base::Unknown(Rc::new(inputs), aliases, cover), Vec::new())
     }
 
     /// What `fact` proves of every member an unwritten key can read: the base's members and
@@ -3992,51 +4096,11 @@ impl Layers {
         if !fact.charge(depth) {
             return fact.unknown();
         }
-        let MapContentsContext {
-            target: _,
-            path,
-            heap: _,
-            excluded,
-            own_fields,
-        } = *context;
-        let mut combined_excluded = excluded.clone();
-        combined_excluded.extend(own_fields.iter().cloned());
-        let base = match &self.base {
-            Base::Plain(Original::Closed) => fact.join(Vec::new()),
-            Base::Plain(Original::Input) => match path {
-                Some(path) => fact.covered_input(path, Some(context), depth, active),
-                None => fact.unknown(),
-            },
-            Base::DecodedInput(path) => fact.covered_input(path, None, depth, active),
-            Base::DecodedText { decoder, source } => fact.decoded_text(*decoder, source, depth),
-            Base::Copy {
-                source,
-                depth: copy_depth,
-            } => fact.covered(
-                source,
-                matches!(copy_depth, CopyDepth::Shallow),
-                &combined_excluded,
-                depth,
-                active,
-            ),
-            Base::Unknown(_, _) => fact.unknown(),
-            Base::KnownWhen {
-                decision,
-                original,
-                inputs: _,
-                aliases: _,
-            } => {
-                let known = match (original, path) {
-                    (Original::Closed, _) => fact.join(Vec::new()),
-                    (Original::Input, Some(path)) => {
-                        fact.covered_input(path, Some(context), depth, active)
-                    }
-                    (Original::Input, None) => fact.unknown(),
-                };
-                let unknown = fact.unknown();
-                fact.select(decision, known, unknown)
-            }
-        };
+        let mut combined_excluded = context.excluded.clone();
+        combined_excluded.extend(context.own_fields.iter().cloned());
+        let base = self
+            .base
+            .contents(context, &combined_excluded, depth, active, fact);
         let mut results = vec![base];
         for layer in &self.merges {
             if results.last().is_some_and(|result| fact.decisive(result)) {
@@ -4064,7 +4128,7 @@ impl Layers {
     /// The inputs an unknown base still depends on.
     pub(super) fn unknown_inputs(&self) -> Option<&Rc<BTreeSet<ValuesPath>>> {
         match &self.base {
-            Base::Unknown(inputs, _) | Base::KnownWhen { inputs, .. } => Some(inputs),
+            Base::Unknown(inputs, _, _) | Base::KnownWhen { inputs, .. } => Some(inputs),
             Base::Plain(_)
             | Base::Copy {
                 source: _,
@@ -4152,7 +4216,7 @@ impl Layers {
                 source,
                 depth: CopyDepth::Shallow,
             } => super::heap::values_reach([&source.value]),
-            Base::KnownWhen { aliases, .. } | Base::Unknown(_, aliases) => aliases.clone(),
+            Base::KnownWhen { aliases, .. } | Base::Unknown(_, aliases, _) => aliases.clone(),
         };
         let sources = self
             .merges
@@ -4166,7 +4230,7 @@ impl Layers {
     pub(super) fn source_values(&self) -> impl Iterator<Item = &Value> {
         let source = match &self.base {
             Base::Plain(_)
-            | Base::Unknown(_, _)
+            | Base::Unknown(_, _, _)
             | Base::KnownWhen { .. }
             | Base::DecodedInput(_) => None,
             Base::Copy { source, depth: _ } => Some(&source.value),
@@ -4546,7 +4610,7 @@ fn layers_depend_on_key(layers: &Layers) -> bool {
     !layers.merges.is_empty()
         || !matches!(
             layers.base,
-            Base::Plain(Original::Input) | Base::Unknown(_, _) | Base::KnownWhen { .. }
+            Base::Plain(Original::Input) | Base::Unknown(_, _, _) | Base::KnownWhen { .. }
         )
 }
 
@@ -4596,7 +4660,7 @@ pub(super) fn input_remainder_without_merges(
                     inputs: Rc::clone(inputs),
                 }),
                 Remainder::Layered(layers) if !layers_depend_on_key(layers) => match &layers.base {
-                    Base::Unknown(_, _) | Base::KnownWhen { .. } => {
+                    Base::Unknown(_, _, _) | Base::KnownWhen { .. } => {
                         Some(Remainder::Layered(Rc::clone(layers)))
                     }
                     Base::Plain(_)
@@ -5017,20 +5081,68 @@ fn as_layers(remainder: &Remainder) -> Rc<Layers> {
         Remainder::Closed => Base::Plain(Original::Closed),
         Remainder::Input => Base::Plain(Original::Input),
         Remainder::Layered(layers) => return Rc::clone(layers),
-        Remainder::Open => Base::Unknown(Rc::default(), super::Reach::empty()),
+        Remainder::Open => Base::Unknown(Rc::default(), super::Reach::empty(), None),
         Remainder::Decoded { decoder, source } => Base::DecodedText {
             decoder: *decoder,
             source: Rc::clone(source),
         },
-        Remainder::Unknown { inputs } => Base::Unknown(Rc::clone(inputs), super::Reach::Top),
+        Remainder::Unknown { inputs } => Base::Unknown(Rc::clone(inputs), super::Reach::Top, None),
     };
     Rc::new(Layers::new(base, Vec::new()))
 }
 
 impl Base {
+    pub(super) fn contents<F: super::json_query::Fact>(
+        &self,
+        context: &MapContentsContext<'_>,
+        excluded: &BTreeSet<String>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+        fact: &mut F,
+    ) -> F::Output {
+        let path = context.path;
+        match self {
+            Base::Plain(Original::Closed) => fact.join(Vec::new()),
+            Base::Plain(Original::Input) => match path {
+                Some(path) => fact.covered_input(path, Some(context), depth, active),
+                None => fact.unknown(),
+            },
+            Base::DecodedInput(path) => fact.covered_input(path, None, depth, active),
+            Base::DecodedText { decoder, source } => fact.decoded_text(*decoder, source, depth),
+            Base::Copy {
+                source,
+                depth: copy_depth,
+            } => fact.covered(
+                source,
+                matches!(copy_depth, CopyDepth::Shallow),
+                excluded,
+                depth,
+                active,
+            ),
+            Base::Unknown(_, _, cover) => fact.covering(cover.as_deref(), context, depth, active),
+            Base::KnownWhen {
+                decision,
+                original,
+                inputs: _,
+                cover,
+                aliases: _,
+            } => {
+                let known = match (original, path) {
+                    (Original::Closed, _) => fact.join(Vec::new()),
+                    (Original::Input, Some(path)) => {
+                        fact.covered_input(path, Some(context), depth, active)
+                    }
+                    (Original::Input, None) => fact.unknown(),
+                };
+                let unknown = fact.covering(cover.as_deref(), context, depth, active);
+                fact.select(decision, known, unknown)
+            }
+        }
+    }
+
     fn lost_aliases(&self) -> Option<&super::Reach> {
         match self {
-            Self::Unknown(_, aliases) | Self::KnownWhen { aliases, .. } => Some(aliases),
+            Self::Unknown(_, aliases, _) | Self::KnownWhen { aliases, .. } => Some(aliases),
             Self::Plain(_)
             | Self::Copy { .. }
             | Self::DecodedInput(_)
@@ -5051,6 +5163,7 @@ fn join_base(
     if equal_bases(yes, no, budget)? {
         return Some(yes.clone());
     }
+    let mut cover = Some(Cover::default());
     let mut original = None;
     let mut inputs = Rc::default();
     let mut aliases = super::Reach::empty();
@@ -5062,14 +5175,17 @@ fn join_base(
                 original,
                 inputs,
                 aliases,
+                cover,
             } => (
                 Some(*original),
                 Rc::clone(decision),
-                Some((inputs, aliases)),
+                Some((inputs, aliases, cover)),
             ),
-            Base::Unknown(inputs, aliases) => {
-                (None, arena.constant_test(false), Some((inputs, aliases)))
-            }
+            Base::Unknown(inputs, aliases, cover) => (
+                None,
+                arena.constant_test(false),
+                Some((inputs, aliases, cover)),
+            ),
             Base::Copy {
                 source: _,
                 depth: _,
@@ -5085,7 +5201,11 @@ fn join_base(
         {
             return None;
         }
-        if let Some((paths, reach)) = loss {
+        if let Some((paths, reach, sources)) = loss {
+            cover = cover.take().and_then(|mut set| {
+                set.extend(sources.as_ref()?)?;
+                Some(set)
+            });
             if !budget.charge(super::heap_equality::reach_work(reach)) {
                 return None;
             }
@@ -5096,13 +5216,14 @@ fn join_base(
     };
     let yes = available(yes)?;
     let no = available(no)?;
+    let cover = cover.map(Rc::new);
     let Some(original) = original else {
-        return Some(Base::Unknown(inputs, aliases));
+        return Some(Base::Unknown(inputs, aliases, cover));
     };
     let decision = arena.choose_test(Rc::clone(decision), yes, no);
     Some(match decision.constant_outcome() {
         Some(true) => Base::Plain(original),
-        Some(false) => Base::Unknown(inputs, aliases),
+        Some(false) => Base::Unknown(inputs, aliases, cover),
         None => {
             decision.certified_guards()?;
             Base::KnownWhen {
@@ -5110,6 +5231,7 @@ fn join_base(
                 original,
                 inputs,
                 aliases,
+                cover,
             }
         }
     })
@@ -5470,12 +5592,14 @@ fn equal_bases(yes: &Base, no: &Base, budget: &mut super::work::WorkBudget) -> O
             original,
             inputs,
             aliases,
+            cover,
         } => {
             let Base::KnownWhen {
                 decision: other,
                 original: other_original,
                 inputs: other_inputs,
                 aliases: other_aliases,
+                cover: other_cover,
             } = no
             else {
                 return Some(false);
@@ -5492,9 +5616,10 @@ fn equal_bases(yes: &Base, no: &Base, budget: &mut super::work::WorkBudget) -> O
                 && original == other_original
                 && inputs == other_inputs
                 && aliases == other_aliases
+                && cover == other_cover
         }
-        Base::Unknown(yes_inputs, yes_aliases) => {
-            let Base::Unknown(no_inputs, no_aliases) = no else {
+        Base::Unknown(yes_inputs, yes_aliases, yes_cover) => {
+            let Base::Unknown(no_inputs, no_aliases, no_cover) = no else {
                 return Some(false);
             };
             if !budget.charge(
@@ -5505,7 +5630,7 @@ fn equal_bases(yes: &Base, no: &Base, budget: &mut super::work::WorkBudget) -> O
             ) {
                 return None;
             }
-            yes_inputs == no_inputs && yes_aliases == no_aliases
+            yes_inputs == no_inputs && yes_aliases == no_aliases && yes_cover == no_cover
         }
     })
 }
@@ -5747,7 +5872,7 @@ fn layers_has_decoded_descendants(layers: &Layers, depth: usize) -> bool {
             decoder: _,
             source: _,
         }
-        | Base::Unknown(_, _)
+        | Base::Unknown(_, _, _)
         | Base::KnownWhen { .. } => true,
         Base::Copy { source, depth: _ } => frozen_has_decoded_descendants(source, depth + 1),
     };
@@ -5781,7 +5906,7 @@ fn layers_accepts_nested_layer(layers: &Layers) -> bool {
             source: _,
         }
         | Base::Plain(Original::Closed)
-        | Base::Unknown(_, _) => true,
+        | Base::Unknown(_, _, _) => true,
         Base::KnownWhen { original, .. } => *original == Original::Closed,
         Base::Plain(Original::Input)
         | Base::DecodedInput(_)

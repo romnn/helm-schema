@@ -1,0 +1,13 @@
+{{- $source := .Values.doc }}
+{{- $d := dict }}
+{{- range until 9 }}{{- range until 8 }}
+  {{- $_ := mustMergeOverwrite $d $source }}
+{{- end }}{{- end }}
+{{- if .Values.edit }}{{- $_ := set $source.nested "message" .Values.edit }}{{- end }}
+{{- $_ := tpl (toJson $d) . }}
+apiVersion: v1
+kind: Pod
+metadata: {name: demo}
+spec:
+  hostNetwork: {{ .Values.flag | toJson }}
+  containers: [{name: app, image: demo}]

@@ -605,6 +605,7 @@ field:value/kinds.rs:InputTypeDomain.possible	D	derived runtime query/transfer/j
 field:value/kinds.rs:ParameterPlan.success	D	derived runtime query/transfer/join plan ParameterPlan.success	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/kinds.rs:ParameterPlan.value	D	derived runtime query/transfer/join plan ParameterPlan.value	per-call plan derived from canonical values and guards	keep		R3b construction root audit, 2026-10-26	
 field:value/layers.rs:Copied.storage	K	storage of an unnamed copied map before its parent is asked for merges	arena-scoped canonical identity/cache, no independent semantic evaluation	keep		G2b copied members, 2026-12-29	
+field:value/layers.rs:Cover.sources	R	Unordered frozen bases covering possible strings of an unknown map remainder	Part of the widened base, used only for contents	keep		Covering sources	
 field:value/layers.rs:Layers.alias_reach	K	resolved aliases of a layer's immutable base and merges	derived reach memo owned by the shared layers	keep		oncall CPU lane source audit	
 field:value/layers.rs:Layers.base	R	layered remainder base: closed, the object's input path, or a frozen copy source (ADR 0072 §1)	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 field:value/layers.rs:Layers.members	K	share of these merges in each unnamed copied member	derived memo owned by the shared layers	keep		G2b copied members, 2026-12-29	
@@ -1363,8 +1364,8 @@ variant:value/kinds.rs:LegacyTypeView::Identity	D	canonical type/content leaf or
 variant:value/kinds.rs:LegacyTypeView::JsonDecoded	R	legacy decoded fragment projection	exact runtime query in the coupled value interpreter	R3b		R2 foundation scope: family and compatibility cut-over deferred to R3b	
 variant:value/layers.rs:Base::Copy	R	deepCopy source frozen at the copy; nested maps read as separate copy objects	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 variant:value/layers.rs:Base::DecodedInput	R	Detached decoded map backed by a pristine raw input region.	Canonical heap map representation.	keep		decoder member-read landing, 2026-11-25	
-variant:value/layers.rs:Base::KnownWhen	R	Original key set where its frozen decision holds, with input and alias reach elsewhere.	Guarded remainder in the versioned heap	keep		Slice 3 R3 carrier audit	
-variant:value/layers.rs:Base::Unknown	R	layered remainder over an open or unknown key set, keeping its dependency inputs	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
+variant:value/layers.rs:Base::KnownWhen	R	Original key set where its frozen decision holds, with input reach, aliases and optional string cover elsewhere.	Guarded remainder in the versioned heap	keep		Slice 3 R3 carrier audit	
+variant:value/layers.rs:Base::Unknown	R	Unknown key set retaining inputs, aliases and an optional cover of all possible strings	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 variant:value/layers.rs:MemberVisit::Layers	K	Per-member memo key for layered storage at a specific object and read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
 variant:value/layers.rs:MemberVisit::Value	K	Per-member memo key for a value choice at a specific read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
 variant:value/mod.rs:Callee::Method	R	receiver Value and typed minimal Values method descriptor	single invocation representation; Files and Capabilities precision deferred	keep		C04a source-owner reconciliation, 2026-10-26	

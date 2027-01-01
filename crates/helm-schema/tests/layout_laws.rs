@@ -17635,3 +17635,27 @@ fn an_outer_file_guard_keeps_the_pod_check_beside_optional_documents() -> eyre::
         ],
     )
 }
+
+#[test]
+fn a_widened_merge_keeps_possible_actions_in_borrowed_children() -> eyre::Result<()> {
+    let action = "{{ $_ := set .Values .Values.key true }}";
+    check_fixture_verdicts(
+        "covering-sources",
+        &[
+            ("plain text", json!({}), true, true),
+            ("no repair", json!({"flag": "wrong"}), false, false),
+            (
+                "action already in the source",
+                json!({"doc": {"nested": {"message": action}}, "flag": "wrong"}),
+                true,
+                true,
+            ),
+            (
+                "action written through the lender after the merge",
+                json!({"edit": action, "flag": "wrong"}),
+                true,
+                true,
+            ),
+        ],
+    )
+}

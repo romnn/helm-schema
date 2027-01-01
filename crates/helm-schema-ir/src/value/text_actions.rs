@@ -4967,6 +4967,38 @@ struct ContentsFact<'query, 'inputs, 'heap> {
 impl super::json_query::Fact for ContentsFact<'_, '_, '_> {
     type Output = TruthCondition;
 
+    fn covering(
+        &mut self,
+        cover: Option<&super::layers::Cover>,
+        context: &super::layers::MapContentsContext<'_>,
+        depth: usize,
+        active: &mut BTreeSet<super::ObjectId>,
+    ) -> TruthCondition {
+        let Some(cover) = cover else {
+            return TruthCondition::Unknown;
+        };
+        let empty = BTreeSet::new();
+        let mut results = Vec::new();
+        if self
+            .live_heap
+            .arena
+            .upgrade()
+            .is_none_or(|arena| arena.aggregate_summary.get().is_some())
+        {
+            return TruthCondition::Unknown;
+        }
+        for base in &cover.sources {
+            if !self.query.charge(depth)
+                || matches!(base, super::layers::Base::Copy { source, depth: super::layers::CopyDepth::Shallow }
+                    if source.heap.unbounded_writes != self.live_heap.unbounded_writes)
+            {
+                return TruthCondition::Unknown;
+            }
+            results.push(base.contents(context, &empty, depth + 1, active, self));
+        }
+        self.query.only_false(&self.query.any(results))
+    }
+
     fn stated(
         &mut self,
         object: &super::ObjectVersion,
