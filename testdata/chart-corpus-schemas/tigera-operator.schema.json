@@ -173,6 +173,40 @@
     },
     {
       "if": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/constrains~1imagePullSecrets+installation.imagePullSecrets:t"
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1installation.enabled:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets+installation.imagePullSecrets:t"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "installation": {
+            "additionalProperties": {},
+            "description": "Configures general installation parameters for Calico. Schema is based\non the operator.tigera.io/Installation API documented\nhere: https://docs.tigera.io/calico/latest/reference/installation/api#installationspec",
+            "properties": {
+              "imagePullSecrets": {
+                "description": "imagePullSecrets are configured on all images deployed by the tigera-operator.\nsecrets specified here must exist in the tigera-operator namespace; they won't be created by the operator or helm.\nimagePullSecrets are a slice of LocalObjectReferences, which is the same format they appear as on deployments.\nExample: --set installation.imagePullSecrets[0].name=my-existing-secret",
+                "type": "array"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+9more"
       },
       "then": {
@@ -793,6 +827,230 @@
     },
     {
       "if": {
+        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
+      },
+      "then": {
+        "allOf": [
+          {
+            "additionalProperties": {},
+            "properties": {
+              "nodeSelector": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": "NodeSelector is a selector which must be true for the pod to fit on a node. Selector which must match a node's labels for the pod to be scheduled on that node. More info: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "x-kubernetes-map-type": "atomic"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "NodeSelector for the tigera/operator pod."
+              }
+            }
+          },
+          {
+            "additionalProperties": {},
+            "properties": {
+              "podLabels": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "Custom labels for the tigera/operator pod."
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "properties": {
+              "priorityClassName": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "priorityClassName"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "priorityClassName": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/values~1not~1:t"
+              },
+              {
+                "$ref": "#/definitions/values~1not~1array"
+              }
+            ],
+            "description": "PriorityClassName for the tigera/operator pod."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tigeraOperator": {
+            "additionalProperties": {},
+            "description": "Image and registry configuration for the tigera/operator pod.",
+            "properties": {
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "[\\r\\n  ]",
+                    "type": "string"
+                  },
+                  {
+                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
+                    "type": "null"
+                  },
+                  {
+                    "pattern": "<no value>",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-1"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
+                  },
+                  {
+                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
+                        }
+                      },
+                      {
+                        "not": {
+                          "pattern": "[\\x00-\\x08\\x0a-\\x1f\\x7f]"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
+                      },
+                      {
+                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
+                      }
+                    ],
+                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "tigeraOperator": {
+            "additionalProperties": {},
+            "description": "Image and registry configuration for the tigera/operator pod.",
+            "properties": {
+              "env": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                },
+                "items": {
+                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "anyOf": [
           {
             "properties": {
@@ -1322,20 +1580,10 @@
           {
             "allOf": [
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
-                  }
-                ]
+                "$ref": "#/definitions/constrains~1additionalLabels:t"
               },
               {
-                "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+3more"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
               }
             ]
           },
@@ -1351,7 +1599,7 @@
                       {
                         "properties": {
                           "manageCRDs": {
-                            "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
+                            "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
                           }
                         },
                         "required": [
@@ -1465,6 +1713,17 @@
                   {
                     "properties": {
                       "dnsPolicy": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                      }
+                    },
+                    "required": [
+                      "dnsPolicy"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "dnsPolicy": {
                         "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
                       }
                     },
@@ -1477,17 +1736,6 @@
                     "properties": {
                       "dnsPolicy": {
                         "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
-                      }
-                    },
-                    "required": [
-                      "dnsPolicy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "dnsPolicy": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
                       }
                     },
                     "required": [
@@ -1513,16 +1761,6 @@
               },
               {
                 "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
               }
             ]
           },
@@ -1620,7 +1858,7 @@
                       "tigeraOperator": {
                         "properties": {
                           "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
                           }
                         },
                         "required": [
@@ -1658,7 +1896,7 @@
                       "tigeraOperator": {
                         "properties": {
                           "version": {
-                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
                           }
                         },
                         "required": [
@@ -1695,12 +1933,12 @@
                   "anyOf": [
                     {
                       "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2"
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
                       }
                     },
                     {
                       "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more"
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2"
                       }
                     }
                   ]
@@ -1714,56 +1952,43 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
+                "not": {
+                  "anyOf": [
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
+                      }
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more"
+                      }
+                    }
+                  ]
+                }
               },
               {
-                "$ref": "#/definitions/constrains~1additionalLabels:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1imagePullSecrets"
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
               }
             ]
           },
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1priorityClassName:t"
-              },
-              {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/constrains~1priorityClassName"
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1priorityClassName@4"
+                    "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1dnsPolicy:t"
+                "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t+tolerations=null"
               },
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
-                  }
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+nodeSelector+3more"
               }
             ]
           },
@@ -1855,23 +2080,56 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
+                "$ref": "#/definitions/constrains~1imagePullSecrets:t"
               },
               {
-                "not": {
-                  "anyOf": [
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
-                      }
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3"
-                      }
-                    }
-                  ]
-                }
+                "$ref": "#/definitions/constrains~1additionalLabels:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets"
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null@2"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1dnsPolicy:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1dnsPolicy@3"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+19more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1priorityClassName:t"
+              },
+              {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1priorityClassName@4"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
               }
             ]
           },
@@ -1950,6 +2208,17 @@
                   {
                     "properties": {
                       "priorityClassName": {
+                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                      }
+                    },
+                    "required": [
+                      "priorityClassName"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "priorityClassName": {
                         "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@2"
                       }
                     },
@@ -1962,17 +2231,6 @@
                     "properties": {
                       "priorityClassName": {
                         "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
-                      }
-                    },
-                    "required": [
-                      "priorityClassName"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "priorityClassName": {
-                        "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
                       }
                     },
                     "required": [
@@ -2004,304 +2262,6 @@
         ]
       },
       "then": false
-    },
-    {
-      "if": {
-        "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
-      },
-      "then": {
-        "allOf": [
-          {
-            "additionalProperties": {},
-            "properties": {
-              "nodeSelector": {
-                "anyOf": [
-                  {
-                    "additionalProperties": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "description": "NodeSelector is a selector which must be true for the pod to fit on a node. Selector which must match a node's labels for the pod to be scheduled on that node. More info: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/",
-                    "type": [
-                      "object",
-                      "null"
-                    ],
-                    "x-kubernetes-map-type": "atomic"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-                  }
-                ],
-                "description": "NodeSelector for the tigera/operator pod."
-              }
-            }
-          },
-          {
-            "additionalProperties": {},
-            "properties": {
-              "podLabels": {
-                "anyOf": [
-                  {
-                    "$ref": "#/definitions/values~1object,null;map-of-string-keys"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-                  }
-                ],
-                "description": "Custom labels for the tigera/operator pod."
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "properties": {
-              "priorityClassName": {
-                "type": "array"
-              }
-            },
-            "required": [
-              "priorityClassName"
-            ],
-            "type": "object"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "priorityClassName": {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/values~1not~1:t"
-              },
-              {
-                "$ref": "#/definitions/values~1not~1array"
-              }
-            ],
-            "description": "PriorityClassName for the tigera/operator pod."
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+9more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tigeraOperator": {
-            "additionalProperties": {},
-            "description": "Image and registry configuration for the tigera/operator pod.",
-            "properties": {
-              "version": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "pattern": "[\\r\\n  ]",
-                    "type": "string"
-                  },
-                  {
-                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
-                    "type": "null"
-                  },
-                  {
-                    "pattern": "<no value>",
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0-9"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-1"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-a-za-z0"
-                  },
-                  {
-                    "$ref": "#/definitions/values~1string;pattern-t-null-null"
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[!&*#{}\\[\\],|>@`%]"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "^[ \\t]*[-?:]([ \\t]|$)"
-                        }
-                      },
-                      {
-                        "not": {
-                          "pattern": "[\\x00-\\x08\\x0a-\\x1f\\x7f]"
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@3"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@5"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@4"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1not~1keywords~1pattern@2"
-                      },
-                      {
-                        "$ref": "#/definitions/values~1anyOf~1keywords~1pattern+not~1keywords~1pattern"
-                      }
-                    ],
-                    "description": "Variable references $(VAR_NAME) are expanded using the previously defined environment variables in the container and any service environment variables. If a variable cannot be resolved, the reference in the input string will be unchanged. Double $$ are reduced to a single $, which allows for escaping the $(VAR_NAME) syntax: i.e. \"$$(VAR_NAME)\" will produce the string literal \"$(VAR_NAME)\". Escaped references will never be expanded, regardless of whether the variable exists or not. Defaults to \"\".",
-                    "type": "string"
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+46more@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1tigeraOperator.env+tigeraOperator.env:helm-yaml-contained+1more"
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "tigeraOperator": {
-            "additionalProperties": {},
-            "description": "Image and registry configuration for the tigera/operator pod.",
-            "properties": {
-              "env": {
-                "additionalProperties": {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                },
-                "items": {
-                  "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
-          },
-          {
-            "anyOf": [
-              {
-                "$ref": "#/definitions/constrains~1installation.imagePullSecrets=null"
-              },
-              {
-                "$ref": "#/definitions/constrains~1installation.imagePullSecrets"
-              },
-              {
-                "$ref": "#/definitions/constrains~1installation.imagePullSecrets:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t"
-              },
-              {
-                "$ref": "#/definitions/constrains~1installation.imagePullSecrets:helm-yaml-contained"
-              }
-            ]
-          }
-        ]
-      },
-      "then": {
-        "additionalProperties": {},
-        "properties": {
-          "installation": {
-            "additionalProperties": {},
-            "description": "Configures general installation parameters for Calico. Schema is based\non the operator.tigera.io/Installation API documented\nhere: https://docs.tigera.io/calico/latest/reference/installation/api#installationspec",
-            "properties": {
-              "imagePullSecrets": {
-                "anyOf": [
-                  {
-                    "description": "ImagePullSecrets is a list of references to secrets in the same namespace to use for pulling any images in pods that reference this ServiceAccount. ImagePullSecrets are distinct from Secrets because Secrets can be mounted in the pod, but ImagePullSecrets are only accessed by the kubelet. More info: https://kubernetes.io/docs/concepts/containers/images/#specifying-imagepullsecrets-on-a-pod",
-                    "items": {
-                      "additionalProperties": false,
-                      "description": "LocalObjectReference contains enough information to let you locate the referenced object inside the same namespace.",
-                      "properties": {
-                        "name": {
-                          "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1string,null;name-of-the-referent"
-                        }
-                      },
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "x-kubernetes-map-type": "atomic"
-                    },
-                    "type": [
-                      "array",
-                      "null"
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/values~1not~1:t"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
-                  }
-                ],
-                "description": "imagePullSecrets are configured on all images deployed by the tigera-operator.\nsecrets specified here must exist in the tigera-operator namespace; they won't be created by the operator or helm.\nimagePullSecrets are a slice of LocalObjectReferences, which is the same format they appear as on deployments.\nExample: --set installation.imagePullSecrets[0].name=my-existing-secret"
-              }
-            }
-          }
-        }
-      }
     },
     {
       "if": {
@@ -4376,6 +4336,80 @@
     },
     {
       "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels:t+1more"
+          },
+          {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/constrains~1installation.imagePullSecrets=null"
+              },
+              {
+                "$ref": "#/definitions/constrains~1installation.imagePullSecrets"
+              },
+              {
+                "$ref": "#/definitions/constrains~1installation.imagePullSecrets:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t"
+              },
+              {
+                "$ref": "#/definitions/constrains~1installation.imagePullSecrets:helm-yaml-contained"
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "additionalProperties": {},
+        "properties": {
+          "installation": {
+            "additionalProperties": {},
+            "description": "Configures general installation parameters for Calico. Schema is based\non the operator.tigera.io/Installation API documented\nhere: https://docs.tigera.io/calico/latest/reference/installation/api#installationspec",
+            "properties": {
+              "imagePullSecrets": {
+                "anyOf": [
+                  {
+                    "description": "ImagePullSecrets is a list of references to secrets in the same namespace to use for pulling any images in pods that reference this ServiceAccount. ImagePullSecrets are distinct from Secrets because Secrets can be mounted in the pod, but ImagePullSecrets are only accessed by the kubelet. More info: https://kubernetes.io/docs/concepts/containers/images/#specifying-imagepullsecrets-on-a-pod",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "LocalObjectReference contains enough information to let you locate the referenced object inside the same namespace.",
+                      "properties": {
+                        "name": {
+                          "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1string,null;name-of-the-referent"
+                        }
+                      },
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "x-kubernetes-map-type": "atomic"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/values~1not~1:t"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1name+value+valueFrom.configMapKeyRef.key+valueFrom.configMapKeyRef.name+9more~1not~1:helm-yaml-contained"
+                  }
+                ],
+                "description": "imagePullSecrets are configured on all images deployed by the tigera-operator.\nsecrets specified here must exist in the tigera-operator namespace; they won't be created by the operator or helm.\nimagePullSecrets are a slice of LocalObjectReferences, which is the same format they appear as on deployments.\nExample: --set installation.imagePullSecrets[0].name=my-existing-secret"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+14more"
       },
       "then": {
@@ -4900,6 +4934,42 @@
           "allOf": [
             {
               "not": {
+                "allOf": [
+                  {
+                    "properties": {
+                      "additionalLabels": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "additionalLabels"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "additionalLabels": {
+                        "minProperties": 1,
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "additionalLabels"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "not": {
                 "anyOf": [
                   {
                     "properties": {
@@ -4937,42 +5007,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1additionalLabels"
-                  }
-                ]
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:helm-yaml-contained+additionalLabels=null"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "not": {
-                "allOf": [
-                  {
-                    "properties": {
-                      "additionalLabels": {
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "additionalLabels"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "properties": {
-                      "additionalLabels": {
-                        "minProperties": 1,
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "additionalLabels"
-                    ],
-                    "type": "object"
                   }
                 ]
               }
@@ -5527,6 +5561,23 @@
     "constrains/additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@2": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
+            },
+            {
+              "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3": {
+      "anyOf": [
+        {
           "allOf": [
             {
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@3"
@@ -5538,23 +5589,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more"
-        }
-      ]
-    },
-    "constrains/additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more@3": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more@2"
-            },
-            {
-              "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+49more"
-            }
-          ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+36more@2"
         }
       ]
     },
@@ -6105,7 +6139,7 @@
         {
           "properties": {
             "dnsPolicy": {
-              "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
+              "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
             }
           },
           "required": [
@@ -6118,14 +6152,14 @@
     "constrains/dnsPolicy/allOf/not/object+object": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1dnsPolicy~1not~1object"
+          "$ref": "#/definitions/constrains~1dnsPolicy~1not~1object@2"
         },
         {
           "additionalProperties": {
             "anyOf": [
               false,
               {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1anyOf~1null,boolean,number+string;pattern-x3a"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1anyOf~1null,boolean,number+string;pattern-x3a-x21"
               }
             ]
           },
@@ -6202,14 +6236,14 @@
     "constrains/dnsPolicy/allOf/not/object+object@3": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1dnsPolicy~1not~1object@2"
+          "$ref": "#/definitions/constrains~1dnsPolicy~1not~1object"
         },
         {
           "additionalProperties": {
             "anyOf": [
               false,
               {
-                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1anyOf~1null,boolean,number+string;pattern-x3a-x21"
+                "$ref": "#/definitions/constrains~1additionalLabels+additionalLabels:t+additionalLabels=null+affinity+affinity:t+24more~1anyOf~1null,boolean,number+string;pattern-x3a"
               }
             ]
           },
@@ -6288,7 +6322,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
         }
       ]
     },
@@ -6694,6 +6728,31 @@
       "not": {
         "$ref": "#/definitions/constrains~1imagePullSecrets+imagePullSecrets:t"
       }
+    },
+    "constrains/imagePullSecrets+installation.imagePullSecrets:t": {
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "imagePullSecrets": {
+                "maximum": -1,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "imagePullSecrets"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "$ref": "#/definitions/constrains~1imagePullSecrets:t"
+        },
+        {
+          "$ref": "#/definitions/constrains~1installation.imagePullSecrets:t@2"
+        }
+      ]
     },
     "constrains/imagePullSecrets:t": {
       "properties": {
@@ -8358,7 +8417,7 @@
         {
           "properties": {
             "priorityClassName": {
-              "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
+              "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
             }
           },
           "required": [
@@ -8635,7 +8694,7 @@
             "tigeraOperator": {
               "properties": {
                 "image": {
-                  "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
+                  "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
                 }
               },
               "required": [
@@ -8969,24 +9028,6 @@
     "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/allOf/array+not/array": {
       "allOf": [
         {
-          "items": {
-            "anyOf": [
-              false,
-              {
-                "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
-              }
-            ]
-          },
-          "type": "array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1not~1array"
-        }
-      ]
-    },
-    "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/allOf/array+not/array@2": {
-      "allOf": [
-        {
           "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1not~1array"
         },
         {
@@ -9001,6 +9042,24 @@
             ]
           },
           "type": "array"
+        }
+      ]
+    },
+    "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/allOf/array+not/array@2": {
+      "allOf": [
+        {
+          "items": {
+            "anyOf": [
+              false,
+              {
+                "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1not~1array"
         }
       ]
     },
@@ -9030,20 +9089,23 @@
     "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/anyOf/allOf/array+not/array+allOf/not/object+object": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array"
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array@2"
         },
         {
-          "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
+          "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
         }
       ]
     },
     "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/anyOf/allOf/array+not/array+array": {
       "anyOf": [
         {
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array"
+        },
+        {
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
             },
             true
           ],
@@ -9054,20 +9116,34 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
             }
           ],
           "minItems": 1,
           "type": "array"
         },
         {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
+            },
+            true
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
             }
           ],
           "minItems": 2,
@@ -9077,43 +9153,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
-            },
-            true
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": false,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
-            }
-          ],
-          "minItems": 3,
-          "type": "array"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
-            },
-            {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
             },
             true
           ],
@@ -9124,16 +9170,32 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
+            }
+          ],
+          "minItems": 3,
+          "type": "array"
+        },
+        {
+          "additionalItems": false,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+            },
+            {
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
             }
           ],
           "minItems": 4,
@@ -9143,31 +9205,28 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
             },
             true
           ],
           "minItems": 5,
           "type": "array"
-        },
-        {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array@2"
         }
       ]
     },
     "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/anyOf/allOf/array+not/array+array@2": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array"
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array@2"
         },
         {
           "additionalItems": false,
@@ -9294,24 +9353,10 @@
     "constrains/tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more/anyOf/allOf/array+not/array+array@3": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array@2"
-        },
-        {
-          "additionalItems": true,
-          "items": [
-            {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
-            },
-            true
-          ],
-          "minItems": 2,
-          "type": "array"
-        },
-        {
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
             }
           ],
           "minItems": 1,
@@ -9321,10 +9366,21 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
+            },
+            true
+          ],
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "additionalItems": true,
+          "items": [
+            {
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
             },
             true
           ],
@@ -9335,10 +9391,10 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
             }
           ],
           "minItems": 2,
@@ -9348,13 +9404,13 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
             },
             true
           ],
@@ -9365,13 +9421,13 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
             }
           ],
           "minItems": 3,
@@ -9381,16 +9437,16 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22@2"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22"
             },
             true
           ],
@@ -9401,20 +9457,23 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1anyOf~1array+object+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1manageCRDs+manageCRDs=false+manageCRDs=null+manageCRDs=true~1anyOf~1string;pattern-x20-x22"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1not~1object+object+anyOf~1allOf~1array+not~1array+array+string;pattern-x20-x22"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x20-x22@2"
             }
           ],
           "minItems": 4,
           "type": "array"
+        },
+        {
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1array+not~1array"
         }
       ]
     },
@@ -9427,7 +9486,7 @@
           "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1not~1object+object"
         },
         {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array"
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array@3"
         }
       ]
     },
@@ -9440,7 +9499,7 @@
           "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1allOf~1not~1object+object"
         },
         {
-          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array"
+          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array@3"
         }
       ]
     },
@@ -9450,7 +9509,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             }
           ],
           "minItems": 1,
@@ -9460,7 +9519,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9474,7 +9533,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             }
           ],
           "minItems": 2,
@@ -9487,7 +9546,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9504,7 +9563,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             }
           ],
           "minItems": 3,
@@ -9520,7 +9579,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9540,7 +9599,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             }
           ],
           "minItems": 4,
@@ -9559,7 +9618,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9698,7 +9757,7 @@
           "additionalItems": false,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             }
           ],
           "minItems": 1,
@@ -9708,7 +9767,7 @@
           "additionalItems": true,
           "items": [
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9722,7 +9781,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             }
           ],
           "minItems": 2,
@@ -9735,7 +9794,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9752,7 +9811,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             }
           ],
           "minItems": 3,
@@ -9768,7 +9827,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -9788,7 +9847,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             }
           ],
           "minItems": 4,
@@ -9807,7 +9866,7 @@
               "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d@3"
             },
             {
-              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1string;pattern-x0a-x0d"
+              "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1object+string;pattern-x0a-x0d"
             },
             true
           ],
@@ -10107,7 +10166,7 @@
                     "tigeraOperator": {
                       "properties": {
                         "image": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
                         }
                       },
                       "required": [
@@ -10162,7 +10221,7 @@
                     "tigeraOperator": {
                       "properties": {
                         "image": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array"
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1array@3"
                         }
                       },
                       "required": [
@@ -10284,7 +10343,7 @@
                     "tigeraOperator": {
                       "properties": {
                         "image": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array@3"
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array"
                         }
                       },
                       "required": [
@@ -10342,7 +10401,7 @@
                     "tigeraOperator": {
                       "properties": {
                         "version": {
-                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array@3"
+                          "$ref": "#/definitions/constrains~1tigeraOperator+tigeraOperator.image+tigeraOperator.image=false+6more~1anyOf~1allOf~1array+not~1array+array"
                         }
                       },
                       "required": [
@@ -10897,7 +10956,7 @@
             "tigeraOperator": {
               "properties": {
                 "version": {
-                  "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object"
+                  "$ref": "#/definitions/constrains~1dnsPolicy~1allOf~1not~1object+object@3"
                 }
               },
               "required": [

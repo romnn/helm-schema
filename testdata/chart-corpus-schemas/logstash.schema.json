@@ -47,36 +47,6 @@
           {
             "allOf": [
               {
-                "$ref": "#/definitions/constrains~1nameOverride@4"
-              },
-              {
-                "properties": {
-                  "nameOverride": {
-                    "$ref": "#/definitions/t"
-                  }
-                },
-                "required": [
-                  "nameOverride"
-                ]
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-no-template-actions+5more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1rbac"
-              },
-              {
-                "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+extraVolumes+4more"
-              }
-            ]
-          },
-          {
-            "allOf": [
-              {
                 "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
               },
               {
@@ -132,6 +102,42 @@
                   {
                     "allOf": [
                       {
+                        "properties": {
+                          "ingress": {
+                            "properties": {
+                              "hosts": {
+                                "not": {
+                                  "maximum": -1,
+                                  "minimum": -9223372036854775808,
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "not": {
+                          "$ref": "#/definitions/constrains~1ingress.hosts@6"
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.path:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.hosts:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.hosts+ingress.hosts:t+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
                         "$ref": "#/definitions/constrains~1rbac.create:t@2"
                       },
                       {
@@ -152,6 +158,217 @@
                           },
                           {
                             "$ref": "#/definitions/constrains~1rbac+rbac.serviceAccountName+rbac.serviceAccountName:t"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {
+                              "properties": {
+                                "httpPort": {
+                                  "allOf": [
+                                    {
+                                      "$ref": "#/definitions/values~1not~1string;pattern-x20-x7b"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/values~1not~1string;pattern-x20-x5b@2"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/values~1not~1string;pattern-x20-x5b"
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1httpPort@2"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+labels:helm-yaml-contained+labels:t+nameOverride+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1service:t"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "properties": {
+                                  "service": {
+                                    "not": {
+                                      "properties": {
+                                        "externalTrafficPolicy": {
+                                          "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t~1not~1:t"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "service"
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.externalTrafficPolicy"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "service": {
+                                              "properties": {
+                                                "externalTrafficPolicy": {
+                                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "service": {
+                                          "properties": {
+                                            "externalTrafficPolicy": {
+                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+service+4more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:helm-yaml-contained+1more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.type@2"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "service": {
+                                              "properties": {
+                                                "type": {
+                                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "service": {
+                                          "properties": {
+                                            "type": {
+                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "properties": {
+                                          "service": {
+                                            "not": {
+                                              "properties": {
+                                                "loadBalancerIP": {
+                                                  "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t~1not~1:t"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "service"
+                                        ]
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1service+service.type"
+                                      },
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "allOf": [
+                                              {
+                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
+                                              },
+                                              {
+                                                "not": {
+                                                  "properties": {
+                                                    "service": {
+                                                      "properties": {
+                                                        "loadBalancerIP": {
+                                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "not": {
+                                              "properties": {
+                                                "service": {
+                                                  "properties": {
+                                                    "loadBalancerIP": {
+                                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+service+2more"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -186,31 +403,6 @@
                               },
                               {
                                 "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "properties": {
-                                          "rbac": {
-                                            "properties": {
-                                              "serviceAccountAnnotations": {
-                                                "not": {
-                                                  "$ref": "#/definitions/constrains~1annotations~1object,null"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1rbac.serviceAccountAnnotations:t"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1rbac.serviceAccountAnnotations:helm-yaml-contained"
-                                      }
-                                    ]
-                                  },
                                   {
                                     "allOf": [
                                       {
@@ -293,45 +485,37 @@
                                         ]
                                       }
                                     ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "properties": {
+                                          "rbac": {
+                                            "properties": {
+                                              "serviceAccountAnnotations": {
+                                                "not": {
+                                                  "$ref": "#/definitions/constrains~1annotations~1object,null"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1rbac.serviceAccountAnnotations:t"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1rbac.serviceAccountAnnotations:helm-yaml-contained"
+                                      }
+                                    ]
                                   }
                                 ]
                               }
                             ]
                           }
                         ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "not": {
-                              "properties": {
-                                "httpPort": {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/definitions/values~1not~1string;pattern-x20-x7b"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/values~1not~1string;pattern-x20-x5b@2"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/values~1not~1string;pattern-x20-x5b"
-                                    }
-                                  ]
-                                }
-                              }
-                            }
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1httpPort@2"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+labels:helm-yaml-contained+2more"
                       }
                     ]
                   },
@@ -502,6 +686,618 @@
                               }
                             ]
                           }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+4more@3"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t@3"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+imagePullSecrets+26more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1terminationGracePeriod@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+16more"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t@3"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+envFrom+extraEnvs+extraInitContainers+50more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1image+imageTag@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1image+imageTag@2"
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+hostAliases+28more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1securityContext+securityContext:helm-yaml-contained"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1httpPort@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+32more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1readinessProbe+readinessProbe:helm-yaml-contained"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1logstashJavaOpts@2"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1extraEnvs:t"
+                                      },
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:t"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashJavaOpts"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:helm-yaml-contained"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraPorts+extraVolumes+fullnameOverride+fullnameOverride:t+36more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1imagePullPolicy@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+hostAliases+31more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1hostAliases:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1hostAliases+hostAliases:t@2"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1hostAliases+hostAliases:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraVolumes+fullnameOverride+fullnameOverride:t+imagePullSecrets+labels+25more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1logstashConfig@3"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashConfig"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1logstashPipeline@3"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@3"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashPipeline"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+39more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraPorts:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraPorts+extraPorts:t@2"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraPorts+extraPorts:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+34more"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+4more"
+                      },
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraPorts:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraPorts+extraPorts:t@2"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraPorts+extraPorts:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+42more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t@3"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraVolumes+32more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/definitions/constrains~1image+imageTag@3"
+                                  },
+                                  {
+                                    "$ref": "#/definitions/constrains~1image+imageTag@2"
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1image+imageTag"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1imagePullPolicy@2"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+36more"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more"
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft"
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1antiAffinityTopologyKey@2"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "antiAffinityTopologyKey": {
+                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "antiAffinityTopologyKey": {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1antiAffinity!=hard"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1priorityClassName+priorityClassName:t"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+16more"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1antiAffinity!=hard"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+fullnameOverride+21more"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1terminationGracePeriod@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+fullnameOverride+22more"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1podAffinity:helm-yaml-contained+podAffinity:t"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1logstashPipeline@3"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@3"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1logstashPipeline"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+47more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "properties": {
+                                  "priorityClassName": {
+                                    "$ref": "#/definitions/t"
+                                  }
+                                },
+                                "required": [
+                                  "priorityClassName"
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1priorityClassName"
+                                      },
+                                      {
+                                        "not": {
+                                          "properties": {
+                                            "priorityClassName": {
+                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "not": {
+                                      "properties": {
+                                        "priorityClassName": {
+                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+16more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "allOf": [
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashJavaOpts@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1resources+resources:helm-yaml-contained"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "allOf": [
+                                      {
+                                        "not": {
+                                          "$ref": "#/definitions/constrains~1logstashConfig@3"
+                                        }
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.path"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1logstashConfig"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/constrains~1envFrom:helm-yaml-contained+envFrom:t+extraEnvs+logstashJavaOpts+resources"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+43more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t@3"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+52more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1extraEnvs:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:t"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+45more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1httpPort@2"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+41more"
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1hostAliases:t"
+                              },
+                              {
+                                "not": {
+                                  "$ref": "#/definitions/constrains~1hostAliases+hostAliases:t@2"
+                                }
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1hostAliases+hostAliases:helm-yaml-contained"
+                              },
+                              {
+                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraVolumes+31more"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "properties": {
+                                "ingress": {
+                                  "properties": {
+                                    "annotations": false
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "not": {
+                                "properties": {
+                                  "ingress": {
+                                    "properties": {
+                                      "annotations": {
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
+                      },
+                      {
+                        "properties": {
+                          "ingress": {
+                            "allOf": [
+                              {
+                                "$ref": "#/definitions/constrains~1annotations"
+                              },
+                              {
+                                "not": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/constrains~1annotations:t"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ingress"
                         ]
                       }
                     ]
@@ -950,7 +1746,7 @@
                                         "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+4more@3"
                                       },
                                       {
-                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashPipeline+logstashPipeline:t+secretMounts+1more"
+                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t+logstashPipeline+secretMounts+1more"
                                       },
                                       {
                                         "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+39more"
@@ -1080,801 +1876,38 @@
                         ]
                       }
                     ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1service:t"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "properties": {
-                                  "service": {
-                                    "not": {
-                                      "properties": {
-                                        "externalTrafficPolicy": {
-                                          "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t~1not~1:t"
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "service"
-                                ]
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.externalTrafficPolicy"
-                                      },
-                                      {
-                                        "not": {
-                                          "properties": {
-                                            "service": {
-                                              "properties": {
-                                                "externalTrafficPolicy": {
-                                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "service": {
-                                          "properties": {
-                                            "externalTrafficPolicy": {
-                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+service+4more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1service.loadBalancerSourceRanges:helm-yaml-contained+1more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.type@2"
-                                      },
-                                      {
-                                        "not": {
-                                          "properties": {
-                                            "service": {
-                                              "properties": {
-                                                "type": {
-                                                  "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "service": {
-                                          "properties": {
-                                            "type": {
-                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "properties": {
-                                          "service": {
-                                            "not": {
-                                              "properties": {
-                                                "loadBalancerIP": {
-                                                  "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t~1not~1:t"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        },
-                                        "required": [
-                                          "service"
-                                        ]
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1service+service.type"
-                                      },
-                                      {
-                                        "anyOf": [
-                                          {
-                                            "allOf": [
-                                              {
-                                                "$ref": "#/definitions/constrains~1service+service.loadBalancerIP"
-                                              },
-                                              {
-                                                "not": {
-                                                  "properties": {
-                                                    "service": {
-                                                      "properties": {
-                                                        "loadBalancerIP": {
-                                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
-                                                        }
-                                                      }
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            ]
-                                          },
-                                          {
-                                            "not": {
-                                              "properties": {
-                                                "service": {
-                                                  "properties": {
-                                                    "loadBalancerIP": {
-                                                      "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                                    }
-                                                  }
-                                                }
-                                              }
-                                            }
-                                          }
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false+service+2more"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "not": {
-                          "anyOf": [
-                            {
-                              "properties": {
-                                "ingress": {
-                                  "properties": {
-                                    "annotations": false
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "not": {
-                                "properties": {
-                                  "ingress": {
-                                    "properties": {
-                                      "annotations": {
-                                        "not": {
-                                          "type": "null"
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride"
-                      },
-                      {
-                        "properties": {
-                          "ingress": {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1annotations"
-                              },
-                              {
-                                "not": {
-                                  "anyOf": [
-                                    {
-                                      "$ref": "#/definitions/constrains~1annotations:t"
-                                    },
-                                    {
-                                      "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained"
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "ingress"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+4more"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraPorts:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraPorts+extraPorts:t@2"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraPorts+extraPorts:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+42more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t@3"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraVolumes+32more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1image+imageTag@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1image+imageTag@3"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1image+imageTag"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1imagePullPolicy@2"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+36more"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1terminationGracePeriod@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+fullnameOverride+22more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1podAffinity:helm-yaml-contained+podAffinity:t"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1antiAffinityTopologyKey@2"
-                                      },
-                                      {
-                                        "not": {
-                                          "properties": {
-                                            "antiAffinityTopologyKey": {
-                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "antiAffinityTopologyKey": {
-                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1antiAffinity!=hard"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1priorityClassName+priorityClassName:t"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+16more"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1antiAffinity!=hard"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+fullnameOverride+21more"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1logstashPipeline@3"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@3"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1logstashPipeline"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+47more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t@3"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+52more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "properties": {
-                                  "priorityClassName": {
-                                    "$ref": "#/definitions/t"
-                                  }
-                                },
-                                "required": [
-                                  "priorityClassName"
-                                ]
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1priorityClassName"
-                                      },
-                                      {
-                                        "not": {
-                                          "properties": {
-                                            "priorityClassName": {
-                                              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1allOf~1not~1object+object@2"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "not": {
-                                      "properties": {
-                                        "priorityClassName": {
-                                          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1allOf~1not~1object+object+array+string;pattern-x20+string;pattern-x20-x25+1more"
-                                        }
-                                      }
-                                    }
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+16more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashJavaOpts@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1resources+resources:helm-yaml-contained"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1logstashConfig@3"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@3"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.path"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashConfig"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1envFrom:helm-yaml-contained+envFrom:t+extraEnvs+logstashJavaOpts+resources"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+43more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1httpPort@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+41more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1hostAliases:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1hostAliases+hostAliases:t@2"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1hostAliases+hostAliases:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraVolumes+31more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraEnvs:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:t"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+45more"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+4more@3"
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraContainers+extraContainers:t@3"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraContainers+extraContainers:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+envFrom+extraEnvs+extraInitContainers+50more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:t@3"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+imagePullSecrets+26more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1imagePullPolicy@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+hostAliases+31more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1terminationGracePeriod@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+16more"
-                              }
-                            ]
-                          },
-                          {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more"
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1logstashConfig@3"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@3"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashConfig"
-                                      }
-                                    ]
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1logstashPipeline@3"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@3"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashPipeline"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+39more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1httpPort@2"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+32more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1readinessProbe+readinessProbe:helm-yaml-contained"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1image+imageTag@2"
-                                  },
-                                  {
-                                    "$ref": "#/definitions/constrains~1image+imageTag@3"
-                                  }
-                                ]
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+hostAliases+28more"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1securityContext+securityContext:helm-yaml-contained"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1hostAliases:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1hostAliases+hostAliases:t@2"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1hostAliases+hostAliases:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraVolumes+fullnameOverride+fullnameOverride:t+imagePullSecrets+labels+25more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraPorts:t"
-                              },
-                              {
-                                "not": {
-                                  "$ref": "#/definitions/constrains~1extraPorts+extraPorts:t@2"
-                                }
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraPorts+extraPorts:helm-yaml-contained"
-                              },
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+34more"
-                              }
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              {
-                                "$ref": "#/definitions/constrains~1extraInitContainers+extraPorts+extraVolumes+fullnameOverride+fullnameOverride:t+36more"
-                              },
-                              {
-                                "anyOf": [
-                                  {
-                                    "$ref": "#/definitions/constrains~1logstashJavaOpts@2"
-                                  },
-                                  {
-                                    "allOf": [
-                                      {
-                                        "$ref": "#/definitions/constrains~1extraEnvs:t"
-                                      },
-                                      {
-                                        "not": {
-                                          "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:t"
-                                        }
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1logstashJavaOpts"
-                                      },
-                                      {
-                                        "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:helm-yaml-contained"
-                                      }
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
                   }
                 ]
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1nameOverride@4"
+              },
+              {
+                "properties": {
+                  "nameOverride": {
+                    "$ref": "#/definitions/t"
+                  }
+                },
+                "required": [
+                  "nameOverride"
+                ]
+              },
+              {
+                "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-no-template-actions+5more"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/definitions/constrains~1rbac"
+              },
+              {
+                "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+extraVolumes+4more"
               }
             ]
           },
@@ -2073,16 +2106,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+38more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+7more@2"
                   },
                   {
@@ -2090,6 +2113,16 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1extraEnvs+extraEnvs:helm-yaml-contained+extraEnvs:t"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+38more"
                   }
                 ]
               }
@@ -2116,9 +2149,6 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
-          },
-          {
             "anyOf": [
               {
                 "allOf": [
@@ -2141,6 +2171,9 @@
                 ]
               }
             ]
+          },
+          {
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           }
         ]
       },
@@ -2163,6 +2196,22 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more@8"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+6more@2"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+52more"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+4more@3"
                   },
                   {
@@ -2176,22 +2225,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+envFrom+extraEnvs+extraInitContainers+50more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more@8"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+6more@2"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+52more"
                   }
                 ]
               }
@@ -2767,6 +2800,9 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
+          },
+          {
             "anyOf": [
               {
                 "allOf": [
@@ -2795,9 +2831,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           }
         ]
       },
@@ -3059,6 +3092,26 @@
                   {
                     "anyOf": [
                       {
+                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+logstashPattern+nodeAffinity+podAffinity+1more"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1logstashConfig+logstashPattern+logstashPipeline+persistence.enabled:t+1more"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+43more"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
                         "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+nodeAffinity+podAffinity+secretMounts:t"
                       },
                       {
@@ -3074,26 +3127,6 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+50more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+logstashPattern+nodeAffinity+podAffinity+1more"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1logstashConfig+logstashPattern+logstashPipeline+persistence.enabled:t+1more"
-                      }
-                    ]
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraInitContainers+extraPorts+extraVolumes+fullnameOverride+43more"
                   }
                 ]
               }
@@ -3224,10 +3257,10 @@
             "$ref": "#/definitions/constrains~1logstashConfig+logstashPattern+logstashPipeline+secretMounts:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraContainers+34more"
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           },
           {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
+            "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraContainers+34more"
           }
         ]
       },
@@ -3267,10 +3300,10 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraContainers+34more"
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           },
           {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
+            "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraContainers+34more"
           }
         ]
       },
@@ -3390,13 +3423,13 @@
                             "$ref": "#/definitions/constrains~1ingress.path:t"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more@2"
+                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@3"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more"
+                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+3more"
                           },
                           {
-                            "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+6more"
+                            "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+7more"
                           }
                         ]
                       },
@@ -3432,7 +3465,7 @@
                                             "$ref": "#/definitions/constrains~1ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'@2"
                                           },
                                           {
-                                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more"
+                                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more"
                                           }
                                         ]
                                       }
@@ -3846,12 +3879,12 @@
                     "$ref": "#/definitions/constrains~1ingress.enabled:t@2"
                   },
                   {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@3"
+                    "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@4"
                   }
                 ]
               },
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+labels:helm-yaml-contained+2more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+labels:helm-yaml-contained+labels:t+nameOverride+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraContainers+45more"
@@ -3872,42 +3905,6 @@
               },
               {
                 "$ref": "#/definitions/when~1any~1then~1any@5"
-              }
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1ingress.path:t"
-          },
-          {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more"
-          },
-          {
-            "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@3"
-          }
-        ]
-      },
-      "then": {
-        "properties": {
-          "httpPort": {
-            "anyOf": [
-              {
-                "description": "number is the numerical port number (e.g. 80) on the Service. This is a mutually exclusive setting with \"Name\".",
-                "format": "int32",
-                "type": "null"
-              },
-              {
-                "description": "number is the numerical port number (e.g. 80) on the Service. This is a mutually exclusive setting with \"Name\".",
-                "format": "int32",
-                "type": "integer"
-              },
-              {
-                "$ref": "#/definitions/values~1anyOf~1anyOf~1anyOf~1string;pattern-r-n+string;pattern-t-a-za-z0+string;pattern-no-value+1more+1more"
               }
             ]
           }
@@ -3951,7 +3948,43 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+labels:helm-yaml-contained+2more"
+            "$ref": "#/definitions/constrains~1ingress.path:t"
+          },
+          {
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more"
+          },
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@4"
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "httpPort": {
+            "anyOf": [
+              {
+                "description": "number is the numerical port number (e.g. 80) on the Service. This is a mutually exclusive setting with \"Name\".",
+                "format": "int32",
+                "type": "null"
+              },
+              {
+                "description": "number is the numerical port number (e.g. 80) on the Service. This is a mutually exclusive setting with \"Name\".",
+                "format": "int32",
+                "type": "integer"
+              },
+              {
+                "$ref": "#/definitions/values~1anyOf~1anyOf~1anyOf~1string;pattern-r-n+string;pattern-t-a-za-z0+string;pattern-no-value+1more+1more"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1fullnameOverride+labels:helm-yaml-contained+labels:t+nameOverride+1more"
           },
           {
             "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
@@ -3982,7 +4015,7 @@
           {
             "anyOf": [
               {
-                "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+labels:helm-yaml-contained+2more"
+                "$ref": "#/definitions/constrains~1fullnameOverride+labels:helm-yaml-contained+labels:t+nameOverride+1more"
               },
               {
                 "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+extraContainers+45more"
@@ -4010,6 +4043,9 @@
     {
       "if": {
         "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
+          },
           {
             "anyOf": [
               {
@@ -4093,9 +4129,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           }
         ]
       },
@@ -4118,7 +4151,7 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@2"
+            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@2"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ingress+ingress.annotations+3more"
@@ -4249,7 +4282,7 @@
             "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@4"
+            "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@3"
           }
         ]
       },
@@ -4347,7 +4380,7 @@
             "$ref": "#/definitions/constrains~1ingress.path:t@2"
           },
           {
-            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@3"
+            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more"
           },
           {
             "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ingress+ingress.annotations+3more"
@@ -4649,10 +4682,10 @@
       "if": {
         "allOf": [
           {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more"
+            "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+7more"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+6more"
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more"
           }
         ]
       },
@@ -4675,7 +4708,7 @@
             "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more"
           },
           {
-            "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@4"
+            "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more@3"
           }
         ]
       },
@@ -4859,16 +4892,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+envFrom+extraEnvs+extraInitContainers+49more"
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+7more@2"
                   },
                   {
@@ -4876,6 +4899,16 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraVolumeMounts+8more"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+envFrom+extraEnvs+extraInitContainers+49more"
                   }
                 ]
               }
@@ -5043,6 +5076,9 @@
       "if": {
         "anyOf": [
           {
+            "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-no-template-actions+5more"
+          },
+          {
             "allOf": [
               {
                 "not": {
@@ -5053,9 +5089,6 @@
                 "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@4"
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1extraInitContainers+extraInitContainers:helm-no-template-actions+5more"
           }
         ]
       },
@@ -5711,26 +5744,6 @@
               {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+32more"
-                  },
-                  {
-                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "$ref": "#/definitions/constrains~1extraPorts.readinessProbe?+extraPorts:helm-yaml-contained"
-                      },
-                      {
-                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more@3"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  {
                     "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+7more@2"
                   },
                   {
@@ -5748,6 +5761,26 @@
                   },
                   {
                     "$ref": "#/definitions/constrains~1livenessProbe+livenessProbe:helm-yaml-contained"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+32more"
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+8more"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1extraPorts.readinessProbe?+extraPorts:helm-yaml-contained"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more@3"
+                      }
+                    ]
                   }
                 ]
               }
@@ -5813,6 +5846,9 @@
       "if": {
         "allOf": [
           {
+            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
+          },
+          {
             "anyOf": [
               {
                 "allOf": [
@@ -5838,9 +5874,6 @@
                 ]
               }
             ]
-          },
-          {
-            "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+6more@3"
           }
         ]
       },
@@ -7571,10 +7604,10 @@
             "$ref": "#/definitions/constrains~1priorityClassName:t"
           },
           {
-            "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more"
+            "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t"
           },
           {
-            "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t"
+            "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+7more"
           },
           {
             "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+6more"
@@ -8731,16 +8764,13 @@
     "constrains/antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+envFrom+extraEnvs+47more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
-        },
-        {
           "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
         },
         {
           "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.path"
+        },
+        {
+          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t"
         },
         {
           "$ref": "#/definitions/constrains~1antiAffinity!=hard+antiAffinity!=soft+antiAffinityTopologyKey+35more"
@@ -8988,7 +9018,7 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nodeSelector+podSecurityContext+5more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nodeSelector+7more"
         }
       ]
     },
@@ -9289,16 +9319,13 @@
           "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashPipeline+logstashPipeline:t+secretMounts+1more"
+          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t+logstashPipeline+secretMounts+1more"
         },
         {
           "$ref": "#/definitions/constrains~1logstashPattern+logstashPattern:t+logstashPatternDir+logstashPatternDir=false+1more"
         },
         {
           "$ref": "#/definitions/constrains~1extraInitContainers+extraVolumes+fullnameOverride+fullnameOverride:t+hostAliases+32more"
-        },
-        {
-          "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraPorts+extraPorts:t+httpPort+logstashJavaOpts+5more"
         },
         {
           "anyOf": [
@@ -9332,6 +9359,9 @@
               ]
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1envFrom+extraEnvs+extraPorts+extraPorts:t+httpPort+logstashJavaOpts+5more"
         }
       ]
     },
@@ -9548,6 +9578,9 @@
     "constrains/antiAffinity!=hard+antiAffinity!=soft+extraContainers+extraInitContainers+28more": {
       "allOf": [
         {
+          "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+24more"
+        },
+        {
           "anyOf": [
             {
               "allOf": [
@@ -9573,9 +9606,6 @@
               ]
             }
           ]
-        },
-        {
-          "$ref": "#/definitions/constrains~1extraContainers+extraInitContainers+extraVolumeMounts+24more"
         }
       ]
     },
@@ -12157,7 +12187,7 @@
           "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@2"
         },
         {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashPipeline+logstashPipeline:t+secretMounts+1more"
+          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t+logstashPipeline+secretMounts+1more"
         },
         {
           "$ref": "#/definitions/constrains~1logstashPattern+logstashPattern:t+logstashPatternDir+logstashPatternDir=false+1more"
@@ -13689,7 +13719,7 @@
           "$ref": "#/definitions/constrains~1terminationGracePeriod"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nodeSelector+podSecurityContext+5more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nodeSelector+7more"
         },
         {
           "$ref": "#/definitions/constrains~1extraVolumes+extraVolumes:helm-yaml-contained+extraVolumes:t+logstashConfig+3more"
@@ -13930,27 +13960,6 @@
                   }
                 }
               }
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/fullnameOverride+fullnameOverride:t+labels+labels:helm-yaml-contained+2more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false@2"
-        },
-        {
-          "anyOf": [
-            {
-              "properties": {
-                "labels": {
-                  "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t~1not~1:t"
-                }
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1labels:helm-yaml-contained"
             }
           ]
         }
@@ -14517,52 +14526,6 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+10more"
-            },
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/constrains~1tolerations:t"
-                    },
-                    {
-                      "not": {
-                        "$ref": "#/definitions/constrains~1tolerations+tolerations:t@2"
-                      }
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained"
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+podSecurityContext+4more"
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "$ref": "#/definitions/constrains~1rbac+rbac.serviceAccountName+rbac.serviceAccountName:t@2"
-                        },
-                        {
-                          "$ref": "#/definitions/constrains~1rbac+rbac.serviceAccountName+rbac.serviceAccountName:t"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/definitions/constrains~1podSecurityContext+podSecurityContext:helm-yaml-contained"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
               "properties": {
                 "labels": {
                   "not": {
@@ -14664,6 +14627,52 @@
                           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+8more"
                         }
                       ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+10more"
+            },
+            {
+              "anyOf": [
+                {
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/constrains~1rbac+rbac.serviceAccountName+rbac.serviceAccountName:t@2"
+                        },
+                        {
+                          "$ref": "#/definitions/constrains~1rbac+rbac.serviceAccountName+rbac.serviceAccountName:t"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1podSecurityContext+podSecurityContext:helm-yaml-contained"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/constrains~1tolerations:t"
+                    },
+                    {
+                      "not": {
+                        "$ref": "#/definitions/constrains~1tolerations+tolerations:t@2"
+                      }
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained"
+                    },
+                    {
+                      "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+podSecurityContext+4more"
                     }
                   ]
                 }
@@ -17490,7 +17499,7 @@
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+10more"
         },
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nodeSelector+podSecurityContext+5more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+nodeSelector+7more"
         }
       ]
     },
@@ -17796,12 +17805,12 @@
           ]
         },
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@3"
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more"
         },
         {
           "anyOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@4"
+              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@4"
             },
             {
               "allOf": [
@@ -17852,13 +17861,13 @@
         {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more@2"
+              "$ref": "#/definitions/constrains~1ingress.path:t"
             },
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more"
+              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@3"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+6more"
+              "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+7more"
             }
           ]
         }
@@ -17867,41 +17876,59 @@
     "constrains/fullnameOverride+httpPort+ingress+ingress.annotations+8more@4": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more"
-        },
-        {
           "allOf": [
             {
-              "$ref": "#/definitions/constrains~1ingress.path:t"
+              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@3"
             },
             {
-              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more@2"
+              "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+3more"
             },
             {
-              "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+6more"
+              "$ref": "#/definitions/constrains~1fullnameOverride+ingress+ingress.annotations+7more"
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+httpPort+ingress+ingress.annotations+8more"
         }
       ]
     },
-    "constrains/fullnameOverride+ingress+ingress.annotations+6more": {
+    "constrains/fullnameOverride+ingress+ingress.annotations+7more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more"
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more"
         },
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@2"
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@2"
         },
         {
           "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+ingress+ingress.annotations+3more"
         }
       ]
     },
-    "constrains/fullnameOverride+nameOverride+nameOverride=false+nodeSelector+podSecurityContext+5more": {
+    "constrains/fullnameOverride+labels:helm-yaml-contained+labels:t+nameOverride+1more": {
       "allOf": [
         {
-          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+podSecurityContext+4more"
+          "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+nameOverride+nameOverride=false@2"
         },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "labels": {
+                  "$ref": "#/definitions/constrains~1annotations:helm-yaml-contained+annotations:t~1not~1:t"
+                }
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1labels:helm-yaml-contained"
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/fullnameOverride+nameOverride+nameOverride=false+nodeSelector+7more": {
+      "allOf": [
         {
           "anyOf": [
             {
@@ -17922,6 +17949,9 @@
               }
             }
           ]
+        },
+        {
+          "$ref": "#/definitions/constrains~1fullnameOverride+nameOverride+nameOverride=false+podSecurityContext+4more"
         },
         {
           "$ref": "#/definitions/constrains~1tolerations+tolerations:helm-yaml-contained+tolerations:t@2"
@@ -18677,45 +18707,6 @@
         {
           "allOf": [
             {
-              "not": {
-                "properties": {
-                  "imageTag": {
-                    "not": {
-                      "pattern": "^(?:(?:(?:[\\x09\\x20-\\x3b\\x3d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x0a\\x0d\\x85 - ])*[\\x23]))*[\\x0a\\x0d\\x85 - ](?:[\\x0a\\x0d\\x85 - ])*[\\x30-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x09\\x20-\\x39\\x3b\\x3d-\\x7e])*)$",
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1image@3"
-            }
-          ]
-        },
-        {
-          "allOf": [
-            {
-              "not": {
-                "properties": {
-                  "imageTag": {
-                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1array+string;pattern-x09-x"
-                  }
-                }
-              }
-            },
-            {
-              "$ref": "#/definitions/constrains~1image"
-            }
-          ]
-        }
-      ]
-    },
-    "constrains/image+imageTag@3": {
-      "anyOf": [
-        {
-          "allOf": [
-            {
               "$ref": "#/definitions/constrains~1image@2"
             },
             {
@@ -18790,6 +18781,45 @@
                   }
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/image+imageTag@3": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "not": {
+                "properties": {
+                  "imageTag": {
+                    "not": {
+                      "pattern": "^(?:(?:(?:[\\x09\\x20-\\x3b\\x3d-\\x7e]|[\\x0a\\x0d\\x85 - ](?:[\\x0a\\x0d\\x85 - ])*[\\x23]))*[\\x0a\\x0d\\x85 - ](?:[\\x0a\\x0d\\x85 - ])*[\\x30-\\x39\\x41-\\x5a\\x5f\\x61-\\x7a](?:[\\x09\\x20-\\x39\\x3b\\x3d-\\x7e])*)$",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1image@3"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "not": {
+                "properties": {
+                  "imageTag": {
+                    "$ref": "#/definitions/constrains~1fullnameOverride+fullnameOverride:t+labels+nameOverride+nameOverride=false+15more~1not~1anyOf~1array+string;pattern-x09-x"
+                  }
+                }
+              }
+            },
+            {
+              "$ref": "#/definitions/constrains~1image"
             }
           ]
         }
@@ -19097,7 +19127,7 @@
         }
       ]
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more": {
+    "constrains/ingress+ingress.hosts+ingress.hosts:t+2more": {
       "allOf": [
         {
           "anyOf": [
@@ -19112,18 +19142,7 @@
           ]
         },
         {
-          "not": {
-            "allOf": [
-              {
-                "not": {
-                  "$ref": "#/definitions/constrains~1ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'@2"
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1ingress.hosts+ingress.hosts:t"
-              }
-            ]
-          }
+          "$ref": "#/definitions/constrains~1ingress.hosts+ingress.hosts:t+1more"
         },
         {
           "anyOf": [
@@ -19138,7 +19157,7 @@
                       "ingress": {
                         "properties": {
                           "hosts": {
-                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+                            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
                           }
                         }
                       }
@@ -19180,7 +19199,7 @@
         }
       ]
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more/not/anyOf/integer+string;pattern-1-9-0-9-1-17": {
+    "constrains/ingress+ingress.hosts+ingress.hosts:t+2more/not/anyOf/integer+string;pattern-1-9-0-9-1-17": {
       "not": {
         "anyOf": [
           {
@@ -19194,7 +19213,7 @@
         ]
       }
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@2": {
+    "constrains/ingress+ingress.hosts+ingress.hosts:t+2more@2": {
       "anyOf": [
         {
           "not": {
@@ -19211,23 +19230,21 @@
           "$ref": "#/definitions/constrains~1ingress.hosts@2"
         },
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@4"
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@4"
         }
       ]
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@3": {
-      "not": {
-        "allOf": [
-          {
-            "$ref": "#/definitions/constrains~1ingress.path:t@2"
-          },
-          {
-            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more"
-          }
-        ]
-      }
+    "constrains/ingress+ingress.hosts+ingress.hosts:t+2more@3": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@4"
+        },
+        {
+          "$ref": "#/definitions/constrains~1ingress.path"
+        }
+      ]
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@4": {
+    "constrains/ingress+ingress.hosts+ingress.hosts:t+2more@4": {
       "not": {
         "allOf": [
           {
@@ -19236,30 +19253,32 @@
             }
           },
           {
-            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more"
+            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more"
           }
         ]
       }
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more": {
+    "constrains/ingress+ingress.hosts+ingress.hosts:t+3more": {
       "anyOf": [
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@4"
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more@4"
         },
         {
           "$ref": "#/definitions/constrains~1ingress+ingress.pathtype"
         }
       ]
     },
-    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+2more@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more@4"
-        },
-        {
-          "$ref": "#/definitions/constrains~1ingress.path"
-        }
-      ]
+    "constrains/ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more": {
+      "not": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/constrains~1ingress.path:t@2"
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more"
+          }
+        ]
+      }
     },
     "constrains/ingress+ingress.pathtype": {
       "anyOf": [
@@ -19369,6 +19388,20 @@
           "$ref": "#/definitions/constrains~1ingress.hosts:t"
         }
       ]
+    },
+    "constrains/ingress.hosts+ingress.hosts:t+1more": {
+      "not": {
+        "allOf": [
+          {
+            "not": {
+              "$ref": "#/definitions/constrains~1ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'@2"
+            }
+          },
+          {
+            "$ref": "#/definitions/constrains~1ingress.hosts+ingress.hosts:t"
+          }
+        ]
+      }
     },
     "constrains/ingress.hosts/anyOf/allOf/not/null+null,boolean,number+string;pattern-x20": {
       "anyOf": [
@@ -19942,7 +19975,7 @@
           }
         },
         {
-          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts='(5b)(7b)(22)host(22):(22)logstash-e...'+1more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
+          "$ref": "#/definitions/constrains~1ingress+ingress.hosts+ingress.hosts:t+2more~1not~1anyOf~1integer+string;pattern-1-9-0-9-1-17"
         }
       ]
     },
@@ -20218,19 +20251,56 @@
           "$ref": "#/definitions/constrains~1logstashConfig@3"
         },
         {
-          "$ref": "#/definitions/constrains~1logstashConfig@2"
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/constrains~1logstashConfig@2"
+                },
+                {
+                  "not": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/constrains~1logstashConfig@4"
+                      },
+                      {
+                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "not": {
+                "allOf": [
+                  {
+                    "properties": {
+                      "logstashConfig": {
+                        "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t~1allOf~1not~1object"
+                      }
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "constrains/logstashConfig+logstashConfig:t+logstashPipeline+secretMounts+1more": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t"
         },
         {
-          "not": {
-            "allOf": [
-              {
-                "$ref": "#/definitions/constrains~1logstashConfig@4"
-              },
-              {
-                "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@3"
-              }
-            ]
-          }
+          "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
+        },
+        {
+          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t"
         }
       ]
     },
@@ -20248,29 +20318,6 @@
       ]
     },
     "constrains/logstashConfig+logstashConfig:t@2": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/constrains~1logstashConfig@3"
-        },
-        {
-          "not": {
-            "allOf": [
-              {
-                "properties": {
-                  "logstashConfig": {
-                    "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t~1allOf~1not~1object"
-                  }
-                }
-              },
-              {
-                "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@3"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "constrains/logstashConfig+logstashConfig:t@3": {
       "anyOf": [
         {
           "not": {
@@ -20328,7 +20375,7 @@
           "$ref": "#/definitions/constrains~1secretMounts:t"
         },
         {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@3"
+          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
         },
         {
           "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t@3"
@@ -20367,22 +20414,6 @@
         },
         {
           "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:helm-no-template-actions+logstashConfig:t+1more"
-        }
-      ]
-    },
-    "constrains/logstashConfig+logstashPipeline+logstashPipeline:t+secretMounts+1more": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/constrains~1logstashPipeline+logstashPipeline:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t"
-        },
-        {
-          "$ref": "#/definitions/constrains~1logstashConfig+logstashConfig:t@2"
-        },
-        {
-          "$ref": "#/definitions/constrains~1secretMounts:t+secretMounts@*.subPath"
         }
       ]
     },
