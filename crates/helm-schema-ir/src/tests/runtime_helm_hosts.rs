@@ -133,6 +133,8 @@ fn readonly_file_methods_keep_known_payloads_and_receiver_types() {
     let mut defines = DefineIndex::new();
     defines.add_files_get_source("config/a.txt", contents);
     defines.add_files_get_source("config/empty.txt", "");
+    defines.add_files_get_source("config/b.txt.gz", "packed");
+    defines.add_files_get_source("config/sub/c.txt", "nested");
     defines.add_chart_file("", "binary", &[0, 255]);
     defines.add_files_get_source("plain/a", "hello");
     defines.add_chart_file("", "secret/a", &[0, 0, 0]);
@@ -141,6 +143,20 @@ fn readonly_file_methods_keep_known_payloads_and_receiver_types() {
         (
             r#"{{ (.Files.Glob "config/*").Get "config/a.txt" }}"#,
             contents,
+        ),
+        (
+            r#"{{ (.Files.Glob "config/*.{txt,txt.gz}").Get "config/a.txt" }}"#,
+            contents,
+        ),
+        (
+            r#"{{ (.Files.Glob "config/*.{txt,txt.gz}").Get "config/b.txt.gz" }}"#,
+            "packed",
+        ),
+        (r#"{{ len (.Files.Glob "config/*.{txt,txt.gz}") }}"#, "3"),
+        (r#"{{ len (.Files.Glob "config/?.{txt,txt.gz}") }}"#, "2"),
+        (
+            r#"{{ if .Files.Glob "config/*.{xml,json}" }}yes{{ else }}no{{ end }}"#,
+            "no",
         ),
         (
             r#"{{ range .Files.Lines "config/a.txt" }}[{{ . }}]{{ end }}"#,
@@ -175,5 +191,24 @@ fn readonly_file_methods_keep_known_payloads_and_receiver_types() {
         let execution = execute_document(source, Some("templates/test.yaml"), &db);
         sim_assert_eq!(have: execution.abort_predicate(), want: Predicate::False);
         sim_assert_eq!(have: execution.text().map(|(_, text)| text.exact_text()).collect::<Vec<_>>(), want: vec![Some(expected.to_owned())]);
+    }
+}
+
+#[test]
+fn a_single_character_glob_does_not_close_a_unicode_catalog() {
+    let mut defines = DefineIndex::new();
+    defines.add_files_get_source("config/a.txt.gz", "packed");
+    defines.add_files_get_source("config/é.txt", "unicode");
+    let db = IrAnalysisDb::new(&defines);
+    for source in [
+        r#"{{ len (.Files.Glob "config/?.txt") }}"#,
+        r#"{{ len (.Files.Glob "config/?.{txt,txt.gz}") }}"#,
+    ] {
+        let execution = execute_document(source, Some("templates/test.yaml"), &db);
+        sim_assert_eq!(
+            have: execution.text().map(|(_, text)| text.exact_text()).collect::<Vec<_>>(),
+            want: vec![None],
+            "{source}"
+        );
     }
 }

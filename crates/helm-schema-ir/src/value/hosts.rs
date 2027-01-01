@@ -602,29 +602,57 @@ fn string_slice(items: Vec<Value>, state: &mut State) -> Value {
     Value::strings(backing, length)
 }
 
-fn glob_files(files: BTreeMap<String, Value>, pattern: &str, state: &mut State) -> Value {
+fn file_glob(pattern: &str) -> Option<impl Fn(&str) -> bool + '_> {
     // Unsupported dialect features retain unknown coverage instead of guessing a file set.
     let recursive = pattern == "**"
         || pattern
             .strip_suffix("/**")
             .is_some_and(|prefix| !prefix.contains("**"));
-    if pattern.contains(['{', '}', '[', ']', '\\']) || pattern.contains("**") && !recursive {
-        return readonly_unknown(TypeCoverage::Map(MapType::Files));
+    if pattern.contains(['[', ']', '\\']) || pattern.contains("**") && !recursive {
+        return None;
     }
-    let Ok(pattern) = glob::Pattern::new(pattern) else {
+    // A final choice of literal suffixes shares one compiled prefix, even for long lists.
+    let (prefix, suffixes) = match pattern.split_once('{') {
+        None => (pattern, ""),
+        Some((prefix, rest)) => {
+            let suffixes = rest.strip_suffix('}')?;
+            if !suffixes.contains(',')
+                || suffixes.contains(['{', '}', '*', '?', '/'])
+                || suffixes.split(',').any(str::is_empty)
+            {
+                return None;
+            }
+            (prefix, suffixes)
+        }
+    };
+    if prefix.contains('}') {
+        return None;
+    }
+    let prefix = glob::Pattern::new(prefix).ok()?;
+    let options = glob::MatchOptions {
+        require_literal_separator: true,
+        require_literal_leading_dot: false,
+        case_sensitive: true,
+    };
+    Some(move |name: &str| {
+        suffixes.split(',').any(|suffix| {
+            name.strip_suffix(suffix)
+                .is_some_and(|stem| prefix.matches_with(stem, options))
+        })
+    })
+}
+
+fn glob_files(files: BTreeMap<String, Value>, pattern: &str, state: &mut State) -> Value {
+    let Some(matches) = file_glob(pattern).filter(|_| {
+        // Gobwas and Rust glob disagree on Unicode under the single-character wildcard.
+        !pattern.contains('?') || files.keys().all(|name| name.is_ascii())
+    }) else {
         return readonly_unknown(TypeCoverage::Map(MapType::Files));
     };
     let value = state.heap.map(Remainder::Closed);
     if let Some(target) = state.map_target(&value) {
         for (name, content) in files {
-            if pattern.matches_with(
-                &name,
-                glob::MatchOptions {
-                    require_literal_separator: true,
-                    require_literal_leading_dot: false,
-                    case_sensitive: true,
-                },
-            ) {
+            if matches(&name) {
                 state.heap.write(&target, &name, Field::Present(content));
             }
         }
