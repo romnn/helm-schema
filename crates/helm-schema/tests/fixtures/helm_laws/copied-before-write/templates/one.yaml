@@ -1,0 +1,9 @@
+{{ $old := deepCopy .Values.options.source }}
+{{ $_ := set .Values.options "source" (dict) }}
+{{ if .Values.useCopy }}
+{{ $_ := keys $old }}
+{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: demo}
+data: {k: ok}

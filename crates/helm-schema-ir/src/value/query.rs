@@ -137,6 +137,27 @@ fn report_arms(
 }
 
 impl RequirementKind {
+    /// A successful deep copy preserves the runtime kind even if either object changes later.
+    fn depends_only_on_kind(self) -> bool {
+        match self {
+            Self::Selector
+            | Self::StringIndex
+            | Self::MapArgument { allows_nil: _ }
+            | Self::Range { allow_integer: _ }
+            | Self::Length
+            | Self::StrictArgument {
+                kind: _,
+                allows_nil: _,
+            }
+            | Self::NullableSliceArgument => true,
+            Self::IntIndex { index: _ }
+            | Self::Required
+            | Self::KnownAny
+            | Self::OpaqueBlockText
+            | Self::ComparisonFailure => false,
+        }
+    }
+
     /// Whether this requirement's outcome on a value of runtime type `go_type` depends on what
     /// the value's inputs hold: use evidence always does, a type demand only while the type is
     /// unknown, and a demand without a domain never.
@@ -1441,19 +1462,13 @@ impl State {
         binder: &[super::LoopId],
     ) {
         if matches!(operation, RequirementKind::ComparisonFailure) {
-            self.record_consumption(
-                ValuesPath::default(),
-                super::ConsumptionDomain::KnownFailure,
-                &[],
-                live,
-                condition,
-                binder,
-            );
+            let failure = super::ConsumptionDomain::KnownFailure;
+            self.record_consumption(ValuesPath::default(), failure, &[], live, condition, binder);
             return;
         }
-        let mut pending = vec![(&frozen.value, Vec::<super::DecisionEdge>::new())];
+        let mut pending = vec![(frozen, &frozen.value, Vec::<super::DecisionEdge>::new())];
         let mut remaining = super::MAX_SCALAR_DISPATCH_STATES;
-        while let Some((value, selected)) = pending.pop() {
+        while let Some((snapshot, value, selected)) = pending.pop() {
             if remaining == 0 {
                 crate::losses::record_with(lost!(RequirementAlternatives, Alternatives), || {
                     frozen.inputs()
@@ -1463,28 +1478,31 @@ impl State {
             remaining -= 1;
             match value.node.as_ref() {
                 ValueNode::Select { decision, yes, no } => {
-                    let mut yes_path = selected.clone();
-                    yes_path.push(super::DecisionEdge {
-                        test: Rc::clone(decision),
-                        taken: true,
-                    });
-                    let mut no_path = selected;
-                    no_path.push(super::DecisionEdge {
-                        test: Rc::clone(decision),
-                        taken: false,
-                    });
-                    pending.push((yes, yes_path));
-                    pending.push((no, no_path));
+                    let arms = [(yes, true, selected.clone()), (no, false, selected)];
+                    for (arm, taken, mut path) in arms {
+                        path.push(super::DecisionEdge {
+                            test: Rc::clone(decision),
+                            taken,
+                        });
+                        pending.push((snapshot, arm, path));
+                    }
                 }
                 ValueNode::Leaf(Leaf { datum, origin }) => {
+                    if operation.depends_only_on_kind()
+                        && let Some(copy) = origin.derivation.as_deref()
+                        && matches!(copy.operation, super::relationship::ValueOperation::Copy)
+                    {
+                        pending.push((&copy.source, &copy.source.value, selected));
+                        continue;
+                    }
                     let Some(source_path) =
-                        Self::member_host_path(frozen, datum, origin, operation)
+                        Self::member_host_path(snapshot, datum, origin, operation)
                     else {
                         let selected_sources = self.selected_requirements(origin, operation);
                         if selected_sources.is_empty()
                             && operation.reads_inputs(runtime_type(value, &mut 1))
                         {
-                            Self::record_unhosted(frozen, datum, origin);
+                            Self::record_unhosted(snapshot, datum, origin);
                         }
                         for (source, guard, domain) in selected_sources {
                             self.record_consumption(
@@ -1510,7 +1528,7 @@ impl State {
                             .input_objects
                             .borrow()
                             .get(path)
-                            .and_then(|backing| frozen.heap.object(&backing.object))
+                            .and_then(|backing| snapshot.heap.object(&backing.object))
                             .is_some_and(|object| {
                                 // A merged input map is still the input's own object.
                                 !matches!(

@@ -1,0 +1,8 @@
+{{ define "load" }}
+{{ $doc := mergeOverwrite (dict "a" "x") (deepCopy (.merge | default dict)) }}
+{{ end }}
+{{ include "load" (merge (dict "ctx" $) .Values.options) }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: demo}
+data: {k: ok}

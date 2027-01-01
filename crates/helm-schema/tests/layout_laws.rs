@@ -17030,3 +17030,42 @@ fn a_conditional_splice_checks_each_extra_container() -> eyre::Result<()> {
         ],
     )
 }
+
+#[test]
+fn a_merge_checks_the_selected_copy() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "copied-merge-argument",
+        &[
+            (
+                "map",
+                json!({"options": {"merge": {"a": "new"}}}),
+                true,
+                true,
+            ),
+            ("default", json!({"options": {"merge": false}}), true, true),
+            ("wrong kind", json!({"options": {"merge": 3}}), false, false),
+        ],
+    )
+}
+
+#[test]
+fn a_later_write_cannot_change_the_copied_argument() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "copied-before-write",
+        &[
+            ("map", json!({}), true, true),
+            (
+                "replaced",
+                json!({"options": {"source": "x"}}),
+                false,
+                false,
+            ),
+            (
+                "unused",
+                json!({"options": {"source": 3}, "useCopy": false}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
