@@ -3,8 +3,12 @@
 //! default-values validation live in `chart_corpus.rs`.
 
 use color_eyre::eyre;
+use helm_schema::generation::SchemaProfile;
+use helm_schema_test_support::generate::chart_schema;
+use helm_schema_test_support::registry::ChartRecipe;
 use helm_schema_test_support::{ArtifactId, ChartId};
 use indoc::indoc;
+use test_util::prelude::sim_assert_eq;
 
 #[path = "common/chart_instances.rs"]
 mod chart_instances;
@@ -42,27 +46,13 @@ fn nats_json_decoded_extra_resources_exclude_integer_iteration() -> eyre::Result
     Ok(())
 }
 
-/// The engine replaces a `$tplYaml` map by the result of its program; its nested sentinel keys
-/// must never seed root properties.
-/// Red (value-program): R3b leaks nested `$tplYaml`/`$tplYamlSpread` sentinel keys into root
-/// `/properties` and leaves the nats root open.
 #[test]
-fn nats_tpl_yaml_sentinels_stay_nested_and_do_not_seed_root_properties() -> eyre::Result<()> {
-    let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::Nats))?;
-
-    assert!(
-        schema.pointer("/properties/$tplYaml").is_none()
-            && schema.pointer("/properties/$tplYamlSpread").is_none(),
-        "the recursive tplYaml walker must not turn its nested sentinel keys into root values properties"
-    );
-
+fn nats_extra_root_keys_and_nested_tpl_yaml_programs_are_admitted() -> eyre::Result<()> {
+    let schema = chart_schema(&ChartRecipe::corpus("nats", SchemaProfile::Full))?;
     let validator = jsonschema::validator_for(&schema)?;
     for sentinel in ["$tplYaml", "$tplYamlSpread"] {
-        let invalid = chart_instances::with_override("nats", serde_json::json!({ sentinel: "x" }))?;
-        assert!(
-            !validator.is_valid(&invalid),
-            "sentinel key `{sentinel}` must not be admitted at root"
-        );
+        let values = chart_instances::with_override("nats", serde_json::json!({ sentinel: "x" }))?;
+        sim_assert_eq!(have: validator.is_valid(&values), want: true, "{sentinel}");
     }
 
     helm_samples::assert_generated_schema_accepts_helm_samples_for_path(

@@ -1,3 +1,4 @@
+use color_eyre::eyre;
 use test_util::prelude::sim_assert_eq;
 
 use crate::analysis_db::IrAnalysisDb;
@@ -115,4 +116,27 @@ pub(crate) fn eval_complete_document(
         };
     });
     document
+}
+
+pub(super) fn values_validator(
+    source: &str,
+    defines: &helm_schema_ast::DefineIndex,
+    provider: &dyn helm_schema_core::ResourceSchemaOracle,
+    defaults: Option<&str>,
+) -> eyre::Result<jsonschema::Validator> {
+    use helm_schema_gen::{PreparedValuesDocuments, ValuesSchemaInput, generate_values_schema};
+
+    let contract = crate::SymbolicIrContext::new(defines)
+        .generate_contract_ir(source)
+        .finalize();
+    let defaults = defaults.map(serde_yaml::from_str).transpose()?;
+    let documents = PreparedValuesDocuments::new(
+        defaults.unwrap_or(serde_yaml::Value::Null),
+        serde_yaml::Value::Null,
+    );
+    let schema = generate_values_schema(
+        ValuesSchemaInput::new(contract.schema_signals(), provider)
+            .with_values_documents(&documents),
+    );
+    Ok(jsonschema::validator_for(&schema)?)
 }

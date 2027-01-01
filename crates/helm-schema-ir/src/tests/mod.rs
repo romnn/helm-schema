@@ -50,8 +50,9 @@ mod value_algebra_controls;
 mod value_runtime;
 
 use crate::{Guard, SymbolicIrContext, ValueKind, YamlPath};
-use color_eyre::eyre::{self, OptionExt as _};
+use color_eyre::eyre;
 use helm_schema_core::{DYNAMIC_MAPPING_VALUE_SEGMENT, Predicate};
+use helm_schema_test_support::registry::BUNDLE_K8S_VERSION;
 use indoc::{formatdoc, indoc};
 
 use helm_schema_ast::DefineIndex;
@@ -553,7 +554,8 @@ fn helper_type_dispatch_keeps_or_candidate_selection_on_each_row() {
 
 #[test]
 fn opaque_include_guard_abstains_from_provider_schema_evidence() -> eyre::Result<()> {
-    // A stock random branch makes helper output presence undecidable from the values alone.
+    use serde_json::json;
+
     let helpers = indoc! {r#"
         {{- define "resource.enabled" -}}
         {{- if .Values.enabled -}}
@@ -571,34 +573,27 @@ fn opaque_include_guard_abstains_from_provider_schema_evidence() -> eyre::Result
     "#};
     let mut index = DefineIndex::new();
     index.add_file_source("<inline:0>", helpers);
-    let finalized = SymbolicIrContext::new(&index)
-        .generate_contract_ir(src)
-        .finalize();
 
-    let payload = finalized
-        .uses()
-        .iter()
-        .find(|use_| {
-            use_.source_expr == conditional_path("payload")
-                && use_.path == YamlPath(vec!["data".to_string(), "value".to_string()])
-        })
-        .ok_or_eyre("expected rendered payload use")?;
-    assert!(
-        payload
-            .condition
-            .disjuncts()
-            .iter()
-            .all(|conjunction| conjunction.iter().any(Predicate::contains_approximation)),
-        "the unlowerable include result must remain approximate in memory: {payload:#?}"
-    );
-    assert!(
-        finalized
-            .schema_signals()
-            .schema_evidence_by_value_path()
-            .get(&helm_schema_core::ValuesPath::parse("payload"))
-            .is_none_or(|evidence| evidence.provider_schema_uses.is_empty()),
-        "an approximate resource guard must not leak provider constraints: {finalized:#?}"
-    );
+    let validator = support::values_validator(
+        src,
+        &index,
+        &helm_schema_test_support::generate::production_k8s_chain(BUNDLE_K8S_VERSION),
+        Some(indoc! {"
+            payload: ok
+            enabled: false
+            marker: x
+        "}),
+    )?;
+    for values in [
+        json!({"enabled": false, "marker": "x", "payload": 7}),
+        json!({"enabled": false, "marker": "x", "payload": "ok"}),
+        json!({"enabled": true, "marker": "", "payload": 7}),
+        json!({"enabled": false, "payload": 7}),
+        json!({"enabled": false}),
+        json!({"enabled": false, "marker": "x"}),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&values), want: true, "{values}");
+    }
     Ok(())
 }
 

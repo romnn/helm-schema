@@ -1,11 +1,10 @@
 use color_eyre::eyre::{self, OptionExt as _};
+use helm_schema_test_support::registry::BUNDLE_K8S_VERSION;
 use indoc::indoc;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use helm_schema_ast::{DefineIndex, Literal, TemplateExpr, parse_action_expressions};
-use helm_schema_core::{
-    ApproximationRole, ConditionalGuard, Guard, GuardDnf, GuardValue, Predicate, ValuesPath,
-};
+use helm_schema_core::{ConditionalGuard, Guard, GuardValue, Predicate, ValuesPath};
 
 use crate::analysis_db::IrAnalysisDb;
 use crate::observed_facts::CaptureKind;
@@ -418,9 +417,9 @@ fn consumes_as_string(document: &crate::tests::support::EvaluatedDocument, path:
 }
 
 #[test]
-fn direct_provider_scalar_keeps_positive_subset_of_int_cast_guard() {
-    let defines = DefineIndex::new();
-    let context = crate::SymbolicIrContext::new(&defines);
+fn direct_provider_scalar_keeps_positive_subset_of_int_cast_guard() -> eyre::Result<()> {
+    use serde_json::json;
+
     let source = indoc! {r"
         {{- if and (not .Values.sentinel.enabled) (gt (int64 .Values.master.count) 0) }}
         apiVersion: v1
@@ -433,79 +432,27 @@ fn direct_provider_scalar_keeps_positive_subset_of_int_cast_guard() {
               port: {{ .Values.master.service.ports.redis }}
         {{- end }}
     "};
-    let contract = context.generate_contract_ir(source).finalize();
-    let port = contract
-        .uses()
-        .iter()
-        .find(|use_| use_.source_expr == conditional_path("master.service.ports.redis"));
 
-    let int_gt = Predicate::from(Guard::IntGt {
-        path: helm_schema_core::ValuesPath::parse("master.count"),
-        bound: 0,
-    });
-    sim_assert_eq!(
-        have: port.map(|use_| use_.condition.clone()),
-        want: Some(GuardDnf::from_conjunction([
-            Predicate::Approximate(
-                "0:0:0:1".to_string(),
-                BTreeSet::from([helm_schema_core::ValuesPath::parse("master.count")]),
-                ApproximationRole::Control,
-                Some(Box::new(int_gt)),
-            ),
-            Predicate::from(Guard::Not {
-                path: helm_schema_core::ValuesPath::parse("sentinel.enabled"),
-            }),
-        ]))
-    );
-
-    let evidence = contract
-        .schema_signals()
-        .evidence_for(&helm_schema_core::ValuesPath::parse(
-            "master.service.ports.redis",
-        ))
-        .cloned();
-    sim_assert_eq!(
-        have: evidence.and_then(|evidence| {
-            evidence
-                .conditional_overlays
-                .into_iter()
-                .find(|overlay| {
-                    overlay.guards
-                        == [
-                            ConditionalGuard::IntGt {
-                                path: conditional_path("master.count"),
-                                bound: 0,
-                            },
-                            ConditionalGuard::Not(std::sync::Arc::new(ConditionalGuard::Truthy {
-                                path: conditional_path("sentinel.enabled"),
-                            })),
-                        ]
-                })
-                .map(|overlay| overlay.evidence.provider_schema_uses)
-        }),
-        want: Some(vec![crate::ProviderSchemaUse { strip_marker: false,
-            value_path: helm_schema_core::ValuesPath::parse("master.service.ports.redis"),
-            path: crate::YamlPath(vec![
-                "spec".to_string(),
-                "ports[*]".to_string(),
-                "port".to_string(),
-            ]),
-            kind: crate::ValueKind::Scalar,
-            stringified: false,
-            plain_scalar_placement: helm_schema_core::PlainScalarPlacement::Unknown,
-            text_preimage: None,
-            resource: crate::ResourceRef::concrete("v1".to_string(), "Service".to_string()),
-            is_self_range_collection: false,
-            source_reach: helm_schema_core::SourceReach::Any,
-            template_supplied_member_keys: std::collections::BTreeMap::new(),
-            split_segment: None,
-            merge_layers: None,
-            range_key: false,
-            nil_omitting: false,
-            omitted_members: BTreeMap::new(),
-            outer_guards: Vec::new(),
-        }])
-    );
+    let validator = super::support::values_validator(
+        source,
+        &DefineIndex::new(),
+        &helm_schema_test_support::generate::production_k8s_chain(BUNDLE_K8S_VERSION),
+        None,
+    )?;
+    for (sentinel_enabled, count, port, accepted) in [
+        (false, json!(1), json!(6379), true),
+        (false, json!(1), json!("oops"), false),
+        (false, json!(0), json!("oops"), true),
+        (false, json!("1"), json!("oops"), false),
+        (true, json!(1), json!("oops"), true),
+    ] {
+        let values = json!({
+            "sentinel": {"enabled": sentinel_enabled},
+            "master": {"count": count, "service": {"ports": {"redis": port}}},
+        });
+        sim_assert_eq!(have: validator.is_valid(&values), want: accepted, "{values}");
+    }
+    Ok(())
 }
 
 #[test]
@@ -2010,7 +1957,9 @@ fn quoted_helper_equality_keeps_partial_matches_one_sided() -> eyre::Result<()> 
 }
 
 #[test]
-fn partial_helper_conditions_keep_typed_subsets_in_both_control_lanes() {
+fn partial_helper_conditions_keep_typed_subsets_in_both_control_lanes() -> eyre::Result<()> {
+    use serde_json::json;
+
     let mut defines = DefineIndex::new();
     defines.add_file_source(
         "<inline:0>",
@@ -2026,80 +1975,54 @@ fn partial_helper_conditions_keep_typed_subsets_in_both_control_lanes() {
             {{- end -}}
         "#},
     );
-    let context = crate::SymbolicIrContext::new(&defines);
     let sources = [
         (
             "structuralHost",
             indoc! {r#"
-                {{- if eq (include "feature.partial" .) "true" }}
-                value: {{ .Values.structuralHost.member }}
-                {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+                data:
+                  {{- if eq (include "feature.partial" .) "true" }}
+                  value: {{ .Values.structuralHost.member }}
+                  {{- end }}
             "#},
         ),
         (
             "inlineHost",
             indoc! {r#"
-                program: |-
-                  {{- if eq (include "feature.partial" .) "true" }}
-                  {{ .Values.inlineHost.member }}
-                  {{- end }}
+                apiVersion: v1
+                kind: ConfigMap
+                metadata: {name: demo}
+                data:
+                  program: |-
+                    {{- if eq (include "feature.partial" .) "true" }}
+                    {{ .Values.inlineHost.member }}
+                    {{- end }}
             "#},
         ),
     ];
 
-    let have = sources
-        .into_iter()
-        .map(|(path, source)| {
-            let signals = context
-                .generate_contract_ir(source)
-                .finalize()
-                .into_schema_signals();
-            signals
-                .schema_evidence_by_value_path()
-                .get(&helm_schema_core::ValuesPath::parse(path))
-                .and_then(|evidence| {
-                    evidence
-                        .requirement_implications
-                        .iter()
-                        .find(|implication| {
-                            matches!(
-                                implication.requirements.as_slice(),
-                                [helm_schema_core::FailValueRequirement::MemberHost {
-                                    complete_domain: false,
-                                    ..
-                                }]
-                            )
-                        })
-                })
-                .cloned()
-                .map(|implication| (path, implication))
-        })
-        .collect::<Vec<_>>();
-    let want = ["structuralHost", "inlineHost"]
-        .into_iter()
-        .map(|path| {
-            Some((
-                path,
-                helm_schema_core::ContractRequirementImplication {
-                    outer_guards: vec![helm_schema_core::ConditionalGuard::Truthy {
-                        path: conditional_path("feature.explicit"),
-                    }]
-                    .into(),
-                    target: helm_schema_core::ContractRequirementTarget::Value,
-                    requirements: vec![helm_schema_core::FailValueRequirement::MemberHost {
-                        handled_kinds: Vec::new(),
-                        complete_domain: false,
-                    }],
-                },
-            ))
-        })
-        .collect::<Vec<_>>();
-
-    sim_assert_eq!(
-        have: have,
-        want: want,
-        "a partial helper condition may scope a non-owning member-host arm in either control lane"
-    );
+    for (path, source) in sources {
+        let validator = super::support::values_validator(
+            source,
+            &defines,
+            &super::expr_eval::NoProvider,
+            None,
+        )?;
+        for (explicit, host, accepted) in [
+            (false, json!(7), true),
+            (true, json!(7), false),
+            (true, json!({"member": "x"}), true),
+        ] {
+            let values = json!({
+                "feature": {"explicit": explicit, "dynamic": false},
+                (path): host,
+            });
+            sim_assert_eq!(have: validator.is_valid(&values), want: accepted, "{values}");
+        }
+    }
+    Ok(())
 }
 
 #[test]

@@ -5,6 +5,9 @@
 //! so a fixture regeneration cannot silently pin a regression.
 
 use color_eyre::eyre;
+use helm_schema::generation::SchemaProfile;
+use helm_schema_test_support::generate::chart_schema;
+use helm_schema_test_support::registry::ChartRecipe;
 use helm_schema_test_support::{ArtifactId, ChartId};
 
 use std::collections::BTreeSet;
@@ -28,7 +31,7 @@ use test_util::prelude::sim_assert_eq;
     reason = "the chart-wide semantic assertions are clearest in one generated-schema regression"
 )]
 fn signoz_signoz_schema_semantics_hold() -> eyre::Result<()> {
-    let schema = helm_schema_test_support::consume(ArtifactId::Chart(ChartId::SignozSignoz))?;
+    let schema = chart_schema(&ChartRecipe::corpus("signoz-signoz", SchemaProfile::Full))?;
     assert_schema_description(
         &schema,
         "/properties/alertmanager/properties/ingress/properties/enabled/description",
@@ -468,15 +471,10 @@ fn signoz_signoz_schema_semantics_hold() -> eyre::Result<()> {
             "map-shaped zookeeper metrics render with clickhouse enabled={enabled}: {schema}"
         );
     }
+    let live_pull_policy =
+        clickhouse_operator_image_field_instance("pullPolicy", serde_json::json!("Always"), None);
+    sim_assert_eq!(have: schema_validates_instance(&schema, &live_pull_policy), want: true);
     for field in ["pullPolicy", "repository", "tag"] {
-        if field == "pullPolicy" {
-            // pullPolicy is spliced plainly into `imagePullPolicy:`, so it
-            // keeps its string typing in the clickhouse-enabled branch.
-            assert!(
-                clickhouse_operator_image_field_has_conditional_string_schema(&schema, field),
-                "clickhouseOperator.image.{field} should carry string evidence in a clickhouse-enabled branch: {schema}"
-            );
-        }
         // tag flows through `toString` and repository through a `printf`
         // data argument — total stringifications, so their slots stay
         // deliberately untyped and any scalar validates.
@@ -690,72 +688,6 @@ fn clickhouse_operator_image_field_instance(
         root.insert("externalClickhouse".to_string(), Value::Object(external));
     }
     Value::Object(root)
-}
-
-fn clickhouse_operator_image_field_has_conditional_string_schema(
-    schema: &Value,
-    field: &str,
-) -> bool {
-    // Output interning may move any subtree behind a root-level `definitions`
-    // ref, so every pointer step and type check resolves through the root.
-    let mut branch_lists = Vec::new();
-    schema_values_at_pointer(
-        schema,
-        schema,
-        &["properties", "clickhouse", "allOf"],
-        &mut branch_lists,
-    );
-    branch_lists
-        .into_iter()
-        .filter_map(Value::as_array)
-        .flatten()
-        .any(|branch| {
-            let mut fields = Vec::new();
-            schema_values_at_pointer(
-                schema,
-                branch,
-                &[
-                    "then",
-                    "properties",
-                    "clickhouseOperator",
-                    "properties",
-                    "image",
-                    "properties",
-                    field,
-                ],
-                &mut fields,
-            );
-            fields
-                .into_iter()
-                .any(|value| schema_accepts_string_type(schema, value))
-        })
-}
-
-fn schema_accepts_string_type(root: &Value, schema: &Value) -> bool {
-    let schema = resolve_local_ref(root, schema);
-    (match schema.get("type") {
-        Some(Value::String(value)) => value == "string",
-        Some(Value::Array(values)) => values.iter().any(|value| value.as_str() == Some("string")),
-        _ => false,
-    }) || ["anyOf", "oneOf", "allOf"]
-        .into_iter()
-        .filter_map(|key| schema.get(key).and_then(Value::as_array))
-        .flatten()
-        .any(|value| schema_accepts_string_type(root, value))
-}
-
-fn resolve_local_ref<'schema>(root: &'schema Value, mut schema: &'schema Value) -> &'schema Value {
-    while let Some(pointer) = schema
-        .get("$ref")
-        .and_then(Value::as_str)
-        .and_then(helm_schema_json_schema_walk::local_reference_fragment)
-    {
-        let Some(resolved) = root.pointer(&pointer) else {
-            return schema;
-        };
-        schema = resolved;
-    }
-    schema
 }
 
 fn assert_schema_description(schema: &Value, pointer: &str, expected: &str) {

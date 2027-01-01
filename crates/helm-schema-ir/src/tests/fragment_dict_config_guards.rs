@@ -10,8 +10,9 @@ use crate::tests::fragment_golden::{reads_path, render_bound_yaml, rendered_keys
 use crate::tests::guard_oracle::predicate_holds;
 use color_eyre::eyre;
 use helm_schema_ast::DefineIndex;
+use helm_schema_test_support::registry::BUNDLE_K8S_VERSION;
 use indoc::indoc;
-use serde_json::json;
+use serde_json::{Value, json};
 use test_util::prelude::sim_assert_eq;
 
 fn assert_fragment_dump(source: &str, helpers: &str, expected: &str) {
@@ -268,7 +269,7 @@ fn with_bound_nindented_dynamic_entries_attach_below_literal_key() {
 }
 
 #[test]
-fn ranged_resource_with_bound_dynamic_entries_attach_below_literal_key() {
+fn ranged_resource_with_bound_dynamic_entries_attach_below_literal_key() -> eyre::Result<()> {
     let source = indoc! {r"
         apiVersion: velero.io/v1
         kind: BackupStorageLocation
@@ -286,39 +287,58 @@ fn ranged_resource_with_bound_dynamic_entries_attach_below_literal_key() {
         {{- end }}
     "};
 
-    let ir = SymbolicIrContext::new(&DefineIndex::new()).generate_contract_ir(source);
-    let finalized = ir.finalize();
-    assert!(
-        finalized.uses().iter().any(|use_| {
-            use_.source_expr
-                == helm_schema_core::ValuesPath::parse(
-                    "configuration.backupStorageLocation.*.config",
-                )
-                && use_.kind == crate::ValueKind::Fragment
-                && use_.path.0 == ["spec".to_string(), "config".to_string()]
-        }),
-        "the ranged resource map splice should project at spec.config: {finalized:#?}"
-    );
+    assert_backup_location_config(source, &DefineIndex::new(), json!({}))
 }
 
 #[test]
 fn velero_backup_location_config_attaches_below_config_key() -> eyre::Result<()> {
     let source = test_util::read_testdata("charts/velero/templates/backupstoragelocation.yaml")?;
-    let context = SymbolicIrContext::new(&DefineIndex::new());
-    let fragment = context.eval_document_fragment(&source);
-    let ir = context.generate_contract_ir(&source);
-    let finalized = ir.finalize();
-    assert!(
-        finalized.uses().iter().any(|use_| {
-            use_.source_expr
-                == helm_schema_core::ValuesPath::parse(
-                    "configuration.backupStorageLocation.*.config",
-                )
-                && use_.kind == crate::ValueKind::Fragment
-                && use_.path.0 == ["spec".to_string(), "config".to_string()]
-        }),
-        "Velero's config map splice should project at spec.config:\n{}",
-        dump_document(&fragment)
+    let mut defines = DefineIndex::new();
+    defines.add_file_source(
+        "templates/_helpers.tpl",
+        &test_util::read_testdata("charts/velero/templates/_helpers.tpl")?,
     );
+    let source = indoc::formatdoc! {r#"
+        {{{{- $_ := set . "Chart" (dict "Name" "velero" "Version" "1" "AppVersion" "1") -}}}}
+        {{{{- $_ := set .Release "Namespace" "default" -}}}}
+        {{{{- $_ := set .Release "Service" "Helm" -}}}}
+        {source}
+    "#};
+    assert_backup_location_config(&source, &defines, json!({"backupsEnabled": true}))
+}
+
+fn assert_backup_location_config(
+    source: &str,
+    defines: &DefineIndex,
+    mut values: Value,
+) -> eyre::Result<()> {
+    let validator = super::support::values_validator(
+        source,
+        defines,
+        &helm_schema_test_support::generate::production_crd_k8s_chain(BUNDLE_K8S_VERSION),
+        None,
+    )?;
+
+    for (config, region) in [
+        (json!({"region": "eu"}), Some("eu")),
+        (json!({"region": 7}), Some("7")),
+        (json!("x"), None),
+    ] {
+        values["configuration"] = json!({
+            "backupStorageLocation": [{"provider": "aws", "bucket": "bucket", "config": config}]
+        });
+        sim_assert_eq!(have: validator.is_valid(&values), want: region.is_some(), "{values}");
+        if let Some(region) = region {
+            let region_value =
+                &values["configuration"]["backupStorageLocation"][0]["config"]["region"];
+            let binding = format!(
+                r#"(dict "backupsEnabled" true "configuration" (dict "backupStorageLocation" (list (dict "provider" "aws" "bucket" "bucket" "config" (dict "region" {region_value})))))"#
+            );
+            let document = render_bound_yaml(source, defines, &binding)?;
+            sim_assert_eq!(have: document.get("kind"), want: Some(&json!("BackupStorageLocation")));
+            sim_assert_eq!(have: document.pointer("/spec/config"), want: Some(&json!({"region": region})));
+            sim_assert_eq!(have: document.get("config"), want: None::<&Value>);
+        }
+    }
     Ok(())
 }

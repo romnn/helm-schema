@@ -18,6 +18,7 @@ use color_eyre::eyre;
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::{CapabilityGuard, ValuesPath};
 use helm_schema_ir::{ContractUse, FinalizedContract, SymbolicIrContext};
+use helm_schema_test_support::registry::BUNDLE_K8S_VERSION;
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
@@ -307,25 +308,31 @@ fn detector_collects_kind_inside_if_after_api_version() {
 // variable) inside the body so the test exercises detector behaviour
 // independently of the loop-scope extraction logic.
 #[test]
-fn detector_handles_loop_wrapped_manifest() {
-    let template = indoc! {r#"
+fn detector_handles_loop_wrapped_manifest() -> eyre::Result<()> {
+    use helm_schema_test_support::generate::{production_k8s_chain, values_schema};
+    use serde_json::json;
+
+    let template = indoc! {r"
         {{- range .Values.services }}
         apiVersion: v1
         kind: Service
         metadata:
-          labels: "{{ $.Values.commonLabels }}"
+          name: probe
+          labels: {{- toYaml $.Values.commonLabels | nindent 4 }}
         ---
         {{- end }}
-    "#};
-    let ir = generate(template);
-    let u = ir
-        .uses()
-        .iter()
-        .find(|u| u.source_expr == helm_schema_core::ValuesPath::parse("commonLabels"))
-        .expect("expected a use for `commonLabels` inside the loop body");
-    let r = u.resource.as_ref().expect("resource on loop-body use");
-    sim_assert_eq!(have: r.kind, want: "Service");
-    sim_assert_eq!(have: r.api_version, want: "v1");
+    "};
+    let contract = SymbolicIrContext::new(&DefineIndex::new()).generate_contract_ir(template);
+    let schema = values_schema(contract, &production_k8s_chain(BUNDLE_K8S_VERSION), None);
+    let validator = jsonschema::validator_for(&schema)?;
+    for (values, accepted) in [
+        (json!({"services": [], "commonLabels": 7}), true),
+        (json!({"services": [{}], "commonLabels": {"a": "b"}}), true),
+        (json!({"services": [{}], "commonLabels": {"a": 7}}), false),
+    ] {
+        sim_assert_eq!(have: validator.is_valid(&values), want: accepted, "{values}");
+    }
+    Ok(())
 }
 
 // Multi-document with `---` AND template

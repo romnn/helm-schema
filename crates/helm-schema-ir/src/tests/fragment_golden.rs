@@ -897,44 +897,43 @@ fn adjacent_embedded_controls_use_independent_crossing_sets() -> eyre::Result<()
 /// The VALUE variable carries member identity (`$value` is `env.*`), so the
 /// dynamic entry also splices the member scalar.
 #[test]
-fn range_over_values_splices_list_and_mapping_sources() {
+fn range_over_values_splices_list_and_mapping_sources() -> eyre::Result<()> {
     let source = indoc! {r"
-        spec:
-          args:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: probe}
+        data:
+          args: |-
             {{- range .Values.extraArgs }}
             - {{ . | quote }}
             {{- end }}
-          env:
+          env: |-
             {{- range $key, $value := .Values.env }}
             {{ $key }}: {{ $value }}
             {{- end }}
     "};
-    let expected = indoc! {r#"
-        when always:
-          mapping:
-            key "spec":
-              when always:
-                mapping:
-                  key "args":
-                    when always:
-                      sequence:
-                        item:
-                          when range(extraArgs):
-                            splice extraArgs.* scalar
-                    when range(extraArgs):
-                      splice extraArgs scalar
-                  key "env":
-                    when range(env):
-                      splice env fragment
-                    when always:
-                      mapping:
-                        key dynamic [splice env partial range-key]:
-                          when range(env):
-                            splice env.* scalar
-        reads:
-          env [range(env)]
-    "#};
-    assert_fragment_dump(source, "", expected);
+    let defines = DefineIndex::new();
+    let validator =
+        super::support::values_validator(source, &defines, &super::expr_eval::NoProvider, None)?;
+    for (env, args, rendered_env) in [
+        (json!({"foo": "x"}), json!(["a"]), Some("foo: x")),
+        (json!(7), json!(["a"]), None),
+        (json!({"foo": "x: y"}), json!(["a"]), Some("foo: x: y")),
+        (json!({"a": "ok"}), json!("bad"), None),
+    ] {
+        let values = json!({"env": env, "extraArgs": args});
+        sim_assert_eq!(have: validator.is_valid(&values), want: rendered_env.is_some(), "{values}");
+        if let Some(rendered_env) = rendered_env {
+            let binding = format!("(mustFromJson `{values}`)");
+            let document = render_bound_yaml(source, &defines, &binding)?;
+            sim_assert_eq!(
+                have: &document["data"],
+                want: &json!({"args": r#"- "a""#, "env": rendered_env}),
+                "{values}"
+            );
+        }
+    }
+    Ok(())
 }
 
 /// A partial scalar keeps the order of splices and literal text across a default.

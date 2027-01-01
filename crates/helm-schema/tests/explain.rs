@@ -9,12 +9,7 @@ use std::time::Duration;
 
 use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
 use helm_schema::AnalysisSession;
-use helm_schema::explain::{
-    BaseOwner, BaseOwnerDecision, BaseOwnerRule, ConditionalBaseEffect, ContainmentCheck,
-    ContainmentDecision, ContainmentShortCircuit, EmissionOrigin, ExplainFormat, ImplicationRef,
-    IndependentQualification, JsonSchemaType, PathGenerationDecision, QualifiedContract,
-    REPORT_FORMAT_VERSION,
-};
+use helm_schema::explain::{ExplainFormat, REPORT_FORMAT_VERSION};
 use helm_schema::generation::{GenerateOptions, SchemaProfile};
 use helm_schema::provider::ProviderOptions;
 use helm_schema_test_support::generate::generate_options;
@@ -233,31 +228,6 @@ fn expected_report(name: &str) -> eyre::Result<String> {
         .join("tests/fixtures/explain")
         .join(name);
     std::fs::read_to_string(&path).wrap_err_with(|| format!("read {}", path.display()))
-}
-
-fn decision(session: &AnalysisSession, path: &str) -> eyre::Result<PathGenerationDecision> {
-    session
-        .explain(path)?
-        .generation
-        .ok_or_eyre(format!("no generation decisions for {path}"))
-}
-
-fn types<const N: usize>(types: [JsonSchemaType; N]) -> BTreeSet<JsonSchemaType> {
-    BTreeSet::from(types)
-}
-
-fn requirement(index: usize) -> ImplicationRef {
-    ImplicationRef {
-        origin: EmissionOrigin::RequirementImplication,
-        index,
-    }
-}
-
-fn backprojection(index: usize) -> ImplicationRef {
-    ImplicationRef {
-        origin: EmissionOrigin::Backprojection,
-        index,
-    }
 }
 
 /// Every `implication` and `overlay` number a report cites, with the list it points into.
@@ -558,202 +528,88 @@ fn explanation_adds_the_recorded_decision_to_the_contract_evidence() -> eyre::Re
 }
 
 #[test]
-fn base_owner_decisions_cover_every_owner() -> eyre::Result<()> {
-    let redis = corpus_session("prometheus-redis-exporter");
-    let nack = corpus_session("nack");
-    let dependency_root = dependency_root_session()?;
-    let cases = [
-        (
-            &redis,
-            "service.type",
-            BaseOwner::Resolved,
-            BaseOwnerRule::Unconditional,
-            QualifiedContract::Discarded,
-        ),
-        (
-            &redis,
-            "image.tag",
-            BaseOwner::Serialized,
-            BaseOwnerRule::SerializedRender,
-            QualifiedContract::NotQualified,
-        ),
-        (
-            &redis,
-            "customLabels",
-            BaseOwner::ResolvedUnclosed,
-            BaseOwnerRule::ConditionalTarget,
-            QualifiedContract::Discarded,
-        ),
-        (
-            &redis,
-            "auth.redisPassword",
-            BaseOwner::Empty,
-            BaseOwnerRule::ConditionalTarget,
-            QualifiedContract::NotQualified,
-        ),
-        (
-            &dependency_root,
-            "child",
-            BaseOwner::UnknownObject,
-            BaseOwnerRule::PathlessDependencyRoot,
-            QualifiedContract::NotQualified,
-        ),
-        (
-            &nack,
-            "jetstream.image.pullPolicy",
-            BaseOwner::IndependentContract,
-            BaseOwnerRule::OwningAncestor,
-            QualifiedContract::Retained,
-        ),
-        (
-            &redis,
-            "image.pullSecrets.*",
-            BaseOwner::OwnedByAncestor,
-            BaseOwnerRule::GuardedCollectionMember,
-            QualifiedContract::NotQualified,
-        ),
-    ];
-
-    for (session, path, owner, rule, qualified_contract) in cases {
-        sim_assert_eq!(
-            have: decision(session, path)?.base_owner,
-            want: Some(BaseOwnerDecision {
-                owner,
-                rule,
-                qualified_contract,
-            }),
-            "{path}"
-        );
-    }
-    Ok(())
+fn service_type_explanation_identifies_the_effective_provider() -> eyre::Result<()> {
+    let session = corpus_session("prometheus-redis-exporter");
+    let report: serde_json::Value =
+        serde_json::from_str(&session.explain_generation("service.type", ExplainFormat::Json)?)?;
+    sim_assert_eq!(have: report["path"].as_str(), want: Some("service.type"));
+    assert!(has_applied_provider(&report), "{report}");
+    assert_exporter_service_values(
+        &session,
+        "type",
+        &serde_json::json!("ClusterIP"),
+        &serde_json::json!(7),
+    )
 }
 
-#[test]
-fn containment_checks_record_operands_or_the_short_circuit() -> eyre::Result<()> {
-    let redis = corpus_session("prometheus-redis-exporter");
-    let dependency_root = dependency_root_session()?;
-    let not_evaluated = |implication, short_circuit_reason, base_effect| ContainmentDecision {
-        implication,
-        check: ContainmentCheck::NotEvaluated {
-            short_circuit_reason,
-        },
-        base_effect,
-    };
-
-    sim_assert_eq!(
-        have: decision(&redis, "service.port")?.containment_checks,
-        want: vec![
-            not_evaluated(
-                backprojection(0),
-                ContainmentShortCircuit::UnguardedRequirement,
-                ConditionalBaseEffect::None,
-            ),
-            ContainmentDecision {
-                implication: backprojection(1),
-                check: ContainmentCheck::Evaluated {
-                    structural_types: types([JsonSchemaType::Integer, JsonSchemaType::String]),
-                    requirement_types: types([
-                        JsonSchemaType::Array,
-                        JsonSchemaType::Boolean,
-                        JsonSchemaType::Integer,
-                        JsonSchemaType::Number,
-                        JsonSchemaType::Object,
-                        JsonSchemaType::String,
-                    ]),
-                    contains: false,
-                },
-                base_effect: ConditionalBaseEffect::Own,
-            },
-        ]
-    );
-    sim_assert_eq!(
-        have: decision(&redis, "service")?.containment_checks,
-        want: vec![
-            not_evaluated(
-                requirement(0),
-                ContainmentShortCircuit::IncompleteMemberHost,
-                ConditionalBaseEffect::Require,
-            ),
-            not_evaluated(
-                backprojection(0),
-                ContainmentShortCircuit::UnguardedRequirement,
-                ConditionalBaseEffect::None,
-            ),
-            not_evaluated(
-                backprojection(1),
-                ContainmentShortCircuit::EmptyStructuralDomain,
-                ConditionalBaseEffect::Own,
-            ),
-        ]
-    );
-    sim_assert_eq!(
-        have: decision(&redis, "auth")?.containment_checks,
-        want: vec![not_evaluated(
-            requirement(0),
-            ContainmentShortCircuit::UnguardedRequirement,
-            ConditionalBaseEffect::None,
-        )]
-    );
-    sim_assert_eq!(
-        have: decision(&redis, "image.pullSecrets")?.containment_checks,
-        want: vec![not_evaluated(
-            requirement(0),
-            ContainmentShortCircuit::SelfTruthyGuard,
-            ConditionalBaseEffect::Own,
-        )]
-    );
-    sim_assert_eq!(
-        have: decision(&redis, "auth.redisPasswordFile")?.containment_checks,
-        want: vec![
-            not_evaluated(
-                requirement(0),
-                ContainmentShortCircuit::EmptyStructuralDomain,
-                ConditionalBaseEffect::Own,
-            ),
-            not_evaluated(
-                backprojection(0),
-                ContainmentShortCircuit::EmptyStructuralDomain,
-                ConditionalBaseEffect::Own,
-            ),
-        ]
-    );
-    sim_assert_eq!(
-        have: decision(&dependency_root, "customRules")?.containment_checks,
-        want: vec![not_evaluated(
-            requirement(0),
-            ContainmentShortCircuit::SelfPresenceTypeArm,
-            ConditionalBaseEffect::Own,
-        )]
-    );
-    Ok(())
-}
-
-#[test]
-fn independent_contract_qualification_is_recorded() -> eyre::Result<()> {
-    let redis = corpus_session("prometheus-redis-exporter");
-    let qualification = |path| -> eyre::Result<IndependentQualification> {
-        Ok(decision(&redis, path)?
-            .base
-            .ok_or_else(|| eyre::eyre!("{path} was not resolved"))?
-            .independent_contract)
-    };
-
+fn assert_exporter_service_values(
+    session: &AnalysisSession,
+    field: &str,
+    valid: &serde_json::Value,
+    invalid: &serde_json::Value,
+) -> eyre::Result<()> {
+    let chart = test_util::workspace_testdata().join("charts/prometheus-redis-exporter");
+    let schema = session.generated_schema()?.schema;
+    let validator = jsonschema::validator_for(&schema)?;
+    let admitted = test_util::helm_values::coalesce_chart_values(
+        &chart,
+        serde_json::json!({"service": {(field): valid}}),
+    )?;
+    sim_assert_eq!(have: validator.is_valid(&admitted), want: true, "service.{field}={valid}");
+    let rejected = test_util::helm_values::coalesce_chart_values(
+        &chart,
+        serde_json::json!({"service": {(field): invalid}}),
+    )?;
+    let path = format!("/service/{field}");
     assert!(
-        matches!(
-            qualification("service.type")?,
-            IndependentQualification::Qualified { .. }
-        ),
-        "service.type has a strict string consumer and a provider slot"
-    );
-    sim_assert_eq!(
-        have: qualification("auth")?,
-        want: IndependentQualification::NoIndependentConsumer
-    );
-    sim_assert_eq!(
-        have: qualification("extraArgs.*")?,
-        want: IndependentQualification::WildcardPath
+        validator
+            .iter_errors(&rejected)
+            .any(|error| error.instance_path().as_str() == path),
+        "service.{field}={invalid} must be rejected at {path}"
     );
     Ok(())
+}
+
+#[test]
+fn service_port_explanation_identifies_the_effective_destination() -> eyre::Result<()> {
+    let session = corpus_session("prometheus-redis-exporter");
+    let explanation = session.explain("service.port")?;
+    assert!(
+        explanation.exact_uses.iter().any(|usage| {
+            usage
+                .resource
+                .as_ref()
+                .is_some_and(|resource| resource.kind == "Service")
+                && usage.path.0 == ["spec", "ports[*]", "port"]
+        }),
+        "{explanation:#?}"
+    );
+    assert_exporter_service_values(
+        &session,
+        "port",
+        &serde_json::json!(9000),
+        &serde_json::json!("oops"),
+    )
+}
+
+#[test]
+fn service_type_explanation_retains_the_independent_notes_consumer() -> eyre::Result<()> {
+    let session = corpus_session("prometheus-redis-exporter");
+    let explanation = session.explain("service.type")?;
+    assert!(
+        explanation.guard_predicates.iter().any(|guard| matches!(
+            guard,
+            helm_schema_core::ConditionalGuard::MatchesPattern { path, pattern }
+                if path.encode() == "service.type" && pattern == "NodePort"
+        )),
+        "{explanation:#?}"
+    );
+    assert_exporter_service_values(
+        &session,
+        "type",
+        &serde_json::json!("ClusterIP"),
+        &serde_json::json!(7),
+    )
 }
 
 #[test]

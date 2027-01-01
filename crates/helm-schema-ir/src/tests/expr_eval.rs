@@ -4,6 +4,7 @@ use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_ast::DefineIndex;
 use helm_schema_core::{Conjunction, Guard, GuardValue, Predicate, ValuesPath};
 use helm_schema_syntax::Span;
+use helm_schema_test_support::registry::BUNDLE_K8S_VERSION;
 use indoc::indoc;
 use test_util::prelude::sim_assert_eq;
 
@@ -1986,12 +1987,31 @@ fn from_json_without_matching_serialization_only_contracts_the_input_string() ->
 }
 
 #[test]
-fn root_values_replacement_is_exported_and_used_by_later_values_reads() {
-    let result = observe(
-        r#"{{ $_ := set . "Values" (.Values | toJson | fromJson) }}"#,
-        ".Values.extraResources",
-    );
-    assert_selected(&result, "extraResources", Predicate::True);
+fn root_values_replacement_is_exported_and_used_by_later_values_reads() -> eyre::Result<()> {
+    use serde_json::json;
+
+    let source = indoc! {r#"
+        {{ $_ := set . "Values" (.Values | toJson | fromJson) }}
+        apiVersion: v1
+        kind: ConfigMap
+        metadata: {name: demo}
+        data: {{ toYaml .Values.extraResources | nindent 2 }}
+    "#};
+    let validator = super::support::values_validator(
+        source,
+        &DefineIndex::new(),
+        &helm_schema_test_support::generate::production_k8s_chain(BUNDLE_K8S_VERSION),
+        Some("extraResources: {}"),
+    )?;
+    for (extra_resources, accepted) in [
+        (json!({"a": "ok"}), true),
+        (json!({"a": 7}), false),
+        (json!(false), false),
+    ] {
+        let values = json!({"extraResources": extra_resources});
+        sim_assert_eq!(have: validator.is_valid(&values), want: accepted, "{values}");
+    }
+    Ok(())
 }
 
 /// Consul's `"-"` inheritance idiom. `toString` spells `"true"` only for `true` and `"true"`, and
