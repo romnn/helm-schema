@@ -1,0 +1,12 @@
+{{- $r := dict "x" .Values.shared "y" .Values.shared }}
+{{- $_ := mergeOverwrite $r (dict "x" .Values.first "y" .Values.second "port" 80) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: shared
+spec:
+  ports:
+    - name: shared
+      port: {{ .Values.shared.p }}
+    - name: sibling
+      port: {{ $r.port }}

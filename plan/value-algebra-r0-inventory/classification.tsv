@@ -1363,7 +1363,7 @@ variant:value/kinds.rs:LegacyTypeView::Identity	D	canonical type/content leaf or
 variant:value/kinds.rs:LegacyTypeView::JsonDecoded	R	legacy decoded fragment projection	exact runtime query in the coupled value interpreter	R3b		R2 foundation scope: family and compatibility cut-over deferred to R3b	
 variant:value/layers.rs:Base::Copy	R	deepCopy source frozen at the copy; nested maps read as separate copy objects	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 variant:value/layers.rs:Base::DecodedInput	R	Detached decoded map backed by a pristine raw input region.	Canonical heap map representation.	keep		decoder member-read landing, 2026-11-25	
-variant:value/layers.rs:Base::Select	V	Guarded map remainder. Its unknown-input union is a derived K cache.	Guarded remainder in the versioned heap	keep		Slice 3 R3 carrier audit	
+variant:value/layers.rs:Base::KnownWhen	R	Original key set where its frozen decision holds, with input and alias reach elsewhere.	Guarded remainder in the versioned heap	keep		Slice 3 R3 carrier audit	
 variant:value/layers.rs:Base::Unknown	R	layered remainder over an open or unknown key set, keeping its dependency inputs	private canonical heap map representation	keep		R3b step 4a heap, 2026-11-16	
 variant:value/layers.rs:MemberVisit::Layers	K	Per-member memo key for layered storage at a specific object and read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	
 variant:value/layers.rs:MemberVisit::Value	K	Per-member memo key for a value choice at a specific read version.	Lazy member memo key	keep		Slice 3 R3 carrier audit	

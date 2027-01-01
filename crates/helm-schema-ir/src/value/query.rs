@@ -1169,7 +1169,7 @@ impl State {
         &self,
         value: &Value,
         guard: &super::guard::RuntimeGuard,
-        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        enclosing: &[(Rc<FrozenTest>, bool)],
         may_be_written: impl Fn(&ValuesPath) -> bool + Copy,
     ) -> (Value, bool) {
         match value.node.as_ref() {
@@ -1243,7 +1243,7 @@ impl State {
         unknown: &super::UnknownValue,
         origin: &super::Origin,
         guard: &super::guard::RuntimeGuard,
-        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        enclosing: &[(Rc<FrozenTest>, bool)],
         may_be_written: impl Fn(&ValuesPath) -> bool,
     ) -> (Value, bool) {
         let super::UnknownValue { types, aliases } = unknown;
@@ -1344,7 +1344,7 @@ impl State {
         path: &ValuesPath,
         value: &Value,
         guard: &super::guard::RuntimeGuard,
-        enclosing: &mut Vec<(Rc<FrozenTest>, bool)>,
+        enclosing: &[(Rc<FrozenTest>, bool)],
         wrap_widened: &mut dyn FnMut(Value) -> Value,
     ) -> Option<(Value, bool)> {
         let mut prefix = ValuesPath::default();

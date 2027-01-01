@@ -1,0 +1,10 @@
+{{- if .Values.g }}{{ $_ := set .Values.twice .Values.key 80 }}{{ end }}
+{{- if .Values.h }}{{ $_ := set .Values.twice .Values.key 80 }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: twice
+spec:
+  ports:
+    - name: twice
+      port: {{ .Values.twice.p }}

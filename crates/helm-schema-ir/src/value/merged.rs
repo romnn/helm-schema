@@ -682,15 +682,23 @@ impl MergedMember {
         }
         let null = Classes::of(MemberClass::Null);
         Bounds {
-            must: self.every(|k| k.is_in(null.union(Classes::ABSENT))).must,
-            may: self.some(|k| k.is_in(null)).may,
+            must: self
+                .every(&BTreeSet::new(), |k| k.is_in(null.union(Classes::ABSENT)))
+                .must,
+            may: self.some(&BTreeSet::new(), |k| k.is_in(null)).may,
         }
     }
 
-    /// Some member of the merged map satisfies `fact`.
-    pub(crate) fn some(&self, fact: impl Fn(&MergedKey<'_>) -> Option<bool>) -> Bounds {
+    /// Some member of the merged map satisfies `fact`. An edit hides the old value
+    /// and may supply a new one, so only an unedited key can decide the lower bound,
+    /// and the input maps alone cannot disprove the fact.
+    pub(crate) fn some(
+        &self,
+        edited: &BTreeSet<String>,
+        fact: impl Fn(&MergedKey<'_>) -> Option<bool>,
+    ) -> Bounds {
         let Some(table) = self.table() else {
-            return self.some_capped(&fact);
+            return self.some_capped(edited, &fact);
         };
         let mut must = Vec::new();
         let mut may = Vec::new();
@@ -714,24 +722,34 @@ impl MergedMember {
                     }
                 })
                 .collect::<Vec<_>>();
-            may.push(Predicate::all(vec![
-                context.may.clone(),
-                self.upper(table, &truth),
-            ]));
+            if edited.is_empty() {
+                may.push(Predicate::all(vec![
+                    context.may.clone(),
+                    self.upper(table, &truth),
+                ]));
+            }
             must.push(Predicate::all(vec![
                 context.must.clone(),
-                self.lower(&truth),
+                self.lower(&truth, edited),
             ]));
         }
         Bounds {
             must: any(must),
-            may: any(may),
+            may: if edited.is_empty() {
+                any(may)
+            } else {
+                Predicate::True
+            },
         }
     }
 
     /// Lower bound of `some(fact)` when the full class table exceeds its cap: retains what the
     /// member tree proves from one layer's present member while every other layer is unknown.
-    fn some_capped(&self, fact: &impl Fn(&MergedKey<'_>) -> Option<bool>) -> Bounds {
+    fn some_capped(
+        &self,
+        edited: &BTreeSet<String>,
+        fact: &impl Fn(&MergedKey<'_>) -> Option<bool>,
+    ) -> Bounds {
         if !self.pristine || self.layers.is_empty() {
             return Bounds::unknown();
         }
@@ -776,7 +794,7 @@ impl MergedMember {
                     }
                 }
                 if classes != Classes::NONE {
-                    deciding.push(some_member(&layer.path, classes));
+                    deciding.push(some_member(&layer.path, classes, edited));
                 }
             }
             if !deciding.is_empty() {
@@ -832,8 +850,12 @@ impl MergedMember {
     }
 
     /// Every member of the merged map satisfies `fact`.
-    pub(crate) fn every(&self, fact: impl Fn(&MergedKey<'_>) -> Option<bool>) -> Bounds {
-        !self.some(|member| fact(member).map(|holds| !holds))
+    pub(crate) fn every(
+        &self,
+        edited: &BTreeSet<String>,
+        fact: impl Fn(&MergedKey<'_>) -> Option<bool>,
+    ) -> Bounds {
+        !self.some(edited, |member| fact(member).map(|holds| !holds))
     }
 
     /// The merged map is `source` itself: `source` is a map, and each key reads that layer's
@@ -848,7 +870,7 @@ impl MergedMember {
                 path: source.clone(),
                 schema_type: "object".to_owned(),
             })),
-            self.every(|member| member.reads_layer(layer)),
+            self.every(&BTreeSet::new(), |member| member.reads_layer(layer)),
         ])
     }
 
@@ -1038,7 +1060,8 @@ impl MergedMember {
                     term.iter()
                         .zip(&self.layers)
                         .filter_map(|(classes, layer)| {
-                            classes.map(|classes| some_member(&layer.path, classes))
+                            classes
+                                .map(|classes| some_member(&layer.path, classes, &BTreeSet::new()))
                         })
                         .collect(),
                 )
@@ -1048,7 +1071,7 @@ impl MergedMember {
 
     /// `must`: one layer holds a member of a class that decides the fact over the box of what
     /// every other layer may hold, the box grown in layer order and in reverse.
-    fn lower(&self, truth: &[Option<bool>]) -> Predicate {
+    fn lower(&self, truth: &[Option<bool>], edited: &BTreeSet<String>) -> Predicate {
         let width = self.layers.len();
         // The fact is true on every tuple of the box, enumerated as a product of class sets.
         let true_on = |box_: &[Classes]| {
@@ -1110,7 +1133,8 @@ impl MergedMember {
         any(terms
             .into_iter()
             .filter_map(|((owner, box_), classes)| {
-                let mut conjuncts = vec![some_member(&self.layers.get(owner)?.path, classes)];
+                let mut conjuncts =
+                    vec![some_member(&self.layers.get(owner)?.path, classes, edited)];
                 for (index, (allowed, layer)) in box_.iter().zip(&self.layers).enumerate() {
                     if index != owner {
                         conjuncts.push(every_member(&layer.path, *allowed));
@@ -1303,15 +1327,29 @@ fn simplify(terms: &mut Vec<Vec<Option<Classes>>>) {
     }
 }
 
-/// `Some(S, W)`: `S` is a map with a member whose class is in `classes`.
-fn some_member(source: &ValuesPath, classes: Classes) -> Predicate {
-    Predicate::all(vec![
+/// A matching member proves the fact only when no key hidden by an edit could be its witness.
+fn some_member(source: &ValuesPath, classes: Classes, edited: &BTreeSet<String>) -> Predicate {
+    let mut terms = vec![
         Predicate::from(Guard::TypeIs {
             path: source.clone(),
             schema_type: "object".to_owned(),
         }),
         members_within(source, classes.complement()).negated(),
-    ])
+    ];
+    for key in edited {
+        terms.push(
+            Predicate::from(Guard::MatchesValue {
+                path: source.clone(),
+                pattern: ValuePattern::Field {
+                    key: key.clone(),
+                    value: Box::new(classes.pattern()),
+                }
+                .into(),
+            })
+            .negated(),
+        );
+    }
+    Predicate::all(terms)
 }
 
 /// `All(S, D)`: every member of `S` has its class in `classes`, true of a non-map.

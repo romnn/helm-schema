@@ -133,7 +133,7 @@ impl FrozenValue {
     /// Names include tombstones. Only the effective slot at the outer snapshot
     /// decides whether a candidate survives.
     pub(super) fn map_keys(&self) -> Option<MapKeys> {
-        use super::layers::{Base, CopyDepth};
+        use super::layers::{Base, CopyDepth, Original};
         let mut keys = MapKeys {
             names: BTreeSet::new(),
             inputs: BTreeSet::new(),
@@ -181,48 +181,44 @@ impl FrozenValue {
             keys.only_deletions &= fields
                 .values()
                 .all(|slot| matches!(slot, super::Field::Absent));
-            let mut layers = match remainder {
+            let layer = match remainder {
                 Remainder::Closed => continue,
                 Remainder::Input => {
                     keys.inputs.insert(heap.input_paths.get(&id)?.clone());
                     continue;
                 }
-                Remainder::Layered(layers) => vec![layers],
+                Remainder::Layered(layer) => layer,
                 Remainder::Open | Remainder::Unknown { .. } | Remainder::Decoded { .. } => {
                     return None;
                 }
             };
-            while let Some(layer) = layers.pop() {
-                if !seen_layers.insert((heap.id.ordinal, id.ordinal, Rc::as_ptr(layer))) {
-                    continue;
+            if !seen_layers.insert((heap.id.ordinal, id.ordinal, Rc::as_ptr(layer))) {
+                continue;
+            }
+            if !budget.charge(1) {
+                return None;
+            }
+            keys.only_deletions &= !layer.has_merges();
+            pending.extend(layer.merge_sources().cloned());
+            match &layer.base {
+                Base::Plain(Original::Closed) => {}
+                Base::Plain(Original::Input) => {
+                    keys.inputs.insert(heap.input_paths.get(&id)?.clone());
                 }
-                if !budget.charge(1) {
+                Base::Copy { source, depth } => {
+                    if *depth == CopyDepth::Deep && keys.only_deletions {
+                        keys.only_deletions = self
+                            .heap
+                            .deep_copy_children_unchanged(&id, || budget.charge(1));
+                    }
+                    pending.push(source.clone());
+                }
+                Base::DecodedInput(path) => {
+                    keys.only_deletions = false;
+                    keys.inputs.insert(path.clone());
+                }
+                Base::KnownWhen { .. } | Base::Unknown(_, _) | Base::DecodedText { .. } => {
                     return None;
-                }
-                keys.only_deletions &= !layer.has_merges();
-                pending.extend(layer.merge_sources().cloned());
-                match &layer.base {
-                    Base::Closed => {}
-                    Base::Input => {
-                        keys.inputs.insert(heap.input_paths.get(&id)?.clone());
-                    }
-                    Base::Copy { source, depth } => {
-                        if *depth == CopyDepth::Deep && keys.only_deletions {
-                            keys.only_deletions = self
-                                .heap
-                                .deep_copy_children_unchanged(&id, || budget.charge(1));
-                        }
-                        pending.push(source.clone());
-                    }
-                    Base::DecodedInput(path) => {
-                        keys.only_deletions = false;
-                        keys.inputs.insert(path.clone());
-                    }
-                    Base::Select { yes, no, .. } => {
-                        keys.only_deletions = false;
-                        layers.extend([yes, no]);
-                    }
-                    Base::Unknown(_, _) | Base::DecodedText { .. } => return None,
                 }
             }
         }
@@ -1355,22 +1351,32 @@ impl MapTruth<'_> {
         include_nil: bool,
         depth: usize,
     ) -> Option<Bounds> {
-        use super::layers::{Base, MergeLayer};
+        use super::layers::{Base, MergeLayer, Original};
 
         if depth > MAX_MAP_TRUTH_DEPTH || !self.charge() {
             return None;
         }
         let base = match &layers.base {
-            Base::Closed => Bounds::decided(false),
+            Base::Plain(Original::Closed) => Bounds::decided(false),
             Base::Unknown(_, _) | Base::DecodedText { .. } => Bounds::unknown(),
-            Base::Select {
-                decision, yes, no, ..
+            Base::KnownWhen {
+                decision,
+                original,
+                inputs: _,
+                aliases: _,
             } => self.choose(
                 decision,
-                |walk| walk.layers(yes, input_path, excluded, include_nil, depth + 1),
-                |walk| walk.layers(no, input_path, excluded, include_nil, depth + 1),
+                |_| {
+                    Some(match original {
+                        Original::Closed => Bounds::decided(false),
+                        Original::Input => input_path.map_or_else(Bounds::unknown, |path| {
+                            input_nonempty(path, excluded, include_nil)
+                        }),
+                    })
+                },
+                |_| Some(Bounds::unknown()),
             )?,
-            Base::Input => input_path.map_or_else(Bounds::unknown, |path| {
+            Base::Plain(Original::Input) => input_path.map_or_else(Bounds::unknown, |path| {
                 input_nonempty(path, excluded, include_nil)
             }),
             Base::DecodedInput(path) => input_nonempty(path, excluded, include_nil),

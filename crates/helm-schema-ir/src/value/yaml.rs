@@ -6197,8 +6197,9 @@ struct MergedPayload<'p, 'a> {
 impl MergedPayload<'_, '_> {
     /// Some member is present in the merged map.
     fn nonempty(&self) -> Bounds {
-        self.merged
-            .some(|member| member.is_in(super::merged::Classes::PRESENT))
+        self.merged.some(&self.arm.omitted_members, |member| {
+            member.is_in(super::merged::Classes::PRESENT)
+        })
     }
 
     /// A property every layer has; members and deep merges of such maps keep it.
@@ -6229,8 +6230,9 @@ impl PayloadFacts for MergedPayload<'_, '_> {
         Bounds::decided(false)
     }
     fn string_map(&self) -> Bounds {
-        self.merged
-            .every(|member| member.is_in(super::merged::Classes::STRING_OR_NULL))
+        self.merged.every(&self.arm.omitted_members, |member| {
+            member.is_in(super::merged::Classes::STRING_OR_NULL)
+        })
     }
     fn line_break(&self) -> Bounds {
         Bounds::decided(false)

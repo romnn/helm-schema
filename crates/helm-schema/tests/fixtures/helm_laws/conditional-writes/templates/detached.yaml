@@ -1,0 +1,11 @@
+{{- $held := .Values.detached.x }}
+{{- $_ := set .Values.detached "x" (dict) }}
+{{- $_ := mergeOverwrite .Values.detached (dict "x" (dict "p" 80)) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: detached
+spec:
+  ports:
+    - name: detached
+      port: {{ $held.p }}

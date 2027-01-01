@@ -1,0 +1,9 @@
+{{- define "attributes" -}}
+{{- merge .Values.primary .Values.extra | toJson -}}
+{{- end -}}
+{{- if .Values.first }}{{ $_ := include "attributes" . }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+  annotations: {{ include "attributes" . }}

@@ -4446,6 +4446,272 @@ fn check_fixture_verdicts(name: &str, cases: &[(&str, Value, bool, bool)]) -> ey
 }
 
 #[test]
+fn conditional_writes_preserve_only_the_members_that_survive_them() -> eyre::Result<()> {
+    let bad = json!({"p": "word"});
+    check_fixture_verdicts(
+        "conditional-writes",
+        &[
+            ("defaults", json!({}), true, true),
+            (
+                "alias before a skipped write",
+                json!({"alias":bad}),
+                false,
+                false,
+            ),
+            (
+                "alias sees repair",
+                json!({"alias":bad,"g":true}),
+                true,
+                true,
+            ),
+            (
+                "detached before repair",
+                json!({"detached":{"x":bad}}),
+                false,
+                false,
+            ),
+            (
+                "only one map recurses",
+                json!({"shared":bad,"first":{"p":81},"second":"scalar"}),
+                true,
+                true,
+            ),
+            (
+                "both orders repair",
+                json!({"shared":bad,"first":{"p":81},"second":{"p":82}}),
+                true,
+                true,
+            ),
+            ("neither write", json!({"twice":bad}), false, false),
+            (
+                "first write only",
+                json!({"twice":bad,"g":true}),
+                true,
+                true,
+            ),
+            (
+                "second write only",
+                json!({"twice":bad,"h":true}),
+                true,
+                true,
+            ),
+            (
+                "changed condition causes repair",
+                json!({"read":bad,"g":true,"key":"go"}),
+                true,
+                true,
+            ),
+            (
+                "condition cleared after repair",
+                json!({"changed":{"go":true,"p":"word"}}),
+                true,
+                true,
+            ),
+            (
+                "first iteration repairs",
+                json!({"carried":bad,"flags":[true,false]}),
+                true,
+                true,
+            ),
+            ("copy predates repair", json!({"copied":bad}), false, false),
+            (
+                "deleted before check",
+                json!({"presence":{"p":1}}),
+                true,
+                true,
+            ),
+            (
+                "other key deleted",
+                json!({"presence":{"p":1},"key":"q"}),
+                false,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_skipped_checksum_call_leaves_the_live_call_its_input() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "guarded-checksum",
+        &[
+            ("defaults", json!({}), true, true),
+            ("live read", json!({"config":{"entry":false}}), false, false),
+            (
+                "checksum read",
+                json!({"live":false,"config":{"entry":false}}),
+                false,
+                false,
+            ),
+            (
+                "both skipped",
+                json!({"enabled":false,"config":{"entry":false}}),
+                true,
+                true,
+            ),
+            (
+                "write after the live read",
+                json!({"third":true}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn a_computed_write_through_an_alias_can_repair_a_later_read() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "guarded-repair",
+        &[
+            ("defaults", json!({}), true, true),
+            ("untouched", json!({"config":{"entry":false}}), false, false),
+            (
+                "replaced through the alias",
+                json!({"repair":true,"config":{"entry":false}}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn changing_the_selector_can_make_both_calls_run() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "changed-selector",
+        &[
+            (
+                "direct call",
+                json!({"config":{"entry":false}}),
+                false,
+                false,
+            ),
+            (
+                "both read the replacement",
+                json!({"live":false,"config":{"entry":false}}),
+                true,
+                true,
+            ),
+            (
+                "first call fails",
+                json!({"live":false,"fallback":{"entry":false}}),
+                false,
+                false,
+            ),
+            (
+                "unused replacement",
+                json!({"fallback":{"entry":false}}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn the_last_overwrite_decides_a_scalar_after_a_join() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "final-overlay",
+        &[
+            ("plain", json!({}), true, true),
+            (
+                "the last write was skipped",
+                json!({"last": {"team": true}}),
+                true,
+                true,
+            ),
+            (
+                "after a merge",
+                json!({"apply": true, "last": {"team": true}}),
+                false,
+                false,
+            ),
+            (
+                "after a dynamic write",
+                json!({"set": true, "apply": true, "last": {"team": true}}),
+                false,
+                false,
+            ),
+            (
+                "the last write repairs the first",
+                json!({"first": {"team": true}, "apply": true, "last": {"team": "ops"}}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn only_retained_annotations_witness_a_bad_merge() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "omitted-after-merge",
+        &[
+            ("empty", json!({}), true, true),
+            (
+                "the only key is omitted",
+                json!({"patch": {"note": {"text": "ok"}}}),
+                true,
+                true,
+            ),
+            (
+                "an omitted flag beside a string",
+                json!({"patch": {"note": false, "owner": "ops"}}),
+                true,
+                true,
+            ),
+            (
+                "a retained flag beside a map",
+                json!({"patch": {"note": {}, "owner": false}}),
+                false,
+                false,
+            ),
+            (
+                "retained flag overwrites a string",
+                json!({"base": {"owner": "ops"}, "patch": {"owner": false}}),
+                false,
+                false,
+            ),
+            (
+                "the write was skipped",
+                json!({"clear": true, "patch": {"owner": false}}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
+fn an_optional_first_merge_preserves_annotation_checks() -> eyre::Result<()> {
+    check_fixture_verdicts(
+        "repeated-source",
+        &[
+            ("once", json!({"extra":{"key":true}}), false, false),
+            (
+                "twice",
+                json!({"first":true,"extra":{"key":true}}),
+                false,
+                false,
+            ),
+            (
+                "text",
+                json!({"first":true,"extra":{"key":"yes"}}),
+                true,
+                true,
+            ),
+            (
+                "existing annotation wins",
+                json!({"first":true,"primary":{"key":"yes"},"extra":{"key":true}}),
+                true,
+                true,
+            ),
+        ],
+    )
+}
+
+#[test]
 fn open_input_remainder_never_recovers_child_identity() -> eyre::Result<()> {
     check_fixture_verdicts(
         "joined-type",

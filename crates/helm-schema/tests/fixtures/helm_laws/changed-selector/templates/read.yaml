@@ -1,0 +1,14 @@
+{{ define "read" }}{{ .entry.name | quote }}{{ end }}
+{{ if not .Values.live }}
+  {{ $_ := include "read" .Values.fallback }}
+  {{ $_ := set .Values "config" .Values.fallback }}
+  {{ $_ := set .Values "live" true }}
+{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+{{ if .Values.live }}
+data:
+  name: {{ include "read" .Values.config }}
+{{ end }}

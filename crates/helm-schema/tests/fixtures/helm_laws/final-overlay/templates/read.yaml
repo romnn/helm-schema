@@ -1,0 +1,14 @@
+{{- $labels := .Values.base }}
+{{- if .Values.set }}
+{{- $_ := set $labels .Values.key "fixed" }}
+{{- else }}
+{{- $_ := mergeOverwrite $labels .Values.first }}
+{{- end }}
+{{- if .Values.apply }}
+{{- $_ := mergeOverwrite $labels .Values.last }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+  annotations: {{ dict "team" ($labels.team | default "absent") | toJson }}

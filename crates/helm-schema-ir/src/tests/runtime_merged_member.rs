@@ -337,7 +337,7 @@ fn projected_bounds_enclose_the_fact_on_every_document() -> eyre::Result<()> {
     for (width, tables) in [(1, 60), (2, 60), (3, 6)] {
         // Documents where a lower bound held and where an upper bound failed: neither is vacuous.
         let mut decided = [0_usize; 2];
-        for _ in 0..tables {
+        for index in 0..tables {
             let outcomes = (0..10_usize.pow(u32::try_from(width)?))
                 .map(|_| match rng.below(6) {
                     0 => KeyOutcome::Absent,
@@ -348,8 +348,10 @@ fn projected_bounds_enclose_the_fact_on_every_document() -> eyre::Result<()> {
                 .collect::<Vec<_>>();
             let member = synthetic(width, outcomes.clone());
             let classes = Classes(u16::try_from(rng.below(1 << 10))?);
-            let some = member.some(|member| member.is_in(classes));
-            let every = member.every(|member| member.is_in(classes));
+            let (changed, retained) = keys.split_at(index % keys.len());
+            let edited = changed.iter().map(|key| (*key).to_owned()).collect();
+            let some = member.some(&edited, |member| member.is_in(classes));
+            let every = member.every(&edited, |member| member.is_in(classes));
             for _ in 0..40 {
                 let layers = random_layers(width, &keys, &mut rng);
                 let document = Json::Object(
@@ -359,9 +361,11 @@ fn projected_bounds_enclose_the_fact_on_every_document() -> eyre::Result<()> {
                         .filter_map(|(index, layer)| Some((format!("l{index}"), layer.clone()?)))
                         .collect(),
                 );
-                let held = key_facts(&outcomes, &layers, &keys, classes, &mut rng)?;
+                let held = key_facts(&outcomes, &layers, retained, classes, &mut rng)?;
                 let (any_holds, all_hold) = (held.contains(&true), !held.contains(&false));
-                let context = format!("width={width} classes={classes:?} document={document}");
+                let context = format!(
+                    "width={width} classes={classes:?} omitted={edited:?} document={document}"
+                );
                 if evaluate(&some.must, &document)? {
                     sim_assert_eq!(have: any_holds, want: true, "some.must: {context}");
                     decided[0] += 1;
@@ -395,7 +399,9 @@ fn a_deciding_member_needs_nothing_of_the_other_layer() -> eyre::Result<()> {
         metadata:
           annotations: {{ toYaml $m | nindent 4 }}
     "})?;
-    let bad = member.some(|member| member.is_in(Classes::STRING_OR_NULL.complement()));
+    let bad = member.some(&BTreeSet::new(), |member| {
+        member.is_in(Classes::STRING_OR_NULL.complement())
+    });
     for (document, want) in [
         (json!({"g": {"foo": "x"}, "r": {"bar": [1]}}), true),
         (json!({"g": {"foo": [1]}}), true),
@@ -417,8 +423,11 @@ fn capped_member_tree_keeps_unconditional_layer_bounds() -> eyre::Result<()> {
           annotations: {{ toYaml $m | nindent 4 }}
     "})?;
     sim_assert_eq!(have: overwrite.table().is_none(), want: true, "width 4 exceeds table cap");
-    let bad = overwrite.some(|member| member.is_in(Classes::STRING_OR_NULL.complement()));
+    let bad = overwrite.some(&BTreeSet::from(["removed".to_owned()]), |member| {
+        member.is_in(Classes::STRING_OR_NULL.complement())
+    });
     for (document, want) in [
+        (json!({"d": {"removed": [1]}}), false),
         (json!({"d": {"k": [1]}}), true),
         (json!({"a": {"k": "ok"}, "d": {"k": [1]}}), true),
         (json!({"a": {"k": [1]}, "d": {"k": "ok"}}), false),

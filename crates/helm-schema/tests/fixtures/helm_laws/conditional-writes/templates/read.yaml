@@ -1,0 +1,10 @@
+{{- if .Values.g }}{{ $_ := set .Values.read .Values.key 80 }}{{ end }}
+{{- if .Values.read.go }}{{ $_ := set .Values.read "p" 80 }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: read
+spec:
+  ports:
+    - name: read
+      port: {{ .Values.read.p }}

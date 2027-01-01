@@ -1577,30 +1577,12 @@ impl<'a, 'inputs> RelationshipQuery<'a, 'inputs> {
         if let Some(guard) = layers.plain_input_guard() {
             if guard != Predicate::True {
                 if !layers.has_merges()
-                    && let super::layers::Base::Select {
-                        decision,
-                        yes,
-                        no: _,
-                        unknown_inputs: _,
-                    } = &layers.base
+                    && let super::layers::Base::KnownWhen { decision, .. } = &layers.base
                 {
-                    let yes_input = yes.is_plain_input();
                     return Some(self.choice(
                         decision,
-                        |query| {
-                            if yes_input {
-                                query.leaf_body(datum, origin, heap, members, depth)
-                            } else {
-                                Relationships::lost(lost!(LayeredMap))
-                            }
-                        },
-                        |query| {
-                            if yes_input {
-                                Relationships::lost(lost!(LayeredMap))
-                            } else {
-                                query.leaf_body(datum, origin, heap, members, depth)
-                            }
-                        },
+                        |query| query.leaf_body(datum, origin, heap, members, depth),
+                        |_| Relationships::lost(lost!(LayeredMap)),
                     ));
                 }
                 if layers.has_merges() {

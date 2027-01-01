@@ -277,6 +277,7 @@ fn unknown_data(
             ObjectData::Map {
                 fields: Rc::default(),
                 remainder: crate::value::layers::join_remainders(
+                    &state.heap.arena,
                     &decision,
                     &remainder,
                     &remainder,

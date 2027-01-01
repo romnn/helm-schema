@@ -1,0 +1,14 @@
+{{ $config := .Values.config }}
+{{ if .Values.repair }}
+  {{ if .Values.enabled }}
+    {{ if .Values.first }}{{ $_ := set $config .Values.slot (dict "name" "one") }}{{ end }}
+    {{ if .Values.second }}{{ $_ := set $config .Values.slot (dict "name" "two") }}{{ end }}
+    {{ if .Values.third }}{{ $_ := set $config .Values.slot (dict "name" "three") }}{{ end }}
+  {{ end }}
+{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+data:
+  name: {{ .Values.config.entry.name | quote }}

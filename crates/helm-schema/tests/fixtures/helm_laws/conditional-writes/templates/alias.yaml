@@ -1,0 +1,10 @@
+{{- $alias := .Values.alias }}
+{{- if .Values.g }}{{ $_ := set .Values.alias .Values.key 80 }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: alias
+spec:
+  ports:
+    - name: alias
+      port: {{ $alias.p }}

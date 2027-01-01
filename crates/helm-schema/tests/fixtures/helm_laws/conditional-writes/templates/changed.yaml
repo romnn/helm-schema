@@ -1,0 +1,10 @@
+{{- if .Values.changed.go }}{{ $_ := set .Values.changed .Values.key 80 }}{{ end }}
+{{- $_ := set .Values.changed "go" false }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: changed
+spec:
+  ports:
+    - name: changed
+      port: {{ .Values.changed.p }}

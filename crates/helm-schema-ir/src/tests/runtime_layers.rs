@@ -6,7 +6,7 @@ use color_eyre::eyre::{self, OptionExt as _};
 use helm_schema_core::{Predicate, ValuesPath};
 use test_util::prelude::sim_assert_eq;
 
-use super::{Base, Layers, MemberRead};
+use super::{Base, Layers, MemberRead, Original};
 use crate::value::{Coverage, Field, Remainder, State, Value, ValueNode};
 
 /// Replaces `choice` by `next` at the same address, unless something still reserves that address.
@@ -32,12 +32,15 @@ fn dropped_layers_never_answer_for_their_successors() -> eyre::Result<()> {
     let mut query = MemberRead::new(Some("member"));
     let allowance = query.work.remaining;
 
-    let closed = Rc::new(Layers::new(Base::Closed, Vec::new()));
+    let closed = Rc::new(Layers::new(Base::Plain(Original::Closed), Vec::new()));
     sim_assert_eq!(
         have: state.resolve_layers_at(&object, &heap, Some(&path), &closed, &mut query, 0),
         want: Field::Absent
     );
-    let input = successor(closed, Layers::new(Base::Input, Vec::new()));
+    let input = successor(
+        closed,
+        Layers::new(Base::Plain(Original::Input), Vec::new()),
+    );
     sim_assert_eq!(
         have: state.resolve_layers_at(&object, &heap, Some(&path), &input, &mut query, 0),
         want: Field::Present(Value::input(ValuesPath::parse("settings.member")))
@@ -127,5 +130,29 @@ fn a_merge_reaches_the_same_copy_child_before_and_after_its_first_read() -> eyre
             assert!(!captured.inputs().contains(&replacement));
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_skipped_reset_keeps_the_earlier_merge() -> eyre::Result<()> {
+    let mut state = State::new(Value::nil());
+    let receiver = state.heap.map(Remainder::Closed);
+    let id = state.map_target(&receiver).ok_or_eyre("no receiver")?;
+    let source = state.decoded_input_map(&ValuesPath::parse("patch"));
+    assert!(state.merge_into(&id, &source, true, 0, &Rc::default()));
+    let reset = state.input_decision(helm_schema_core::Guard::Truthy {
+        path: ValuesPath::parse("reset"),
+    });
+    let mut yes = state.fork(Rc::clone(&reset), true);
+    let no = state.fork(Rc::clone(&reset), false);
+    assert!(yes.widen_single_object(&id, &Value::input(ValuesPath::parse("key"))));
+    state.heap.join(&reset, &yes.heap, &no.heap)?;
+
+    let kept = state
+        .layered_field(&id, "port", &[(Rc::clone(&reset), false)])
+        .and_then(super::field_as_value)
+        .ok_or_eyre("no inherited port")?;
+    assert!(kept.inputs().contains(&ValuesPath::parse("patch.port")));
+    sim_assert_eq!(have: state.layered_field(&id, "port", &[(reset, true)]), want: Some(Field::Unknown));
     Ok(())
 }

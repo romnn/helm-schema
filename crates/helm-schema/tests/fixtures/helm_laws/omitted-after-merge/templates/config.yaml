@@ -1,0 +1,11 @@
+{{- $labels := .Values.base }}
+{{- if .Values.clear }}
+{{- $_ := unset $labels .Values.key }}
+{{- else }}
+{{- $_ := mergeOverwrite $labels .Values.patch }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+  annotations: {{ omit $labels "note" | toJson }}

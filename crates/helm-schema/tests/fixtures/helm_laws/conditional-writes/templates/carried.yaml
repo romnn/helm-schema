@@ -1,0 +1,11 @@
+{{- range .Values.flags }}
+  {{- if . }}{{ $_ := set $.Values.carried $.Values.key 80 }}{{ end }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: carried
+spec:
+  ports:
+    - name: carried
+      port: {{ .Values.carried.p }}

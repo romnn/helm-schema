@@ -1061,8 +1061,8 @@ fn join_map_data(
                 decoder: _,
                 source: _,
             }),
-        ) => super::layers::join_remainders(decision, &yes, &no, budget)
-            .unwrap_or_else(|| super::layers::covering_remainder(&yes, &no)),
+        ) => super::layers::join_remainders(join.arena, decision, &yes, &no, budget)
+            .unwrap_or_else(|| super::layers::covering_remainder(&yes, &no, input_path)),
         (Remainder::Closed, Remainder::Closed) => Remainder::Closed,
         (Remainder::Input, Remainder::Input) => Remainder::Input,
         (Remainder::Open, Remainder::Open | Remainder::Closed | Remainder::Input)
