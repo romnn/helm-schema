@@ -4,12 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use color_eyre::eyre::{self, OptionExt as _, WrapErr as _};
+use color_eyre::eyre::{self, WrapErr as _};
 use helm_schema_test_support::acceptance::adjudicate::{
     KubernetesDelta, LintDelta, classify_lint_execution, kubernetes_delta, relative_lint_verdict,
     schema_free_lint_rejects,
 };
-use helm_schema_test_support::acceptance::{discovery::HelmChartDir, screen::LintSchemas};
+use helm_schema_test_support::acceptance::{
+    discovery::{HelmChartDir, read_chart_schema_fixture},
+    screen::LintSchemas,
+};
+use helm_schema_test_support::consume::{ARTIFACTS_ENV, consume};
 use helm_schema_test_support::helm::adjudication::{
     KUBERNETES_RELEASE, OfflineKubernetesValidator, PinnedHelmChart, RENDER_NAMESPACE,
     SECOND_RENDER_NAMESPACE,
@@ -224,12 +228,9 @@ impl Report {
 }
 
 #[test]
-#[ignore = "maintenance: requires a candidate corpus dump"]
 fn frozen_acceptance_witness_failures_match_roster() -> eyre::Result<()> {
-    let dump = PathBuf::from(
-        std::env::var_os("SCHEMA_ACCEPTANCE_CANDIDATE_DUMP")
-            .ok_or_eyre("SCHEMA_ACCEPTANCE_CANDIDATE_DUMP must name the candidate producer dump")?,
-    );
+    let candidate_dump = std::env::var_os("SCHEMA_ACCEPTANCE_CANDIDATE_DUMP").map(PathBuf::from);
+    let has_producer = std::env::var_os(ARTIFACTS_ENV).is_some();
     let suite = read_suite()?;
     let live = if std::env::var("ADJUDICATE_WITH_HELM").as_deref() == Ok("1") {
         Some(LiveOracle::new()?)
@@ -248,8 +249,17 @@ fn frozen_acceptance_witness_failures_match_roster() -> eyre::Result<()> {
             .ok_or_else(|| eyre::eyre!("unregistered witness chart {chart}"))?;
         let chart_dir = HelmChartDir::stage(chart)?;
         let inputs = AcceptanceInputs::load(chart_dir.path())?;
-        let path = dump.join(ArtifactId::Chart(chart_id).spec().dump_name);
-        let schema = read_candidate(&path)?;
+        let artifact = ArtifactId::Chart(chart_id);
+        let schema = if let Some(dump) = &candidate_dump {
+            read_candidate(&dump.join(artifact.spec().dump_name))?
+        } else {
+            let schema = if has_producer {
+                consume(artifact)?
+            } else {
+                read_chart_schema_fixture(chart)?
+            };
+            LintSchemas::compile(&json!({}), &schema, None)?
+        };
         let prepared = live
             .as_ref()
             .map(|live| {

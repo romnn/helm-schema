@@ -67,8 +67,10 @@ mod tests {
         /// `termination`, to result) as the build `SYNTHETIC_RUNNER_SCRIPT`
         /// hashes to; `SYNTHETIC_CONTROL_MODE` selects a misbehavior.
         #[test]
-        #[ignore = "a synthetic control runner; the control tests invoke it through a script"]
         fn protocol_v1() -> eyre::Result<()> {
+            if std::env::var_os(controls::REQUEST_ENV).is_none() {
+                return super::super::check_protocol_entry();
+            }
             let script = std::env::var("SYNTHETIC_RUNNER_SCRIPT")?;
             let mode = std::env::var("SYNTHETIC_CONTROL_MODE")?;
             match mode.as_str() {
@@ -865,6 +867,31 @@ impl Protocol {
             Duration::from_secs(60),
         )
     }
+}
+
+fn check_protocol_entry() -> eyre::Result<()> {
+    let protocol = Protocol::new("protocol-v1-entry")?;
+    let want = exact(Observation::Termination {
+        outcome: Termination::Normal,
+    });
+    let path = runner(
+        &protocol.scratch.path().join("bin"),
+        "entry",
+        "answer",
+        &[("termination", want.clone())],
+    )?;
+    let query = serde_json::to_value(Query::TerminationV1 {
+        scope: controls::TerminationScope::Render,
+    })?;
+    let reply = protocol.observe(
+        &Runner::new(&path)?,
+        "entry",
+        &protocol.registry.root.join("blobs"),
+        &query,
+        Duration::from_secs(60),
+    )??;
+    sim_assert_eq!(have: reply.result, want: want);
+    Ok(())
 }
 
 #[test]

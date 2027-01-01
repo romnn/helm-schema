@@ -5,7 +5,7 @@
 //! coalesced document in a hash-verified blob store, a closed query
 //! (`output_v1`, `termination_v1` or `alias_v1`) and a pinned Helm grounding.
 //! The runner is the revision's own IR library test executable; its single
-//! ignored entry point [`RUNNER_ENTRY`] reads a request from
+//! entry point [`RUNNER_ENTRY`] reads a request from
 //! [`REQUEST_ENV`] and writes one response to [`RESPONSE_ENV`]. The runner
 //! never sees the grounding, so it cannot answer from the oracle. Scoring is
 //! separate from transport: [`score`] compares an exact answer with a
@@ -1342,7 +1342,7 @@ impl Runner {
             .args([
                 "--exact",
                 RUNNER_ENTRY,
-                "--ignored",
+                "--include-ignored",
                 "--nocapture",
                 "--test-threads=1",
             ])

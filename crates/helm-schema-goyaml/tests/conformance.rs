@@ -12,7 +12,7 @@ mod wire;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use color_eyre::eyre::{self, OptionExt as _};
@@ -515,13 +515,35 @@ fn report(
 /// `GOYAML_CONFORMANCE_OUT` receives regression entries for `fixtures/goyaml-conformance.toml`;
 /// `GOYAML_CONFORMANCE_JOBS` caps the oracle workers (default and maximum 4).
 #[test]
-#[ignore = "maintenance: set GOYAML_CONFORMANCE_INPUTS and GOYAML_CONFORMANCE_OUT; needs goyamlsweep"]
 fn fuzz_corpus_matches_go() -> eyre::Result<()> {
-    let inputs = std::env::var_os("GOYAML_CONFORMANCE_INPUTS")
-        .ok_or_eyre("GOYAML_CONFORMANCE_INPUTS is unset")?;
-    let out =
-        std::env::var_os("GOYAML_CONFORMANCE_OUT").ok_or_eyre("GOYAML_CONFORMANCE_OUT is unset")?;
-    let Export { yaml, stages } = serde_json::from_slice(&std::fs::read(&inputs)?)?;
+    let scratch = test_util::scratch::ScratchDir::new("goyaml-conformance")?;
+    let (Export { yaml, stages }, out) =
+        if let Some(inputs) = std::env::var_os("GOYAML_CONFORMANCE_INPUTS") {
+            let out = std::env::var_os("GOYAML_CONFORMANCE_OUT")
+                .ok_or_eyre("GOYAML_CONFORMANCE_OUT is unset")?;
+            (
+                serde_json::from_slice(&std::fs::read(inputs)?)?,
+                PathBuf::from(out),
+            )
+        } else {
+            let Regressions { yaml, stages, .. } = regressions()?;
+            let mut reader_cases = vec!["YTogW2IsIGNdCg==".into(), "YTogW2IsCg==".into()];
+            reader_cases.extend(yaml.into_iter().map(|case| case.input));
+            let stage_cases = stages
+                .into_iter()
+                .map(|case| ExportStage {
+                    text: case.text,
+                    width: case.width,
+                })
+                .collect();
+            (
+                Export {
+                    yaml: reader_cases,
+                    stages: stage_cases,
+                },
+                scratch.path().join("report.toml"),
+            )
+        };
     let yaml: Vec<Vec<u8>> = yaml
         .iter()
         .map(|input| base64::engine::general_purpose::STANDARD.decode(input))

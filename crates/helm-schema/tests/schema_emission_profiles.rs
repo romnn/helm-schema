@@ -2349,21 +2349,13 @@ fn ordinary_kind_partition_evidence_keeps_the_complete_range_domain() -> eyre::R
 }
 
 #[test]
-#[ignore = "maintenance: records Step 2 Temporal policy measurements"]
 fn temporal_middle_policy_measurements() -> eyre::Result<()> {
     let _guard = test_util::builder().with_tracing(false).build()?;
-    let full_session = harness::profile_session(
-        "schema-emission-temporal-wrapper",
-        helm_schema::generation::SchemaProfile::Full,
-        false,
-    );
     let lean_session = harness::profile_session(
         "schema-emission-temporal-wrapper",
         helm_schema::generation::SchemaProfile::Lean,
         false,
     );
-    let full = full_session.generated_schema()?;
-    let lean = lean_session.generated_schema()?;
     let emit_request = helm_schema::output::EmitRequest {
         reference_policy: helm_schema::output::ReferencePolicy::SelfContained,
         output: helm_schema::output::OutputPipelineOptions {
@@ -2372,14 +2364,7 @@ fn temporal_middle_policy_measurements() -> eyre::Result<()> {
             definition_names: helm_schema::output::DefinitionNames::Source,
         },
     };
-    let full_schema = full_session.emit(emit_request)?;
     let lean_schema = lean_session.emit(emit_request)?;
-    let mut full_bytes = Vec::new();
-    let full_metrics = helm_schema::output::write_schema_json(
-        &mut full_bytes,
-        &full_schema,
-        helm_schema::output::JsonOutputFormat::Compact,
-    )?;
     let mut lean_bytes = Vec::new();
     let lean_metrics = helm_schema::output::write_schema_json(
         &mut lean_bytes,
@@ -2391,36 +2376,6 @@ fn temporal_middle_policy_measurements() -> eyre::Result<()> {
         lean_metrics.serialized_bytes < lean_budget_limit,
         "Temporal lean output is {} bytes, over the {lean_budget_limit}-byte budget",
         lean_metrics.serialized_bytes,
-    );
-    eprintln!(
-        "full={full_metrics:?} lean={lean_metrics:?} lean_budget_bytes={} lean_budget_limit={}",
-        lean_metrics.serialized_bytes, lean_budget_limit,
-    );
-    for class in [
-        helm_schema::generation::EmissionClassKind::Mandatory,
-        helm_schema::generation::EmissionClassKind::OrdinaryRoot,
-        helm_schema::generation::EmissionClassKind::OrdinaryLocal,
-        helm_schema::generation::EmissionClassKind::KindPartitionRoot,
-        helm_schema::generation::EmissionClassKind::KindPartitionLocal,
-        helm_schema::generation::EmissionClassKind::TerminalAlways,
-        helm_schema::generation::EmissionClassKind::TerminalGuarded,
-    ] {
-        let counts = full.emission_report.counts_for_class(class);
-        let lean_counts = lean.emission_report.counts_for_class(class);
-        eprintln!(
-            "class={class:?} lowered={} full_selected={} lean_selected={} delta={}",
-            counts.lowered,
-            counts.selected,
-            lean_counts.selected,
-            counts.selected - lean_counts.selected
-        );
-    }
-    eprintln!(
-        "full_canonical={:?} full_mandatory={:?} lean_canonical={:?} lean_mandatory={:?}",
-        full.emission_report.canonicalization,
-        full.emission_report.mandatory_outcomes,
-        lean.emission_report.canonicalization,
-        lean.emission_report.mandatory_outcomes,
     );
     Ok(())
 }

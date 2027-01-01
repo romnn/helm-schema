@@ -85,7 +85,7 @@ Minimize it with `cargo-fuzz cmin --target "$TRIPLE" <target> corpus/<target>`.
 
    ```bash
    GOYAML_CONFORMANCE_INPUTS=/path/to/export.json GOYAML_CONFORMANCE_OUT=/path/to/found.toml \
-     cargo nextest run -P integration -p helm-schema-goyaml --test conformance --run-ignored only
+     cargo nextest run -P integration -p helm-schema-goyaml --test conformance -E 'test(=fuzz_corpus_matches_go)'
    ```
 
    It compares accept/reject, error kind, line and message, the event sequence, the first-document
